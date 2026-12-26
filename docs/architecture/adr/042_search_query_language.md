@@ -242,6 +242,10 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Add gruppe: for the     Project stakeholders
+                          grouping and zeitraum:
+                          for the semester period
+
   2026-12-26              A keyword without a     Project stakeholders
                           value filters nothing,
                           as on GitHub

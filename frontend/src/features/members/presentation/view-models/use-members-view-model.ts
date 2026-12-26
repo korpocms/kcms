@@ -5,10 +5,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  hasKeyword,
-  withSort,
-} from "../../../../core/search-query/public-api/search-query";
+import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
@@ -46,8 +43,6 @@ import {
   NO_ONE,
   narrowsMembers,
   NO_STATUS,
-  sortChoiceOf,
-  withSortChoice,
   withoutFilters,
 } from "./member-search";
 import { useChange } from "./use-change";
@@ -125,6 +120,12 @@ export type MembersAddress = {
   readonly onDeselect: () => void;
   readonly onQueryChange: (query: string, change: QueryChange) => void;
 };
+
+/** The orders of the sort menu, by name first, the default. */
+const MEMBER_SORTS = [
+  { id: "name", sort: { field: "name", direction: "asc" } },
+  { id: "status", sort: { field: "status", direction: "asc" } },
+] as const;
 
 /**
  * The state and actions of the member administration: the list, the
@@ -219,10 +220,7 @@ export function useMembersViewModel(
       pages,
       statusList,
     ),
-    filter: {
-      sort: sortChoiceOf(query.parsed),
-      isSortSet: hasKeyword(query.parsed, "sort"),
-    },
+    sortSection: query.sortSection(MEMBER_SORTS),
     selectedId,
     detail: detailState(
       selectedId,
@@ -259,9 +257,6 @@ export function useMembersViewModel(
     },
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onSortChange: (sort: "name" | "status") =>
-      query.write(withSortChoice(query.text, sort)),
-    onSortUnset: () => query.write(withSort(query.text, null)),
     onFilterReset: () => query.write(withoutFilters(query.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();

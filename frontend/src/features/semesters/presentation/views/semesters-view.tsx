@@ -23,6 +23,11 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
+  type FilterMenuSection,
+  labelledSections,
+  type SingleSectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
@@ -220,16 +225,22 @@ export type SemesterDialogState =
       readonly member: KnownName;
     };
 
+/** A section of the period menu, without its title. */
+export type PeriodSection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title"
+>;
+
 /**
  * Which semesters the list shows, by their period, and in which order,
  * as read from the query; custom for a filter or sort the menu cannot
  * show. Every period, newest first, is the default.
  */
 export type SemesterFilter = {
-  readonly period: "all" | "upcoming" | "past" | "custom";
-  readonly order: "newest" | "oldest" | "custom";
-  /** Whether the query holds sort:, chosen on purpose, also newest first. */
-  readonly isOrderSet: boolean;
+  /** The period menu, as the query search builds it from zeitraum:. */
+  readonly periodSections: readonly PeriodSection[];
+  /** The order menu, as the query search builds it. */
+  readonly orderSection: SingleSectionData;
 };
 
 /**
@@ -254,10 +265,6 @@ type Props = {
   onSelect: (id: string) => void;
   onDetailClose: () => void;
   onQueryChange: (query: string) => void;
-  /** The periods the menu chose; it writes the query. */
-  onPeriodChange: (periods: readonly ("upcoming" | "past")[]) => void;
-  onOrderChange: (order: "newest" | "oldest") => void;
-  onOrderUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onCreate: () => void;
@@ -459,26 +466,6 @@ export function moreControls(
   }
 }
 
-const CUSTOM = "custom";
-
-type MenuOption = { id: string; label: string; onSelect: () => void };
-
-/**
- * The option a menu shows while the query holds what it cannot show,
- * such as endet-nach:2024; choosing it changes nothing. Other choices
- * need no such option.
- */
-export function customOption(
-  choice: string,
-  messages: Messages,
-): readonly MenuOption[] {
-  return [{ id: CUSTOM, label: messages.common.custom, onSelect: noop }].filter(
-    (option) => option.id === choice,
-  );
-}
-
-function noop(): void {}
-
 /** The result line, which says only that nothing was found. */
 function semesterResult(
   list: SemesterListState,
@@ -498,59 +485,29 @@ function semesterResult(
 
 function semesterFilter(props: Props, messages: Messages): SearchFilterFilter {
   const filter = props.state.filter;
-  const periods = ["upcoming", "past"] as const;
-  const orders = ["newest", "oldest"] as const;
   return {
     ...messages.search.filter,
     sections: [
-      {
-        kind: "multi",
-        id: "period",
-        title: messages.semesters.period,
-        selectedIds: selectedPeriods(filter.period),
-        defaultIds: periods,
-        options: [
-          ...periods.map((value) => ({
-            id: value,
-            label: periodLabel(value, messages),
-          })),
-          ...customOption(filter.period, messages),
-        ],
-        // Custom stands for the query; choosing a period replaces it.
-        onChange: (ids) =>
-          props.onPeriodChange(periods.filter((value) => ids.includes(value))),
-      },
-      {
-        kind: "single",
-        id: "order",
-        title: messages.common.order,
-        selectedId: filter.order,
-        defaultId: "newest",
-        isSet: filter.isOrderSet,
-        onUnset: props.onOrderUnset,
-        options: [
-          ...orders.map((value) => ({
-            id: value,
-            label: orderLabel(value, messages),
-            onSelect: () => props.onOrderChange(value),
-          })),
-          ...customOption(filter.order, messages),
-        ],
-      },
+      ...labelledSections(
+        filter.periodSections,
+        { period: messages.semesters.period },
+        {
+          upcoming: periodLabel("upcoming", messages),
+          past: periodLabel("past", messages),
+        },
+      ),
+      ...labelledSections(
+        [filter.orderSection],
+        { sort: messages.common.order },
+        {
+          newest: orderLabel("newest", messages),
+          oldest: orderLabel("oldest", messages),
+        },
+        messages.common.custom,
+      ),
     ],
     reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
-}
-
-function selectedPeriods(period: SemesterFilter["period"]): readonly string[] {
-  switch (period) {
-    case "all":
-      return ["upcoming", "past"];
-    case "upcoming":
-    case "past":
-    case "custom":
-      return [period];
-  }
 }
 
 function periodLabel(period: "upcoming" | "past", messages: Messages): string {
@@ -562,10 +519,7 @@ function periodLabel(period: "upcoming" | "past", messages: Messages): string {
   }
 }
 
-function orderLabel(
-  order: Exclude<SemesterFilter["order"], "custom">,
-  messages: Messages,
-): string {
+function orderLabel(order: "newest" | "oldest", messages: Messages): string {
   switch (order) {
     case "newest":
       return messages.semesters.newestFirst;

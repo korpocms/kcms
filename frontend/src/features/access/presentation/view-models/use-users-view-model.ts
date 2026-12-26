@@ -15,9 +15,9 @@ import type {
   PasswordLinkDialog,
   UserChange,
   UserEntry,
-  UserFilter,
   UsersState,
 } from "../views/users-view";
+import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
 import { USER_STANDINGS } from "../views/users-view";
 
 const USERS_QUERY_KEY = ["access", "users"] as const;
@@ -40,7 +40,9 @@ export function useUsersViewModel(
   const [confirm, setConfirm] = useState<UsersState["confirm"]>("none");
   const [toast, setToast] = useState<UsersState["toast"]>({ kind: "none" });
   const [saves, setSaves] = useState(0);
-  const [filter, setFilter] = useState<UserFilter>(DEFAULT_FILTER);
+  const filters = usePageFilters([
+    { kind: "multi", id: "standing", options: USER_STANDINGS },
+  ]);
   const [linkDialog, setLinkDialog] = useState<PasswordLinkDialog>({
     kind: "closed",
   });
@@ -117,7 +119,7 @@ export function useUsersViewModel(
   const linkMail = linkMailOf(users.data);
 
   const state: UsersState = {
-    filter,
+    filterSections: filters.sections,
     list: users.isPending
       ? { kind: "loading" }
       : users.isError
@@ -126,7 +128,9 @@ export function useUsersViewModel(
             kind: "loaded",
             users: users.data.accounts
               .map(entry)
-              .filter((user) => filter.standings.includes(user.standing)),
+              .filter((user) =>
+                filters.selected("standing").includes(user.standing),
+              ),
           },
     selected:
       selected === undefined
@@ -169,7 +173,7 @@ export function useUsersViewModel(
       setSelectedId(undefined);
       setNotice("none");
     },
-    onFilterChange: setFilter,
+    onFilterReset: filters.reset,
     onRequest: (userChange: UserChange) => setConfirm(userChange),
     onConfirm: () => {
       if (confirm !== "none") {
@@ -235,8 +239,6 @@ export function useUsersViewModel(
     },
   };
 }
-
-const DEFAULT_FILTER: UserFilter = { standings: USER_STANDINGS };
 
 /** Mail is the default, unless links cannot be mailed now. */
 function defaultDelivery(mail: LinkMailState): LinkDeliveryChoice {

@@ -4,31 +4,48 @@ import {
   type ChargenRow,
   type ChargenState,
   ChargenView,
-  type DischargedSection,
+  type ChargenSection,
 } from "./chargen-view";
 
 const onDischargedChange = fn();
+const onDischargedUnset = fn();
+const onTypeChange = fn();
 
 /** The discharged section with the chosen IDs, as the query search builds it. */
 function dischargedSection(
   selectedIds: readonly string[],
   custom?: string,
-): DischargedSection {
+): ChargenSection {
   return {
     kind: "multi",
     id: "discharged",
     selectedIds,
     defaultIds: ["yes", "no"],
+    isSet: selectedIds.length !== 2,
+    onUnset: onDischargedUnset,
     options: [
-      { id: "yes" },
-      { id: "no" },
-      ...(custom === undefined
-        ? []
-        : [{ id: "custom" as const, label: custom }]),
+      { id: "yes", label: "ja" },
+      { id: "no", label: "nein" },
+      ...(custom === undefined ? [] : [{ id: "custom", label: custom }]),
     ],
     onChange: onDischargedChange,
   };
 }
+
+/** The kind section, both kinds shown, as the query search builds it. */
+const TYPE_SECTION: ChargenSection = {
+  kind: "multi",
+  id: "type",
+  selectedIds: ["charge", "office"],
+  defaultIds: ["charge", "office"],
+  isSet: false,
+  onUnset: fn(),
+  options: [
+    { id: "charge", label: "charge" },
+    { id: "office", label: "amt" },
+  ],
+  onChange: onTypeChange,
+};
 
 const discharged: ChargenRow = {
   id: "sem-2|p-1|m-2",
@@ -84,8 +101,7 @@ const loaded: ChargenState = {
     completions: [],
   },
   suggestions: [],
-  type: "both",
-  dischargedSections: [dischargedSection(["yes", "no"])],
+  sections: [TYPE_SECTION, dischargedSection(["yes", "no"])],
   sort: { column: "semester", direction: "descending" },
   table: {
     kind: "loaded",
@@ -107,7 +123,6 @@ const meta = preview.meta({
     state: loaded,
     onQueryChange: fn(),
     onQueryCommit: fn(),
-    onTypeChange: fn(),
     onFilterReset: fn(),
     onSortChange: fn(),
     onLoadMore: fn(),
@@ -156,7 +171,7 @@ export const Searched = meta.story({
         problems: [],
         completions: [],
       },
-      dischargedSections: [dischargedSection(["yes"])],
+      sections: [TYPE_SECTION, dischargedSection(["yes"])],
       sort: { column: "member", direction: "ascending" },
       table: {
         kind: "loaded",
@@ -195,13 +210,13 @@ export const Searched = meta.story({
       name: "Filter Dechargiert entfernen",
     });
     await userEvent.click(remove as HTMLElement);
-    await expect(onDischargedChange).toHaveBeenLastCalledWith(["yes", "no"]);
+    await expect(onDischargedUnset).toHaveBeenCalled();
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
       await screen.findByRole("button", { name: "nur Ämter" }),
     );
-    await expect(args.onTypeChange).toHaveBeenCalledWith(["office"]);
+    await expect(onTypeChange).toHaveBeenCalledWith(["office"]);
     await userEvent.keyboard("{Escape}");
   },
 });
@@ -322,7 +337,10 @@ export const NothingFound = meta.story({
         problems: [],
         completions: [],
       },
-      dischargedSections: [dischargedSection(["custom"], "-dechargiert:ja")],
+      sections: [
+        TYPE_SECTION,
+        dischargedSection(["custom"], "-dechargiert:ja"),
+      ],
       table: { kind: "nothing-found" },
     },
   },

@@ -1,6 +1,9 @@
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   AtomHighlightedText,
   type HighlightRange,
@@ -19,7 +22,6 @@ import type {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
-  customOption,
   type Messages,
   type Guesses,
   guessNotice,
@@ -83,26 +85,15 @@ export type ChargenTableState =
 export type ChargenColumn = "semester" | "position" | "member";
 
 /**
- * What the type section shows, as read from the query: Chargen and
- * Ämter or one of them; custom for a type filter it cannot show.
- */
-export type ChargenType = "both" | "charge" | "office" | "custom";
-
-/**
- * The discharged section of the filter, without its title: the answers
+ * A section of the filter, without its title: the kinds or the answers
  * by ID, which the view names, and, for a filter the menu cannot show,
  * such as -dechargiert:ja, one option with its text. It reads and writes
  * the query.
  */
-export type DischargedSection = Omit<
+export type ChargenSection = Omit<
   Extract<FilterMenuSection, { kind: "multi" }>,
-  "title" | "options"
-> & {
-  readonly options: readonly (
-    | { readonly id: "yes" | "no" }
-    | { readonly id: "custom"; readonly label: string }
-  )[];
-};
+  "title"
+>;
 
 /**
  * What the search suggests: a keyword to type as text, or an answer to
@@ -120,8 +111,8 @@ export type ChargenSuggestion = {
 export type ChargenState = {
   readonly search: SearchFieldState;
   readonly suggestions: readonly ChargenSuggestion[];
-  readonly type: ChargenType;
-  readonly dischargedSections: readonly DischargedSection[];
+  /** The kind and dechargiert menus, as the query search builds them. */
+  readonly sections: readonly ChargenSection[];
   readonly sort: {
     readonly column: ChargenColumn;
     readonly direction: "ascending" | "descending";
@@ -134,8 +125,6 @@ type Props = {
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
-  /** The kinds the menu chose; it writes the query. */
-  onTypeChange: (types: readonly ("charge" | "office")[]) => void;
   onFilterReset: () => void;
   /** Sorts by the column with this id, as a column header chose it. */
   onSortChange: (column: string, ascending: boolean) => void;
@@ -149,7 +138,6 @@ const SEMESTER: ChargenColumn = "semester";
 const POSITION: ChargenColumn = "position";
 const MEMBER: ChargenColumn = "member";
 const DISCHARGED = "discharged";
-const TYPE = "type";
 
 /**
  * Every Charge and Amt ever held, newest semester first (PRD 011): a
@@ -380,55 +368,16 @@ function filterSections(
   props: Props,
   messages: Messages,
 ): readonly FilterMenuSection[] {
-  const types = ["charge", "office"] as const;
-  return [
+  return labelledSections(
+    props.state.sections,
+    { type: messages.chargen.kind, discharged: messages.chargen.discharged },
     {
-      kind: "multi",
-      id: TYPE,
-      title: messages.chargen.kind,
-      selectedIds: selectedTypes(props.state.type),
-      defaultIds: types,
-      options: [
-        ...types.map((type) => ({
-          id: type,
-          label: typeLabel(type, messages),
-        })),
-        ...customOption(props.state.type, messages),
-      ],
-      // Custom stands for the query; choosing a kind replaces it.
-      onChange: (ids) =>
-        props.onTypeChange(types.filter((type) => ids.includes(type))),
+      charge: typeLabel("charge", messages),
+      office: typeLabel("office", messages),
+      yes: answerLabel("yes", messages),
+      no: answerLabel("no", messages),
     },
-    ...props.state.dischargedSections.map((section) => ({
-      ...section,
-      title: messages.chargen.discharged,
-      options: section.options.map((option) => answerOption(option, messages)),
-    })),
-  ];
-}
-
-function answerOption(
-  option: DischargedSection["options"][number],
-  messages: Messages,
-): { id: string; label: string } {
-  switch (option.id) {
-    case "yes":
-    case "no":
-      return { id: option.id, label: answerLabel(option.id, messages) };
-    case "custom":
-      return option;
-  }
-}
-
-function selectedTypes(type: ChargenType): readonly string[] {
-  switch (type) {
-    case "both":
-      return ["charge", "office"];
-    case "charge":
-    case "office":
-    case "custom":
-      return [type];
-  }
+  );
 }
 
 function typeLabel(type: "charge" | "office", messages: Messages): string {

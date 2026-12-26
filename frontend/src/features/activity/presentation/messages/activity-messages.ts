@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Activity feature's screens.
  */
 export const activityMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     log: {
       title: "Protokoll",
       description: "Technische Einträge der letzten 90 Tage, neueste zuerst.",

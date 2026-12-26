@@ -197,6 +197,8 @@ describe("omniboxProblem", () => {
     "unknownKeyword",
     "unknownType",
     "invalidYesNo",
+    "unknownPeriod",
+    "unknownGrouping",
     "invalidDate",
     "invalidFormat",
     "unknownSortField",

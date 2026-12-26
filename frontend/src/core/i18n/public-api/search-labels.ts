@@ -63,6 +63,10 @@ function problemText(problem: SearchProblem): string {
       return `${value} ist keine Art.`;
     case "invalidYesNo":
       return `${keyword} erwartet ja oder nein.`;
+    case "unknownPeriod":
+      return `${keyword} erwartet laufend oder vergangen.`;
+    case "unknownGrouping":
+      return `Nach ${value} lässt sich hier nicht gruppieren.`;
     case "invalidFormat":
       return `${value} ist kein Dateiformat.`;
     case "invalidDate":

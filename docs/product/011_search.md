@@ -267,9 +267,9 @@ A view allows only the keywords its kind needs, and no `OR`:
 
 | View | Allowed |
 |---|---|
-| Personen | words, phrases, `-`, `status:`, `sort:` |
+| Personen | words, phrases, `-`, `status:`, `sort:`, `gruppe:` |
 | Mitglieder | words, phrases, `-`, `status:`, `sort:` |
-| Semester | words, phrases, `-`, date and end-date filters, `sort:` |
+| Semester | words, phrases, `-`, `zeitraum:`, date and end-date filters, `sort:` |
 | Chargen und Ämter | words, phrases, `-`, `typ:charge`, `typ:amt`, `typ:position`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
 | Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, date and change-date filters, `sort:` |
 
@@ -279,6 +279,20 @@ the suggestions then show every value it takes, not only the first few.
 The empty field shows an example, such as "Mitglieder suchen, z. B.
 Weber status:Fux". Anything else does not apply, as the next sections
 describe.
+
+### Groupings and periods are keywords too
+
+`gruppe:` says how a view groups its list, such as `gruppe:semester` or
+`gruppe:keine` on the photos and `gruppe:status` or `gruppe:keine` on
+the people page; only views that group take it, and it never filters.
+`zeitraum:laufend` and `zeitraum:vergangen` on the semester list stand
+for `endet-ab:heute` and `endet-vor:heute`. So every control of a list
+writes the query, and every choice shows as a tag.
+
+Lists without a search, such as the album page or the account list,
+keep their filter in the page with the same rules: a section is unset
+until the user chooses, also its default, which then stays a tag such
+as "Sichtbarkeit: Alle"; × and the reset unset it.
 
 ### Filter controls write the query
 
@@ -307,8 +321,8 @@ The existing controls keep their meaning:
 | Mitglieder | ohne Status | `status:keiner` |
 | Mitglieder | nach Status sortieren | `sort:status` |
 | Personen | Sortieren: Vorname, Eintritt | `sort:vorname`, `sort:eintritt` |
-| Semester | Laufende und kommende | `endet-ab:heute` |
-| Semester | Vergangene | `endet-vor:heute` |
+| Semester | Laufende und kommende | `zeitraum:laufend` (means `endet-ab:heute`) |
+| Semester | Vergangene | `zeitraum:vergangen` (means `endet-vor:heute`) |
 | Semester | älteste zuerst | `sort:start-auf` |
 | Chargen und Ämter | only Chargen, only Ämter | `typ:charge`, `typ:amt` |
 | Chargen und Ämter | only dechargiert, only not | `dechargiert:ja`, `dechargiert:nein` |
@@ -338,10 +352,9 @@ oder Biername, z. B. Weber status:Fux".
   guesses.
 - **Filter:** the status writes `status:` as in the member list, and a
   status filter the menu cannot show appears as "Benutzerdefiniert".
-  The choice between current, former, and deceased people, the
-  grouping, and the sort stay settings of the page outside the query:
-  the page sorts by last name, first name, or entry, which `sort:`
-  cannot express.
+  The choice between current, former, and deceased people stays a
+  setting of the page; the grouping is `gruppe:status` or
+  `gruppe:keine`, and the order `sort:` with the page's own fields.
 - **Permissions:** the page includes people who left or died only for
   users with `members.view`, the same rule as the global search (see
   below). Only then does its subtitle point to the filter for them.

@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Registration feature's screens.
  */
 export const registrationMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     form: {
       title: "Registrieren",
       description:

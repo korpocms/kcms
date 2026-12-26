@@ -1,3 +1,4 @@
+import { sortSectionOf } from "../../../../core/search-query/public-api/query-search";
 import { describe, expect, it, vi } from "vitest";
 import {
   choiceOf,
@@ -15,9 +16,8 @@ import {
   guessesOf,
   isFileSearch,
   locationOf,
-  sortChoiceOf,
+  sortOptionsOf,
   tableSortOf,
-  withSortChoice,
   withTableSort,
   withoutFilters,
 } from "./file-search";
@@ -213,41 +213,32 @@ describe("withTableSort", () => {
   });
 });
 
-describe("sortChoiceOf", () => {
-  it("is name without sort:", () => {
-    expect(sortChoiceOf(parsed("Protokoll"))).toBe("name");
+describe("the sort menu", () => {
+  const FIELDS = ["name", "changed", "size", "by"] as const;
+  const section = (text: string, write = vi.fn()) =>
+    sortSectionOf(parsed(text), sortOptionsOf(FIELDS), write);
+
+  it("is name without sort:, and not set", () => {
+    expect(section("Protokoll")).toMatchObject({
+      selectedId: "name",
+      isSet: false,
+    });
   });
 
   it("is the field in its natural direction", () => {
-    expect(sortChoiceOf(parsed("sort:größe"))).toBe("size");
-    expect(sortChoiceOf(parsed("sort:von"))).toBe("by");
+    expect(section("sort:größe").selectedId).toBe("size");
+    expect(section("sort:von").selectedId).toBe("by");
   });
 
   it("is custom for another direction", () => {
-    expect(sortChoiceOf(parsed("sort:name-ab"))).toBe("custom");
-    expect(sortChoiceOf(parsed("sort:größe-auf"))).toBe("custom");
-  });
-});
-
-describe("withSortChoice", () => {
-  it("writes sort:name for name, since the user chose it", () => {
-    expect(withSortChoice("Protokoll sort:größe", "name")).toBe(
-      "Protokoll sort:name",
-    );
+    expect(section("sort:name-ab").selectedId).toBe("custom");
   });
 
-  it("writes the field so that the menu reads it back", () => {
-    for (const field of [
-      "changed",
-      "changed-by",
-      "by",
-      "size",
-      "uploaded",
-    ] as const) {
-      expect(sortChoiceOf(parsed(withSortChoice("Protokoll", field)))).toBe(
-        field,
-      );
-    }
+  it("writes the field chosen, also the default, so it reads back", () => {
+    const write = vi.fn();
+    section("Protokoll sort:größe", write).options[0]?.onSelect();
+    expect(write).toHaveBeenCalledWith("Protokoll sort:name");
+    expect(section("Protokoll sort:name").isSet).toBe(true);
   });
 });
 

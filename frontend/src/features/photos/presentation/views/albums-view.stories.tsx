@@ -9,6 +9,23 @@ import {
 import { storyPicture } from "./picture.stories-data";
 import { closedPanel, STORY_SEMESTERS } from "./upload-panel.stories-data";
 
+/** A single section as the page builds it, for the stories. */
+function singleSection(
+  id: string,
+  ids: readonly string[],
+  selectedId = ids[0] ?? "",
+) {
+  return {
+    kind: "single" as const,
+    id,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: selectedId !== (ids[0] ?? ""),
+    onUnset: fn(),
+    options: ids.map((option) => ({ id: option, onSelect: fn() })),
+  };
+}
+
 const ALBUMS: readonly AlbumRow[] = [
   {
     eventId: "e-1",
@@ -89,7 +106,7 @@ const loaded: AlbumsState = {
   suggestions: [],
   filter: {
     sections: [semesterSection(SEMESTER_IDS)],
-    grouping: "semester",
+    groupSection: singleSection("group", ["semester", "none"]),
   },
 };
 
@@ -105,7 +122,6 @@ const meta = preview.meta({
     state: loaded,
     onQueryChange: fn(),
     onQueryCommit: fn(),
-    onGrouping: fn(),
     onFilterReset: fn(),
     onUpload: fn(),
     uploadPanel: closedPanel(fn),
@@ -211,7 +227,10 @@ export const Ungrouped = meta.story({
         canUpload: true,
         groups: [{ id: "all", heading: { kind: "none" }, albums: ALBUMS }],
       },
-      filter: { ...loaded.filter, grouping: "none" },
+      filter: {
+        ...loaded.filter,
+        groupSection: singleSection("group", ["semester", "none"], "none"),
+      },
     },
   },
 });

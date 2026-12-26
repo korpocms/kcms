@@ -4,7 +4,6 @@ import {
   useInfiniteQuery,
 } from "@tanstack/react-query";
 import {
-  type QuerySection,
   type QuerySuggestion,
   useQuerySearch,
 } from "../../../../core/search-query/public-api/query-search";
@@ -17,7 +16,6 @@ import type {
   ChargenState,
   ChargenSuggestion,
   ChargenTableState,
-  DischargedSection,
 } from "../views/chargen-view";
 import type { MoreEntries } from "../views/semesters-view";
 import {
@@ -27,10 +25,7 @@ import {
   chargenRowOf,
   rowIdOf,
   narrowsAssignments,
-  typeChoiceOf,
   withAssignmentSort,
-  withDischargedChoice,
-  withTypeChoice,
   withoutFilters,
 } from "./assignment-search";
 import { assignmentSearchQuery } from "./semester-queries";
@@ -66,18 +61,32 @@ export function useChargenViewModel(
     view: "assignments",
     text: address.query,
     onText: address.onQueryChange,
-    // A type the type menu shows is its tag, not text too.
-    tagged: (parsed) =>
-      typeChoiceOf(parsed) === "charge" || typeChoiceOf(parsed) === "office"
-        ? ["type"]
-        : [],
     filters: [
+      {
+        keyword: "type",
+        offers: "every",
+        // typ:position names both kinds.
+        values: [
+          {
+            id: "charge",
+            value: "charge",
+            spellings: ["position"],
+            label: "charge",
+          },
+          {
+            id: "office",
+            value: "office",
+            spellings: ["amt", "position"],
+            label: "amt",
+          },
+        ],
+      },
       {
         keyword: "discharged",
         offers: "every",
         values: [
-          { id: "yes", value: "yes", spellings: ["ja"], label: "" },
-          { id: "no", value: "no", spellings: ["nein"], label: "" },
+          { id: "yes", value: "yes", spellings: ["ja"], label: "ja" },
+          { id: "no", value: "no", spellings: ["nein"], label: "nein" },
         ],
       },
     ],
@@ -99,18 +108,7 @@ export function useChargenViewModel(
       completions: query.search.completions,
     },
     suggestions: query.search.suggestions.map(suggestionOf),
-    type: typeChoiceOf(typed),
-    dischargedSections: query.sections.map((section) =>
-      dischargedSection(section, (answers) => {
-        // Only Chargen are discharged, so an answer replaces typ:amt.
-        const [only] = answers;
-        if (answers.length === 2) {
-          query.write(withDischargedChoice(typed, "any"));
-        } else if (only !== undefined) {
-          query.write(withDischargedChoice(typed, only));
-        }
-      }),
-    ),
+    sections: query.sections,
     sort: {
       column: sort.field,
       direction: sort.direction === "asc" ? "ascending" : "descending",
@@ -126,14 +124,6 @@ export function useChargenViewModel(
     state,
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onTypeChange: (types: readonly ("charge" | "office")[]) => {
-      const [only] = types;
-      if (types.length === 2) {
-        query.write(withTypeChoice(typed.text, "both"));
-      } else if (only !== undefined) {
-        query.write(withTypeChoice(typed.text, only));
-      }
-    },
     onFilterReset: () => query.write(withoutFilters(typed.text)),
     onSortChange: (id: string, ascending: boolean) => {
       const column = COLUMNS.find((candidate) => candidate === id);
@@ -187,25 +177,6 @@ type Answer = "yes" | "no";
 
 function isAnswer(id: string): id is Answer {
   return id === "yes" || id === "no";
-}
-
-/**
- * The discharged section with its answers by ID, which the view names,
- * and onChange in place of the adapter's.
- */
-function dischargedSection(
-  section: QuerySection,
-  onChange: (answers: readonly Answer[]) => void,
-): DischargedSection {
-  return {
-    ...section,
-    options: section.options.map((option) =>
-      isAnswer(option.id)
-        ? { id: option.id }
-        : { id: "custom", label: option.label },
-    ),
-    onChange: (ids) => onChange(ids.filter(isAnswer)),
-  };
 }
 
 function suggestionOf(suggestion: QuerySuggestion<never>): ChargenSuggestion {

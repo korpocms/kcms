@@ -5,13 +5,9 @@ import {
 } from "../../../../core/search-query/public-api/search-query";
 import {
   narrowsSemesters,
-  orderChoiceOf,
-  periodChoiceOf,
   guessesOf,
   semesterCriteriaOf,
   semesterMatchOf,
-  withOrderChoice,
-  withPeriodChoice,
   withoutFilters,
 } from "./semester-search";
 
@@ -62,49 +58,9 @@ describe("semesterCriteriaOf", () => {
   });
 });
 
-describe("the period menu", () => {
-  it("reads the period from the end filter", () => {
-    expect(periodChoiceOf(parsed("WS"))).toBe("all");
-    expect(periodChoiceOf(parsed("endet-ab:heute"))).toBe("upcoming");
-    expect(periodChoiceOf(parsed("ends-before:today"))).toBe("past");
-    expect(periodChoiceOf(parsed("endet-nach:2024"))).toBe("custom");
-    expect(periodChoiceOf(parsed("-endet-ab:heute"))).toBe("custom");
-    expect(periodChoiceOf(parsed("endet-ab:heute endet-bis:2027"))).toBe(
-      "custom",
-    );
-  });
-
-  it("is not changed by a start filter", () => {
-    expect(periodChoiceOf(parsed("ab:2024"))).toBe("all");
-  });
-
-  it("writes its choice in place of every end filter", () => {
-    expect(withPeriodChoice("WS", "upcoming")).toBe("WS endet-ab:heute");
-    expect(withPeriodChoice("WS endet-ab:heute", "past")).toBe(
-      "WS endet-vor:heute",
-    );
-    expect(withPeriodChoice("endet-nach:2024 WS", "all")).toBe("WS");
-  });
-});
-
-describe("the order menu", () => {
-  it("reads the order from sort:", () => {
-    expect(orderChoiceOf(parsed(""))).toBe("newest");
-    expect(orderChoiceOf(parsed("sort:start"))).toBe("newest");
-    expect(orderChoiceOf(parsed("sort:start-auf"))).toBe("oldest");
-  });
-
-  it("writes the order chosen, also the default", () => {
-    expect(withOrderChoice("WS", "oldest")).toBe("WS sort:start-auf");
-    expect(withOrderChoice("WS sort:start-auf", "newest")).toBe(
-      "WS sort:start-ab",
-    );
-  });
-});
-
 describe("withoutFilters", () => {
-  it("removes the end filters and the sort, keeping the rest", () => {
-    expect(withoutFilters("WS endet-vor:heute ab:2020 sort:start-auf")).toBe(
+  it("removes the period and the sort, keeping the rest", () => {
+    expect(withoutFilters("WS zeitraum:vergangen ab:2020 sort:start-auf")).toBe(
       "WS ab:2020",
     );
   });

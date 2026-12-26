@@ -6,7 +6,11 @@ import {
 } from "../../../../core/i18n/public-api/format";
 import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+  type SingleSectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import {
@@ -89,7 +93,6 @@ export type FileSortField =
   | "uploaded";
 
 /** What the sort menu shows for a query; custom for a sort it lacks. */
-export type FileSortChoice = FileSortField | "custom";
 
 /** The formats the format menu offers: the groups of format: and PDF. */
 export type FileFormat =
@@ -177,10 +180,8 @@ export type FilesSearchField = {
  */
 export type FilesFilter = {
   readonly sections: readonly FormatSection[];
-  readonly sort: FileSortChoice;
-  /** Whether the query holds sort:, chosen on purpose, also by name. */
-  readonly isSortSet: boolean;
-  readonly sorts: readonly FileSortField[];
+  /** The sort menu, as the query search builds it. */
+  readonly sortSection: SingleSectionData;
 };
 
 /**
@@ -333,8 +334,6 @@ type Props = {
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
-  onSortChoice: (field: FileSortField) => void;
-  onSortUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onShowInFolder: (id: string) => void;
@@ -639,13 +638,6 @@ function whileListing<Shown>(
   }
 }
 
-const CUSTOM = "custom";
-
-type MenuOption = Extract<
-  FilterMenuSection,
-  { kind: "single" }
->["options"][number];
-
 function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
   const filter = props.state.filter;
   return {
@@ -659,23 +651,12 @@ function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
           label: formatLabel(option.id, option.label, messages),
         })),
       })),
-      {
-        kind: "single",
-        id: "sort",
-        title: messages.filter.sort,
-        selectedId: filter.sort,
-        defaultId: "name",
-        isSet: filter.isSortSet,
-        onUnset: props.onSortUnset,
-        options: [
-          ...filter.sorts.map((field) => ({
-            id: field,
-            label: messages.filter.sorts[field],
-            onSelect: () => props.onSortChoice(field),
-          })),
-          ...customSortOption(filter.sort, messages),
-        ],
-      },
+      ...labelledSections(
+        [filter.sortSection],
+        { sort: messages.filter.sort },
+        messages.filter.sorts,
+        messages.filter.custom,
+      ),
     ],
     reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
@@ -699,29 +680,6 @@ function formatLabel(id: string, label: string, messages: Messages): string {
   }
   return label;
 }
-
-/**
- * The option the sort menu shows while the query holds a sort it cannot
- * show, such as sort:name-ab; choosing it changes nothing.
- */
-function customSortOption(
-  sort: FileSortChoice,
-  messages: Messages,
-): readonly MenuOption[] {
-  switch (sort) {
-    case "custom":
-      return [{ id: CUSTOM, label: messages.filter.custom, onSelect: noop }];
-    case "name":
-    case "changed":
-    case "changed-by":
-    case "by":
-    case "size":
-    case "uploaded":
-      return [];
-  }
-}
-
-function noop(): void {}
 
 /**
  * The results of a search instead of the folder's list: a table like

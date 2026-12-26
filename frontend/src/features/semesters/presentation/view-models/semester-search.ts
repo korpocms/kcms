@@ -1,7 +1,6 @@
 import {
   type Criteria,
   criteriaFor,
-  type DateKeyword,
   defaultSort,
   type ParsedQuery,
   withKeyword,
@@ -16,29 +15,6 @@ import type { FoundSemesterItem, Guesses } from "../views/semesters-view";
 
 /** A semester search without its page. */
 export type SemesterCriteria = Omit<SemesterSearch, "offset" | "limit">;
-
-/**
- * What the period menu shows for a query: every semester, those still
- * running or to come (endet-ab:heute), those that ended (endet-vor:heute),
- * or custom for an end filter the menu cannot show, such as
- * endet-nach:2024 (PRD 011, "Filter controls write the query").
- */
-export type PeriodChoice = "all" | "upcoming" | "past" | "custom";
-
-/** What the order menu shows for a query; custom for one it lacks. */
-export type OrderChoice = "newest" | "oldest" | "custom";
-
-/** The keywords that filter by the end of a semester. */
-export const END_KEYWORDS: readonly DateKeyword[] = [
-  "ends-after",
-  "ends-before",
-  "ends-since",
-  "ends-until",
-  "ends-in",
-];
-
-/** heute, in both languages, as the value of a date keyword. */
-const TODAY_VALUES: readonly string[] = ["heute", "today"];
 
 const EMPTY_CRITERIA: Criteria = {
   words: [],
@@ -87,100 +63,9 @@ export function narrowsSemesters(criteria: SemesterCriteria): boolean {
   );
 }
 
-/**
- * What the period menu shows: all without an end filter, upcoming for
- * endet-ab:heute alone, past for endet-vor:heute alone, and custom for
- * any other end filter.
- */
-export function periodChoiceOf(query: ParsedQuery): PeriodChoice {
-  const ends = query.tokens.flatMap((token) =>
-    token.type === "keyword" &&
-    (END_KEYWORDS as readonly string[]).includes(token.keyword)
-      ? [token]
-      : [],
-  );
-  const [end] = ends;
-  if (end === undefined) {
-    return "all";
-  }
-  if (
-    ends.length > 1 ||
-    end.negated ||
-    !TODAY_VALUES.includes(end.value.toLowerCase())
-  ) {
-    return "custom";
-  }
-  switch (end.keyword) {
-    case "ends-since":
-      return "upcoming";
-    case "ends-before":
-      return "past";
-    default:
-      return "custom";
-  }
-}
-
-/**
- * The query with the period the menu chose: every end filter removed,
- * then endet-ab:heute for upcoming or endet-vor:heute for past. The rest
- * of the query stays as typed.
- */
-export function withPeriodChoice(
-  text: string,
-  choice: Exclude<PeriodChoice, "custom">,
-): string {
-  const rest = withoutEndFilters(text);
-  switch (choice) {
-    case "all":
-      return rest;
-    case "upcoming":
-      return withKeyword(rest, "ends-since", ["today"]);
-    case "past":
-      return withKeyword(rest, "ends-before", ["today"]);
-  }
-}
-
-function withoutEndFilters(text: string): string {
-  return END_KEYWORDS.reduce(
-    (rest, keyword) => withKeyword(rest, keyword, null),
-    text,
-  );
-}
-
-/**
- * What the order menu shows: newest without sort: or for the start
- * newest first, oldest for the start oldest first.
- */
-export function orderChoiceOf(query: ParsedQuery): OrderChoice {
-  const sort = criteriaFor(query, "semester")[0]?.sort;
-  if (sort === undefined) {
-    return "newest";
-  }
-  if (sort.field !== "start") {
-    return "custom";
-  }
-  return sort.direction === "desc" ? "newest" : "oldest";
-}
-
-/**
- * The query with the order the menu chose, written also for the
- * default, newest first, as sort:start-ab; oldest first is sort:start-auf.
- */
-export function withOrderChoice(
-  text: string,
-  order: Exclude<OrderChoice, "custom">,
-): string {
-  switch (order) {
-    case "newest":
-      return withSort(text, { field: "start", direction: "desc" });
-    case "oldest":
-      return withSort(text, { field: "start", direction: "asc" });
-  }
-}
-
 /** The query without the keywords of the filter menu, for its reset. */
 export function withoutFilters(text: string): string {
-  return withSort(withoutEndFilters(text), null);
+  return withSort(withKeyword(text, "period", null), null);
 }
 
 /**

@@ -12,6 +12,8 @@ export type QueryProblemCode =
   | "unknownKeyword"
   | "unknownType"
   | "invalidYesNo"
+  | "unknownPeriod"
+  | "unknownGrouping"
   | "invalidDate"
   | "invalidFormat"
   | "unknownSortField"

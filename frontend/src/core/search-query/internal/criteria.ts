@@ -10,7 +10,9 @@ import type {
 } from "./model";
 
 /** charge: and office: choose the kind; in the criteria they are position:. */
-function filterName(keyword: FilterKeyword): CriteriaFilterName {
+function filterName(
+  keyword: Exclude<FilterKeyword, "period">,
+): CriteriaFilterName {
   return keyword === "charge" || keyword === "office" ? "position" : keyword;
 }
 
@@ -48,11 +50,18 @@ export function criteriaFor(query: ParsedQuery, kind: Kind): Criteria[] {
       words: [...group.words],
       phrases: [...group.phrases],
       excluded: [...group.excluded],
-      filters: group.filters.map((filter) => ({
-        name: filterName(filter.keyword),
-        values: [...filter.values],
-        negated: filter.negated,
-      })),
+      // zeitraum: is read as the end dates it stands for, never a filter.
+      filters: group.filters.flatMap((filter) =>
+        filter.keyword === "period"
+          ? []
+          : [
+              {
+                name: filterName(filter.keyword),
+                values: [...filter.values],
+                negated: filter.negated,
+              },
+            ],
+      ),
       dates: group.dates.map((date) => ({
         field: dateField(date.basis, kind),
         ...(date.from === undefined ? {} : { from: date.from }),

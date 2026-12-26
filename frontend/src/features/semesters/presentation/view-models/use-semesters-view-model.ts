@@ -5,10 +5,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  hasKeyword,
-  withSort,
-} from "../../../../core/search-query/public-api/search-query";
+import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
@@ -37,15 +34,10 @@ import {
 } from "./semester-queries";
 import {
   narrowsSemesters,
-  orderChoiceOf,
-  END_KEYWORDS,
-  periodChoiceOf,
   type SemesterCriteria,
   semesterCriteriaOf,
   guessesOf,
   semesterMatchOf,
-  withOrderChoice,
-  withPeriodChoice,
   withoutFilters,
 } from "./semester-search";
 import { useChange } from "./use-change";
@@ -86,6 +78,23 @@ export type SemestersAddress = {
   readonly onQueryChange: (query: string, change: QueryChange) => void;
 };
 
+/** The periods of the period menu, which zeitraum: names. */
+const PERIODS = [
+  {
+    id: "upcoming",
+    value: "laufend",
+    spellings: ["upcoming"],
+    label: "laufend",
+  },
+  { id: "past", value: "vergangen", spellings: ["past"], label: "vergangen" },
+];
+
+/** The orders of the order menu, newest first, the default. */
+const SEMESTER_ORDERS = [
+  { id: "newest", sort: { field: "start", direction: "desc" } },
+  { id: "oldest", sort: { field: "start", direction: "asc" } },
+] as const;
+
 /**
  * The state and actions of the semester administration: the semesters
  * the query finds, the chosen one's period, and who holds which position
@@ -102,21 +111,13 @@ export function useSemestersViewModel(
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
-  // The page has no filter keyword: its period and order are dates and
-  // sort:, which stay text.
   const query = useQuerySearch<never>({
     view: "semesters",
     text: address.query,
     onText: address.onQueryChange,
-    filters: [],
-    // An end filter or order the menu shows is its tag, not text too.
-    tagged: (parsed) => [
-      ...(periodChoiceOf(parsed) === "upcoming" ||
-      periodChoiceOf(parsed) === "past"
-        ? END_KEYWORDS
-        : []),
-      ...(hasKeyword(parsed, "sort") ? (["sort"] as const) : []),
-    ],
+    filters: [{ keyword: "period", offers: "every", values: PERIODS }],
+    // An order the menu shows is its tag, not text.
+    tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
   });
   const { today } = useSearchQuery();
   const isInvalid = query.settled.problems.length > 0;
@@ -173,9 +174,8 @@ export function useSemestersViewModel(
     },
     list: listState(isInvalid, criteria, pages, today),
     filter: {
-      period: periodChoiceOf(typed),
-      order: orderChoiceOf(typed),
-      isOrderSet: hasKeyword(typed, "sort"),
+      periodSections: query.sections,
+      orderSection: query.sortSection(SEMESTER_ORDERS),
     },
     selectedId,
     detail,
@@ -215,17 +215,6 @@ export function useSemestersViewModel(
   return {
     state,
     onQueryChange: query.search.onQueryChange,
-    onPeriodChange: (periods: readonly ("upcoming" | "past")[]) => {
-      const [only] = periods;
-      if (periods.length === 2) {
-        query.write(withPeriodChoice(typed.text, "all"));
-      } else if (only !== undefined) {
-        query.write(withPeriodChoice(typed.text, only));
-      }
-    },
-    onOrderChange: (order: "newest" | "oldest") =>
-      query.write(withOrderChoice(typed.text, order)),
-    onOrderUnset: () => query.write(withSort(typed.text, null)),
     onFilterReset: () => query.write(withoutFilters(typed.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();

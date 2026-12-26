@@ -9,6 +9,55 @@ import {
 import { closedPanel } from "./upload-panel.stories-data";
 import { storyPicture } from "./picture.stories-data";
 
+/** A single section as the page builds it, for the stories. */
+function singleSection(
+  id: string,
+  ids: readonly string[],
+  selectedId = ids[0] ?? "",
+) {
+  return {
+    kind: "single" as const,
+    id,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: selectedId !== (ids[0] ?? ""),
+    onUnset: fn(),
+    options: ids.map((option) => ({ id: option, onSelect: fn() })),
+  };
+}
+
+/** A multi section as the page keeps it, for the stories. */
+function multiSection(
+  id: string,
+  ids: readonly string[],
+  selectedIds: readonly string[] = ids,
+) {
+  return {
+    kind: "multi" as const,
+    id,
+    selectedIds,
+    defaultIds: ids,
+    isSet: selectedIds.length !== ids.length,
+    onUnset: fn(),
+    onChange: fn(),
+    options: ids.map((option) => ({ id: option })),
+  };
+}
+
+const UPLOADER_IDS = ["me", "person:Erika Beispiel", "person:Max Muster"];
+
+/** The album's filter with the uploaders and grouping given. */
+function albumFilter(
+  selectedUploaders: readonly string[] = UPLOADER_IDS,
+  grouping = "visibility",
+) {
+  return [
+    multiSection("visibility", ["internal", "public"]),
+    multiSection("uploader", UPLOADER_IDS, selectedUploaders),
+    singleSection("grouping", ["visibility", "uploader", "none"], grouping),
+  ];
+}
+
 const ME: Uploader = { kind: "me" };
 const MAX: Uploader = { kind: "person", name: "Max Muster" };
 const ERIKA: Uploader = { kind: "person", name: "Erika Beispiel" };
@@ -60,14 +109,12 @@ const loaded: AlbumState = {
     canUpload: true,
   },
   filter: {
-    visibility: ["internal", "public"],
+    sections: albumFilter(),
     uploaders: [
       { id: "me", uploader: ME },
       { id: "person:Erika Beispiel", uploader: ERIKA },
       { id: "person:Max Muster", uploader: MAX },
     ],
-    selectedUploaders: ["me", "person:Erika Beispiel", "person:Max Muster"],
-    grouping: "visibility",
   },
   selection: {
     isActive: false,
@@ -96,9 +143,6 @@ const meta = preview.meta({
   args: {
     state: loaded,
     albumsHref: "#fotos",
-    onVisibilityFilter: fn(),
-    onUploaderFilter: fn(),
-    onGrouping: fn(),
     onFilterReset: fn(),
     onStartSelecting: fn(),
     onStopSelecting: fn(),
@@ -144,7 +188,7 @@ export const Ungrouped = meta.story({
   args: {
     state: {
       ...loaded,
-      filter: { ...loaded.filter, grouping: "none" },
+      filter: { ...loaded.filter, sections: albumFilter(UPLOADER_IDS, "none") },
       album: {
         ...loaded.album,
         groups: [
@@ -166,7 +210,10 @@ export const GroupedByUploader = meta.story({
   args: {
     state: {
       ...loaded,
-      filter: { ...loaded.filter, grouping: "uploader" },
+      filter: {
+        ...loaded.filter,
+        sections: albumFilter(UPLOADER_IDS, "uploader"),
+      },
       album: {
         ...loaded.album,
         groups: loaded.filter.uploaders.map(({ id, uploader }) => ({
@@ -192,7 +239,7 @@ export const OnlyMine = meta.story({
   args: {
     state: {
       ...loaded,
-      filter: { ...loaded.filter, selectedUploaders: ["me"] },
+      filter: { ...loaded.filter, sections: albumFilter(["me"]) },
       album: {
         ...loaded.album,
         shownCount: 3,
@@ -366,7 +413,10 @@ export const OnlyOneUploader = meta.story({
       filter: {
         ...loaded.filter,
         uploaders: [{ id: "me", uploader: ME }],
-        selectedUploaders: ["me"],
+        sections: [
+          multiSection("visibility", ["internal", "public"]),
+          singleSection("grouping", ["visibility", "none"]),
+        ],
       },
     },
   },

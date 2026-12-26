@@ -10,14 +10,16 @@ import {
   withKeyword,
   withSort,
 } from "../../../../core/search-query/public-api/search-query";
-import type { QueryFilter } from "../../../../core/search-query/public-api/query-search";
+import type {
+  QueryFilter,
+  QuerySortOption,
+} from "../../../../core/search-query/public-api/query-search";
 import type {
   FileSearch,
   FileSearchHit,
 } from "../../domain/public-api/files-facade";
 import type {
   FileFormat,
-  FileSortChoice,
   FileSortField,
   FilesSort,
   FoundRowItem,
@@ -196,26 +198,16 @@ export function withTableSort(text: string, sort: FilesSort): string {
 }
 
 /**
- * What the sort menu shows: name without sort:, the field of a sort:
- * in its natural direction, and custom for any other, such as
- * sort:name-ab.
+ * The orders of the sort menu for the fields, each in its natural
+ * direction, the first the default.
  */
-export function sortChoiceOf(query: ParsedQuery): FileSortChoice {
-  const sort = fileSortOf(query.sort);
-  if (query.sort === undefined) {
-    return "name";
-  }
-  return sort === null || sort.direction !== NATURAL[sort.field]
-    ? "custom"
-    : sort.field;
-}
-
-/**
- * The query with the sort the menu chose, in its natural direction,
- * written also for the default, by name.
- */
-export function withSortChoice(text: string, field: FileSortField): string {
-  return withSort(text, { field, direction: NATURAL[field] });
+export function sortOptionsOf(
+  fields: readonly FileSortField[],
+): readonly QuerySortOption[] {
+  return fields.map((field) => ({
+    id: field,
+    sort: { field, direction: NATURAL[field] },
+  }));
 }
 
 /**

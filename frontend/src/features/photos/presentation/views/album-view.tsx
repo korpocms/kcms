@@ -14,7 +14,11 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+  type SectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   type ImageGridBadge,
   type ImageGridGroup,
@@ -102,14 +106,13 @@ export type AlbumState = {
         readonly canUpload: boolean;
       };
   readonly filter: {
-    readonly visibility: readonly Visibility[];
+    /** The visibility, uploader, and grouping sections the page keeps. */
+    readonly sections: readonly SectionData[];
     /** Everyone who uploaded a photo of the album, the user first. */
     readonly uploaders: readonly {
       readonly id: string;
       readonly uploader: Uploader;
     }[];
-    readonly selectedUploaders: readonly string[];
-    readonly grouping: Grouping;
   };
   /**
    * The selection mode, which "Auswählen" turns on and "Fertig" off, with
@@ -165,9 +168,6 @@ type Messages = (typeof photosMessages)["de-DE"];
 type Props = {
   state: AlbumState;
   albumsHref: string;
-  onVisibilityFilter: (ids: readonly string[]) => void;
-  onUploaderFilter: (ids: readonly string[]) => void;
-  onGrouping: (grouping: Grouping) => void;
   onFilterReset: () => void;
   onStartSelecting: () => void;
   onStopSelecting: () => void;
@@ -269,17 +269,11 @@ function listToolbar(props: Props, messages: Messages): ReactNode {
                 isEmpty: album.shownCount === 0,
               }}
               filter={{
-                label: messages.search.filter.label,
-                selectAll: messages.search.filter.selectAll,
-                only: messages.search.filter.only,
+                ...messages.search.filter,
                 sections: filterSections(props, messages),
                 reset: {
                   label: messages.search.reset,
                   onReset: props.onFilterReset,
-                },
-                tagLabels: {
-                  edit: messages.search.filter.tagLabels.edit,
-                  remove: messages.search.filter.tagLabels.remove,
                 },
               }}
             />
@@ -320,87 +314,28 @@ function filterSections(
   props: Props,
   messages: Messages,
 ): readonly FilterMenuSection[] {
-  const filter = props.state.filter;
-  return [
+  return labelledSections(
+    props.state.filter.sections,
     {
-      kind: "multi",
-      id: "visibility",
-      title: messages.filter.visibility,
-      selectedIds: filter.visibility,
-      defaultIds: ["internal", "public"],
-      options: [
-        { id: "internal", label: messages.album.internal },
-        { id: "public", label: messages.album.public },
-      ],
-      onChange: props.onVisibilityFilter,
+      visibility: messages.filter.visibility,
+      uploader: messages.filter.uploader,
+      grouping: messages.filter.grouping,
     },
-    ...uploaderFilter(props, messages),
     {
-      kind: "single",
-      id: "grouping",
-      title: messages.filter.grouping,
-      selectedId: filter.grouping,
-      options: [
-        {
-          id: "visibility",
-          label: messages.filter.byVisibility,
-          onSelect: () => props.onGrouping("visibility"),
-        },
-        ...uploaderGrouping(props, messages),
-        {
-          id: "none",
-          label: messages.filter.ungrouped,
-          onSelect: () => props.onGrouping("none"),
-        },
-      ],
+      internal: messages.album.internal,
+      public: messages.album.public,
+      // As options of the grouping.
+      visibility: messages.filter.byVisibility,
+      uploader: messages.filter.byUploader,
+      none: messages.filter.ungrouped,
+      ...Object.fromEntries(
+        props.state.filter.uploaders.map((option) => [
+          option.id,
+          uploaderName(option.uploader, messages),
+        ]),
+      ),
     },
-  ];
-}
-
-/** Who uploaded, as a filter, once more than one person uploaded. */
-function uploaderFilter(
-  props: Props,
-  messages: Messages,
-): readonly FilterMenuSection[] {
-  const filter = props.state.filter;
-  switch (filter.uploaders.length > 1) {
-    case false:
-      return [];
-    case true:
-      return [
-        {
-          kind: "multi",
-          id: "uploader",
-          title: messages.filter.uploader,
-          selectedIds: filter.selectedUploaders,
-          defaultIds: filter.uploaders.map((option) => option.id),
-          options: filter.uploaders.map((option) => ({
-            id: option.id,
-            label: uploaderName(option.uploader, messages),
-          })),
-          onChange: props.onUploaderFilter,
-        },
-      ];
-  }
-}
-
-/** Grouping by person, once more than one person uploaded. */
-function uploaderGrouping(
-  props: Props,
-  messages: Messages,
-): readonly { id: string; label: string; onSelect: () => void }[] {
-  switch (props.state.filter.uploaders.length > 1) {
-    case false:
-      return [];
-    case true:
-      return [
-        {
-          id: "uploader",
-          label: messages.filter.byUploader,
-          onSelect: () => props.onGrouping("uploader"),
-        },
-      ];
-  }
+  );
 }
 
 function selectionToggle(

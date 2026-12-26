@@ -7,6 +7,8 @@ import {
   UsersView,
 } from "./users-view";
 
+const chooseStandings = fn();
+
 const anna: UserEntry = {
   id: "u-1",
   displayName: "Anna",
@@ -38,7 +40,18 @@ const ben: UserEntry = {
 };
 
 const loaded: UsersState = {
-  filter: { standings: USER_STANDINGS },
+  filterSections: [
+    {
+      kind: "multi",
+      id: "standing",
+      selectedIds: USER_STANDINGS,
+      defaultIds: USER_STANDINGS,
+      isSet: false,
+      onUnset: fn(),
+      onChange: chooseStandings,
+      options: USER_STANDINGS.map((id) => ({ id })),
+    },
+  ],
   list: {
     kind: "loaded",
     users: [
@@ -94,7 +107,7 @@ const meta = preview.meta({
     administers: true,
     onSelect: fn(),
     onDetailClose: fn(),
-    onFilterChange: fn(),
+    onFilterReset: fn(),
     onRequest: fn(),
     onConfirm: fn(),
     onCancel: fn(),
@@ -123,9 +136,7 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("button", { name: "nur Gesperrt" }),
     );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      standings: ["blocked"],
-    });
+    await expect(chooseStandings).toHaveBeenCalledWith(["blocked"]);
   },
 });
 

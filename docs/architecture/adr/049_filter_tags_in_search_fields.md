@@ -221,6 +221,14 @@ const query = useQuerySearch({
     where the part means one, such as the statuses, otherwise the
     part's fixes. One line below the field words what is wrong.
     Completions stand first under their own heading.
+-   **Order and grouping from the core:** `sortSection(options)` builds
+    a page's order menu from its orders, each a `sort:`, and
+    `groupSection` the grouping menu from the view's `gruppe:` values;
+    the view adds only titles and labels with `labelledSections`. A
+    filter on `typ:` is a filter like any other.
+-   **Filters without a search:** `usePageFilters` keeps a page's own
+    filter sections (unset or chosen, also the default) for bars in
+    filter-only mode, such as the album page and the admin lists.
 -   **Completions:** `search.completions` complete the word being
     typed: from two letters, the view's keywords it starts, such as
     `format:` for "fo", which a pick types so the keyword's values
@@ -318,6 +326,9 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-27: Order and grouping menus come from the core; `gruppe:`
+    and `zeitraum:` are keywords; `typ:` is a generic filter; bars
+    without a search use `usePageFilters` and the same component.
 -   2026-12-26: The query is the one state: a control writes its choice
     also when it equals the default, and a set section shows as a tag;
     choosing every option writes the keyword without a value ("Alle");

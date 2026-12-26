@@ -25,9 +25,14 @@ import { OrgPageHeader } from "../../../../design-system/organisms/page-header/o
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { accessMessages } from "../messages/access-messages";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
+  labelledSections,
+  type SectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  OrgSearchFilter,
+  type SearchFilterFilter,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type { SearchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * Whether the account can be changed, or a change is still running.
@@ -74,11 +79,6 @@ export const USER_STANDINGS: readonly UserEntry["standing"][] = [
   "no-password",
   "blocked",
 ];
-
-/** Which accounts the list shows: those of the chosen standings. */
-export type UserFilter = {
-  readonly standings: readonly UserEntry["standing"][];
-};
 
 /**
  * How a password link reaches the account holder.
@@ -180,7 +180,8 @@ export type InvitationDialog =
  * What the user administration shows.
  */
 export type UsersState = {
-  readonly filter: UserFilter;
+  /** The standing section the page keeps. */
+  readonly filterSections: readonly SectionData[];
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -225,7 +226,7 @@ type Props = {
   administers: boolean;
   onSelect: (id: string) => void;
   onDetailClose: () => void;
-  onFilterChange: (filter: UserFilter) => void;
+  onFilterReset: () => void;
   onRequest: (change: UserChange) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -249,6 +250,7 @@ type Props = {
  */
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
+  const search = useMessages(accessMessages).search;
   return (
     <TemplateCollection
       header={
@@ -257,7 +259,7 @@ export function UsersView(props: Props): ReactElement {
           description={messages.description}
         />
       }
-      toolbar={<OrgFilterMenu {...userFilter(props, messages)} />}
+      toolbar={<OrgSearchFilter filter={userFilter(props, messages, search)} />}
       content={
         <>
           {listNotice(props, messages)}
@@ -364,34 +366,27 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function userFilter(props: Props, messages: Messages): FilterMenuProps {
+function userFilter(
+  props: Props,
+  messages: Messages,
+  search: SearchLabels,
+): SearchFilterFilter {
   return {
     label: messages.filter,
     only: messages.onlyFilter,
     selectAll: messages.selectAll,
-    sections: [
-      {
-        kind: "multi",
-        id: "standing",
-        title: messages.standing,
-        selectedIds: props.state.filter.standings,
-        defaultIds: USER_STANDINGS,
-        options: USER_STANDINGS.map((standing) => ({
-          id: standing,
-          label: standingLabel(standing, messages),
-        })),
-        onChange: (ids) =>
-          props.onFilterChange({
-            standings: USER_STANDINGS.filter((standing) =>
-              ids.includes(standing),
-            ),
-          }),
-      },
-    ],
-    reset: {
-      label: messages.resetFilter,
-      onReset: () => props.onFilterChange({ standings: USER_STANDINGS }),
-    },
+    tagLabels: search.filter.tagLabels,
+    sections: labelledSections(
+      props.state.filterSections,
+      { standing: messages.standing },
+      Object.fromEntries(
+        USER_STANDINGS.map((standing) => [
+          standing,
+          standingLabel(standing, messages),
+        ]),
+      ),
+    ),
+    reset: { label: messages.resetFilter, onReset: props.onFilterReset },
   };
 }
 

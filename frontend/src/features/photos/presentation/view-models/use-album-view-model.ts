@@ -15,6 +15,7 @@ import type {
   Uploader,
   Visibility,
 } from "../views/album-view";
+import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
 import { startPhotoUploads, type UploadTarget } from "./photo-uploads";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
@@ -40,13 +41,6 @@ export function useAlbumViewModel(
     queryKey: albumKey,
     queryFn: () => facade.album(eventId),
   });
-  const [visibility, setVisibility] =
-    useState<readonly Visibility[]>(EVERY_VISIBILITY);
-  // null keeps everyone selected, also those who upload later.
-  const [uploaderIds, setUploaderIds] = useState<readonly string[] | null>(
-    null,
-  );
-  const [grouping, setGrouping] = useState<Grouping>("visibility");
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -73,19 +67,25 @@ export function useAlbumViewModel(
   const rows = (loaded?.photos ?? []).map((photo) => row(photo, facade));
   const uploaders = uploadersOf(rows);
   const everyUploader = uploaders.map((option) => option.id);
-  // Only uploaders still in the album count, and with fewer than two the
-  // filter is not offered, so a choice left over shows everyone.
-  const keptUploaders = (uploaderIds ?? []).filter((id) =>
-    everyUploader.includes(id),
-  );
-  const selectedUploaders =
-    everyUploader.length < 2 || keptUploaders.length === 0
-      ? everyUploader
-      : keptUploaders;
-  const shownGrouping: Grouping =
-    grouping === "uploader" && everyUploader.length < 2
-      ? "visibility"
-      : grouping;
+  // With fewer than two uploaders the uploader filter and grouping are
+  // not offered, so a choice left over shows everyone.
+  const byUploader = everyUploader.length > 1;
+  const filters = usePageFilters([
+    { kind: "multi", id: "visibility", options: EVERY_VISIBILITY },
+    ...(byUploader
+      ? [{ kind: "multi" as const, id: "uploader", options: everyUploader }]
+      : []),
+    {
+      kind: "single",
+      id: "grouping",
+      options: ["visibility", ...(byUploader ? ["uploader"] : []), "none"],
+    },
+  ]);
+  const visibility = filters.selected("visibility");
+  const selectedUploaders = byUploader
+    ? filters.selected("uploader")
+    : everyUploader;
+  const shownGrouping = groupingOf(filters.selected("grouping")[0]);
   const shown = rows.filter(
     (photo) =>
       visibility.includes(photo.visibility) &&
@@ -188,12 +188,7 @@ export function useAlbumViewModel(
 
   const state: AlbumState = {
     album: albumState,
-    filter: {
-      visibility,
-      uploaders,
-      selectedUploaders,
-      grouping: shownGrouping,
-    },
+    filter: { sections: filters.sections, uploaders },
     selection: {
       isActive: isSelecting,
       ids: selectedIds,
@@ -246,22 +241,7 @@ export function useAlbumViewModel(
 
   return {
     state,
-    onVisibilityFilter: (ids: readonly string[]) => {
-      const changed = EVERY_VISIBILITY.filter((id) => ids.includes(id));
-      setVisibility(changed.length === 0 ? EVERY_VISIBILITY : changed);
-    },
-    onUploaderFilter: (ids: readonly string[]) => {
-      const kept = everyUploader.filter((id) => ids.includes(id));
-      setUploaderIds(
-        kept.length === 0 || kept.length === everyUploader.length ? null : kept,
-      );
-    },
-    onGrouping: setGrouping,
-    onFilterReset: () => {
-      setVisibility(EVERY_VISIBILITY);
-      setUploaderIds(null);
-      setGrouping("visibility");
-    },
+    onFilterReset: filters.reset,
     onStartSelecting: () => setSelecting(true),
     onStopSelecting: () => {
       setSelecting(false);
@@ -367,4 +347,9 @@ function groupsOf(
     case "none":
       return [{ id: "all", heading: { kind: "none" }, photos: shown }];
   }
+}
+
+/** The grouping a section's ID names, by visibility unless another. */
+function groupingOf(id: string | undefined): Grouping {
+  return id === "uploader" || id === "none" ? id : "visibility";
 }

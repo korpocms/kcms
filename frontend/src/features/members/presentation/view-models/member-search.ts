@@ -22,9 +22,6 @@ export type StatusChoice =
   | { readonly kind: "some"; readonly ids: readonly string[] }
   | { readonly kind: "custom" };
 
-/** What the sort menu shows for a query; custom for a sort it lacks. */
-export type SortChoice = "name" | "status" | "custom";
-
 /** A status the menu offers: its ID and the name the query writes. */
 export type StatusName = { readonly id: string; readonly displayName: string };
 
@@ -230,42 +227,6 @@ export function withStatusChoice(text: string, choice: StatusWrite): string {
         ...choice.names,
         ...(choice.none ? [NO_STATUS] : []),
       ]);
-  }
-}
-
-/**
- * What the sort menu shows: name for no sort: or A to Z by name, status
- * for sort:status, and custom for any other sort, such as sort:name-ab.
- */
-export function sortChoiceOf(query: ParsedQuery): SortChoice {
-  const sort = criteriaFor(query, "member")[0]?.sort;
-  if (sort === undefined) {
-    return "name";
-  }
-  if (sort.direction !== "asc") {
-    return "custom";
-  }
-  switch (sort.field) {
-    case "name":
-      return "name";
-    case "status":
-      return "status";
-    default:
-      return "custom";
-  }
-}
-
-/**
- * The query with the sort the menu chose, written also for the default,
- * by name, since the user chose it (PRD 011, "Filter controls write the
- * query").
- */
-export function withSortChoice(text: string, sort: "name" | "status"): string {
-  switch (sort) {
-    case "name":
-      return withSort(text, { field: "name", direction: "asc" });
-    case "status":
-      return withSort(text, { field: "status", direction: "asc" });
   }
 }
 

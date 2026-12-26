@@ -140,6 +140,20 @@ export const KEYWORDS: readonly KeywordSpec[] = [
     value: "format",
     kinds: ["file"],
   },
+  {
+    name: "period",
+    en: "period",
+    de: "zeitraum",
+    value: "period",
+    kinds: ["semester"],
+  },
+  {
+    name: "group",
+    en: "group",
+    de: "gruppe",
+    value: "group",
+    kinds: ["member", "album"],
+  },
   ...dateKeywords(),
   { name: "sort", en: "sort", de: "sort", value: "sort", kinds: ALL_KINDS },
 ];
@@ -228,6 +242,27 @@ export const NO_STATUS: ListedValue = {
 
 /** heute, the only date word. */
 export const TODAY: ListedValue = { value: "today", en: "today", de: "heute" };
+
+/**
+ * The periods of zeitraum:, each the end filter it stands for: laufend
+ * for endet-ab:heute, vergangen for endet-vor:heute.
+ */
+/**
+ * The groupings of gruppe:, a way a view shows its list, never a filter.
+ * Each view names those it offers, the first its default.
+ */
+export const GROUPS: readonly ListedValue[] = [
+  { value: "semester", en: "semester", de: "semester" },
+  { value: "status", en: "status", de: "status" },
+  { value: "none", en: "none", de: "keine" },
+];
+
+export const PERIODS: readonly (ListedValue & {
+  readonly end: "ends-since" | "ends-before";
+})[] = [
+  { value: "upcoming", en: "upcoming", de: "laufend", end: "ends-since" },
+  { value: "past", en: "past", de: "vergangen", end: "ends-before" },
+];
 
 /**
  * The groups of format:, by extension. The backend may also match a
@@ -492,18 +527,21 @@ export const VIEWS: Readonly<
       types: readonly Kind[];
       allowed: readonly KeywordName[];
       sorts?: readonly SortField[];
+      groups?: readonly string[];
     }
   >
 > = {
   people: {
     types: ["member"],
-    allowed: ["status", "sort"],
+    allowed: ["status", "sort", "group"],
     sorts: ["name", "first-name", "joined"],
+    groups: ["status", "none"],
   },
   members: { types: ["member"], allowed: ["status", "sort"] },
   semesters: {
     types: ["semester"],
     allowed: [
+      "period",
       ...DATE_KEYWORDS,
       ...DATE_KEYWORDS.map((relation) => `ends-${relation}` as const),
       "sort",
@@ -523,7 +561,11 @@ export const VIEWS: Readonly<
       "sort",
     ],
   },
-  photos: { types: ["album"], allowed: ["semester"] },
+  photos: {
+    types: ["album"],
+    allowed: ["semester", "group"],
+    groups: ["semester", "none"],
+  },
   files: {
     types: ["file"],
     allowed: [
@@ -550,6 +592,10 @@ export function valueSuggestionsOf(
       }));
     case "yesNo":
       return YES_NO.map(({ value, en, de }) => ({ value, en, de }));
+    case "period":
+      return PERIODS.map(({ value, en, de }) => ({ value, en, de }));
+    case "group":
+      return GROUPS.map(({ value, en, de }) => ({ value, en, de }));
     case "format":
       return FORMAT_GROUPS.map(({ value, en, de, extensions }) => ({
         value,

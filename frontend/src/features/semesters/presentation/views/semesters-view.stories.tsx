@@ -6,6 +6,40 @@ import {
   SemestersView,
 } from "./semesters-view";
 
+const onOrderChoice = fn();
+
+/** The period section as the query search builds it from zeitraum:. */
+function periodSection(selectedIds: readonly string[], custom?: string) {
+  return {
+    kind: "multi" as const,
+    id: "period",
+    selectedIds,
+    defaultIds: ["upcoming", "past"],
+    isSet: selectedIds.length !== 2,
+    onUnset: fn(),
+    onChange: fn(),
+    options: [
+      { id: "upcoming", label: "laufend" },
+      { id: "past", label: "vergangen" },
+      ...(custom === undefined ? [] : [{ id: "custom", label: custom }]),
+    ],
+  };
+}
+
+/** The order section as the query search builds it from sort:. */
+const ORDER_SECTION = {
+  kind: "single" as const,
+  id: "sort" as const,
+  selectedId: "newest",
+  defaultId: "newest",
+  isSet: false,
+  onUnset: fn(),
+  options: [
+    { id: "newest", onSelect: fn() },
+    { id: "oldest", onSelect: () => onOrderChoice("oldest") },
+  ],
+};
+
 const current: SemesterItem = {
   id: "sem-1",
   displayName: "WS 2026/27",
@@ -35,7 +69,10 @@ const loaded: SemestersState = {
     completions: [],
   },
   list: { kind: "loaded", semesters, guesses: "none", more: "none" },
-  filter: { period: "all", order: "newest", isOrderSet: false },
+  filter: {
+    periodSections: [periodSection(["upcoming", "past"])],
+    orderSection: ORDER_SECTION,
+  },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -95,9 +132,6 @@ const meta = preview.meta({
     onSelect: fn(),
     onDetailClose: fn(),
     onQueryChange: fn(),
-    onPeriodChange: fn(),
-    onOrderChange: fn(),
-    onOrderUnset: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
     onCreate: fn(),
@@ -190,7 +224,10 @@ export const Searched = meta.story({
         guesses: "none",
         more: "available",
       },
-      filter: { period: "upcoming", order: "newest", isOrderSet: false },
+      filter: {
+        periodSections: [periodSection(["upcoming"])],
+        orderSection: ORDER_SECTION,
+      },
     },
   },
   play: async ({ args, canvas }) => {
@@ -210,7 +247,7 @@ export const Searched = meta.story({
     await userEvent.click(
       await screen.findByRole("radio", { name: "Älteste zuerst" }),
     );
-    await expect(args.onOrderChange).toHaveBeenCalledWith("oldest");
+    await expect(onOrderChoice).toHaveBeenCalledWith("oldest");
   },
 });
 
@@ -324,24 +361,24 @@ export const WrongDate = meta.story({
 
 /**
  * A query no semester matches: the result line says so and offers the
- * reset. An end filter the menu cannot show, such as endet-nach:2030,
- * shows as Benutzerdefiniert.
+ * reset. A period the menu cannot show, such as -zeitraum:laufend, shows
+ * as one option with its text.
  */
 export const NothingFound = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "endet-nach:2030",
-        marks: [
-          { start: 0, end: 11, kind: "keyword" },
-          { start: 11, end: 15, kind: "value" },
-        ],
+        query: "",
+        marks: [],
         problems: [],
         completions: [],
       },
       list: { kind: "nothing-found" },
-      filter: { period: "custom", order: "newest", isOrderSet: false },
+      filter: {
+        periodSections: [periodSection(["custom"], "-zeitraum:laufend")],
+        orderSection: ORDER_SECTION,
+      },
     },
   },
   play: async ({ args, canvas }) => {
@@ -356,7 +393,7 @@ export const NothingFound = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+      await screen.findByRole("checkbox", { name: "-zeitraum:laufend" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

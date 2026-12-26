@@ -5,10 +5,9 @@ import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx"
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
-import {
-  type FilterMenuSection,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import { OrgSearchFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type { SearchLabels } from "../../../../core/i18n/public-api/search-labels";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCopyButton } from "../../../../design-system/molecules/copy-button/mol-copy-button.tsx";
@@ -270,6 +269,7 @@ const LEVELS: readonly LogRowLevel[] = [
  */
 export function LogView(props: Props): ReactElement {
   const messages = useMessages(activityMessages).log;
+  const search = useMessages(activityMessages).search;
   const format = useFormat();
   return (
     <TemplateCollection
@@ -286,7 +286,7 @@ export function LogView(props: Props): ReactElement {
           ]}
         />
       }
-      toolbar={filterBar(props, messages, format)}
+      toolbar={filterBar(props, messages, format, search)}
       content={
         <>
           {exportResult(props, messages, format)}
@@ -303,6 +303,7 @@ function filterBar(
   props: Props,
   messages: Messages,
   format: Format,
+  search: SearchLabels,
 ): ReactElement {
   const filter = props.state.filter;
   return (
@@ -313,12 +314,15 @@ function filterBar(
         onChange={props.onCorrelationChange}
       />
       {timePicker(props, messages, format)}
-      <OrgFilterMenu
-        label={messages.filter}
-        only={messages.onlyFilter}
-        selectAll={messages.selectAll}
-        sections={filterSections(props, messages)}
-        reset={{ label: messages.resetFilter, onReset: props.onFilterReset }}
+      <OrgSearchFilter
+        filter={{
+          label: messages.filter,
+          only: messages.onlyFilter,
+          selectAll: messages.selectAll,
+          tagLabels: search.filter.tagLabels,
+          sections: filterSections(props, messages),
+          reset: { label: messages.resetFilter, onReset: props.onFilterReset },
+        }}
       />
     </>
   );

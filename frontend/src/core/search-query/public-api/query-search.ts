@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ViewName } from "../internal/catalogue";
 import {
+  GROUPS,
   keywordSpec,
   sortFieldsFor,
   VIEWS,
@@ -13,8 +14,10 @@ import type {
   ParsedQuery,
   Problem,
   ProblemCode,
+  Sort,
 } from "../internal/model";
-import { withKeyword } from "../internal/serializer";
+import { withKeyword, withSort } from "../internal/serializer";
+import { hasKeyword } from "./search-query";
 import { writeValue } from "../internal/tokenizer";
 import {
   type QueryMarkData,
@@ -50,7 +53,7 @@ export type QueryFilterValue = {
  * which this module does not know.
  */
 export type QueryFilter<Glyph> = {
-  readonly keyword: FilterKeyword;
+  readonly keyword: FilterKeyword | "type";
   readonly values: readonly QueryFilterValue[];
   readonly offers: "every" | "chosen";
   readonly glyph?: Glyph;
@@ -64,7 +67,7 @@ export type QueryFilter<Glyph> = {
  */
 export type QuerySection = {
   readonly kind: "multi";
-  readonly id: FilterKeyword;
+  readonly id: FilterKeyword | "type";
   readonly isSet: boolean;
   readonly selectedIds: readonly string[];
   readonly defaultIds: readonly string[];
@@ -83,7 +86,7 @@ export type QuerySection = {
  */
 export type QuerySuggestion<Glyph> = {
   readonly id: string;
-  readonly keyword: FilterKeyword;
+  readonly keyword: FilterKeyword | "type";
   readonly valueId: string;
   readonly label: string;
   readonly glyph?: Glyph;
@@ -144,6 +147,31 @@ export type QueryChoice =
   | { readonly kind: "some"; readonly ids: readonly string[] }
   | { readonly kind: "custom"; readonly text: string };
 
+/**
+ * An order a page's sort menu offers: its ID and the sort: it writes.
+ */
+export type QuerySortOption = { readonly id: string; readonly sort: Sort };
+
+/**
+ * The sort menu's section, in the shape of the design system's single
+ * section without its title and labels: the option of the query's sort,
+ * CUSTOM_CHOICE for a sort no option names, or the default without one.
+ * isSet says that the query holds sort:, also at the default; onUnset
+ * removes it.
+ */
+export type QuerySortSection = {
+  readonly kind: "single";
+  readonly id: "sort" | "group";
+  readonly selectedId: string;
+  readonly defaultId: string;
+  readonly isSet: boolean;
+  readonly onUnset: () => void;
+  readonly options: readonly {
+    readonly id: string;
+    readonly onSelect: () => void;
+  }[];
+};
+
 /** The ID of the option that stands for a filter the menu cannot show. */
 export const CUSTOM_CHOICE = "custom";
 
@@ -182,7 +210,11 @@ export function useQuerySearch<Glyph>(options: {
   );
   const [isTyping, setTyping] = useState(false);
   const typed = query.parsed;
-  const tagged = options.tagged?.(typed) ?? [];
+  // A grouping the view offers is its menu's tag, not text.
+  const tagged: readonly KeywordName[] = [
+    ...(options.tagged?.(typed) ?? []),
+    ...(VIEWS[options.view].groups === undefined ? [] : ["group" as const]),
+  ];
   const found: readonly ViewProblem[] = [
     ...typed.problems,
     ...unknown(typed),
@@ -249,7 +281,10 @@ export function useQuerySearch<Glyph>(options: {
       ),
     },
     sections: filters.map((filter) => sectionOf(parsed, filter, write)),
-    choice: (keyword: FilterKeyword): QueryChoice => {
+    sortSection: (sorts: readonly QuerySortOption[]) =>
+      sortSectionOf(parsed, sorts, write),
+    groupSection: groupSectionOf(parsed, options.view, write),
+    choice: (keyword: FilterKeyword | "type"): QueryChoice => {
       const filter = filters.find((candidate) => candidate.keyword === keyword);
       return filter === undefined
         ? { kind: "none" }
@@ -260,7 +295,7 @@ export function useQuerySearch<Glyph>(options: {
       write(
         filters.reduce(
           (text, filter) => withKeyword(text, filter.keyword, null),
-          parsed.text,
+          withKeyword(parsed.text, "group", null),
         ),
       ),
   };
@@ -511,6 +546,83 @@ export function sectionOf<Glyph>(
 }
 
 /**
+ * The sort menu's section of the orders a page offers, the first its
+ * default. Every pick writes its sort:, also the default, since the user
+ * chose it.
+ */
+export function sortSectionOf(
+  query: ParsedQuery,
+  sorts: readonly QuerySortOption[],
+  write: (text: string) => void,
+): QuerySortSection {
+  const defaultId = sorts[0]?.id ?? "";
+  const sort = query.sort;
+  const selectedId =
+    sort === undefined
+      ? defaultId
+      : (sorts.find(
+          (option) =>
+            option.sort.field === sort.field &&
+            option.sort.direction === sort.direction,
+        )?.id ?? CUSTOM_CHOICE);
+  return {
+    kind: "single",
+    id: "sort",
+    selectedId,
+    defaultId,
+    isSet: hasKeyword(query, "sort"),
+    onUnset: () => write(withSort(query.text, null)),
+    options: [
+      ...sorts.map((option) => ({
+        id: option.id,
+        onSelect: () => write(withSort(query.text, option.sort)),
+      })),
+      ...(selectedId === CUSTOM_CHOICE
+        ? [{ id: CUSTOM_CHOICE, onSelect: () => {} }]
+        : []),
+    ],
+  };
+}
+
+/**
+ * The grouping menu's section of the groupings the view offers, the
+ * first its default; empty for a view without them. Every pick writes
+ * its gruppe:, also the default.
+ */
+export function groupSectionOf(
+  query: ParsedQuery,
+  view: ViewName,
+  write: (text: string) => void,
+): QuerySortSection {
+  const groups = VIEWS[view].groups ?? [];
+  const defaultId = groups[0] ?? "";
+  const token = query.tokens.find(
+    (candidate) =>
+      candidate.type === "keyword" && candidate.keyword === "group",
+  );
+  const typed = token?.type === "keyword" ? fold(token.value) : "";
+  const chosen = GROUPS.find(
+    (group) =>
+      groups.includes(group.value) &&
+      [group.value, group.en, group.de].some(
+        (spelling) => fold(spelling) === typed,
+      ),
+  );
+  return {
+    kind: "single",
+    id: "group",
+    selectedId: chosen?.value ?? defaultId,
+    defaultId,
+    isSet: token !== undefined,
+    onUnset: () => write(withKeyword(query.text, "group", null)),
+    options: groups.map((group) => ({
+      id: group,
+      onSelect: () => write(withKeyword(query.text, "group", [group])),
+    })),
+  };
+}
+
+/**
  * What the search suggests for the field's text: on an empty field the
  * values of each filter, so the filters show without their keywords; after a keyword, such as "status:F", its values that contain
  * what follows; otherwise the values that contain every word, which
@@ -639,6 +751,7 @@ function fixes(offers: Fixes["offers"], list: Fixes["list"]): Fixes {
 
 /** Value problems: the value is missing or not one the keyword takes. */
 const VALUE_PROBLEMS: readonly ViewProblem["code"][] = [
+  "unknownGrouping",
   "emptyValue",
   "unknownValue",
   "unknownType",
@@ -699,21 +812,25 @@ function keywordValues<Glyph>(
       ? filter.values
           .filter((value) => value.label !== "")
           .map((value) => ({ label: value.label, value: value.value }))
-      : keyword === "sort"
-        ? kinds
-            .flatMap((kind) => sortFieldsFor(kind, VIEWS[view].sorts))
-            .map((field) => ({ label: field.de, value: field.de }))
-            .filter(
-              (value, at, all) =>
-                all.findIndex((other) => other.value === value.value) === at,
-            )
-        : (valueSuggestionsOf(keywordSpec(keyword)) ?? [])
-            .filter(
-              (value) =>
-                value.kinds === undefined ||
-                value.kinds.some((kind) => kinds.includes(kind)),
-            )
-            .map((value) => ({ label: value.de, value: value.de }));
+      : keyword === "group"
+        ? GROUPS.filter((group) =>
+            (VIEWS[view].groups ?? []).includes(group.value),
+          ).map((group) => ({ label: group.de, value: group.de }))
+        : keyword === "sort"
+          ? kinds
+              .flatMap((kind) => sortFieldsFor(kind, VIEWS[view].sorts))
+              .map((field) => ({ label: field.de, value: field.de }))
+              .filter(
+                (value, at, all) =>
+                  all.findIndex((other) => other.value === value.value) === at,
+              )
+          : (valueSuggestionsOf(keywordSpec(keyword)) ?? [])
+              .filter(
+                (value) =>
+                  value.kinds === undefined ||
+                  value.kinds.some((kind) => kinds.includes(kind)),
+              )
+              .map((value) => ({ label: value.de, value: value.de }));
   return values.map((value) => ({
     label: value.label,
     text: `${spelling}:${writeValue(value.value)}`,

@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import {
   type QueryChange,
   useQuerySearch,
@@ -50,7 +49,6 @@ export function useAlbumsViewModel(
   semesters: PhotosSemesters | undefined,
   address: PhotosAddress,
 ) {
-  const [grouping, setGrouping] = useState<"semester" | "none">("semester");
   const albums = useQuery({
     queryKey: [...PHOTOS_QUERY_KEY, "albums"],
     queryFn: () => facade.albums(),
@@ -100,7 +98,7 @@ export function useAlbumsViewModel(
   });
 
   const groupsOf = (shown: readonly AlbumCard[]): readonly AlbumGroupRow[] => {
-    if (grouping === "none" || semesters === undefined) {
+    if (query.groupSection.selectedId === "none" || semesters === undefined) {
       return [{ id: "all", heading: { kind: "none" }, albums: shown.map(row) }];
     }
     const bySemester = semesters.list.map(
@@ -160,16 +158,12 @@ export function useAlbumsViewModel(
       suggestions,
       filter: {
         sections: query.sections,
-        grouping,
+        groupSection: query.groupSection,
       },
     } satisfies AlbumsState,
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onGrouping: setGrouping,
-    onFilterReset: () => {
-      setGrouping("semester");
-      query.reset();
-    },
+    onFilterReset: query.reset,
     onUpload: () =>
       panel.open({
         query: query.search.query.trim(),

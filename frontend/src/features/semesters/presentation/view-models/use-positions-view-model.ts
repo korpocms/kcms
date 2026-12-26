@@ -1,3 +1,4 @@
+import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
@@ -7,7 +8,11 @@ import type {
   PositionFilter,
   PositionsState,
 } from "../views/positions-view";
-import { DEFAULT_POSITION_FILTER } from "../views/positions-view";
+import {
+  DEFAULT_POSITION_FILTER,
+  POSITION_KINDS,
+  POSITION_STATES,
+} from "../views/positions-view";
 import { positionsQuery } from "./semester-queries";
 import { useChange } from "./use-change";
 
@@ -33,7 +38,23 @@ export function usePositionsViewModel(
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
-  const [filter, setFilter] = useState<PositionFilter>(DEFAULT_POSITION_FILTER);
+  const filters = usePageFilters([
+    { kind: "multi", id: "kind", options: POSITION_KINDS },
+    {
+      kind: "multi",
+      id: "state",
+      options: POSITION_STATES,
+      defaultIds: DEFAULT_POSITION_FILTER.states,
+    },
+  ]);
+  const filter: PositionFilter = {
+    kinds: POSITION_KINDS.filter((kind) =>
+      filters.selected("kind").includes(kind),
+    ),
+    states: POSITION_STATES.filter((state) =>
+      filters.selected("state").includes(state),
+    ),
+  };
   const isFiltered =
     filter.kinds.length !== DEFAULT_POSITION_FILTER.kinds.length ||
     filter.states.join() !== DEFAULT_POSITION_FILTER.states.join();
@@ -70,7 +91,7 @@ export function usePositionsViewModel(
                 matches(position, filter),
               ),
             },
-    filter,
+    filterSections: filters.sections,
     selectedId,
     detail:
       selected === undefined
@@ -103,7 +124,7 @@ export function usePositionsViewModel(
       open("duplicate", { ...selectedForm(), displayName }),
     onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
-    onFilterChange: setFilter,
+    onFilterReset: filters.reset,
     onArchive: () => {
       if (selected !== undefined) {
         const isArchived = !selected.isArchived;

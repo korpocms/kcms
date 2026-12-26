@@ -9,11 +9,30 @@ import {
   type StatusSection,
 } from "./directory-view";
 
+/** A single section as the query search builds it, for the stories. */
+function singleSection(
+  id: string,
+  ids: readonly string[],
+  selectedId = ids[0] ?? "",
+) {
+  return {
+    kind: "single" as const,
+    id,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: selectedId !== (ids[0] ?? ""),
+    onUnset: fn(),
+    options: ids.map((option) => ({ id: option, onSelect: fn() })),
+  };
+}
+
+const SORTS = ["lastName", "firstName", "joined"];
+const GROUPS = ["status", "none"];
+
 const DEFAULT: DirectoryFilter = {
   scopes: ["members"],
   grouping: "status",
   sort: "lastName",
-  isSortSet: false,
 };
 
 const NO_SEARCH = {
@@ -53,6 +72,8 @@ const PAGE = {
   suggestions: [],
   statusSections: [statusSection(STATUS_IDS)],
   filter: DEFAULT,
+  sortSection: singleSection("sort", SORTS),
+  groupSection: singleSection("group", GROUPS),
   described: "members",
   former: "offered",
 } as const;
@@ -136,7 +157,6 @@ const meta = preview.meta({
     onQueryChange: fn(),
     onQueryCommit: fn(),
     onFilterChange: fn(),
-    onSortUnset: fn(),
     onFilterReset: fn(),
   },
 });
@@ -169,8 +189,9 @@ export const EveryoneUngroupedByEntry = meta.story({
         scopes: ["members", "left", "died"],
         grouping: "none",
         sort: "joined",
-        isSortSet: true,
       },
+      sortSection: singleSection("sort", SORTS, "joined"),
+      groupSection: singleSection("group", GROUPS, "none"),
       described: "everyone",
       list: {
         kind: "loaded",

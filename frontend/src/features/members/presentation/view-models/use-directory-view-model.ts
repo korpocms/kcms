@@ -8,7 +8,6 @@ import { useQuerySearch } from "../../../../core/search-query/public-api/query-s
 import {
   hasKeyword,
   type ParsedQuery,
-  type SortField,
   withKeyword,
   withSort,
 } from "../../../../core/search-query/public-api/search-query";
@@ -44,16 +43,16 @@ import { memberCriteriaOf, NO_ONE, narrowsMembers } from "./member-search";
 import type { QueryChange } from "./use-members-view-model";
 
 /** Which people the grid shows and how it groups them. */
-type Settings = Pick<DirectoryFilter, "scopes" | "grouping">;
+type Settings = Pick<DirectoryFilter, "scopes">;
 
-const DEFAULT_SETTINGS: Settings = { scopes: ["members"], grouping: "status" };
+const DEFAULT_SETTINGS: Settings = { scopes: ["members"] };
 
-/** The sort: field of each order of the menu; last name is the default. */
-const SORT_FIELDS: Readonly<Record<DirectoryFilter["sort"], SortField>> = {
-  lastName: "name",
-  firstName: "first-name",
-  joined: "joined",
-};
+/** The orders of the sort menu, by last name first, the default. */
+const DIRECTORY_SORTS = [
+  { id: "lastName", sort: { field: "name", direction: "asc" } },
+  { id: "firstName", sort: { field: "first-name", direction: "asc" } },
+  { id: "joined", sort: { field: "joined", direction: "asc" } },
+] as const;
 
 type Person = PersonDirectory["people"][number];
 
@@ -75,8 +74,8 @@ export type DirectoryAddress = {
  * shown only when the server included them. The query in the address
  * searches the people by name and Biername once typing pauses (PRD 011,
  * "The people page searches the people it shows"); the status and sort
- * menus read their choice from the query and write it there, while
- * scope and grouping stay settings of the page.
+ * menus, the grouping, and the order read their choice from the query and
+ * write it there, while the scope stays a setting of the page.
  */
 export function useDirectoryViewModel(
   facade: MembersFacade,
@@ -114,7 +113,7 @@ export function useDirectoryViewModel(
   const filter: DirectoryFilter = {
     ...settings,
     sort: directorySortOf(query.parsed),
-    isSortSet: hasKeyword(query.parsed, "sort"),
+    grouping: query.groupSection.selectedId === "none" ? "none" : "status",
   };
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
@@ -145,6 +144,8 @@ export function useDirectoryViewModel(
     suggestions: query.search.suggestions,
     statusSections: directory.data === undefined ? [] : query.sections,
     filter,
+    sortSection: query.sortSection(DIRECTORY_SORTS),
+    groupSection: query.groupSection,
     described: describedOf(filter.scopes),
     former: directory.data?.includesFormer === true ? "offered" : "hidden",
     list:
@@ -168,12 +169,8 @@ export function useDirectoryViewModel(
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
     onFilterChange: (next: DirectoryFilter) => {
-      setSettings({ scopes: next.scopes, grouping: next.grouping });
-      if (next.sort !== filter.sort) {
-        query.write(withSort(query.text, sortOf(next.sort)));
-      }
+      setSettings({ scopes: next.scopes });
     },
-    onSortUnset: () => query.write(withSort(query.text, null)),
     onFilterReset: () => {
       setSettings(DEFAULT_SETTINGS);
       query.write(withKeyword(withSort(query.text, null), "status", null));
@@ -193,14 +190,6 @@ function directorySortOf(query: ParsedQuery): DirectoryFilter["sort"] {
     default:
       return "lastName";
   }
-}
-
-/** The sort: of an order of the menu, also of the default. */
-function sortOf(sort: DirectoryFilter["sort"]): {
-  field: SortField;
-  direction: "asc";
-} {
-  return { field: SORT_FIELDS[sort], direction: "asc" };
 }
 
 /**

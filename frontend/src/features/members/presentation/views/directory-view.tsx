@@ -16,7 +16,11 @@ import {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+  type SingleSectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type {
   SearchFilterFilter,
   SearchFilterResult,
@@ -31,15 +35,13 @@ export type DirectoryScope = "members" | "left" | "died";
 
 /**
  * Which people the grid shows, how it groups them, and how it sorts them
- * within a group. Scope and grouping stay settings of the page; the
- * status and the order are part of the query (PRD 011).
+ * within a group. The scope stays a setting of the page; the status, the
+ * grouping, and the order are part of the query (PRD 011).
  */
 export type DirectoryFilter = {
   readonly scopes: readonly DirectoryScope[];
   readonly grouping: "status" | "none";
   readonly sort: "lastName" | "firstName" | "joined";
-  /** Whether the query holds sort:, chosen on purpose, also by last name. */
-  readonly isSortSet: boolean;
 };
 
 /**
@@ -164,6 +166,10 @@ export type DirectoryState = {
   /** The status section once the statuses are known, else none. */
   readonly statusSections: readonly StatusSection[];
   readonly filter: DirectoryFilter;
+  /** The sort menu, as the query search builds it. */
+  readonly sortSection: SingleSectionData;
+  /** The grouping menu, as the query search builds it from gruppe:. */
+  readonly groupSection: SingleSectionData;
   /** Which people the chosen scopes show, as the page describes them. */
   readonly described: DirectoryScope | "everyone" | "several";
   readonly former: "offered" | "hidden";
@@ -192,7 +198,6 @@ type Props = {
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
   onFilterChange: (filter: DirectoryFilter) => void;
-  onSortUnset: () => void;
   onFilterReset: () => void;
 };
 
@@ -651,7 +656,6 @@ function filterMenu(
 ): SearchFilterFilter {
   const filter = props.state.filter;
   const offered = list.scopes.map((entry) => entry.scope);
-  const sorts = ["lastName", "firstName", "joined"] as const;
   return {
     ...labels.filter,
     sections: [
@@ -676,39 +680,18 @@ function filterMenu(
         ...section,
         title: messages.statusSection,
       })),
-      {
-        kind: "single",
-        id: "grouping",
-        title: messages.group,
-        selectedId: filter.grouping,
-        options: [
-          {
-            id: "status",
-            label: messages.byStatus,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, grouping: "status" }),
-          },
-          {
-            id: "none",
-            label: messages.ungrouped,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, grouping: "none" }),
-          },
-        ],
-      },
-      {
-        kind: "single",
-        id: "sort",
-        title: messages.sort,
-        selectedId: filter.sort,
-        isSet: filter.isSortSet,
-        onUnset: props.onSortUnset,
-        options: sorts.map((sort) => ({
-          id: sort,
-          label: sortLabel(sort, messages),
-          onSelect: () => props.onFilterChange({ ...filter, sort }),
-        })),
-      },
+      ...labelledSections(
+        [props.state.groupSection, props.state.sortSection],
+        { group: messages.group, sort: messages.sort },
+        {
+          status: messages.byStatus,
+          none: messages.ungrouped,
+          lastName: sortLabel("lastName", messages),
+          firstName: sortLabel("firstName", messages),
+          joined: sortLabel("joined", messages),
+        },
+        messages.custom,
+      ),
     ],
     reset: { label: labels.reset, onReset: props.onFilterReset },
   };

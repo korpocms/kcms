@@ -50,6 +50,8 @@ export type UploadPanelState =
         | {
             readonly kind: "known";
             readonly selectedIds: readonly string[];
+            /** Whether the user chose semesters on purpose, also all. */
+            readonly isSet: boolean;
             readonly semesters: readonly SemesterRow[];
           };
       readonly choices:
@@ -81,6 +83,7 @@ export type UploadPanelProps = {
   readonly state: UploadPanelState;
   readonly onQueryChange: (query: string) => void;
   readonly onSemesterChange: (semesterIds: readonly string[]) => void;
+  readonly onSemesterUnset: () => void;
   readonly onSelect: (eventId: string) => void;
   /** Opens the choice of the event on top of the panel. */
   readonly onChoose: () => void;
@@ -255,9 +258,7 @@ function eventSearch(
       return {
         search,
         filter: {
-          label: messages.search.filter.label,
-          selectAll: messages.search.filter.selectAll,
-          only: messages.search.filter.only,
+          ...messages.search.filter,
           sections: [
             {
               kind: "multi",
@@ -270,15 +271,13 @@ function eventSearch(
                 label: entry.name,
               })),
               onChange: props.onSemesterChange,
+              isSet: semester.isSet,
+              onUnset: props.onSemesterUnset,
             },
           ],
           reset: {
             label: messages.search.reset,
-            onReset: () => props.onSemesterChange(every),
-          },
-          tagLabels: {
-            edit: messages.search.filter.tagLabels.edit,
-            remove: messages.search.filter.tagLabels.remove,
+            onReset: props.onSemesterUnset,
           },
         },
       };

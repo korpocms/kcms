@@ -9,6 +9,7 @@ export function closedPanel(spy: () => () => void): UploadPanelProps {
     state: { kind: "closed" },
     onQueryChange: spy(),
     onSemesterChange: spy(),
+    onSemesterUnset: spy(),
     onSelect: spy(),
     onChoose: spy(),
     onChooseCancel: spy(),

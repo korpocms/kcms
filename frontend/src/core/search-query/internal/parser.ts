@@ -2,17 +2,20 @@ import {
   COUNTERPARTS,
   closestSpelling,
   FORMAT_GROUPS,
+  GROUPS,
   type KeywordSpec,
   KEYWORDS,
   keywordBySpelling,
   keywordSpec,
   listed,
   NO_STATUS,
+  PERIODS,
   SORT_DIRECTIONS,
   SORT_FIELDS,
   sortFieldsFor,
   spell,
   spellingsOf,
+  TODAY,
   TYPES,
   YES_NO,
 } from "./catalogue";
@@ -261,6 +264,37 @@ function classify(
   if (scope.kind === "view" && !scope.allowed.includes(spec.name)) {
     problems.add(base, "unknownKeyword", { keyword: spec.name });
     return { token: base, part: "invalid" };
+  }
+  if (spec.value === "group") {
+    // A grouping is how the view shows its list: it is read from its
+    // token, and the search leaves it out.
+    const offered = GROUPS.filter(
+      (group) =>
+        scope.kind === "view" && (scope.groups ?? []).includes(group.value),
+    );
+    return listed(offered, value) === null
+      ? invalid("unknownGrouping", nearValue(value, spellingsOf(offered)))
+      : { token: base, part: "invalid" };
+  }
+  if (spec.value === "period") {
+    // A period is the end filter it stands for, such as laufend for
+    // endet-ab:heute, kept as zeitraum: so its control reads it back.
+    // ponytail: two periods mean both ends at once, which finds nothing;
+    // the menu writes zeitraum: alone for both.
+    const period = listed(PERIODS, value);
+    if (period === null) {
+      return invalid("unknownPeriod", nearValue(value, spellingsOf(PERIODS)));
+    }
+    const end = keywordSpec(period.value.end);
+    const item = classify(
+      {
+        ...lexeme,
+        colon: { name: end.de, value: TODAY.de },
+      },
+      context,
+      problems,
+    );
+    return { ...item, token: { ...base } };
   }
   const kinds = spec.kinds;
   switch (spec.value) {

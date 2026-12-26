@@ -7,6 +7,23 @@ import {
   MembersView,
 } from "./members-view";
 
+/** A single section as the query search builds it, for the stories. */
+function singleSection(
+  id: string,
+  ids: readonly string[],
+  selectedId = ids[0] ?? "",
+) {
+  return {
+    kind: "single" as const,
+    id,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: false,
+    onUnset: fn(),
+    options: ids.map((option) => ({ id: option, onSelect: fn() })),
+  };
+}
+
 const STATUS_IDS = ["s-1", "s-2", "none"];
 
 const onStatusChange = fn();
@@ -63,7 +80,7 @@ const loaded: MembersState = {
     guesses: "none",
     more: "none",
   },
-  filter: { sort: "name", isSortSet: false },
+  sortSection: singleSection("sort", ["name", "status"]),
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -129,8 +146,6 @@ const meta = preview.meta({
     onDetailClose: fn(),
     onQueryChange: fn(),
     onQueryCommit: fn(),
-    onSortChange: fn(),
-    onSortUnset: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
     onCreate: fn(),

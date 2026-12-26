@@ -59,13 +59,18 @@ export type KeywordName =
   | "by"
   | "changed-by"
   | "format"
+  | "period"
+  | "group"
   | DateRelation
   | `changed-${DateRelation}`
   | `ends-${DateRelation}`
   | "sort";
 
 /** A keyword that narrows results down; type and sort are none. */
-export type FilterKeyword = Exclude<KeywordName, "type" | "sort" | DateKeyword>;
+export type FilterKeyword = Exclude<
+  KeywordName,
+  "type" | "sort" | "group" | DateKeyword
+>;
 
 /** A keyword that filters by a date. */
 export type DateKeyword =
@@ -74,7 +79,15 @@ export type DateKeyword =
   | `ends-${DateRelation}`;
 
 /** What a keyword takes as its value. */
-export type ValueType = "type" | "text" | "yesNo" | "date" | "format" | "sort";
+export type ValueType =
+  | "type"
+  | "text"
+  | "yesNo"
+  | "date"
+  | "format"
+  | "sort"
+  | "period"
+  | "group";
 
 /** A field results of one kind can be sorted by, in canonical English. */
 export type SortField =
@@ -115,6 +128,8 @@ export type Scope =
       readonly folder?: string;
       /** The fields the view sorts by, where they differ from its kinds'. */
       readonly sorts?: readonly SortField[];
+      /** The groupings gruppe: takes in the view, by value; none without. */
+      readonly groups?: readonly string[];
     };
 
 /**
@@ -163,6 +178,10 @@ export type ProblemCode =
   | "unknownType"
   /** discharged: with a value other than yes or no. */
   | "invalidYesNo"
+  /** zeitraum: with a value other than laufend or vergangen. */
+  | "unknownPeriod"
+  /** gruppe: with a grouping the view does not offer. */
+  | "unknownGrouping"
   /** A date in no accepted format, such as nach:01-12-2025. */
   | "invalidDate"
   /** format: with a value that is no extension or group. */

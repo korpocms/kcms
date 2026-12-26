@@ -29,9 +29,9 @@ import { TemplateCenteredContent } from "../../../../design-system/templates/cen
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+  OrgSearchFilter,
+  type SearchFilterFilter,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
  * A text that may be missing.
@@ -407,8 +407,8 @@ export function ProfileView(props: Props): ReactElement {
                   lifelineEntry(entry, messages, format),
                 )}
                 filter={
-                  <OrgFilterMenu
-                    {...werdegangFilter(state, props, messages.profile)}
+                  <OrgSearchFilter
+                    filter={werdegangFilter(state, props, messages)}
                   />
                 }
               />
@@ -426,10 +426,12 @@ type ProfileMessages = Messages["profile"];
 function werdegangFilter(
   state: LoadedProfile,
   props: Props,
-  messages: ProfileMessages,
-): FilterMenuProps {
+  all: Messages,
+): SearchFilterFilter {
+  const messages = all.profile;
   const everyId = state.filter.map((category) => category.id);
   return {
+    tagLabels: all.search.filter.tagLabels,
     label: messages.filter,
     only: messages.onlyFilter,
     selectAll: messages.selectAll,

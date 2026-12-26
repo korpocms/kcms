@@ -34,7 +34,12 @@ const EVERY = STORY_SEMESTERS.map((semester) => semester.id);
 const form: Extract<UploadPanelState, { kind: "open" }> = {
   kind: "open",
   query: "",
-  semester: { kind: "known", selectedIds: EVERY, semesters: STORY_SEMESTERS },
+  semester: {
+    kind: "known",
+    selectedIds: EVERY,
+    isSet: false,
+    semesters: STORY_SEMESTERS,
+  },
   selectedId: "e-1",
   selected: { kind: "chosen", event: EVENTS[0] as EventChoiceRow },
   isChoosing: false,

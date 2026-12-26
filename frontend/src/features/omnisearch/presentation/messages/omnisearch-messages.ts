@@ -84,6 +84,10 @@ export const omnisearchMessages = defineCatalog({
       unknownType: (parts) =>
         `„${parts.value}“ ist keine Art. typ: kennt mitglied, semester, position, charge, amt und datei.`,
       invalidYesNo: (parts) => `„${parts.keyword}“ erwartet ja oder nein.`,
+      unknownPeriod: (parts) =>
+        `„${parts.keyword}“ erwartet laufend oder vergangen.`,
+      unknownGrouping: (parts) =>
+        `Nach „${parts.value}“ lässt sich hier nicht gruppieren.`,
       invalidDate: (parts) =>
         `„${parts.value}“ ist kein Datum. Schreibe zum Beispiel 01.12.2025, 2025-12-01, 12.2025, 2025 oder heute.`,
       invalidFormat: (parts) =>

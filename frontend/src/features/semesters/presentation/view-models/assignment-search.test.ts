@@ -1,3 +1,4 @@
+import { choiceOf } from "../../../../core/search-query/public-api/query-search";
 import { describe, expect, it } from "vitest";
 import {
   parseQuery,
@@ -8,10 +9,7 @@ import {
   assignmentSortOf,
   chargenRowOf,
   narrowsAssignments,
-  typeChoiceOf,
   withAssignmentSort,
-  withDischargedChoice,
-  withTypeChoice,
   withoutFilters,
 } from "./assignment-search";
 
@@ -104,45 +102,6 @@ describe("assignmentCriteriaOf", () => {
   });
 });
 
-describe("the type menu", () => {
-  it("reads the type from typ:", () => {
-    expect(typeChoiceOf(parsed(""))).toBe("both");
-    expect(typeChoiceOf(parsed("typ:position"))).toBe("both");
-    expect(typeChoiceOf(parsed("typ:charge"))).toBe("charge");
-    expect(typeChoiceOf(parsed("type:office"))).toBe("office");
-    expect(typeChoiceOf(parsed("typ:Amt"))).toBe("office");
-    expect(typeChoiceOf(parsed("-typ:amt"))).toBe("custom");
-  });
-
-  it("writes typ: and leaves both out", () => {
-    expect(withTypeChoice("Senior", "charge")).toBe("Senior typ:charge");
-    expect(withTypeChoice("Senior typ:charge", "both")).toBe("Senior");
-  });
-
-  it("removes dechargiert: for Ämter", () => {
-    expect(withTypeChoice("dechargiert:ja Senior", "office")).toBe(
-      "Senior typ:amt",
-    );
-  });
-});
-
-describe("the discharged menu", () => {
-  it("writes dechargiert: and leaves any out", () => {
-    expect(withDischargedChoice(parsed("Senior"), "no")).toBe(
-      "Senior dechargiert:nein",
-    );
-    expect(withDischargedChoice(parsed("Senior dechargiert:nein"), "any")).toBe(
-      "Senior",
-    );
-  });
-
-  it("replaces typ:amt, since only Chargen are discharged", () => {
-    expect(withDischargedChoice(parsed("typ:amt Senior"), "yes")).toBe(
-      "Senior dechargiert:ja",
-    );
-  });
-});
-
 describe("the column sort", () => {
   it("reads the sort of the query, newest semester first without one", () => {
     expect(assignmentSortOf(parsed(""))).toEqual(NEWEST);
@@ -215,6 +174,33 @@ describe("chargenRowOf", () => {
   it("shows a member who is gone as unknown", () => {
     expect(chargenRowOf({ ...assignment, memberName: "" }).member).toEqual({
       kind: "unknown",
+    });
+  });
+});
+
+describe("the kind filter", () => {
+  const KINDS = {
+    keyword: "type",
+    offers: "every",
+    values: [
+      { id: "charge", value: "charge", spellings: ["position"], label: "" },
+      {
+        id: "office",
+        value: "office",
+        spellings: ["amt", "position"],
+        label: "",
+      },
+    ],
+  } as const;
+
+  it("reads typ:position as both kinds and typ:amt as Ämter", () => {
+    expect(choiceOf(parsed("typ:position"), KINDS)).toEqual({
+      kind: "some",
+      ids: ["charge", "office"],
+    });
+    expect(choiceOf(parsed("typ:Amt"), KINDS)).toEqual({
+      kind: "some",
+      ids: ["office"],
     });
   });
 });

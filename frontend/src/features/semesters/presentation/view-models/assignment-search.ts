@@ -19,13 +19,6 @@ import type { ChargenRow } from "../views/chargen-view";
 export type AssignmentCriteria = Omit<AssignmentSearch, "offset" | "limit">;
 
 /**
- * What the type menu shows for a query: Chargen and Ämter, only Chargen
- * (typ:charge), only Ämter (typ:amt), or custom for a type filter the
- * menu cannot show, such as -typ:amt or two types.
- */
-export type TypeChoice = "both" | "charge" | "office" | "custom";
-
-/**
  * What the discharged menu chooses: any assignment, discharged Chargen
  * (dechargiert:ja), or Chargen not discharged (dechargiert:nein).
  */
@@ -147,79 +140,6 @@ export function narrowsAssignments(criteria: AssignmentCriteria): boolean {
     criteria.discharged !== null ||
     criteria.starts.length > 0
   );
-}
-
-/**
- * What the type menu shows: both without typ: or for typ:position,
- * charge for typ:charge, office for typ:amt, and custom for anything
- * else.
- */
-export function typeChoiceOf(query: ParsedQuery): TypeChoice {
-  const types = query.tokens.flatMap((token) =>
-    token.type === "keyword" && token.keyword === "type" ? [token] : [],
-  );
-  const [type] = types;
-  if (type === undefined) {
-    return "both";
-  }
-  if (types.length > 1 || type.negated) {
-    return "custom";
-  }
-  switch (type.value.toLowerCase()) {
-    case "position":
-      return "both";
-    case "charge":
-      return "charge";
-    case "amt":
-    case "office":
-      return "office";
-    default:
-      return "custom";
-  }
-}
-
-/**
- * The query with the type the menu chose: typ: removed for both,
- * typ:charge or typ:amt otherwise. Ämter cannot be discharged, so
- * choosing them removes dechargiert:.
- */
-export function withTypeChoice(
-  text: string,
-  choice: Exclude<TypeChoice, "custom">,
-): string {
-  switch (choice) {
-    case "both":
-      return withKeyword(text, "type", null);
-    case "charge":
-      return withKeyword(text, "type", ["charge"]);
-    case "office":
-      return withKeyword(withKeyword(text, "discharged", null), "type", [
-        "office",
-      ]);
-  }
-}
-
-/**
- * The query with the answer the menu chose: dechargiert: removed for
- * any, dechargiert:ja or dechargiert:nein otherwise. Only Chargen are
- * discharged, so an answer replaces typ:amt.
- */
-export function withDischargedChoice(
-  query: ParsedQuery,
-  choice: DischargedChoice,
-): string {
-  switch (choice) {
-    case "any":
-      return withKeyword(query.text, "discharged", null);
-    case "yes":
-    case "no": {
-      const text =
-        typeChoiceOf(query) === "office"
-          ? withKeyword(query.text, "type", null)
-          : query.text;
-      return withKeyword(text, "discharged", [choice]);
-    }
-  }
 }
 
 /**

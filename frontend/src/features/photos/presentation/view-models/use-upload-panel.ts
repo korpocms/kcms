@@ -115,6 +115,7 @@ export function useUploadPanel(
               kind: "known" as const,
               selectedIds:
                 panel.semesterIds ?? semesters.list.map((entry) => entry.id),
+              isSet: panel.semesterIds !== null,
               semesters: semesters.list,
             },
       selectedId: panel.eventId ?? undefined,
@@ -191,13 +192,9 @@ export function useUploadPanel(
     props: {
       state,
       onQueryChange: (query) => update({ query }),
-      onSemesterChange: (semesterIds) =>
-        update({
-          semesterIds:
-            semesterIds.length === (semesters?.list.length ?? 0)
-              ? null
-              : semesterIds,
-        }),
+      // Every semester chosen on purpose stays a choice, shown as Alle.
+      onSemesterChange: (semesterIds) => update({ semesterIds }),
+      onSemesterUnset: () => update({ semesterIds: null }),
       onSelect: (eventId) => update({ eventId, isChoosing: false }),
       onChoose: () => update({ isChoosing: true }),
       onChooseCancel: () => update({ isChoosing: false }),

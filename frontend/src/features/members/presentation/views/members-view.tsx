@@ -22,7 +22,11 @@ import { OrgItemList } from "../../../../design-system/organisms/item-list/org-i
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+  type SingleSectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   OrgSearchFilter,
   type SearchFilterFilter,
@@ -290,17 +294,6 @@ export type MemberDialogState =
       readonly since: string;
     };
 
-/**
- * The order the sort menu shows, as read from the query: by name, by
- * status, or custom for a sort it lacks, such as sort:name-ab. The name
- * order is the default.
- */
-export type MemberFilter = {
-  readonly sort: "name" | "status" | "custom";
-  /** Whether the query holds sort:, chosen on purpose, also by name. */
-  readonly isSortSet: boolean;
-};
-
 /** The status option's ID of members without a status. */
 export const NO_STATUS = "none";
 
@@ -336,7 +329,8 @@ export type MembersState = {
   /** The status section once the statuses are known, else none. */
   readonly statusSections: readonly MemberStatusSection[];
   readonly list: MemberListState;
-  readonly filter: MemberFilter;
+  /** The sort menu, as the query search builds it. */
+  readonly sortSection: SingleSectionData;
   readonly selectedId: string | undefined;
   readonly detail: MemberDetailState;
   readonly dialog: MemberDialogState;
@@ -358,8 +352,6 @@ type Props = {
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
-  onSortChange: (sort: "name" | "status") => void;
-  onSortUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onCreate: () => void;
@@ -555,11 +547,7 @@ function moreControls(
   }
 }
 
-const CUSTOM = "custom";
-
 function memberFilter(props: Props, messages: Messages): SearchFilterFilter {
-  const filter = props.state.filter;
-  const sorts = ["name", "status"] as const;
   return {
     ...messages.search.filter,
     sections: [
@@ -570,23 +558,15 @@ function memberFilter(props: Props, messages: Messages): SearchFilterFilter {
           statusOption(option, messages),
         ),
       })),
-      {
-        kind: "single",
-        id: "sort",
-        title: messages.members.sort,
-        selectedId: filter.sort,
-        defaultId: "name",
-        isSet: filter.isSortSet,
-        onUnset: props.onSortUnset,
-        options: [
-          ...sorts.map((sort) => ({
-            id: sort,
-            label: sortLabel(sort, messages),
-            onSelect: () => props.onSortChange(sort),
-          })),
-          ...customSortOption(filter.sort, messages),
-        ],
-      },
+      ...labelledSections(
+        [props.state.sortSection],
+        { sort: messages.members.sort },
+        {
+          name: sortLabel("name", messages),
+          status: sortLabel("status", messages),
+        },
+        messages.members.custom,
+      ),
     ],
     reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
@@ -605,21 +585,6 @@ function statusOption(
       return { id: option.id, label: option.label };
   }
 }
-
-function customSortOption(
-  sort: MemberFilter["sort"],
-  messages: Messages,
-): readonly { id: string; label: string; onSelect: () => void }[] {
-  switch (sort) {
-    case "name":
-    case "status":
-      return [];
-    case "custom":
-      return [{ id: CUSTOM, label: messages.members.custom, onSelect: noop }];
-  }
-}
-
-function noop(): void {}
 
 function sortLabel(sort: "name" | "status", messages: Messages): string {
   switch (sort) {

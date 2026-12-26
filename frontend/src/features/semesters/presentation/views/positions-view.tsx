@@ -29,9 +29,13 @@ import {
   toastState,
 } from "./semesters-view";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
+  labelledSections,
+  type SectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  OrgSearchFilter,
+  type SearchFilterFilter,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
  * The position list: loading, failed, empty, or the positions.
@@ -113,7 +117,8 @@ export const DEFAULT_POSITION_FILTER: PositionFilter = {
  */
 export type PositionsState = {
   readonly list: PositionListState;
-  readonly filter: PositionFilter;
+  /** The kind and state sections the page keeps. */
+  readonly filterSections: readonly SectionData[];
   readonly selectedId: string | undefined;
   readonly detail: PositionDetailState;
   readonly dialog: PositionDialogState;
@@ -133,7 +138,7 @@ type Props = {
   onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
-  onFilterChange: (filter: PositionFilter) => void;
+  onFilterReset: () => void;
   /** Archives the chosen position, or brings an archived one back. */
   onArchive: () => void;
   /** Left out while the filter hides or adds positions to the order. */
@@ -164,7 +169,7 @@ export function PositionsView(props: Props): ReactElement {
           }}
         />
       }
-      toolbar={<OrgFilterMenu {...positionFilter(props, messages)} />}
+      toolbar={<OrgSearchFilter filter={positionFilter(props, messages)} />}
       content={
         <>
           {listNotice(props, messages)}
@@ -302,50 +307,24 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function positionFilter(props: Props, messages: Messages): FilterMenuProps {
-  const filter = props.state.filter;
+function positionFilter(props: Props, messages: Messages): SearchFilterFilter {
   return {
     label: messages.common.filter,
     only: messages.common.onlyFilter,
     selectAll: messages.common.selectAll,
-    sections: [
-      {
-        kind: "multi",
-        id: "kind",
-        title: messages.positions.kind,
-        selectedIds: filter.kinds,
-        defaultIds: DEFAULT_POSITION_FILTER.kinds,
-        options: POSITION_KINDS.map((kind) => ({
-          id: kind,
-          label: filterKindLabel(kind, messages),
-        })),
-        onChange: (ids) =>
-          props.onFilterChange({
-            ...filter,
-            kinds: POSITION_KINDS.filter((kind) => ids.includes(kind)),
-          }),
-      },
-      {
-        kind: "multi",
-        id: "state",
-        title: messages.common.shown,
-        selectedIds: filter.states,
-        defaultIds: DEFAULT_POSITION_FILTER.states,
-        options: POSITION_STATES.map((state) => ({
-          id: state,
-          label: stateLabel(state, messages),
-        })),
-        onChange: (ids) =>
-          props.onFilterChange({
-            ...filter,
-            states: POSITION_STATES.filter((state) => ids.includes(state)),
-          }),
-      },
-    ],
-    reset: {
-      label: messages.common.resetFilter,
-      onReset: () => props.onFilterChange(DEFAULT_POSITION_FILTER),
-    },
+    tagLabels: messages.search.filter.tagLabels,
+    sections: labelledSections(
+      props.state.filterSections,
+      { kind: messages.positions.kind, state: messages.common.shown },
+      Object.fromEntries([
+        ...POSITION_KINDS.map((kind) => [
+          kind,
+          filterKindLabel(kind, messages),
+        ]),
+        ...POSITION_STATES.map((state) => [state, stateLabel(state, messages)]),
+      ]),
+    ),
+    reset: { label: messages.common.resetFilter, onReset: props.onFilterReset },
   };
 }
 

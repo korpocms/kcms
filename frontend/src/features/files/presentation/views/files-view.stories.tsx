@@ -9,6 +9,42 @@ import {
   type FoundRowItem,
 } from "./files-view";
 
+/** The sort menu as the query search builds it, for the stories. */
+function sortSection(
+  ids: readonly string[],
+  selectedId = ids[0] ?? "",
+  onSelect: (id: string) => void = () => {},
+) {
+  return {
+    kind: "single" as const,
+    id: "sort" as const,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: selectedId !== (ids[0] ?? ""),
+    onUnset: fn(),
+    options: [
+      ...ids.map((option) => ({
+        id: option,
+        onSelect: () => onSelect(option),
+      })),
+      ...(ids.includes(selectedId)
+        ? []
+        : [{ id: selectedId, onSelect: () => {} }]),
+    ],
+  };
+}
+
+const onSortChoice = fn();
+
+const SEARCH_SORTS = [
+  "name",
+  "changed",
+  "changed-by",
+  "by",
+  "size",
+  "uploaded",
+];
+
 const FORMAT_IDS = [
   "image",
   "document",
@@ -130,9 +166,7 @@ const directory: FilesState = {
   results: { kind: "none" },
   filter: {
     sections: [formatSection(FORMAT_IDS)],
-    sort: "name",
-    sorts: ["name", "changed", "changed-by", "size"],
-    isSortSet: false,
+    sortSection: sortSection(["name", "changed", "changed-by", "size"]),
   },
   dialog: { kind: "none" },
   conflict: { kind: "none" },
@@ -178,7 +212,7 @@ function searching(
     results,
     filter: {
       ...directory.filter,
-      sorts: ["name", "changed", "changed-by", "by", "size", "uploaded"],
+      sortSection: sortSection(SEARCH_SORTS, "name", onSortChoice),
     },
   };
 }
@@ -227,8 +261,6 @@ const meta = preview.meta({
     onSortChange: fn(),
     onQueryChange: fn(),
     onQueryCommit: fn(),
-    onSortChoice: fn(),
-    onSortUnset: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
     onShowInFolder: fn(),
@@ -1003,7 +1035,7 @@ export const FilterMenu = meta.story({
       more: "none",
     }),
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
@@ -1014,7 +1046,7 @@ export const FilterMenu = meta.story({
     await userEvent.click(
       menu.getByRole("radio", { name: "Zuletzt geändert" }),
     );
-    await expect(args.onSortChoice).toHaveBeenCalledWith("changed");
+    await expect(onSortChoice).toHaveBeenCalledWith("changed");
     await userEvent.keyboard("{Escape}");
   },
 });
@@ -1087,9 +1119,7 @@ export const CustomFilter = meta.story({
       }),
       filter: {
         sections: [formatSection(["custom"], "-format:pdf")],
-        sort: "custom",
-        sorts: ["name", "changed", "changed-by", "by", "size", "uploaded"],
-        isSortSet: true,
+        sortSection: sortSection(SEARCH_SORTS, "custom"),
       },
     },
   },

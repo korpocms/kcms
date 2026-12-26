@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Access feature's screens.
  */
 export const accessMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     login: {
       title: "Anmelden",
       description:

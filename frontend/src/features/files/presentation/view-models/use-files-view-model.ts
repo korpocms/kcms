@@ -11,11 +11,7 @@ import {
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
-import {
-  hasKeyword,
-  type ParsedQuery,
-  withSort,
-} from "../../../../core/search-query/public-api/search-query";
+import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import type {
   FileConflictChoice,
   FileCreateOutcome,
@@ -30,7 +26,6 @@ import type {
   ConflictDecision,
   FileRowItem,
   FileSuggestion,
-  FilesFilter,
   FilesSearchField,
   FilesSearchResults,
   FilesSort,
@@ -50,9 +45,8 @@ import {
   isFileSearch,
   foundMatchOf,
   guessesOf,
-  sortChoiceOf,
   tableSortOf,
-  withSortChoice,
+  sortOptionsOf,
   withTableSort,
   withoutFilters,
 } from "./file-search";
@@ -152,8 +146,6 @@ export function useFilesViewModel(
       readonly onSortChange: (sort: FilesSort) => void;
       readonly onQueryChange: (query: string) => void;
       readonly onQueryCommit: () => void;
-      readonly onSortChoice: (field: FileSortField) => void;
-      readonly onSortUnset: () => void;
       readonly onFilterReset: () => void;
       readonly onLoadMore: () => void;
       readonly onShowInFolder: (id: string) => void;
@@ -418,8 +410,9 @@ export function useFilesViewModel(
         : { kind: "none" },
       filter: {
         sections: query.sections,
-        ...sortState(typed, searching ? SEARCH_SORTS : LIST_SORTS),
-        isSortSet: hasKeyword(typed, "sort"),
+        sortSection: query.sortSection(
+          sortOptionsOf(searching ? SEARCH_SORTS : LIST_SORTS),
+        ),
       },
       dialog,
       conflict: conflictState(conflicts, unfinished, applyToAll, entries),
@@ -428,8 +421,6 @@ export function useFilesViewModel(
     onSortChange: (next) => query.write(withTableSort(typed.text, next)),
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onSortChoice: (field) => query.write(withSortChoice(typed.text, field)),
-    onSortUnset: () => query.write(withSort(typed.text, null)),
     // One write, as query.reset() and a second write would each start
     // from the same text.
     onFilterReset: () => query.write(withoutFilters(typed.text)),
@@ -489,21 +480,6 @@ const SEARCH_SORTS: readonly FileSortField[] = [
   "size",
   "uploaded",
 ];
-
-/**
- * The sort of the filter menu for a query, custom also for one the menu
- * does not offer here, such as sort:von in a listed folder.
- */
-function sortState(
-  query: ParsedQuery,
-  sorts: readonly FileSortField[],
-): Pick<FilesFilter, "sort" | "sorts"> {
-  const sort = sortChoiceOf(query);
-  return {
-    sort: sort !== "custom" && sorts.includes(sort) ? sort : "custom",
-    sorts,
-  };
-}
 
 type FilePages = UseInfiniteQueryResult<
   InfiniteData<FoundFiles, number>,

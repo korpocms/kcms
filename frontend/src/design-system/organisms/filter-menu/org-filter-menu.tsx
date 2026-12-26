@@ -48,6 +48,73 @@ export type FilterMenuSection =
     };
 
 /**
+ * A single section as a page's model builds it, without its title and
+ * labels, such as the sort menu of the query search.
+ */
+export type SingleSectionData = Omit<
+  Extract<FilterMenuSection, { kind: "single" }>,
+  "title" | "options"
+> & {
+  readonly options: readonly {
+    readonly id: string;
+    readonly onSelect: () => void;
+  }[];
+};
+
+/**
+ * A section as a page's model builds it, without its title and labels,
+ * such as one kept by the page's filter. An option may bring its own
+ * label, such as the text of a filter the menu cannot show.
+ */
+export type SectionData =
+  | SingleSectionData
+  | (Omit<
+      Extract<FilterMenuSection, { kind: "multi" }>,
+      "title" | "options"
+    > & {
+      readonly options: readonly {
+        readonly id: string;
+        readonly label?: string;
+      }[];
+    });
+
+/**
+ * Sections with their titles and option labels looked up by ID. An option
+ * without an entry keeps its own label, else gets other, such as
+ * "Benutzerdefiniert" for an order no option names, else its ID.
+ */
+export function labelledSections(
+  sections: readonly SectionData[],
+  titles: Readonly<Record<string, string>>,
+  labels: Readonly<Record<string, string>>,
+  other?: string,
+): readonly FilterMenuSection[] {
+  const label = (option: { readonly id: string; readonly label?: string }) =>
+    labels[option.id] ?? option.label ?? other ?? option.id;
+  return sections.map((section): FilterMenuSection => {
+    const title = titles[section.id] ?? section.id;
+    if (section.kind === "single") {
+      return {
+        ...section,
+        title,
+        options: section.options.map((option) => ({
+          ...option,
+          label: label(option),
+        })),
+      };
+    }
+    return {
+      ...section,
+      title,
+      options: section.options.map((option) => ({
+        ...option,
+        label: label(option),
+      })),
+    };
+  });
+}
+
+/**
  * The filter menu of a list from its sections: checkboxes for each multi
  * section, with "select all" and "only", radio buttons for each single
  * section, and a reset that returns every section to its default. The

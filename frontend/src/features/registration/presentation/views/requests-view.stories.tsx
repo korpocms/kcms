@@ -6,6 +6,8 @@ import {
   RequestsView,
 } from "./requests-view";
 
+const chooseArchived = fn();
+
 const ben: RequestEntry = {
   id: "r-1",
   name: "Ben Berg",
@@ -22,6 +24,32 @@ const archivedBen: RequestEntry = {
 
 const loaded: RequestsState = {
   filter: { shown: "open", order: "oldest" },
+  filterSections: [
+    {
+      kind: "single",
+      id: "shown",
+      selectedId: "open",
+      defaultId: "open",
+      isSet: false,
+      onUnset: fn(),
+      options: [
+        { id: "open", onSelect: fn() },
+        { id: "archived", onSelect: chooseArchived },
+      ],
+    },
+    {
+      kind: "single",
+      id: "order-open",
+      selectedId: "oldest",
+      defaultId: "oldest",
+      isSet: false,
+      onUnset: fn(),
+      options: [
+        { id: "oldest", onSelect: fn() },
+        { id: "newest", onSelect: fn() },
+      ],
+    },
+  ],
   list: {
     kind: "loaded",
     requests: [
@@ -71,7 +99,7 @@ const meta = preview.meta({
     state: loaded,
     onSelect: fn(),
     onDetailClose: fn(),
-    onFilterChange: fn(),
+    onFilterReset: fn(),
     onReviewOpenChange: fn(),
     onDecisionChange: fn(),
     onMemberChange: fn(),
@@ -92,10 +120,7 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("radio", { name: "Archiviert" }),
     );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      shown: "archived",
-      order: "oldest",
-    });
+    await expect(chooseArchived).toHaveBeenCalled();
     // The filter stays open for further choices until Escape closes it.
     await userEvent.keyboard("{Escape}");
     const [request] = canvas.getAllByRole("button", { name: /Carla/ });

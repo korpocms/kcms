@@ -6,9 +6,7 @@ import {
 import {
   memberCriteriaOf,
   narrowsMembers,
-  sortChoiceOf,
   statusChoiceOf,
-  withSortChoice,
   withStatusChoice,
   withoutFilters,
 } from "./member-search";
@@ -179,19 +177,7 @@ describe("withStatusChoice", () => {
   });
 });
 
-describe("sort choice", () => {
-  it("reads the sort menu from the query", () => {
-    expect(sortChoiceOf(parsed("Weber"))).toBe("name");
-    expect(sortChoiceOf(parsed("sort:name"))).toBe("name");
-    expect(sortChoiceOf(parsed("sort:status"))).toBe("status");
-    expect(sortChoiceOf(parsed("sort:name-ab"))).toBe("custom");
-  });
-
-  it("writes the sort chosen, also the default", () => {
-    expect(withSortChoice("Weber", "status")).toBe("Weber sort:status");
-    expect(withSortChoice("Weber sort:status", "name")).toBe("Weber sort:name");
-  });
-
+describe("withoutFilters", () => {
   it("resets status and sort, keeping the words", () => {
     expect(withoutFilters("Weber status:Fux sort:status Max")).toBe(
       "Weber Max",

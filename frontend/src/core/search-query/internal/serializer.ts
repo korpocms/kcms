@@ -3,7 +3,9 @@ import {
   keywordBySpelling,
   keywordSpec,
   listed,
+  GROUPS,
   NO_STATUS,
+  PERIODS,
   SORT_DIRECTIONS,
   SORT_FIELDS,
   spell,
@@ -61,6 +63,8 @@ function translated(
     date: [[TODAY]],
     text: keyword === "status" ? [[NO_STATUS]] : [],
     sort: [],
+    period: [PERIODS],
+    group: [GROUPS],
   }[spec.value];
   for (const list of lists) {
     const found = listed(list, value);

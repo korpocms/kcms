@@ -30,9 +30,14 @@ import { OrgPageHeader } from "../../../../design-system/organisms/page-header/o
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { registrationMessages } from "../messages/registration-messages";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
+  labelledSections,
+  type SectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  OrgSearchFilter,
+  type SearchFilterFilter,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type { SearchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * A request in the list and the details, open or archived.
@@ -155,6 +160,8 @@ export type InvitationDialog =
  */
 export type RequestsState = {
   readonly filter: RequestsFilter;
+  /** The shown and order sections the page keeps. */
+  readonly filterSections: readonly SectionData[];
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -190,7 +197,7 @@ type Props = {
   state: RequestsState;
   onSelect: (id: string) => void;
   onDetailClose: () => void;
-  onFilterChange: (filter: RequestsFilter) => void;
+  onFilterReset: () => void;
   onReviewOpenChange: (isOpen: boolean) => void;
   onDecisionChange: (decision: string) => void;
   onMemberChange: (memberId: string) => void;
@@ -213,13 +220,14 @@ type Props = {
  */
 export function RequestsView(props: Props): ReactElement {
   const messages = useMessages(registrationMessages).requests;
+  const search = useMessages(registrationMessages).search;
   const format = useFormat();
   return (
     <TemplateMasterDetail
       navigation={
         <OrgPageHeader title={messages.title} description={messages.lead} />
       }
-      master={requestList(props, messages, format)}
+      master={requestList(props, messages, format, search)}
       detail={
         <>
           {notice(props.state.notice, messages)}
@@ -249,6 +257,7 @@ function requestList(
   props: Props,
   messages: Messages,
   format: Format,
+  search: SearchLabels,
 ): ReactNode {
   const state = props.state;
   switch (state.list.kind) {
@@ -275,7 +284,9 @@ function requestList(
           }))}
           selectedId={selectedId(state)}
           onSelect={props.onSelect}
-          filter={<OrgFilterMenu {...requestsFilter(props, messages)} />}
+          filter={
+            <OrgSearchFilter filter={requestsFilter(props, messages, search)} />
+          }
         />
       );
   }
@@ -627,54 +638,34 @@ function doneMessage(
   }
 }
 
-function requestsFilter(props: Props, messages: Messages): FilterMenuProps {
-  const filter = props.state.filter;
-  const shown = ["open", "archived"] as const;
+// Open and archived requests are two lists with their own actions and
+// order, so the list shows one of them, not both.
+function requestsFilter(
+  props: Props,
+  messages: Messages,
+  search: SearchLabels,
+): SearchFilterFilter {
   return {
     label: messages.filter,
     only: messages.onlyFilter,
     selectAll: messages.selectAll,
-    sections: [
-      // Open and archived requests are two lists with their own actions
-      // and order, so the list shows one of them, not both.
+    tagLabels: search.filter.tagLabels,
+    sections: labelledSections(
+      props.state.filterSections,
       {
-        kind: "single",
-        id: "shown",
-        title: messages.shown,
-        selectedId: filter.shown,
-        options: shown.map((value) => ({
-          id: value,
-          label: shownLabel(value, messages),
-          onSelect: () => props.onFilterChange({ ...filter, shown: value }),
-        })),
+        shown: messages.shown,
+        "order-open": messages.order,
+        "order-archived": messages.order,
       },
       {
-        kind: "single",
-        id: "order",
-        title: messages.order,
-        selectedId: filter.order,
-        options: orders(filter.shown).map((order) => ({
-          id: order,
-          label: orderLabel(order, messages),
-          onSelect: () => props.onFilterChange({ ...filter, order }),
-        })),
+        open: shownLabel("open", messages),
+        archived: shownLabel("archived", messages),
+        oldest: orderLabel("oldest", messages),
+        newest: orderLabel("newest", messages),
       },
-    ],
-    reset: {
-      label: messages.resetFilter,
-      onReset: () => props.onFilterChange({ shown: "open", order: "oldest" }),
-    },
+    ),
+    reset: { label: messages.resetFilter, onReset: props.onFilterReset },
   };
-}
-
-/** The default order of the shown requests comes first. */
-function orders(shown: RequestsShown): readonly RequestsFilter["order"][] {
-  switch (shown) {
-    case "open":
-      return ["oldest", "newest"];
-    case "archived":
-      return ["newest", "oldest"];
-  }
 }
 
 function orderLabel(

@@ -1,11 +1,35 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
-import {
-  DEFAULT_POSITION_FILTER,
-  type PositionsState,
-  PositionsView,
-} from "./positions-view";
+import { type PositionsState, PositionsView } from "./positions-view";
+
+/** The kind and state sections as the page keeps them, for the stories. */
+function positionSections(states: readonly string[] = ["active"]) {
+  return [
+    {
+      kind: "multi" as const,
+      id: "kind",
+      selectedIds: ["charge", "office"],
+      defaultIds: ["charge", "office"],
+      isSet: false,
+      onUnset: fn(),
+      onChange: fn(),
+      options: [{ id: "charge" }, { id: "office" }],
+    },
+    {
+      kind: "multi" as const,
+      id: "state",
+      selectedIds: states,
+      defaultIds: ["active"],
+      isSet: states.length !== 1,
+      onUnset: fn(),
+      onChange: chooseStates,
+      options: [{ id: "active" }, { id: "archived" }],
+    },
+  ];
+}
+
+const chooseStates = fn();
 
 const loaded: PositionsState = {
   list: {
@@ -27,7 +51,7 @@ const loaded: PositionsState = {
       },
     ],
   },
-  filter: DEFAULT_POSITION_FILTER,
+  filterSections: positionSections(),
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -71,7 +95,7 @@ const meta = preview.meta({
     onDuplicate: fn(),
     onRename: fn(),
     onDelete: fn(),
-    onFilterChange: fn(),
+    onFilterReset: fn(),
     onArchive: fn(),
     onMove: fn(),
     permissionsSection: () => null,
@@ -95,10 +119,7 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("checkbox", { name: "Archivierte" }),
     );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      kinds: ["charge", "office"],
-      states: ["active", "archived"],
-    });
+    await expect(chooseStates).toHaveBeenCalledWith(["active", "archived"]);
   },
 });
 
@@ -127,7 +148,7 @@ export const Archived = meta.story({
   args: {
     state: {
       ...existing,
-      filter: { kinds: ["charge", "office"], states: ["active", "archived"] },
+      filterSections: positionSections(["active", "archived"]),
       list: {
         kind: "loaded",
         positions: [

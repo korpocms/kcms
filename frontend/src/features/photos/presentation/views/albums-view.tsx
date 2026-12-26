@@ -10,7 +10,11 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgCoverGrid } from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type FilterMenuSection,
+  labelledSections,
+  type SingleSectionData,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type {
   SearchFilterFilter,
   SearchFilterResult,
@@ -92,7 +96,8 @@ export type AlbumsState = {
   /** The semester section, unless semesters are unknown, and the events'. */
   readonly filter: {
     readonly sections: readonly QuerySection[];
-    readonly grouping: "semester" | "none";
+    /** The grouping menu, as the query search builds it from gruppe:. */
+    readonly groupSection: SingleSectionData;
   };
 };
 
@@ -103,7 +108,6 @@ type Props = {
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
-  onGrouping: (grouping: "semester" | "none") => void;
   onFilterReset: () => void;
   onUpload: () => void;
   uploadPanel: UploadPanelProps;
@@ -311,26 +315,14 @@ function groupingSection(
     case false:
       return [];
     case true:
-      return [
+      return labelledSections(
+        [props.state.filter.groupSection],
+        { group: messages.filter.grouping },
         {
-          kind: "single",
-          id: "grouping",
-          title: messages.filter.grouping,
-          selectedId: props.state.filter.grouping,
-          options: [
-            {
-              id: "semester",
-              label: messages.filter.bySemester,
-              onSelect: () => props.onGrouping("semester"),
-            },
-            {
-              id: "none",
-              label: messages.filter.ungrouped,
-              onSelect: () => props.onGrouping("none"),
-            },
-          ],
+          semester: messages.filter.bySemester,
+          none: messages.filter.ungrouped,
         },
-      ];
+      );
   }
 }
 

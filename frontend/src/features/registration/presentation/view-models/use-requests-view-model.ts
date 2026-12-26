@@ -1,3 +1,4 @@
+import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
@@ -62,8 +63,24 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const [statusChoice, setStatusChoice] = useState<string | null>(null);
   const [since, setSince] = useState("");
   const [sinceChecked, setSinceChecked] = useState(false);
-  const [filter, setFilter] = useState<RequestsFilter>(DEFAULT_FILTER);
-  const shown = filter.shown;
+  const shownFilter = usePageFilters([
+    { kind: "single", id: "shown", options: ["open", "archived"] },
+  ]);
+  const shown: RequestsShown =
+    shownFilter.selected("shown")[0] === "archived" ? "archived" : "open";
+  // Each list keeps its own order, its default first.
+  const orderId = `order-${shown}`;
+  const orderFilter = usePageFilters([
+    {
+      kind: "single",
+      id: orderId,
+      options: shown === "open" ? ["oldest", "newest"] : ["newest", "oldest"],
+    },
+  ]);
+  const filter: RequestsFilter = {
+    shown,
+    order: orderFilter.selected(orderId)[0] === "newest" ? "newest" : "oldest",
+  };
   const [confirmArchive, setConfirmArchive] =
     useState<RequestsState["confirmArchive"]>("closed");
   const [toast, setToast] = useState<RequestsToast>({ kind: "none" });
@@ -160,6 +177,25 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
 
   const state: RequestsState = {
     filter,
+    filterSections: [
+      // Another list leaves the chosen request behind.
+      ...shownFilter.sections.map((section) =>
+        section.kind === "single"
+          ? {
+              ...section,
+              options: section.options.map((option) => ({
+                ...option,
+                onSelect: () => {
+                  option.onSelect();
+                  setSelectedId(undefined);
+                  setNotice("none");
+                },
+              })),
+            }
+          : section,
+      ),
+      ...orderFilter.sections,
+    ],
     list: requests.isPending
       ? { kind: "loading" }
       : requests.isError
@@ -231,15 +267,9 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       resetStatus();
       setNotice("none");
     },
-    onFilterChange: (value: RequestsFilter) => {
-      if (value.shown === shown) {
-        setFilter(value);
-        return;
-      }
-      // Each list has its own default order.
-      setFilter({ shown: value.shown, order: DEFAULT_ORDER[value.shown] });
-      setSelectedId(undefined);
-      setNotice("none");
+    onFilterReset: () => {
+      shownFilter.reset();
+      orderFilter.reset();
     },
     onReviewOpenChange: (isOpen: boolean) =>
       setReview(isOpen ? "open" : "closed"),
@@ -312,13 +342,6 @@ function entry(request: RegistrationRequest): RequestEntry {
         : { kind: "archived", archivedAt: new Date(request.archivedAt) },
   };
 }
-
-const DEFAULT_ORDER: Record<RequestsShown, RequestsFilter["order"]> = {
-  open: "oldest",
-  archived: "newest",
-};
-
-const DEFAULT_FILTER: RequestsFilter = { shown: "open", order: "oldest" };
 
 function sorted(
   requests: readonly RequestEntry[],
