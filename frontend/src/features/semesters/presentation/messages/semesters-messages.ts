@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Semesters feature's screens.
  */
 export const semestersMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     common: {
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
@@ -122,14 +124,10 @@ export const semestersMessages = defineCatalog({
       kind: "Art",
       charges: "Chargen",
       offices: "Ämter",
-      dischargedOnly: "Dechargiert",
-      notDischargedOnly: "Nicht dechargiert",
       emptyTitle: "Noch keine Chargen oder Ämter",
       emptyMessage:
         "Sobald in einem Semester eine Funktion besetzt ist, steht sie hier.",
       nothingFound: "Keine Chargen oder Ämter gefunden",
-      nothingFoundMessage:
-        "Ändere die Suche oder setze den Filter zurück, um mehr zu sehen.",
       invalidMessage:
         "Der Hinweis unter dem Suchfeld öffnet die globale Suche, die erklärt, was nicht stimmt.",
       shown: (shown: number, total: number): string =>

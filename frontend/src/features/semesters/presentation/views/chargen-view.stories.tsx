@@ -4,7 +4,31 @@ import {
   type ChargenRow,
   type ChargenState,
   ChargenView,
+  type DischargedSection,
 } from "./chargen-view";
+
+const onDischargedChange = fn();
+
+/** The discharged section with the chosen IDs, as the query search builds it. */
+function dischargedSection(
+  selectedIds: readonly string[],
+  custom?: string,
+): DischargedSection {
+  return {
+    kind: "multi",
+    id: "discharged",
+    selectedIds,
+    defaultIds: ["yes", "no"],
+    options: [
+      { id: "yes" },
+      { id: "no" },
+      ...(custom === undefined
+        ? []
+        : [{ id: "custom" as const, label: custom }]),
+    ],
+    onChange: onDischargedChange,
+  };
+}
 
 const discharged: ChargenRow = {
   id: "sem-2|p-1|m-2",
@@ -54,7 +78,9 @@ const rows: readonly ChargenRow[] = [
 
 const loaded: ChargenState = {
   search: { query: "", marks: [], hint: { kind: "none" } },
-  filter: { type: "both", discharged: "any" },
+  suggestions: [],
+  type: "both",
+  dischargedSections: [dischargedSection(["yes", "no"])],
   sort: { column: "semester", direction: "descending" },
   table: {
     kind: "loaded",
@@ -75,8 +101,8 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onQueryChange: fn(),
+    onQueryCommit: fn(),
     onTypeChange: fn(),
-    onDischargedChange: fn(),
     onFilterReset: fn(),
     onSortChange: fn(),
     onLoadMore: fn(),
@@ -99,7 +125,7 @@ export const Loaded = meta.story({
     const [header] = canvas.getAllByRole("columnheader", { name: "Mitglied" });
     await userEvent.click(header as HTMLElement);
     await expect(args.onSortChange).toHaveBeenCalledWith("member", true);
-    const [field] = canvas.getAllByRole("searchbox", {
+    const [field] = canvas.getAllByRole("combobox", {
       name: "Chargen und Ämter durchsuchen",
     });
     await userEvent.type(field as HTMLElement, "S");
@@ -108,23 +134,23 @@ export const Loaded = meta.story({
 });
 
 /**
- * A query the filter menu shows, sorted by member, with the matched
- * parts of each name emphasised and more rows to load.
+ * A query with a discharged filter, which shows as a tag, sorted by
+ * member, with the matched parts of each name emphasised, how many rows
+ * it shows, and more rows to load.
  */
 export const Searched = meta.story({
   args: {
     state: {
+      ...loaded,
       search: {
-        query: "Senior dechargiert:ja sort:mitglied",
+        query: "Senior sort:mitglied",
         marks: [
-          { start: 7, end: 19, kind: "keyword" },
-          { start: 19, end: 21, kind: "value" },
-          { start: 22, end: 27, kind: "keyword" },
-          { start: 27, end: 35, kind: "value" },
+          { start: 7, end: 12, kind: "keyword" },
+          { start: 12, end: 20, kind: "value" },
         ],
         hint: { kind: "none" },
       },
-      filter: { type: "both", discharged: "yes" },
+      dischargedSections: [dischargedSection(["yes"])],
       sort: { column: "member", direction: "ascending" },
       table: {
         kind: "loaded",
@@ -154,6 +180,16 @@ export const Searched = meta.story({
     const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
     await userEvent.click(more as HTMLElement);
     await expect(args.onLoadMore).toHaveBeenCalledTimes(1);
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Dechargiert: Ja, Dechargiert ändern",
+      }),
+    ).not.toHaveLength(0);
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Filter Dechargiert entfernen",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(onDischargedChange).toHaveBeenLastCalledWith(["yes", "no"]);
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
@@ -161,6 +197,32 @@ export const Searched = meta.story({
     );
     await expect(args.onTypeChange).toHaveBeenCalledWith(["office"]);
     await userEvent.keyboard("{Escape}");
+  },
+});
+
+/** Typing suggests the answers that match, to filter by as a tag. */
+export const SuggestsAnswers = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "ne", marks: [], hint: { kind: "none" } },
+      suggestions: [
+        {
+          id: "discharged-no",
+          label: { kind: "answer", answer: "no" },
+          onSelect: fn(),
+        },
+      ],
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("combobox", {
+      name: "Chargen und Ämter durchsuchen",
+    });
+    await userEvent.click(field as HTMLElement);
+    const [option] = await canvas.findAllByRole("option", { name: /Nein/ });
+    await userEvent.click(option as HTMLElement);
+    await expect(args.state.suggestions[0]?.onSelect).toHaveBeenCalled();
   },
 });
 
@@ -230,33 +292,37 @@ export const WithoutMemberLinks = meta.story({
 });
 
 /**
- * A query no Charge or Amt matches; a filter the menu cannot show, such
- * as -dechargiert:ja, shows as Benutzerdefiniert.
+ * A query no Charge or Amt matches: the result line says so and offers
+ * the reset. A discharged filter the menu cannot show, such as
+ * -dechargiert:ja, is a tag with its text.
  */
 export const NothingFound = meta.story({
   args: {
     state: {
       ...loaded,
-      search: {
-        query: "Zebra -dechargiert:ja",
-        marks: [
-          { start: 6, end: 19, kind: "keyword" },
-          { start: 19, end: 21, kind: "value" },
-        ],
-        hint: { kind: "none" },
-      },
-      filter: { type: "both", discharged: "custom" },
+      search: { query: "Zebra", marks: [], hint: { kind: "none" } },
+      dischargedSections: [dischargedSection(["custom"], "-dechargiert:ja")],
       table: { kind: "nothing-found" },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas }) => {
     await expect(
       canvas.getAllByText("Keine Chargen oder Ämter gefunden").length,
     ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Dechargiert: -dechargiert:ja, Dechargiert ändern",
+      }),
+    ).not.toHaveLength(0);
+    const [reset] = canvas.getAllByRole("button", {
+      name: "Filter zurücksetzen",
+    });
+    await userEvent.click(reset as HTMLElement);
+    await expect(args.onFilterReset).toHaveBeenCalled();
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+      await screen.findByRole("checkbox", { name: "-dechargiert:ja" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

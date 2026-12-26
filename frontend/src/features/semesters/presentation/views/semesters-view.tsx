@@ -15,7 +15,6 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -31,9 +30,10 @@ import { OrgPageHeader } from "../../../../design-system/organisms/page-header/o
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+  OrgSearchFilter,
+  type SearchFilterFilter,
+  type SearchFilterResult,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
  * Why the last change was not done, shown in the open dialog or on the
@@ -303,15 +303,19 @@ export function SemestersView(props: Props): ReactElement {
           }}
         />
       }
-      masterFilter={<OrgFilterMenu {...semesterFilter(props, messages)} />}
       masterToolbar={
-        <MolQueryField
-          label={messages.semesters.search}
-          placeholder={messages.semesters.searchExample}
-          query={props.state.search.query}
-          onQueryChange={props.onQueryChange}
-          marks={props.state.search.marks}
-          hint={searchHint(props.state.search, messages)}
+        <OrgSearchFilter
+          search={{
+            label: messages.semesters.search,
+            shortcutLabels: messages.search.shortcut,
+            placeholder: messages.semesters.searchExample,
+            query: props.state.search.query,
+            onQueryChange: props.onQueryChange,
+            marks: props.state.search.marks,
+            hint: searchHint(props.state.search, messages),
+          }}
+          filter={semesterFilter(props, messages)}
+          result={semesterResult(props.state.list, messages)}
         />
       }
       master={semesterList(props, messages, period)}
@@ -370,13 +374,8 @@ function semesterList(
         />
       );
     case "nothing-found":
-      return (
-        <OrgItemList
-          label={messages.semesters.list}
-          emptyText={messages.semesters.nothingFound}
-          items={[]}
-        />
-      );
+      // The result line says so and offers the reset.
+      return undefined;
     case "invalid":
       return (
         <OrgItemList
@@ -488,14 +487,29 @@ export function customOption(
 
 function noop(): void {}
 
-function semesterFilter(props: Props, messages: Messages): FilterMenuProps {
+/** The result line, which says only that nothing was found. */
+function semesterResult(
+  list: SemesterListState,
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (list.kind) {
+    case "loading":
+    case "failed":
+    case "empty":
+    case "invalid":
+    case "loaded":
+      return undefined;
+    case "nothing-found":
+      return { text: messages.semesters.nothingFound, isEmpty: true };
+  }
+}
+
+function semesterFilter(props: Props, messages: Messages): SearchFilterFilter {
   const filter = props.state.filter;
   const periods = ["upcoming", "past"] as const;
   const orders = ["newest", "oldest"] as const;
   return {
-    label: messages.common.filter,
-    only: messages.common.onlyFilter,
-    selectAll: messages.common.selectAll,
+    ...messages.search.filter,
     sections: [
       {
         kind: "multi",
@@ -530,10 +544,7 @@ function semesterFilter(props: Props, messages: Messages): FilterMenuProps {
         ],
       },
     ],
-    reset: {
-      label: messages.common.resetFilter,
-      onReset: props.onFilterReset,
-    },
+    reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
 }
 

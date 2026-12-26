@@ -3,12 +3,11 @@ import {
   type UseInfiniteQueryResult,
   useInfiniteQuery,
 } from "@tanstack/react-query";
-import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
 import {
-  queryMarks,
-  useViewQuery,
-  viewQueryHint,
-} from "../../../../core/search-query/public-api/view-query";
+  type QuerySection,
+  type QuerySuggestion,
+  useQuerySearch,
+} from "../../../../core/search-query/public-api/query-search";
 import type {
   AssignmentPage,
   SemestersFacade,
@@ -16,16 +15,17 @@ import type {
 import type {
   ChargenColumn,
   ChargenState,
+  ChargenSuggestion,
   ChargenTableState,
+  DischargedSection,
 } from "../views/chargen-view";
-import type { MoreEntries, SearchFieldState } from "../views/semesters-view";
+import type { MoreEntries } from "../views/semesters-view";
 import {
   type AssignmentCriteria,
   assignmentCriteriaOf,
   assignmentSortOf,
   chargenRowOf,
   rowIdOf,
-  dischargedChoiceOf,
   narrowsAssignments,
   typeChoiceOf,
   withAssignmentSort,
@@ -56,13 +56,34 @@ const COLUMNS: readonly ChargenColumn[] = ["semester", "position", "member"];
  * The state and actions of the table of Chargen und Ämter (PRD 011): the
  * assignments the query finds, page by page. The server searches them
  * once typing pauses; the filter menu and the column headers read their
- * choice from the query and write it there.
+ * choice from the query and write it there. A discharged filter shows as
+ * a tag (ADR 049).
  */
 export function useChargenViewModel(
   facade: SemestersFacade,
   address: ChargenAddress,
 ) {
-  const query = useViewQuery("assignments", address.query);
+  // The view names the answers.
+  const query = useQuerySearch<never>({
+    view: "assignments",
+    text: address.query,
+    onText: address.onQueryChange,
+    // A type the type menu shows is its tag, not text too.
+    tagged: (parsed) =>
+      typeChoiceOf(parsed) === "charge" || typeChoiceOf(parsed) === "office"
+        ? ["type"]
+        : [],
+    filters: [
+      {
+        keyword: "discharged",
+        offers: "every",
+        values: [
+          { id: "yes", value: "yes", spellings: ["ja"], label: "" },
+          { id: "no", value: "no", spellings: ["nein"], label: "" },
+        ],
+      },
+    ],
+  });
   const isInvalid = query.settled.problems.length > 0;
   const criteria = assignmentCriteriaOf(query.settled);
   const pages = useInfiniteQuery({
@@ -71,18 +92,30 @@ export function useChargenViewModel(
   });
   const typed = query.parsed;
   const sort = assignmentSortOf(typed);
-  // A control writes the query and searches for it at once.
-  const writeQuery = (text: string): void => {
-    query.settle(text);
-    address.onQueryChange(text, "control");
-  };
+  const hint = query.search.hint;
 
   const state: ChargenState = {
-    search: searchField(typed, address.globalSearchHref),
-    filter: {
-      type: typeChoiceOf(typed),
-      discharged: dischargedChoiceOf(typed),
+    search: {
+      query: query.search.query,
+      marks: query.search.marks,
+      hint:
+        hint === "none"
+          ? { kind: "none" }
+          : { kind: hint, href: address.globalSearchHref(query.text) },
     },
+    suggestions: query.search.suggestions.map(suggestionOf),
+    type: typeChoiceOf(typed),
+    dischargedSections: query.sections.map((section) =>
+      dischargedSection(section, (answers) => {
+        // Only Chargen are discharged, so an answer replaces typ:amt.
+        const [only] = answers;
+        if (answers.length === 2) {
+          query.write(withDischargedChoice(typed, "any"));
+        } else if (only !== undefined) {
+          query.write(withDischargedChoice(typed, only));
+        }
+      }),
+    ),
     sort: {
       column: sort.field,
       direction: sort.direction === "asc" ? "ascending" : "descending",
@@ -96,31 +129,21 @@ export function useChargenViewModel(
 
   return {
     state,
-    onQueryChange: (text: string) => {
-      query.type(text);
-      address.onQueryChange(text, "typing");
-    },
+    onQueryChange: query.search.onQueryChange,
+    onQueryCommit: query.search.onCommit,
     onTypeChange: (types: readonly ("charge" | "office")[]) => {
       const [only] = types;
       if (types.length === 2) {
-        writeQuery(withTypeChoice(typed.text, "both"));
+        query.write(withTypeChoice(typed.text, "both"));
       } else if (only !== undefined) {
-        writeQuery(withTypeChoice(typed.text, only));
+        query.write(withTypeChoice(typed.text, only));
       }
     },
-    onDischargedChange: (answers: readonly ("yes" | "no")[]) => {
-      const [only] = answers;
-      if (answers.length === 2) {
-        writeQuery(withDischargedChoice(typed, "any"));
-      } else if (only !== undefined) {
-        writeQuery(withDischargedChoice(typed, only));
-      }
-    },
-    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+    onFilterReset: () => query.write(withoutFilters(typed.text)),
     onSortChange: (id: string, ascending: boolean) => {
       const column = COLUMNS.find((candidate) => candidate === id);
       if (column !== undefined) {
-        writeQuery(
+        query.write(
           withAssignmentSort(typed.text, {
             field: column,
             direction: ascending ? "asc" : "desc",
@@ -165,18 +188,40 @@ type AssignmentPages = UseInfiniteQueryResult<
   Error
 >;
 
-function searchField(
-  parsed: ParsedQuery,
-  globalSearchHref: (query: string) => string,
-): SearchFieldState {
-  const hint = viewQueryHint(parsed);
+type Answer = "yes" | "no";
+
+function isAnswer(id: string): id is Answer {
+  return id === "yes" || id === "no";
+}
+
+/**
+ * The discharged section with its answers by ID, which the view names,
+ * and onChange in place of the adapter's.
+ */
+function dischargedSection(
+  section: QuerySection,
+  onChange: (answers: readonly Answer[]) => void,
+): DischargedSection {
   return {
-    query: parsed.text,
-    marks: queryMarks(parsed),
-    hint:
-      hint === "none"
-        ? { kind: "none" }
-        : { kind: hint, href: globalSearchHref(parsed.text) },
+    ...section,
+    options: section.options.map((option) =>
+      isAnswer(option.id)
+        ? { id: option.id }
+        : { id: "custom", label: option.label },
+    ),
+    onChange: (ids) => onChange(ids.filter(isAnswer)),
+  };
+}
+
+function suggestionOf(suggestion: QuerySuggestion<never>): ChargenSuggestion {
+  const answer = suggestion.valueId;
+  return {
+    id: suggestion.id,
+    label:
+      answer !== undefined && isAnswer(answer)
+        ? { kind: "answer", answer }
+        : { kind: "text", text: suggestion.label },
+    onSelect: suggestion.onSelect,
   };
 }
 

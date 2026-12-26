@@ -7,7 +7,6 @@ import {
   assignmentCriteriaOf,
   assignmentSortOf,
   chargenRowOf,
-  dischargedChoiceOf,
   narrowsAssignments,
   typeChoiceOf,
   withAssignmentSort,
@@ -128,13 +127,6 @@ describe("the type menu", () => {
 });
 
 describe("the discharged menu", () => {
-  it("reads the answer from dechargiert:", () => {
-    expect(dischargedChoiceOf(parsed(""))).toBe("any");
-    expect(dischargedChoiceOf(parsed("dechargiert:ja"))).toBe("yes");
-    expect(dischargedChoiceOf(parsed("discharged:no"))).toBe("no");
-    expect(dischargedChoiceOf(parsed("-dechargiert:ja"))).toBe("custom");
-  });
-
   it("writes dechargiert: and leaves any out", () => {
     expect(withDischargedChoice(parsed("Senior"), "no")).toBe(
       "Senior dechargiert:nein",

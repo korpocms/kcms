@@ -26,11 +26,10 @@ export type AssignmentCriteria = Omit<AssignmentSearch, "offset" | "limit">;
 export type TypeChoice = "both" | "charge" | "office" | "custom";
 
 /**
- * What the discharged menu shows for a query: any assignment, discharged
- * Chargen (dechargiert:ja), Chargen not discharged (dechargiert:nein), or
- * custom for a filter the menu cannot show, such as -dechargiert:ja.
+ * What the discharged menu chooses: any assignment, discharged Chargen
+ * (dechargiert:ja), or Chargen not discharged (dechargiert:nein).
  */
-export type DischargedChoice = "any" | "yes" | "no" | "custom";
+export type DischargedChoice = "any" | "yes" | "no";
 
 /** The columns the table can be sorted by. */
 export type AssignmentSortField = "semester" | "position" | "member";
@@ -201,40 +200,13 @@ export function withTypeChoice(
 }
 
 /**
- * What the discharged menu shows: any without dechargiert:, yes or no
- * for one dechargiert:ja or dechargiert:nein, and custom for anything
- * else.
- */
-export function dischargedChoiceOf(query: ParsedQuery): DischargedChoice {
-  const filters = (query.groups[0]?.filters ?? []).filter(
-    (filter) => filter.keyword === "discharged",
-  );
-  const [filter] = filters;
-  if (filter === undefined) {
-    return "any";
-  }
-  const [value] = filter.values;
-  if (filters.length > 1 || filter.negated || filter.values.length !== 1) {
-    return "custom";
-  }
-  switch (value) {
-    case "yes":
-      return "yes";
-    case "no":
-      return "no";
-    default:
-      return "custom";
-  }
-}
-
-/**
  * The query with the answer the menu chose: dechargiert: removed for
  * any, dechargiert:ja or dechargiert:nein otherwise. Only Chargen are
  * discharged, so an answer replaces typ:amt.
  */
 export function withDischargedChoice(
   query: ParsedQuery,
-  choice: Exclude<DischargedChoice, "custom">,
+  choice: DischargedChoice,
 ): string {
   switch (choice) {
     case "any":

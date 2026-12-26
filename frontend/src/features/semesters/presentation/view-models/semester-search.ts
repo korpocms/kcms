@@ -29,7 +29,7 @@ export type PeriodChoice = "all" | "upcoming" | "past" | "custom";
 export type OrderChoice = "newest" | "oldest" | "custom";
 
 /** The keywords that filter by the end of a semester. */
-const END_KEYWORDS: readonly DateKeyword[] = [
+export const END_KEYWORDS: readonly DateKeyword[] = [
   "ends-after",
   "ends-before",
   "ends-since",

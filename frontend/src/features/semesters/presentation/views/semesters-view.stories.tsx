@@ -188,6 +188,11 @@ export const Searched = meta.story({
     const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
     await userEvent.click(more as HTMLElement);
     await expect(args.onLoadMore).toHaveBeenCalledTimes(1);
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Zeitraum: Laufende und kommende, Zeitraum ändern",
+      }),
+    ).not.toHaveLength(0);
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
@@ -288,8 +293,9 @@ export const QueryInvalid = meta.story({
 });
 
 /**
- * A query no semester matches; an end filter the menu cannot show, such
- * as endet-nach:2030, shows as Benutzerdefiniert.
+ * A query no semester matches: the result line says so and offers the
+ * reset. An end filter the menu cannot show, such as endet-nach:2030,
+ * shows as Benutzerdefiniert.
  */
 export const NothingFound = meta.story({
   args: {
@@ -307,10 +313,15 @@ export const NothingFound = meta.story({
       filter: { period: "custom", order: "newest" },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas }) => {
     await expect(
       canvas.getAllByText("Keine Semester gefunden.").length,
     ).toBeGreaterThan(0);
+    const [reset] = canvas.getAllByRole("button", {
+      name: "Filter zurücksetzen",
+    });
+    await userEvent.click(reset as HTMLElement);
+    await expect(args.onFilterReset).toHaveBeenCalled();
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(

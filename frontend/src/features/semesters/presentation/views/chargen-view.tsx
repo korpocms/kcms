@@ -1,21 +1,21 @@
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import {
-  type FilterMenuSection,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   AtomHighlightedText,
   type HighlightRange,
 } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { TableSort } from "../../../../design-system/atoms/table/atom-table.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import type {
+  SearchFilterFilter,
+  SearchFilterResult,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
@@ -84,19 +84,45 @@ export type ChargenTableState =
 export type ChargenColumn = "semester" | "position" | "member";
 
 /**
- * What the filter menu shows, as read from the query: Chargen and Ämter
- * or one of them, and any assignment or Chargen that are or are not
- * discharged; custom for a filter the menu cannot show.
+ * What the type section shows, as read from the query: Chargen and
+ * Ämter or one of them; custom for a type filter it cannot show.
  */
-export type ChargenFilter = {
-  readonly type: "both" | "charge" | "office" | "custom";
-  readonly discharged: "any" | "yes" | "no" | "custom";
+export type ChargenType = "both" | "charge" | "office" | "custom";
+
+/**
+ * The discharged section of the filter, without its title: the answers
+ * by ID, which the view names, and, for a filter the menu cannot show,
+ * such as -dechargiert:ja, one option with its text. It reads and writes
+ * the query.
+ */
+export type DischargedSection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title" | "options"
+> & {
+  readonly options: readonly (
+    | { readonly id: "yes" | "no" }
+    | { readonly id: "custom"; readonly label: string }
+  )[];
+};
+
+/**
+ * What the search suggests: a keyword to type as text, or an answer to
+ * filter by, which the view names.
+ */
+export type ChargenSuggestion = {
+  readonly id: string;
+  readonly label:
+    | { readonly kind: "text"; readonly text: string }
+    | { readonly kind: "answer"; readonly answer: "yes" | "no" };
+  readonly onSelect: () => void;
 };
 
 /** What the table of Chargen und Ämter shows. */
 export type ChargenState = {
   readonly search: SearchFieldState;
-  readonly filter: ChargenFilter;
+  readonly suggestions: readonly ChargenSuggestion[];
+  readonly type: ChargenType;
+  readonly dischargedSections: readonly DischargedSection[];
   readonly sort: {
     readonly column: ChargenColumn;
     readonly direction: "ascending" | "descending";
@@ -107,10 +133,10 @@ export type ChargenState = {
 type Props = {
   state: ChargenState;
   onQueryChange: (query: string) => void;
+  /** The user is done typing, so a filter typed last becomes a tag. */
+  onQueryCommit: () => void;
   /** The kinds the menu chose; it writes the query. */
   onTypeChange: (types: readonly ("charge" | "office")[]) => void;
-  /** The answers the menu chose; it writes the query. */
-  onDischargedChange: (answers: readonly ("yes" | "no")[]) => void;
   onFilterReset: () => void;
   /** Sorts by the column with this id, as a column header chose it. */
   onSortChange: (column: string, ascending: boolean) => void;
@@ -128,9 +154,9 @@ const TYPE = "type";
 
 /**
  * Every Charge and Amt ever held, newest semester first (PRD 011): a
- * search field with a filter menu of type and Dechargierung, and a table
- * sortable by semester, position, and member, loaded page by page. A
- * row opens its member.
+ * search with a filter of type and Dechargierung and how many rows it
+ * shows, and a table sortable by semester, position, and member, loaded
+ * page by page. A row opens its member.
  */
 export function ChargenView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
@@ -142,18 +168,30 @@ export function ChargenView(props: Props): ReactElement {
           description={messages.chargen.description}
         />
       }
-      toolbar={
-        <>
-          <MolQueryField
-            label={messages.chargen.search}
-            placeholder={messages.chargen.searchExample}
-            query={props.state.search.query}
-            onQueryChange={props.onQueryChange}
-            marks={props.state.search.marks}
-            hint={searchHint(props.state.search, messages)}
-          />
-          {filterMenu(props, messages)}
-        </>
+      listToolbar={
+        <OrgListToolbar
+          search={{
+            label: messages.chargen.search,
+            shortcutLabels: messages.search.shortcut,
+            placeholder: messages.chargen.searchExample,
+            query: props.state.search.query,
+            onQueryChange: props.onQueryChange,
+            onCommit: props.onQueryCommit,
+            marks: props.state.search.marks,
+            hint: searchHint(props.state.search, messages),
+            suggestions: {
+              label: messages.search.suggestions,
+              items: props.state.suggestions.map((suggestion) => ({
+                id: suggestion.id,
+                label: suggestionLabel(suggestion, messages),
+                detail: messages.chargen.discharged,
+                onSelect: suggestion.onSelect,
+              })),
+            },
+          }}
+          filter={filter(props, messages)}
+          result={result(props.state.table, messages)}
+        />
       }
       content={table(props, messages)}
       footer={footer(props, messages)}
@@ -201,10 +239,8 @@ function table(props: Props, messages: Messages): ReactNode {
         messages.chargen.emptyMessage,
       );
     case "nothing-found":
-      return emptyTable(
-        messages.chargen.nothingFound,
-        messages.chargen.nothingFoundMessage,
-      );
+      // The result line says so and offers the reset.
+      return undefined;
     case "invalid":
       return emptyTable(
         messages.common.queryInvalid,
@@ -298,82 +334,92 @@ function footer(props: Props, messages: Messages): ReactNode {
     case "invalid":
       return undefined;
     case "loaded":
-      return (
-        <>
-          <AtomText
-            text={messages.chargen.shown(state.rows.length, state.total)}
-            font="body-small"
-            color="muted"
-            element="p"
-          />
-          {moreControls(state.more, messages, props.onLoadMore)}
-        </>
-      );
+      return moreControls(state.more, messages, props.onLoadMore);
   }
 }
 
-function filterMenu(props: Props, messages: Messages): ReactElement {
-  return (
-    <OrgFilterMenu
-      label={messages.common.filter}
-      only={messages.common.onlyFilter}
-      selectAll={messages.common.selectAll}
-      sections={filterSections(props, messages)}
-      reset={{
-        label: messages.common.resetFilter,
-        onReset: props.onFilterReset,
-      }}
-    />
-  );
+function result(
+  state: ChargenTableState,
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (state.kind) {
+    case "loading":
+    case "failed":
+    case "empty":
+    case "invalid":
+      return undefined;
+    case "nothing-found":
+      return { text: messages.chargen.nothingFound, isEmpty: true };
+    case "loaded":
+      return { text: messages.chargen.shown(state.rows.length, state.total) };
+  }
+}
+
+function suggestionLabel(
+  suggestion: ChargenSuggestion,
+  messages: Messages,
+): string {
+  switch (suggestion.label.kind) {
+    case "text":
+      return suggestion.label.text;
+    case "answer":
+      return answerLabel(suggestion.label.answer, messages);
+  }
+}
+
+function filter(props: Props, messages: Messages): SearchFilterFilter {
+  return {
+    ...messages.search.filter,
+    sections: filterSections(props, messages),
+    reset: { label: messages.search.reset, onReset: props.onFilterReset },
+  };
 }
 
 function filterSections(
   props: Props,
   messages: Messages,
 ): readonly FilterMenuSection[] {
-  const filter = props.state.filter;
   const types = ["charge", "office"] as const;
-  const answers = ["yes", "no"] as const;
   return [
     {
       kind: "multi",
       id: TYPE,
       title: messages.chargen.kind,
-      selectedIds: selectedTypes(filter.type),
+      selectedIds: selectedTypes(props.state.type),
       defaultIds: types,
       options: [
         ...types.map((type) => ({
           id: type,
           label: typeLabel(type, messages),
         })),
-        ...customOption(filter.type, messages),
+        ...customOption(props.state.type, messages),
       ],
       // Custom stands for the query; choosing a kind replaces it.
       onChange: (ids) =>
         props.onTypeChange(types.filter((type) => ids.includes(type))),
     },
-    {
-      kind: "multi",
-      id: DISCHARGED,
+    ...props.state.dischargedSections.map((section) => ({
+      ...section,
       title: messages.chargen.discharged,
-      selectedIds: selectedAnswers(filter.discharged),
-      defaultIds: answers,
-      options: [
-        ...answers.map((answer) => ({
-          id: answer,
-          label: answerLabel(answer, messages),
-        })),
-        ...customOption(filter.discharged, messages),
-      ],
-      onChange: (ids) =>
-        props.onDischargedChange(
-          answers.filter((answer) => ids.includes(answer)),
-        ),
-    },
+      options: section.options.map((option) => answerOption(option, messages)),
+    })),
   ];
 }
 
-function selectedTypes(type: ChargenFilter["type"]): readonly string[] {
+function answerOption(
+  option: DischargedSection["options"][number],
+  messages: Messages,
+): { id: string; label: string } {
+  switch (option.id) {
+    case "yes":
+    case "no":
+      return { id: option.id, label: answerLabel(option.id, messages) };
+    case "custom":
+      return option;
+  }
+}
+
+function selectedTypes(type: ChargenType): readonly string[] {
   switch (type) {
     case "both":
       return ["charge", "office"];
@@ -381,19 +427,6 @@ function selectedTypes(type: ChargenFilter["type"]): readonly string[] {
     case "office":
     case "custom":
       return [type];
-  }
-}
-
-function selectedAnswers(
-  discharged: ChargenFilter["discharged"],
-): readonly string[] {
-  switch (discharged) {
-    case "any":
-      return ["yes", "no"];
-    case "yes":
-    case "no":
-    case "custom":
-      return [discharged];
   }
 }
 
@@ -409,8 +442,8 @@ function typeLabel(type: "charge" | "office", messages: Messages): string {
 function answerLabel(answer: "yes" | "no", messages: Messages): string {
   switch (answer) {
     case "yes":
-      return messages.chargen.dischargedOnly;
+      return messages.chargen.yes;
     case "no":
-      return messages.chargen.notDischargedOnly;
+      return messages.chargen.no;
   }
 }

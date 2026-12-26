@@ -120,6 +120,16 @@ history of one position is the query `charge:Senior`. The view needs
 assignments, and lies at `/app/semesters/chargen`. For now it has no
 navigation entry and is reachable only from the search.
 
+The search and the filter of this table, as of the semester list, sit
+in one bar; Cmd+F or Strg+F jumps to the search. In the table a
+discharged filter shows as a tag in the search, such as "Dechargiert:
+Ja": a press on it changes the filter, its × removes it. On an empty
+field the search lists `dechargiert:`; while the user types, it
+suggests the matching answers. Below the bar a line says how many rows
+the table shows. When nothing matches, in the table or the semester
+list, that line says so and, while a filter applies, offers to reset
+it.
+
 ### Words match without exact spelling
 
 Every word typed must match somewhere in a result, in any order, as the
@@ -288,6 +298,7 @@ The existing controls keep their meaning:
 | Chargen und Ämter | only Chargen, only Ämter | `typ:charge`, `typ:amt` |
 | Chargen und Ämter | only dechargiert, only not | `dechargiert:ja`, `dechargiert:nein` |
 | Chargen und Ämter | a column header | `sort:` with that column |
+| Dateiablage | some formats | `format:bild format:pdf` |
 | Dateiablage | a column header | `sort:` with that column |
 
 ### The people page searches the people it shows

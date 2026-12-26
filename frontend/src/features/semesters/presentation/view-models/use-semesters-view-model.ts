@@ -5,13 +5,8 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
-import {
-  queryMarks,
-  useViewQuery,
-  viewQueryHint,
-} from "../../../../core/search-query/public-api/view-query";
 import type {
   PositionEntry,
   SemesterDetails,
@@ -23,7 +18,6 @@ import type {
   Choice,
   KnownName,
   MoreEntries,
-  SearchFieldState,
   SemesterDetailState,
   SemesterDialogState,
   SemesterForm,
@@ -40,6 +34,7 @@ import {
 import {
   narrowsSemesters,
   orderChoiceOf,
+  END_KEYWORDS,
   periodChoiceOf,
   type SemesterCriteria,
   semesterCriteriaOf,
@@ -105,7 +100,19 @@ export function useSemestersViewModel(
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
-  const query = useViewQuery("semesters", address.query);
+  // The page has no filter keyword: its period and order are dates and
+  // sort:, which stay text.
+  const query = useQuerySearch<never>({
+    view: "semesters",
+    text: address.query,
+    onText: address.onQueryChange,
+    filters: [],
+    // An end filter the period menu shows is its tag, not text too.
+    tagged: (parsed) =>
+      periodChoiceOf(parsed) === "upcoming" || periodChoiceOf(parsed) === "past"
+        ? END_KEYWORDS
+        : [],
+  });
   const { today } = useSearchQuery();
   const isInvalid = query.settled.problems.length > 0;
   const criteria = semesterCriteriaOf(query.settled);
@@ -151,14 +158,17 @@ export function useSemestersViewModel(
   const close = (): void => setDialog({ kind: "none" });
 
   const typed = query.parsed;
-  // A control writes the query and searches for it at once.
-  const writeQuery = (text: string): void => {
-    query.settle(text);
-    address.onQueryChange(text, "control");
-  };
+  const hint = query.search.hint;
 
   const state: SemestersState = {
-    search: searchField(typed, address.globalSearchHref),
+    search: {
+      query: query.search.query,
+      marks: query.search.marks,
+      hint:
+        hint === "none"
+          ? { kind: "none" }
+          : { kind: hint, href: address.globalSearchHref(query.text) },
+    },
     list: listState(isInvalid, criteria, pages, today),
     filter: { period: periodChoiceOf(typed), order: orderChoiceOf(typed) },
     selectedId,
@@ -198,21 +208,18 @@ export function useSemestersViewModel(
 
   return {
     state,
-    onQueryChange: (text: string) => {
-      query.type(text);
-      address.onQueryChange(text, "typing");
-    },
+    onQueryChange: query.search.onQueryChange,
     onPeriodChange: (periods: readonly ("upcoming" | "past")[]) => {
       const [only] = periods;
       if (periods.length === 2) {
-        writeQuery(withPeriodChoice(typed.text, "all"));
+        query.write(withPeriodChoice(typed.text, "all"));
       } else if (only !== undefined) {
-        writeQuery(withPeriodChoice(typed.text, only));
+        query.write(withPeriodChoice(typed.text, only));
       }
     },
     onOrderChange: (order: "newest" | "oldest") =>
-      writeQuery(withOrderChoice(typed.text, order)),
-    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+      query.write(withOrderChoice(typed.text, order)),
+    onFilterReset: () => query.write(withoutFilters(typed.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();
     },
@@ -401,25 +408,6 @@ type SemesterPages = UseInfiniteQueryResult<
   InfiniteData<SemesterPage, number>,
   Error
 >;
-
-/**
- * The search field: the query as typed with its marks, and the general
- * hint with the same query in the global search while it has problems.
- */
-function searchField(
-  parsed: ParsedQuery,
-  globalSearchHref: (query: string) => string,
-): SearchFieldState {
-  const hint = viewQueryHint(parsed);
-  return {
-    query: parsed.text,
-    marks: queryMarks(parsed),
-    hint:
-      hint === "none"
-        ? { kind: "none" }
-        : { kind: hint, href: globalSearchHref(parsed.text) },
-  };
-}
 
 /**
  * The list for the settled query: invalid while it has problems, empty
