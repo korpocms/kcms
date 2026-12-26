@@ -76,6 +76,14 @@ function colors(
   };
 }
 
+// A filled button gets the same subtle edge as the secondary one, so all
+// buttons in a row look the same height; without it a bright fill on a
+// dark surface reads larger than an outlined button beside it.
+const FILLED_EDGE = {
+  borderColor: vars.color.outlineSubtle,
+  boxShadow: vars.shadow.s,
+};
+
 // Only the primary button is purple; further actions stay neutral, so the
 // one main action of a view stands out.
 const roleStyles: Record<ButtonRole, StyleRule> = {
@@ -84,7 +92,7 @@ const roleStyles: Record<ButtonRole, StyleRule> = {
     vars.color.onPrimary,
     vars.color.primaryHover,
     vars.color.disabled,
-    { boxShadow: vars.shadow.s },
+    FILLED_EDGE,
   ),
   secondary: colors(
     vars.color.surface,
@@ -104,7 +112,7 @@ const roleStyles: Record<ButtonRole, StyleRule> = {
     vars.color.onDanger,
     vars.color.dangerHover,
     vars.color.disabled,
-    { boxShadow: vars.shadow.s },
+    FILLED_EDGE,
   ),
 };
 
