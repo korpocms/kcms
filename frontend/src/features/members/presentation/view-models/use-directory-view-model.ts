@@ -32,6 +32,7 @@ import {
   directoryQuery,
   peopleSearchQuery,
   photoQuery,
+  profileQuery,
 } from "./member-queries";
 import {
   chosenStatuses,
@@ -85,6 +86,8 @@ export function useDirectoryViewModel(
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
   const directory = useQuery(directoryQuery(facade));
+  const own = useQuery(profileQuery(facade, null));
+  const ownId = own.data?.kind === "found" ? own.data.profile.id : null;
   const search = useQuery({
     ...peopleSearchQuery(facade, criteria ?? NO_ONE),
     enabled: !isInvalid && criteria !== null && narrowsMembers(criteria),
@@ -129,6 +132,7 @@ export function useDirectoryViewModel(
               today(),
               pictures,
               chargen,
+              ownId,
               address.globalSearchHref(typed.text),
             ),
   };
@@ -193,6 +197,7 @@ function loadedList(
   day: string,
   pictures: ReadonlyMap<string, string | null>,
   chargen: ReadonlyMap<string, readonly string[]>,
+  ownId: string | null,
   globalSearchHref: string,
 ): DirectoryState["list"] {
   const matches = directoryMatches(
@@ -208,6 +213,7 @@ function loadedList(
     pictures,
     chargen,
     found.kind === "invalid" ? NOTHING : matches,
+    ownId,
   );
   return {
     kind: "loaded",
@@ -323,7 +329,8 @@ function statusesOf(
  * the people the search matched. Grouped by status, the groups follow
  * the statuses' order, those without a known status last, and empty
  * groups are left out. A widened search groups those who left before
- * those who died.
+ * those who died. The person of ownId, the signed-in member, is marked
+ * as such.
  */
 export function directoryGroups(
   directory: PersonDirectory,
@@ -332,6 +339,7 @@ export function directoryGroups(
   pictures: ReadonlyMap<string, string | null>,
   chargen: ReadonlyMap<string, readonly string[]>,
   matches: DirectoryMatches,
+  ownId: string | null,
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
@@ -345,7 +353,7 @@ export function directoryGroups(
       person.joinedOn === null
         ? ({ kind: "unknown" } as const)
         : ({ kind: "year", year: person.joinedOn.slice(0, 4) } as const),
-    mark: markOf(person, day),
+    mark: markOf(person, day, ownId),
     nickname:
       person.nickname === null
         ? ({ kind: "empty" } as const)
@@ -425,14 +433,14 @@ function matchOf(person: Person, matches: DirectoryMatches): PersonMatch {
       };
 }
 
-function markOf(person: Person, day: string): PersonMark {
+function markOf(person: Person, day: string, ownId: string | null): PersonMark {
   if (person.diedAt !== null && isOnOrBefore(person.diedAt, day)) {
     return { kind: "died", on: person.diedAt };
   }
   if (person.leftAt !== null && isOnOrBefore(person.leftAt, day)) {
     return { kind: "left", on: person.leftAt };
   }
-  return { kind: "none" };
+  return person.id === ownId ? { kind: "own" } : { kind: "none" };
 }
 
 function statusName(

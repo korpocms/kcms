@@ -196,6 +196,7 @@ describe("directoryGroups", () => {
       new Map(),
       new Map(),
       directoryMatches(DIRECTORY, [anna], FILTER, DAY),
+      null,
     );
 
     expect(groups.map((group) => group.id)).toEqual(["bursch"]);
@@ -212,6 +213,7 @@ describe("directoryGroups", () => {
       new Map(),
       new Map(),
       directoryMatches(DIRECTORY, [hit("hermann"), hit("karl")], FILTER, DAY),
+      null,
     );
 
     expect(groups.map((group) => group.heading)).toEqual([
@@ -228,11 +230,28 @@ describe("directoryGroups", () => {
       new Map(),
       new Map(),
       { kind: "all" },
+      null,
     );
 
     expect(
       groups.flatMap((group) => group.people.map((entry) => entry.id)),
     ).toEqual(["jonas", "paul", "anna"]);
     expect(groups[0]?.people[0]?.match).toEqual({ kind: "none" });
+  });
+
+  it("marks the signed-in member", () => {
+    const groups = directoryGroups(
+      DIRECTORY,
+      FILTER,
+      DAY,
+      new Map(),
+      new Map(),
+      { kind: "all" },
+      "paul",
+    );
+
+    expect(
+      groups.flatMap((group) => group.people.map((entry) => entry.mark.kind)),
+    ).toEqual(["none", "own", "none"]);
   });
 });

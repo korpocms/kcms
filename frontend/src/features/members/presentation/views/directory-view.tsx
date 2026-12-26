@@ -88,10 +88,12 @@ type StatusName =
   | { readonly kind: "named"; readonly name: string };
 
 /**
- * That a person left or died, on a day YYYY-MM-DD.
+ * That a person is the signed-in member, or left or died on a day
+ * YYYY-MM-DD.
  */
 export type PersonMark =
   | { readonly kind: "none" }
+  | { readonly kind: "own" }
   | { readonly kind: "left"; readonly on: string }
   | { readonly kind: "died"; readonly on: string };
 
@@ -510,6 +512,8 @@ function withBadge(
   switch (mark.kind) {
     case "none":
       return person;
+    case "own":
+      return { ...person, badge: { label: messages.own, tone: "primary" } };
     case "left":
       return {
         ...person,

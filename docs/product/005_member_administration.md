@@ -256,7 +256,8 @@ positions, can only be reordered while its filter is at the defaults.
 Outside the management area, "Personen" shows the people of the
 association as cards in a grid: a picture, the name linking to the
 profile, and below it the status when the grid is not grouped. Until
-members can upload pictures, the card shows their initials. Every
+members can upload pictures, the card shows their initials. The card
+of the signed-in member carries the badge "Du". Every
 logged-in user sees the page and the profiles of those who have not
 left or died; those who left or died, and their profiles, need the
 permission to view members.

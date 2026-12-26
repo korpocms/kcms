@@ -88,7 +88,9 @@ const byStatusState: DirectoryState = {
     result: { kind: "all" },
     groups: [
       byStatus("Fux", [person("2", "Jonas Klein", "Fux", "2026")]),
-      byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
+      byStatus("Bursch", [
+        person("1", "Anna Berg", "Bursch", "2024", { kind: "own" }),
+      ]),
       byStatus("Alter Herr", [
         person("3", "Heiner Niehaus", "Alter Herr", "1978"),
       ]),
