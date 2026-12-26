@@ -127,14 +127,16 @@ many are selected and what can be done with them: "Herunterladen"
 saves their originals as one ZIP file, at most 150 at a time;
 "Öffentlich machen" and "Intern machen" appear for those who may change
 the Sichtbarkeit, each only when it would change a selected photo; and
-"Endgültig löschen …" for those who may delete photos. Someone who may
+"Löschen …" for those who may delete photos. Someone who may
 delete only their own photos and selects photos of others sees
-"Endgültig löschen …" disabled, with the reason next to it: "3
+"Löschen …" disabled, with the reason next to it: "3
 ausgewählte Fotos sind nicht von dir. Löschen kannst du nur deine
 eigenen." Nothing is deleted halfway. Photos the filter hides leave the
 selection, so the filter "Von mir" with "Alle auswählen" selects exactly
 the own photos. Deleting asks first: "3
-Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden."
+Fotos löschen? Das Löschen ist endgültig und kann nicht rückgängig
+gemacht werden." The buttons say only "Löschen"; the question says
+that it is permanent.
 
 ### Keyboard and phone
 

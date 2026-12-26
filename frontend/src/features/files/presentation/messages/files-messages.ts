@@ -35,7 +35,7 @@ export const filesMessages = defineCatalog({
     replace: "Ersetzen …",
     rename: "Umbenennen …",
     move: "Verschieben …",
-    delete: "Endgültig löschen …",
+    delete: "Löschen …",
     info: "Ordnerinfo",
     fileSearch: {
       label: "Dateien durchsuchen",

@@ -329,7 +329,7 @@ export const SelectedWithPhotosOfOthers = meta.story({
   },
   play: async ({ canvas }) => {
     const [remove] = canvas.getAllByRole("button", {
-      name: "Endgültig löschen …",
+      name: "Löschen …",
     });
     await expect(remove).toBeDisabled();
     await expect(
@@ -469,7 +469,7 @@ export const ReadOnlySelected = meta.story({
       canvas.getAllByRole("link", { name: "Herunterladen" }),
     ).toHaveLength(2);
     await expect(
-      canvas.queryAllByRole("button", { name: "Endgültig löschen …" }),
+      canvas.queryAllByRole("button", { name: "Löschen …" }),
     ).toEqual([]);
   },
 });
@@ -509,7 +509,7 @@ export const ConfirmingDelete = meta.story({
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(
-      body.getAllByRole("alertdialog", { name: "2 Fotos endgültig löschen?" }),
+      body.getAllByRole("alertdialog", { name: "2 Fotos löschen?" }),
     ).not.toHaveLength(0);
   },
 });

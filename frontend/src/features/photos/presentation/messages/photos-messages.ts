@@ -117,7 +117,7 @@ export const photosMessages = defineCatalog({
       count: (count: number) => `${count} ausgewählt`,
       makePublic: "Öffentlich machen",
       makeInternal: "Intern machen",
-      delete: "Endgültig löschen …",
+      delete: "Löschen …",
       deleteOthers: (count: number) =>
         count === 1
           ? "1 ausgewähltes Foto ist nicht von dir. Löschen kannst du nur deine eigenen."
@@ -129,11 +129,10 @@ export const photosMessages = defineCatalog({
     },
     delete: {
       title: (count: number) =>
-        count === 1
-          ? "1 Foto endgültig löschen?"
-          : `${count} Fotos endgültig löschen?`,
-      description: "Das kann nicht rückgängig gemacht werden.",
-      confirm: "Endgültig löschen",
+        count === 1 ? "1 Foto löschen?" : `${count} Fotos löschen?`,
+      description:
+        "Das Löschen ist endgültig und kann nicht rückgängig gemacht werden.",
+      confirm: "Löschen",
       cancel: "Abbrechen",
     },
     changed: {

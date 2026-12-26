@@ -208,12 +208,10 @@ export const Delete = meta.story({
     const dialog = within(lastDialog(canvasElement, "alertdialog"));
     await expect(
       dialog.getByRole("heading", {
-        name: "37 Dateien und 4 Ordner endgültig löschen?",
+        name: "37 Dateien und 4 Ordner löschen?",
       }),
     ).toBeVisible();
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Endgültig löschen" }),
-    );
+    await userEvent.click(dialog.getByRole("button", { name: "Löschen" }));
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
   },
 });
@@ -235,7 +233,7 @@ export const DeleteDuringBackup = meta.story({
   play: async ({ canvasElement }) => {
     const dialog = within(lastDialog(canvasElement, "alertdialog"));
     await expect(
-      dialog.getByRole("heading", { name: "1 Datei endgültig löschen?" }),
+      dialog.getByRole("heading", { name: "1 Datei löschen?" }),
     ).toBeVisible();
     await expect(
       dialog.getByText(

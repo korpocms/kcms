@@ -12,7 +12,7 @@ export const entryChangesMessages = defineCatalog({
       none: "Noch nichts ausgewählt",
       count: (count: number) => `${count} ausgewählt`,
       move: "Verschieben …",
-      delete: "Endgültig löschen …",
+      delete: "Löschen …",
     },
     cancel: "Abbrechen",
     loading: "Wird geladen …",
@@ -57,11 +57,12 @@ export const entryChangesMessages = defineCatalog({
         "Gerade läuft eine Sicherung. Verschieben ist danach wieder möglich.",
     },
     delete: {
-      title: "Endgültig löschen?",
+      title: "Löschen?",
       count: (files: number, directories: number) =>
-        `${deleteCount(files, directories)} endgültig löschen?`,
-      description: "Das kann nicht rückgängig gemacht werden.",
-      submit: "Endgültig löschen",
+        `${deleteCount(files, directories)} löschen?`,
+      description:
+        "Das Löschen ist endgültig und kann nicht rückgängig gemacht werden.",
+      submit: "Löschen",
       previewFailed: "Was gelöscht würde, konnte nicht geladen werden.",
       backup: "Gerade läuft eine Sicherung. Löschen ist danach wieder möglich.",
     },
