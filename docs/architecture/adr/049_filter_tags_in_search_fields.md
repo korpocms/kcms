@@ -140,9 +140,12 @@ its filter menu, and the component does the rest.
     option's name, such as "grupp" or "Vorname", suggests the options of
     single sections; choosing one replaces the typed word and picks the
     option once the field has the new text.
--   **Changing and removing:** a press on a tag opens its section in a
-    panel below it; × unsets it (`onUnset`), back to its default, and so does
-    Backspace at the start of an empty query for the last tag.
+-   **Changing and removing:** a press on a filter's tag puts the
+    cursor in the tag, with its values as text, and opens its section in
+    a panel below it (PRD 011, "A tag is edited in place"); a press on
+    any other tag only opens its section. × unsets it (`onUnset`), back
+    to its default, and so does Backspace at the start of an empty query
+    for the last tag, or emptying a tag's text.
 -   **Layout:** tags sit inside the search field before the query, or
     after the result when there is no search. Each tag is drawn once. Where the component is
     narrower than the narrow content width, such as on a phone or in a
@@ -199,13 +202,26 @@ const query = useQuerySearch({
     the very end stays text while it is typed, until a space, Enter,
     leaving the field (`search.onCommit`), or a pick from the
     suggestions completes it.
+-   **Values:** a value means the names the first of four levels finds:
+    exact, word start, contained, guess; a `*` skips the exact level
+    (PRD 011, "Filter values match like names"). One function,
+    `resolve`, is a loop over these levels; the menu's ticks, the tag's
+    names in brackets, and the parts that do not apply all read it. The
+    backend runs the same loop for the global search. A comma separates
+    values (`status:Fux,Bursch`), which means the same as the keyword
+    typed once per value; the menu writes the comma form, and typed text
+    is never rewritten.
+-   **Editing a tag:** a section's `text` is its values as the tag shows
+    them for editing, and `onText` writes them back; ticking adds a
+    name, unticking removes it from what the text means, so a pattern
+    or partial value becomes the names it still means.
 -   **Menu:** `sections` are the menu's sections for the same keywords,
     so the menu, the tags, and the count on "Filter (n)" are three views
     of one query. `offers: "every"` lists every value and means all
     without a filter, such as statuses; `offers: "chosen"` lists only
     the values picked from the suggestions and means none without a
     filter, for values too many to list. A filter the menu cannot show, such as
-    `-status:Fux` or an unknown value, is one option with its text, so
+    `-status:Fux`, is one option with its text, so
     its tag reads "Status: -status:Fux"; choosing values replaces it,
     and its × removes it.
 -   **Suggestions:** on an empty field every value of each filter;
@@ -238,7 +254,8 @@ const query = useQuerySearch({
     ergänzen".
 -   **Parts that do not apply:** an invalid part, a keyword the view
     does not allow or does not know, such as `gi:`, or a value a filter
-    with known values does not know, such as `status:Fuxx`, leaves the
+    with known values does not know, such as `status:Qwer`, which not
+    even a guess matches (PRD 011, "Filter values match like names"), leaves the
     text like a tag. `search.problems`
     describes each, without text: the part, its problem code, the
     keyword it means, and fixes that replace it, such as the filter's
@@ -351,3 +368,7 @@ while the language stays in one module that the global search shares.
 -   2026-12-27: The open folder no longer shows as a chip, and the file
     explorer no longer allows `ordner:`; `MolQueryField` drops
     `fixedChip`.
+-   2026-12-27: Filter values resolve by four levels (exact, word start,
+    contained, guess), with `*` skipping exact; commas separate values
+    and the menu writes them; a filter's tag is edited in place with its
+    section open, and its ticks always show what the text means.

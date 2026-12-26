@@ -195,6 +195,25 @@ finds who was Senior in WS 2025/26 without naming a type, and
 spaces needs quotes; autocomplete inserts filters as chips, so users
 rarely type them.
 
+### Filter values match like names
+
+A filter value finds the names it means in four levels, and the first
+level that finds anything wins:
+
+1. **Exact:** the whole name, ignoring case and accents:
+   `status:Bursch` finds Bursch, not Inaktiver Bursch.
+2. **Word start:** every word starts a word of the name:
+   `status:bur` finds Bursch and Inaktiver Bursch.
+3. **Contained:** every word occurs inside the name.
+4. **Guess:** every word is close by spelling, or for members by sound:
+   `status:Fuxx` finds Fux.
+
+A `*` in the value skips the exact level, so `status:*bursch` finds
+Bursch and Inaktiver Bursch. A value that not even a guess matches
+finds nothing and does not apply (see below). The same four levels
+hold for every filter whose values are names: statuses, members,
+semesters, positions, folders, and formats.
+
 ### Dates filter by the date that matters for each kind
 
 | English | German | Includes the date | `…:2025` means |
@@ -226,7 +245,10 @@ the range it used, such as "hochgeladen ab 01.01.2026".
 - `OR` in capitals joins its two neighbours as alternatives.
   Lowercase `or`, `und`, and `oder` are words to search for.
 - The same filter or type twice means OR: `charge:x charge:xx` finds
-  Seniors and Conseniors.
+  Seniors and Conseniors. A comma says the same in one filter:
+  `charge:x,xx`, as in GitHub's `label:bug,wip`. A comma always
+  separates values, also inside quotes; quotes only keep spaces
+  together, as in `status:"Fux,Inaktiver Bursch"`.
 - A leading `-` excludes a word, phrase, filter, or type:
   `Weber -typ:datei`, `charge:x -mitglied:Weber`.
 
@@ -308,16 +330,42 @@ its search field, as on GitHub. Choosing "Status: Fux" writes
 - A control replaces its own keyword, or appends it.
 - A query a control cannot show, such as `-status:Fux`, still works;
   the control shows "Benutzerdefiniert".
-- A menu section that picks several entries writes its keyword once
-  for each: checking Fux and Bursch writes `status:Fux status:Bursch`,
-  which finds either. Checking every option writes the keyword without
-  a value, `semester:`, which shows as "Semester: Alle".
+- A menu section that picks several entries writes its keyword once,
+  with the values joined by commas: checking Fux and Bursch writes
+  `status:Fux,Bursch`, which finds either. Checking every option writes
+  the keyword without a value, `semester:`, which shows as "Semester:
+  Alle".
+- Typed text is never rewritten: `status:Fux status:Bursch` stays as
+  typed and shows as one tag, "Status: Fux, Bursch". Only a control
+  that changes the keyword writes it anew, in the comma form.
+
+### A tag is edited in place
+
+A press on a filter's tag puts the cursor in the tag, with its values
+as text, such as `Fux,*bursch`, and opens the filter's list below it.
+
+- **The text is the truth:** while the user types, the list ticks the
+  names the text means, by the four levels above. Removing a value
+  removes its ticks; no mode switches.
+- **Ticking** a name adds it to the text: `Fux,*bursch,Alter Herr`.
+- **Unticking** a name removes it from what the text means: an exact
+  value is deleted; a pattern or partial value that matched it is
+  replaced by the names it still means, so unticking Inaktiver Bursch
+  turns `*bursch` into `Bursch`.
+- **Done:** Enter, Escape, or a press outside closes the tag. It then
+  shows the values as typed, followed by the names they mean where a
+  value is no exact name: "Status: Fux, *bursch (Fux, Bursch,
+  Inaktiver Bursch)", or "Status: Fuxx (Fux)" for a guess.
+- **Emptying** the text removes the tag, as × does.
+
+Users who know the syntax type commas and `*` in the tag; everyone else
+only ticks, and the tag writes itself.
 
 The existing controls keep their meaning:
 
 | View | Control | Query |
 |---|---|---|
-| Mitglieder | some statuses | `status:Fux status:Bursch` |
+| Mitglieder | some statuses | `status:Fux,Bursch` |
 | Mitglieder | ohne Status | `status:keiner` |
 | Mitglieder | nach Status sortieren | `sort:status` |
 | Personen | Sortieren: Vorname, Eintritt | `sort:vorname`, `sort:eintritt` |
@@ -327,7 +375,7 @@ The existing controls keep their meaning:
 | Chargen und Ämter | only Chargen, only Ämter | `typ:charge`, `typ:amt` |
 | Chargen und Ämter | only dechargiert, only not | `dechargiert:ja`, `dechargiert:nein` |
 | Chargen und Ämter | a column header | `sort:` with that column |
-| Dateiablage | some formats | `format:bild format:pdf` |
+| Dateiablage | some formats | `format:bild,pdf` |
 | Dateiablage | a column header | `sort:` with that column |
 
 ### The people page searches the people it shows
@@ -412,10 +460,10 @@ out, so it never reads as a filter that applies. The rest of the query
 still searches.
 
 Below the field one line says what is wrong with each part, such as
-"status: kennt „Fuxx“ nicht." or "Unbekannter Filter gi:". A
+"status: kennt „Qwer“ nicht." or "Unbekannter Filter gi:". A
 press on the red tag opens what fixes it, like a press on any tag:
 
-- `status:Fuxx`: the same status section the status tag opens; a pick
+- `status:Qwer`, which not even a guess matches: the same status section the status tag opens; a pick
   replaces the part.
 - `semester:WS24` on the people page: the filters of this page,
   `status:` and `sort:`.
