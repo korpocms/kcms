@@ -29,6 +29,11 @@ technical choices and their consequences.
   update or add an ADR when an architectural decision is needed.
 - Mark genuinely undecided product behavior as open rather than
   presenting an assumption as an agreement.
+- Give one action one flow. When an action can start from several
+  places, such as uploading photos from the photo overview and from an
+  album, every place opens the same flow with what it already knows
+  filled in, such as the album's event. Describe that flow once and
+  refer to it, rather than designing a variant per place.
 
 ## PRD index
 

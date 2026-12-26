@@ -135,6 +135,9 @@ exceptions to make a change pass. To add a rule, follow
 ## Change Conventions
 
 - Match the style, naming, and comment density of the surrounding code.
+- Reuse one flow per action: an action started from several places opens
+  the same component with the context filled in, never a variant per
+  place (see the [PRD guidelines](docs/product/README.md#guidelines)).
 - Follow the [code style guide](docs/code-style.md). In short: return
   typed failures instead of throwing; throw only `Unrecoverable` for bugs.
 - Commit messages are a single subject line with no body:
