@@ -39,9 +39,12 @@ describe("withKeyword", () => {
     expect(withKeyword("Weber", "status", null)).toBe("Weber");
   });
 
-  it("quotes values with spaces and repeats the keyword for several values", () => {
+  it("joins several values by commas, quoted for spaces", () => {
     expect(withKeyword("", "status", ["Fux", "Alter Herr"])).toBe(
-      'status:Fux status:"Alter Herr"',
+      'status:"Fux,Alter Herr"',
+    );
+    expect(withKeyword("status:Fux status:Bursch", "status", ["Fux"])).toBe(
+      "status:Fux",
     );
   });
 
@@ -140,7 +143,7 @@ describe("round trips", () => {
       expect(parsed.problems).toEqual([]);
       const written = parsed.tokens.flatMap((token) =>
         token.type === "keyword" && token.keyword === keyword
-          ? [token.value]
+          ? token.values
           : [],
       );
       expect(written).toEqual(values);

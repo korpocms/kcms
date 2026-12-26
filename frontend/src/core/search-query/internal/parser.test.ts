@@ -200,6 +200,27 @@ describe("dates", () => {
     ).toEqual([{ field: "start", to: "2026-12-31" }]);
   });
 
+  it("reads a comma list as the keyword typed once per value", () => {
+    const filters = (text: string) =>
+      criteriaFor(parse(text), "member")[0]?.filters;
+    expect(filters("status:Fux,Bursch")).toEqual([
+      { name: "status", values: ["Fux", "Bursch"], negated: false },
+    ]);
+    expect(filters("status:Fux,Bursch")).toEqual(
+      filters("status:Fux status:Bursch"),
+    );
+    expect(filters('status:"Fux, Alter Herr,keiner"')).toEqual([
+      { name: "status", values: ["Fux", "Alter Herr", "none"], negated: false },
+    ]);
+    expect(criteriaFor(parse("format:bild,pdf"), "file")[0]?.filters).toEqual([
+      {
+        name: "format",
+        values: expect.arrayContaining(["jpg", "pdf"]),
+        negated: false,
+      },
+    ]);
+  });
+
   it("reads the same date keyword twice as OR", () => {
     const parsed = parse("typ:datei in:2024 in:2026");
     expect(

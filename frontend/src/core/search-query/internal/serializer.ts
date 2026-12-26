@@ -119,7 +119,7 @@ function replaceParts(
  * keyword already in the query keeps its spelling; a new one is spelled
  * in the query's language, German by default. Values from a fixed list,
  * such as heute or ja, follow that language too; values with spaces are
- * quoted. Several values are written as the keyword repeated, which
+ * quoted. Several values are written once, joined by commas, which
  * means OR.
  */
 export function withKeyword(
@@ -139,12 +139,13 @@ export function withKeyword(
   const replacement =
     values?.length === 0
       ? `${spelling}:`
-      : (values ?? [])
-          .map(
-            (value) =>
-              `${spelling}:${writeValue(translated(keyword, value, language))}`,
-          )
-          .join(" ");
+      : values === null
+        ? ""
+        : `${spelling}:${writeValue(
+            values
+              .map((value) => translated(keyword, value, language))
+              .join(","),
+          )}`;
   return replaceParts(text, parts, replacement);
 }
 

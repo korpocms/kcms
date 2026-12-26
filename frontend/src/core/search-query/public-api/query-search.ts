@@ -387,8 +387,11 @@ export function unknownValues<Glyph>(
         candidate.values.length > 0,
     );
     return filter === undefined ||
-      matching(filter.values, token.value).length > 0 ||
-      (filter.byWords === true && containsWords(filter.values, token.value))
+      token.values.every(
+        (value) =>
+          matching(filter.values, value).length > 0 ||
+          (filter.byWords === true && containsWords(filter.values, value)),
+      )
       ? []
       : [
           {
@@ -454,8 +457,10 @@ export function choiceOf<Glyph>(
   if (tokens.length === 0) {
     return { kind: "none" };
   }
-  const matched = tokens.map((token) =>
-    token.negated ? [] : matching(filter.values, token.value),
+  const matched = tokens.flatMap((token) =>
+    token.negated
+      ? [[]]
+      : token.values.map((value) => matching(filter.values, value)),
   );
   if (matched.some((values) => values.length === 0)) {
     return {

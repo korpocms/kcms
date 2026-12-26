@@ -67,7 +67,7 @@ describe("sectionOf", () => {
     expect(section.selectedIds).toEqual(["fux", "bursch", "none"]);
     expect(section.options[0]).toEqual({ id: "fux", label: "Fux", count: 5 });
     section.onChange(["bursch", "none"]);
-    expect(write).toHaveBeenCalledWith("Weber status:Bursch status:keiner");
+    expect(write).toHaveBeenCalledWith("Weber status:Bursch,keiner");
   });
 
   it("offers a custom filter as one option that choosing replaces", () => {

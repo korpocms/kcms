@@ -211,8 +211,10 @@ level that finds anything wins:
 A `*` in the value skips the exact level, so `status:*bursch` finds
 Bursch and Inaktiver Bursch. A value that not even a guess matches
 finds nothing and does not apply (see below). The same four levels
-hold for every filter whose values are names: statuses, members,
-semesters, positions, folders, and formats.
+hold for every filter whose values are names: `status:`, `mitglied:`,
+`semester:`, `position:`, `charge:`, `amt:`, `ordner:`, `von:`, and
+`geändert-von:`. Keywords with fixed words, such as `typ:`, `format:`,
+or `dechargiert:`, take only those words.
 
 ### Dates filter by the date that matters for each kind
 

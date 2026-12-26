@@ -164,6 +164,8 @@ export type Token = {
       readonly spelling: string;
       /** The value without quotes. */
       readonly value: string;
+      /** The values a comma separates in value, each trimmed. */
+      readonly values: readonly string[];
       /** For a date keyword with a valid date, the days it means. */
       readonly range?: DateRange;
     }

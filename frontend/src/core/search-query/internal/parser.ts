@@ -42,7 +42,7 @@ import {
   type SortField,
   type Token,
 } from "./model";
-import { type Lexeme, tokenize, writeValue } from "./tokenizer";
+import { type Lexeme, readValues, tokenize, writeValue } from "./tokenizer";
 
 /** The longest query, in characters (ADR 042). */
 export const MAX_QUERY_LENGTH = 200;
@@ -242,6 +242,7 @@ function classify(
     spelling: name,
     keyword: spec.name,
     value,
+    values: readValues(value),
   };
   const invalid = (code: ProblemCode, fix?: string): Item => {
     problems.add(base, code, {
@@ -327,11 +328,11 @@ function classify(
       return filterItem(base, spec, [answer.value.value], kinds);
     }
     case "format": {
-      const formats = formatValues(value);
-      if (formats === null) {
+      const formats = base.values.map(formatValues);
+      if (formats.some((each) => each === null)) {
         return invalid("invalidFormat");
       }
-      return filterItem(base, spec, formats, kinds);
+      return filterItem(base, spec, formats.flat() as string[], kinds);
     }
     case "date": {
       const span = parseDate(value, context.today);
@@ -355,10 +356,11 @@ function classify(
       };
     }
     case "text": {
-      const values =
-        spec.name === "status" && listed([NO_STATUS], value) !== null
-          ? [NO_STATUS.value]
-          : [value];
+      const values = base.values.map((each) =>
+        spec.name === "status" && listed([NO_STATUS], each) !== null
+          ? NO_STATUS.value
+          : each,
+      );
       return filterItem(base, spec, values, kinds);
     }
   }

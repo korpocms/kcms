@@ -271,8 +271,8 @@ describe("FORMAT_FILTER", () => {
       "document",
       "pdf",
     ]);
-    expect(write).toHaveBeenCalledWith("Protokoll format:dokument format:pdf");
-    expect(choice("Protokoll format:dokument format:pdf")).toEqual({
+    expect(write).toHaveBeenCalledWith("Protokoll format:dokument,pdf");
+    expect(choice("Protokoll format:dokument,pdf")).toEqual({
       kind: "some",
       ids: ["document", "pdf"],
     });

@@ -125,6 +125,17 @@ export function tokenize(text: string): Lexeme[] {
 }
 
 /**
+ * The values of a keyword value: a comma always separates them, also
+ * inside quotes (PRD 011); empty ones are left out.
+ */
+export function readValues(value: string): string[] {
+  return value
+    .split(",")
+    .map((each) => each.trim())
+    .filter((each) => each !== "");
+}
+
+/**
  * A keyword value as written: quoted when it contains whitespace or is
  * empty. Quotes inside a value cannot be written and are left out.
  */
