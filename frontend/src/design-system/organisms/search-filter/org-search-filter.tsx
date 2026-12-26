@@ -3,6 +3,7 @@ import {
   type ReactNode,
   type RefObject,
   useId,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -139,11 +140,14 @@ export type SearchFilterProps =
  * options, such as "Semester: WS 2026/27": inside the search field before
  * the query, or after the result; where the component is too narrow for
  * that, such as on a phone, in a row of their own below, so they are
- * never cut short. A press on a tag opens its section to
- * change it; × returns the section to its default, and so does Backspace
- * at the start of an empty query for the last tag. Single sections, such
- * as the grouping or the order, show no tag; they count on the filter
- * button like every changed section.
+ * never cut short. A single section, such as the grouping or the order,
+ * shows as a tag too while it differs from its default, such as
+ * "Gruppieren: Nicht gruppieren", so the bar always says what the filter
+ * button counts. A press on a tag opens its section to change it; ×
+ * returns the section to its default, and so does Backspace at the start
+ * of an empty query for the last tag. Typing a section's title or an
+ * option's name, such as "grupp" or "Vorname", suggests the options of
+ * single sections; choosing one replaces the typed word.
  */
 export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   const filter = props.filter;
@@ -174,8 +178,11 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
           ) : (
             <Search
               search={props.search}
+              sections={(filter?.sections ?? []).flatMap((section) =>
+                section.kind === "single" ? [section] : [],
+              )}
               tags={inline}
-              onBackspaceAtStart={lastRemoval(tagList)}
+              onBackspaceAtStart={tagList.at(-1)?.remove}
             />
           )}
         </div>
@@ -258,14 +265,42 @@ function ResultLine(props: {
  */
 function Search(props: {
   search: SearchFilterSearch;
+  sections: readonly SingleSection[];
   tags: ReactNode;
   onBackspaceAtStart: (() => void) | undefined;
 }): ReactElement {
   const search = props.search;
   const listId = useId();
+  // An option chosen from the suggestions, picked once the typed word is
+  // gone, so its section writes with the query as it then is.
+  const [pending, setPending] = useState<{
+    readonly section: string;
+    readonly option: string;
+  } | null>(null);
+  useEffect(() => {
+    if (pending === null) {
+      return;
+    }
+    props.sections
+      .find((section) => section.id === pending.section)
+      ?.options.find((option) => option.id === pending.option)
+      ?.onSelect();
+    setPending(null);
+  }, [pending, props.sections]);
+  const sectionItems = optionSuggestions(props.sections, search.query).map(
+    (entry): SearchFilterSuggestions["items"][number] => ({
+      id: `option-${entry.section}-${entry.option}`,
+      label: entry.label,
+      detail: entry.detail,
+      onSelect: () => {
+        search.onQueryChange(entry.rest);
+        setPending({ section: entry.section, option: entry.option });
+      },
+    }),
+  );
   const [hasFocus, setFocus] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const items = search.suggestions?.items ?? [];
+  const items = [...(search.suggestions?.items ?? []), ...sectionItems];
   const isOpen = hasFocus && items.length > 0;
   const active = isOpen ? items[activeIndex] : undefined;
   const optionId = (id: string) => `${listId}-${id}`;
@@ -298,7 +333,7 @@ function Search(props: {
           }
         }}
         combobox={
-          search.suggestions === undefined
+          search.suggestions === undefined && props.sections.length === 0
             ? undefined
             : {
                 listId: isOpen ? listId : null,
@@ -363,30 +398,93 @@ function Search(props: {
   );
 }
 
-type MultiSection = Extract<FilterMenuSection, { kind: "multi" }>;
+type SingleSection = Extract<FilterMenuSection, { kind: "single" }>;
 
-/** A changed multi section, shown as a tag with its chosen options. */
-type Tag = { readonly section: MultiSection; readonly value: string };
+/**
+ * A changed section, shown as a tag with its chosen options, and how its
+ * × returns it to its default.
+ */
+type Tag = {
+  readonly section: FilterMenuSection;
+  readonly value: string;
+  readonly remove: () => void;
+};
 
 function tagsOf(filter: SearchFilterFilter): readonly Tag[] {
-  return filter.sections.flatMap((section) =>
-    section.kind === "multi" && isChanged(section)
-      ? [
-          {
-            section,
-            value: section.options
-              .filter((option) => section.selectedIds.includes(option.id))
-              .map((option) => option.label)
-              .join(", "),
-          },
-        ]
-      : [],
+  return filter.sections.filter(isChanged).map(tagOf);
+}
+
+function tagOf(section: FilterMenuSection): Tag {
+  switch (section.kind) {
+    case "multi":
+      return {
+        section,
+        value: section.options
+          .filter((option) => section.selectedIds.includes(option.id))
+          .map((option) => option.label)
+          .join(", "),
+        remove: () => section.onChange(section.defaultIds),
+      };
+    case "single": {
+      const defaultId = section.defaultId ?? section.options[0]?.id;
+      return {
+        section,
+        value:
+          section.options.find((option) => option.id === section.selectedId)
+            ?.label ?? "",
+        remove: () =>
+          section.options.find((option) => option.id === defaultId)?.onSelect(),
+      };
+    }
+  }
+}
+
+/**
+ * The options of single sections the last typed word points to: every
+ * other option of a section whose title starts with it, such as "grupp",
+ * or an option with a word that starts with it, such as "vorn". rest is
+ * the query without that word.
+ */
+function optionSuggestions(
+  sections: readonly SingleSection[],
+  query: string,
+): readonly {
+  readonly section: string;
+  readonly option: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly rest: string;
+}[] {
+  const match = /(\S+)$/u.exec(query);
+  const word = fold(match?.[1] ?? "");
+  if (match === null || word.length < 2) {
+    return [];
+  }
+  const rest = query.slice(0, match.index).trimEnd();
+  const starts = (text: string) =>
+    fold(text)
+      .split(/\s+/u)
+      .some((part) => part.startsWith(word));
+  return sections.flatMap((section) =>
+    section.options
+      .filter(
+        (option) =>
+          option.id !== section.selectedId &&
+          (fold(section.title).startsWith(word) || starts(option.label)),
+      )
+      .map((option) => ({
+        section: section.id,
+        option: option.id,
+        label: option.label,
+        detail: section.title,
+        rest,
+      })),
   );
 }
 
-function lastRemoval(tags: readonly Tag[]): (() => void) | undefined {
-  const last = tags.at(-1)?.section;
-  return last === undefined ? undefined : () => last.onChange(last.defaultIds);
+/** Text as compared: lowercase, without accents. */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 }
 
 function FilterTag(props: {
@@ -404,7 +502,7 @@ function FilterTag(props: {
       removeLabel={filter?.tagLabels.remove(section.title) ?? section.title}
       isOpen={isOpen}
       onOpenChange={setOpen}
-      onRemove={() => section.onChange(section.defaultIds)}
+      onRemove={props.tag.remove}
     >
       {filterSection(section, filter?.selectAll ?? "", filter?.only ?? "")}
     </AtomFilterTag>

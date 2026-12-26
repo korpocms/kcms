@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { FilterMenuSection } from "../filter-menu/org-filter-menu.tsx";
 import { OrgSearchFilter } from "./org-search-filter.tsx";
@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 /** Search and filter, such as for the members: one row, also on a phone. */
 export const SearchAndFilter: Story = {
   play: async ({ args, canvas }) => {
-    const [search] = canvas.getAllByRole("searchbox", {
+    const [search] = canvas.getAllByRole("combobox", {
       name: "Mitglieder suchen",
     });
     await userEvent.type(search, "M");
@@ -138,6 +138,64 @@ export const NothingFound: Story = {
     });
     await userEvent.click(reset as HTMLElement);
     await expect(args.filter?.reset.onReset).toHaveBeenCalled();
+  },
+};
+
+/**
+ * An order that differs from its default shows as a tag too, so the bar
+ * says what the filter button counts; × returns it to the default.
+ */
+export const OrderTag: Story = {
+  args: {
+    filter: filter(
+      statusFilter.sections.map((section) =>
+        section.kind === "single"
+          ? { ...section, selectedId: "firstName" }
+          : section,
+      ),
+    ),
+  },
+  play: async ({ args, canvas }) => {
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Filter Sortieren entfernen",
+    });
+    await userEvent.click(remove as HTMLElement);
+    const sort = args.filter?.sections[1];
+    await expect(
+      sort?.kind === "single" ? sort.options[0]?.onSelect : undefined,
+    ).toHaveBeenCalled();
+  },
+};
+
+/**
+ * Typing a section's title or an option's name suggests the options of
+ * single sections, such as the order; choosing one replaces the word.
+ */
+export const SuggestsOrder: Story = {
+  args: {
+    search: {
+      label: "Mitglieder suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+      query: "Müller sort",
+      onQueryChange: fn(),
+      suggestions: { label: "Vorschläge", items: [] },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("combobox", {
+      name: "Mitglieder suchen",
+    });
+    await userEvent.click(field as HTMLElement);
+    const [option] = await canvas.findAllByRole("option", { name: /Vorname/ });
+    await userEvent.click(option as HTMLElement);
+    await expect(args.search?.onQueryChange).toHaveBeenCalledWith("Müller");
+    const sort = args.filter?.sections[1];
+    await waitFor(() =>
+      expect(
+        sort?.kind === "single" ? sort.options[1]?.onSelect : undefined,
+      ).toHaveBeenCalled(),
+    );
   },
 };
 
@@ -321,7 +379,7 @@ export const FilterOnlyWithTags: Story = {
  */
 export const ShortcutFocusesSearch: Story = {
   play: async ({ canvas }) => {
-    const [search] = canvas.getAllByRole("searchbox", {
+    const [search] = canvas.getAllByRole("combobox", {
       name: "Mitglieder suchen",
     });
     await expect(canvas.getAllByText(/Strg\+F|⌘F/)[0]).toBeVisible();

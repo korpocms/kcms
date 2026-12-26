@@ -130,9 +130,13 @@ its filter menu, and the component does the rest.
     2026/27". A page builds no tags, so the menu, the tags, and the
     count on "Filter (n)" cannot disagree. An option's count, such as
     "Fux (5)", shows in the menu, not in the tag.
--   **Filters are multi sections, ways of showing are single
-    sections:** grouping and order show no tag; they count on the
-    filter button like every changed section.
+-   **Ways of showing are tags too:** a single section, such as the
+    grouping or the order, shows as a tag while it differs from its
+    default, such as "Gruppieren: Nicht gruppieren", so the bar says
+    everything the filter button counts. Typing a section's title or an
+    option's name, such as "grupp" or "Vorname", suggests the options of
+    single sections; choosing one replaces the typed word and picks the
+    option once the field has the new text.
 -   **Changing and removing:** a press on a tag opens its section in a
     panel below it; × returns the section to its default, and so does
     Backspace at the start of an empty query for the last tag.
@@ -278,3 +282,6 @@ while the language stays in one module that the global search shares.
     suggestions, and counts that stay out of tags.
 -   2026-12-26: Every page that searches uses the adapter; added
     `tagged` for sections the page builds; the folder stays a chip.
+-   2026-12-26: Grouping and order show as tags when changed, and their
+    options are suggested when typed; an order kept as `sort:` leaves
+    the text while its tag shows.
