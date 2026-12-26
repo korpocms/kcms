@@ -10,12 +10,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
-import {
-  queryMarks,
-  useViewQuery,
-  viewQueryHint,
-} from "../../../../core/search-query/public-api/view-query";
 import type {
   FileConflictChoice,
   FileCreateOutcome,
@@ -29,6 +25,7 @@ import type {
 import type {
   ConflictDecision,
   FileRowItem,
+  FileSuggestion,
   FilesFilter,
   FilesSearchField,
   FilesSearchResults,
@@ -41,19 +38,17 @@ import type {
   UploadProblem,
 } from "../views/files-view";
 import {
+  FORMAT_FILTER,
   type FileCriteria,
-  type FileFormat,
   type FileSortField,
   fileCriteriaOf,
   folderValueOf,
-  formatChoiceOf,
   isFileSearch,
   foundMatchOf,
   guessesOf,
   replacesFolder,
   sortChoiceOf,
   tableSortOf,
-  withFormatChoice,
   withSortChoice,
   withTableSort,
   withoutFilters,
@@ -157,9 +152,9 @@ export function useFilesViewModel(
       readonly state: FilesState;
       readonly onSortChange: (sort: FilesSort) => void;
       readonly onQueryChange: (query: string) => void;
+      readonly onQueryCommit: () => void;
       readonly onRemoveFolder: () => void;
       readonly onSortChoice: (field: FileSortField) => void;
-      readonly onFormatChoice: (format: "all" | FileFormat) => void;
       readonly onFilterReset: () => void;
       readonly onLoadMore: () => void;
       readonly onShowInFolder: (id: string) => void;
@@ -184,7 +179,15 @@ export function useFilesViewModel(
     directory === null
       ? undefined
       : folderValueOf(directory.path, directory.name);
-  const query = useViewQuery("files", navigation.query, folder);
+  // A format the menu can show is a tag, not text; sort: stays text
+  // (ADR 049).
+  const query = useQuerySearch<never>({
+    view: "files",
+    text: navigation.query,
+    onText: navigation.onQueryChange,
+    filters: [FORMAT_FILTER],
+    ...(folder === undefined ? {} : { folder }),
+  });
   const typed = query.parsed;
   const settled = query.settled;
   const searching = isFileSearch(settled);
@@ -222,12 +225,6 @@ export function useFilesViewModel(
   const find = (id: string): FileEntry | undefined =>
     entries.find((entry) => entry.id === id) ??
     hits.find((hit) => hit.id === id);
-  // A control writes the query and searches for it at once.
-  const writeQuery = (text: string): void => {
-    query.settle(text);
-    navigation.onQueryChange(text, "control");
-  };
-
   const setStatus = (id: string, status: UploadItem["status"]): void =>
     setUploads((current) =>
       current.map((upload) =>
@@ -406,25 +403,37 @@ export function useFilesViewModel(
         navigation,
       ),
       sort,
-      search: searchField(typed, directory?.name ?? null, navigation),
+      search: searchField(query, directory?.name ?? null, navigation),
+      suggestions: query.search.suggestions.map(
+        (suggestion): FileSuggestion => ({
+          id: suggestion.id,
+          label: suggestion.label,
+          onSelect: suggestion.onSelect,
+          about:
+            suggestion.valueId === undefined
+              ? { kind: "keyword" }
+              : { kind: "format", id: suggestion.valueId },
+        }),
+      ),
       results: searching
         ? resultsState(settled.problems.length > 0, pages, facade)
         : { kind: "none" },
-      filter: filterState(typed, searching ? SEARCH_SORTS : LIST_SORTS),
+      filter: {
+        sections: query.sections,
+        ...sortState(typed, searching ? SEARCH_SORTS : LIST_SORTS),
+      },
       dialog,
       conflict: conflictState(conflicts, unfinished, applyToAll, entries),
       busy: create.isPending ? "pending" : "enabled",
     },
-    onSortChange: (next) => writeQuery(withTableSort(typed.text, next)),
-    onQueryChange: (text) => {
-      query.type(text);
-      navigation.onQueryChange(text, "typing");
-    },
+    onSortChange: (next) => query.write(withTableSort(typed.text, next)),
+    onQueryChange: query.search.onQueryChange,
+    onQueryCommit: query.search.onCommit,
     onRemoveFolder: () => navigation.searchEverywhere(typed.text),
-    onSortChoice: (field) => writeQuery(withSortChoice(typed.text, field)),
-    onFormatChoice: (format) =>
-      writeQuery(withFormatChoice(typed.text, format)),
-    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+    onSortChoice: (field) => query.write(withSortChoice(typed.text, field)),
+    // One write, as query.reset() and a second write would each start
+    // from the same text.
+    onFilterReset: () => query.write(withoutFilters(typed.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();
     },
@@ -483,17 +492,15 @@ const SEARCH_SORTS: readonly FileSortField[] = [
 ];
 
 /**
- * The filter menu for a query: the format, and the sort, custom also
- * for one the menu does not offer here, such as sort:von in a listed
- * folder.
+ * The sort of the filter menu for a query, custom also for one the menu
+ * does not offer here, such as sort:von in a listed folder.
  */
-function filterState(
+function sortState(
   query: ParsedQuery,
   sorts: readonly FileSortField[],
-): FilesFilter {
+): Pick<FilesFilter, "sort" | "sorts"> {
   const sort = sortChoiceOf(query);
   return {
-    format: formatChoiceOf(query),
     sort: sort !== "custom" && sorts.includes(sort) ? sort : "custom",
     sorts,
   };
@@ -505,27 +512,28 @@ type FilePages = UseInfiniteQueryResult<
 >;
 
 /**
- * The search field: the query as typed with its marks, the open folder
- * as a chip unless a typed ordner: replaces it, and the general hint
- * with the same query in the global search while it has problems.
+ * The search field: the query without its tags, with its marks, the
+ * open folder as a chip unless a typed ordner: replaces it, and the
+ * general hint with the same query in the global search while it has
+ * problems.
  */
 function searchField(
-  parsed: ParsedQuery,
+  query: ReturnType<typeof useQuerySearch<never>>,
   folder: string | null,
   navigation: FilesNavigation,
 ): FilesSearchField {
-  const hint = viewQueryHint(parsed);
+  const hint = query.search.hint;
   return {
-    query: parsed.text,
-    marks: queryMarks(parsed),
+    query: query.search.query,
+    marks: query.search.marks,
     folder:
-      folder === null || replacesFolder(parsed)
+      folder === null || replacesFolder(query.parsed)
         ? { kind: "none" }
         : { kind: "open", name: folder },
     hint:
       hint === "none"
         ? { kind: "none" }
-        : { kind: hint, href: navigation.globalSearchHref(parsed.text) },
+        : { kind: hint, href: navigation.globalSearchHref(query.text) },
   };
 }
 

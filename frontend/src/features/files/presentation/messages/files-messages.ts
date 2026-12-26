@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Files feature's screens (Dateiablage).
  */
 export const filesMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     title: "Dateiablage",
     path: "Pfad",
     loading: "Wird geladen …",
@@ -35,7 +37,7 @@ export const filesMessages = defineCatalog({
     move: "Verschieben …",
     delete: "Endgültig löschen …",
     info: "Ordnerinfo",
-    search: {
+    fileSearch: {
       label: "Dateien durchsuchen",
       example: "z. B. Protokoll format:pdf",
       removeFolder: (name: string) => `Suche nicht auf „${name}“ beschränken`,
@@ -51,14 +53,9 @@ export const filesMessages = defineCatalog({
       showInFolder: "Im Ordner zeigen",
     },
     filter: {
-      label: "Filter",
-      reset: "Filter zurücksetzen",
-      only: "nur",
-      selectAll: "Alle auswählen",
       custom: "Benutzerdefiniert",
       format: "Format",
       formats: {
-        all: "Alle Formate",
         image: "Bilder",
         document: "Dokumente",
         spreadsheet: "Tabellen",

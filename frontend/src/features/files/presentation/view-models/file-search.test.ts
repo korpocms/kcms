@@ -1,12 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import {
+  choiceOf,
+  sectionOf,
+} from "../../../../core/search-query/public-api/query-search";
 import {
   parseQuery,
   viewScope,
 } from "../../../../core/search-query/public-api/search-query";
 import {
   fileCriteriaOf,
+  FORMAT_FILTER,
   folderValueOf,
-  formatChoiceOf,
   foundMatchOf,
   guessesOf,
   isFileSearch,
@@ -14,7 +18,6 @@ import {
   replacesFolder,
   sortChoiceOf,
   tableSortOf,
-  withFormatChoice,
   withSortChoice,
   withTableSort,
   withoutFilters,
@@ -267,47 +270,40 @@ describe("withSortChoice", () => {
   });
 });
 
-describe("formatChoiceOf", () => {
-  it("is all without format:", () => {
-    expect(formatChoiceOf(parsed("Protokoll"))).toBe("all");
+describe("FORMAT_FILTER", () => {
+  const choice = (text: string) => choiceOf(parsed(text), FORMAT_FILTER);
+
+  it("chooses nothing without format:", () => {
+    expect(choice("Protokoll")).toEqual({ kind: "none" });
   });
 
-  it("reads a group in either language", () => {
-    expect(formatChoiceOf(parsed("format:bild"))).toBe("image");
-    expect(formatChoiceOf(parsed("format:spreadsheet"))).toBe("spreadsheet");
-    expect(formatChoiceOf(parsed("format:Präsentation"))).toBe("presentation");
-  });
-
-  it("reads pdf", () => {
-    expect(formatChoiceOf(parsed("format:PDF"))).toBe("pdf");
+  it("reads groups in either language, and pdf", () => {
+    expect(choice("format:bild format:spreadsheet")).toEqual({
+      kind: "some",
+      ids: ["image", "spreadsheet"],
+    });
+    expect(choice("format:Präsentation format:PDF")).toEqual({
+      kind: "some",
+      ids: ["presentation", "pdf"],
+    });
   });
 
   it("is custom for what the menu cannot show", () => {
-    expect(formatChoiceOf(parsed("-format:pdf"))).toBe("custom");
-    expect(formatChoiceOf(parsed("format:docx"))).toBe("custom");
-    expect(formatChoiceOf(parsed("format:pdf format:bild"))).toBe("custom");
-  });
-});
-
-describe("withFormatChoice", () => {
-  it("writes the German name of a group", () => {
-    expect(withFormatChoice("Protokoll", "document")).toBe(
-      "Protokoll format:dokument",
-    );
+    expect(choice("-format:pdf").kind).toBe("custom");
+    expect(choice("format:docx").kind).toBe("custom");
   });
 
-  it("writes pdf", () => {
-    expect(withFormatChoice("", "pdf")).toBe("format:pdf");
-  });
-
-  it("removes format: for every format", () => {
-    expect(withFormatChoice("Protokoll format:pdf", "all")).toBe("Protokoll");
-  });
-
-  it("writes formats the menu reads back", () => {
-    for (const format of ["image", "presentation", "archive"] as const) {
-      expect(formatChoiceOf(parsed(withFormatChoice("", format)))).toBe(format);
-    }
+  it("writes the German name of a group, which it reads back", () => {
+    const write = vi.fn();
+    sectionOf(parsed("Protokoll"), FORMAT_FILTER, write).onChange([
+      "document",
+      "pdf",
+    ]);
+    expect(write).toHaveBeenCalledWith("Protokoll format:dokument format:pdf");
+    expect(choice("Protokoll format:dokument format:pdf")).toEqual({
+      kind: "some",
+      ids: ["document", "pdf"],
+    });
   });
 });
 

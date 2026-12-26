@@ -5,8 +5,43 @@ import {
   type FileRowItem,
   type FilesState,
   FilesView,
+  type FormatSection,
   type FoundRowItem,
 } from "./files-view";
+
+const FORMAT_IDS = [
+  "image",
+  "document",
+  "spreadsheet",
+  "presentation",
+  "pdf",
+  "audio",
+  "video",
+  "archive",
+];
+
+const onFormatChange = fn();
+
+/**
+ * The format section with the chosen IDs, as the query search builds it,
+ * with the query's spellings as labels, which the view replaces.
+ */
+function formatSection(
+  selectedIds: readonly string[],
+  custom?: string,
+): FormatSection {
+  return {
+    kind: "multi",
+    id: "format",
+    selectedIds,
+    defaultIds: FORMAT_IDS,
+    options: [
+      ...FORMAT_IDS.map((id) => ({ id, label: id })),
+      ...(custom === undefined ? [] : [{ id: "custom", label: custom }]),
+    ],
+    onChange: onFormatChange,
+  };
+}
 
 const rows: readonly FileRowItem[] = [
   {
@@ -91,9 +126,10 @@ const directory: FilesState = {
     folder: { kind: "open", name: "2026" },
     hint: { kind: "none" },
   },
+  suggestions: [],
   results: { kind: "none" },
   filter: {
-    format: "all",
+    sections: [formatSection(FORMAT_IDS)],
     sort: "name",
     sorts: ["name", "changed", "changed-by", "size"],
   },
@@ -189,9 +225,9 @@ const meta = preview.meta({
     state: directory,
     onSortChange: fn(),
     onQueryChange: fn(),
+    onQueryCommit: fn(),
     onRemoveFolder: fn(),
     onSortChoice: fn(),
-    onFormatChoice: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
     onShowInFolder: fn(),
@@ -752,7 +788,7 @@ function lastDialog(canvasElement: HTMLElement): HTMLElement {
 
 export const SearchField = meta.story({
   play: async ({ args, canvas }) => {
-    const [field] = canvas.getAllByRole("searchbox", {
+    const [field] = canvas.getAllByRole("combobox", {
       name: "Dateien durchsuchen",
     });
     await userEvent.type(field as HTMLElement, "P");
@@ -882,12 +918,29 @@ export const SearchFailed = meta.story({
   },
 });
 
+/**
+ * Nothing found while a format applies: the search bar says so and
+ * offers the filter's reset.
+ */
 export const NothingFound = meta.story({
-  args: { state: searching("Quittung", { kind: "nothing-found" }) },
-  play: async ({ canvas }) => {
+  args: {
+    state: {
+      ...searching("Quittung", { kind: "nothing-found" }),
+      filter: { ...directory.filter, sections: [formatSection(["pdf"])] },
+    },
+  },
+  play: async ({ args, canvas }) => {
     await expect(
       canvas.getAllByText("Keine Dateien oder Ordner gefunden.")[0],
     ).toBeVisible();
+    await expect(
+      canvas.queryAllByRole("grid", { name: "Suchergebnisse" }),
+    ).toEqual([]);
+    const [reset] = canvas.getAllByRole("button", {
+      name: "Filter zurücksetzen",
+    });
+    await userEvent.click(reset as HTMLElement);
+    await expect(args.onFilterReset).toHaveBeenCalled();
   },
 });
 
@@ -942,23 +995,86 @@ export const FilterMenu = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
-    await userEvent.click(menu.getByRole("radio", { name: "Dokumente" }));
-    await expect(args.onFormatChoice).toHaveBeenCalledWith("document");
+    await userEvent.click(menu.getByRole("checkbox", { name: "Dokumente" }));
+    await expect(onFormatChange).toHaveBeenLastCalledWith(
+      FORMAT_IDS.filter((id) => id !== "document"),
+    );
+    await userEvent.click(
+      menu.getByRole("radio", { name: "Zuletzt geändert" }),
+    );
+    await expect(args.onSortChoice).toHaveBeenCalledWith("changed");
     await userEvent.keyboard("{Escape}");
   },
 });
 
-export const CustomFilter = meta.story({
+/** A format filter shows as a tag, which changes or removes it. */
+export const FormatTag = meta.story({
   args: {
     state: {
-      ...searching("Protokoll -format:pdf sort:name-ab", {
+      ...searching("Protokoll", {
         kind: "loaded",
         rows: found,
         guesses: "none",
         more: "none",
       }),
       filter: {
-        format: "custom",
+        ...directory.filter,
+        sections: [formatSection(["pdf", "image"])],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Format: Bilder, PDF, Format ändern",
+      }),
+    ).not.toHaveLength(0);
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Filter Format entfernen",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(onFormatChange).toHaveBeenLastCalledWith(FORMAT_IDS);
+  },
+});
+
+/** Typing suggests the formats that match, to filter by as a tag. */
+export const SuggestsFormats = meta.story({
+  args: {
+    state: {
+      ...directory,
+      search: { ...directory.search, query: "pd" },
+      suggestions: [
+        {
+          id: "format-pdf",
+          label: "pdf",
+          about: { kind: "format", id: "pdf" },
+          onSelect: fn(),
+        },
+      ],
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("combobox", {
+      name: "Dateien durchsuchen",
+    });
+    await userEvent.click(field as HTMLElement);
+    const [option] = await canvas.findAllByRole("option", { name: /PDF/ });
+    await userEvent.click(option as HTMLElement);
+    await expect(args.state.suggestions[0]?.onSelect).toHaveBeenCalled();
+  },
+});
+
+export const CustomFilter = meta.story({
+  args: {
+    state: {
+      ...searching("Protokoll sort:name-ab", {
+        kind: "loaded",
+        rows: found,
+        guesses: "none",
+        more: "none",
+      }),
+      filter: {
+        sections: [formatSection(["custom"], "-format:pdf")],
         sort: "custom",
         sorts: ["name", "changed", "changed-by", "by", "size", "uploaded"],
       },
@@ -968,11 +1084,12 @@ export const CustomFilter = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: "Filter (2)" });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
-    const custom = menu.getAllByRole("radio", { name: "Benutzerdefiniert" });
-    await expect(custom).toHaveLength(2);
-    for (const option of custom) {
-      await expect(option).toBeChecked();
-    }
+    await expect(
+      menu.getByRole("checkbox", { name: "-format:pdf" }),
+    ).toBeChecked();
+    await expect(
+      menu.getByRole("radio", { name: "Benutzerdefiniert" }),
+    ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },
 });

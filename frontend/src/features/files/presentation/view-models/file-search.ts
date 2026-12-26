@@ -10,13 +10,13 @@ import {
   withKeyword,
   withSort,
 } from "../../../../core/search-query/public-api/search-query";
+import type { QueryFilter } from "../../../../core/search-query/public-api/query-search";
 import type {
   FileSearch,
   FileSearchHit,
 } from "../../domain/public-api/files-facade";
 import type {
   FileFormat,
-  FileFormatChoice,
   FileSortChoice,
   FileSortField,
   FilesSort,
@@ -231,44 +231,25 @@ export function withSortChoice(text: string, field: FileSortField): string {
 }
 
 /**
- * What the format menu shows: all without format:, the format a single
- * format: names, as a group such as bild or as pdf, and custom for
- * anything else.
+ * format: as a filter of the query search (ADR 049): the formats of the
+ * menu, each written with the German name of its group, or pdf, and
+ * read in either language. Their labels are the view's, which names
+ * them by ID; label and matches only let the suggestions find them.
  */
-export function formatChoiceOf(query: ParsedQuery): FileFormatChoice {
-  const formats = query.tokens.filter(
-    (token) => token.type === "keyword" && token.keyword === "format",
-  );
-  const [only] = formats;
-  if (only === undefined) {
-    return "all";
-  }
-  if (formats.length > 1 || only.negated || only.type !== "keyword") {
-    return "custom";
-  }
-  const value = folded(only.value);
-  return (
-    FILE_FORMATS.find((format) =>
-      spellingsOf(format).some((spelling) => folded(spelling) === value),
-    ) ?? "custom"
-  );
-}
-
-/**
- * The query with the format the menu chose: format: removed for every
- * format, else format: with the German name of the group, or pdf. The
- * rest of the query stays as typed.
- */
-export function withFormatChoice(
-  text: string,
-  choice: "all" | FileFormat,
-): string {
-  if (choice === "all") {
-    return withKeyword(text, "format", null);
-  }
-  const [german = choice] = spellingsOf(choice);
-  return withKeyword(text, "format", [german]);
-}
+export const FORMAT_FILTER: QueryFilter<never> = {
+  keyword: "format",
+  offers: "every",
+  values: FILE_FORMATS.map((format) => {
+    const [german = format, ...others] = spellingsOf(format);
+    return {
+      id: format,
+      value: german,
+      spellings: others,
+      label: german,
+      matches: others.join(" "),
+    };
+  }),
+};
 
 /** The query without the keywords of the filter menu, for its reset. */
 export function withoutFilters(text: string): string {
@@ -308,15 +289,6 @@ function spellingsOf(format: FileFormat): readonly string[] {
     .find((keyword) => keyword.keyword === "format")
     ?.values?.find((value) => value.value === format);
   return group === undefined ? [format] : [group.de, group.en];
-}
-
-/** A value ignoring case and accents, as the query language reads it. */
-function folded(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/ß/gu, "ss")
-    .toLowerCase();
 }
 
 /** Whether some of the results found are only guesses. */

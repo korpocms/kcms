@@ -6,10 +6,7 @@ import {
 } from "../../../../core/i18n/public-api/format";
 import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import {
-  type FilterMenuSection,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import {
@@ -34,11 +31,15 @@ import type { UploadAreaUploadState } from "../../../../design-system/molecules/
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolIconLabel } from "../../../../design-system/molecules/icon-label/mol-icon-label.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
+import type {
+  SearchFilterFilter,
+  SearchFilterResult,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { filesMessages } from "../messages/files-messages";
@@ -100,12 +101,28 @@ export type FileFormat =
   | "archive";
 
 /**
- * What the format menu shows for a query: every format, one format, or
- * custom for a format filter the menu cannot show, such as -format:pdf,
- * format:docx, or two formats (PRD 011, "Filter controls write the
- * query").
+ * The format section of the filter, without its title: the formats by
+ * ID, which the view names, and, for a format filter the menu cannot
+ * show, such as -format:pdf or format:docx, one option with its text.
+ * It reads and writes the query (ADR 049).
  */
-export type FileFormatChoice = "all" | FileFormat | "custom";
+export type FormatSection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title"
+>;
+
+/**
+ * What the search suggests: the keyword format: to type, or a format by
+ * ID to filter by as a tag.
+ */
+export type FileSuggestion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+  readonly about:
+    | { readonly kind: "keyword" }
+    | { readonly kind: "format"; readonly id: string };
+};
 
 /**
  * A directory or a file a search found, with the parts of its name that
@@ -163,11 +180,12 @@ export type FilesSearchField = {
 };
 
 /**
- * What the filter menu shows, as read from the query, and the sort
- * fields it offers; custom also for a sort it does not offer.
+ * What the filter menu shows, as read from the query: the format
+ * section, the sort, custom also for one it does not offer, and the
+ * sort fields it offers.
  */
 export type FilesFilter = {
-  readonly format: FileFormatChoice;
+  readonly sections: readonly FormatSection[];
   readonly sort: FileSortChoice;
   readonly sorts: readonly FileSortField[];
 };
@@ -270,6 +288,7 @@ export type FilesState = {
   /** The order of the table, undefined for one without a column. */
   readonly sort: FilesSort | undefined;
   readonly search: FilesSearchField;
+  readonly suggestions: readonly FileSuggestion[];
   readonly results: FilesSearchResults;
   readonly filter: FilesFilter;
   readonly dialog:
@@ -319,9 +338,10 @@ type Props = {
   state: FilesState;
   onSortChange: (sort: FilesSort) => void;
   onQueryChange: (query: string) => void;
+  /** The user is done typing, so a filter typed last becomes a tag. */
+  onQueryCommit: () => void;
   onRemoveFolder: () => void;
   onSortChoice: (field: FileSortField) => void;
-  onFormatChoice: (format: "all" | FileFormat) => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onShowInFolder: (id: string) => void;
@@ -394,7 +414,7 @@ export function FilesView(props: Props): ReactElement {
               primaryAction={rootAction(page.create, props, messages)}
             />
           }
-          toolbar={searchBar(props, messages)}
+          listToolbar={searchBar(props, messages)}
           content={
             <>
               {whileListing(
@@ -452,7 +472,7 @@ export function FilesView(props: Props): ReactElement {
               }
             />
           }
-          toolbar={searchBar(props, messages)}
+          listToolbar={searchBar(props, messages)}
           actionBar={whileListing(
             props.state.results,
             () => selectionBar(page.access, props.changes),
@@ -460,7 +480,7 @@ export function FilesView(props: Props): ReactElement {
           )}
           content={
             <>
-              {whileListing(
+              {whileListing<ReactNode>(
                 props.state.results,
                 () => (
                   <MolUploadArea
@@ -553,31 +573,55 @@ function table(
 }
 
 /**
- * The search field with the open folder as a chip, and the filter menu
- * whose format and sort write the query.
+ * The search with the open folder as a chip and a format as a tag, its
+ * suggestions, the filter menu whose format and sort write the query,
+ * and the result while nothing was found.
  */
 function searchBar(props: Props, messages: Messages): ReactElement {
   const search = props.state.search;
   return (
-    <>
-      <MolQueryField
-        label={messages.search.label}
-        placeholder={messages.search.example}
-        query={search.query}
-        onQueryChange={props.onQueryChange}
-        marks={search.marks}
-        fixedChip={fixedChip(search.folder, props, messages)}
-        hint={searchHint(search, messages)}
-      />
-      <OrgFilterMenu
-        label={messages.filter.label}
-        only={messages.filter.only}
-        selectAll={messages.filter.selectAll}
-        sections={filterSections(props, messages)}
-        reset={{ label: messages.filter.reset, onReset: props.onFilterReset }}
-      />
-    </>
+    <OrgListToolbar
+      search={{
+        label: messages.fileSearch.label,
+        shortcutLabels: messages.search.shortcut,
+        placeholder: messages.fileSearch.example,
+        query: search.query,
+        onQueryChange: props.onQueryChange,
+        onCommit: props.onQueryCommit,
+        marks: search.marks,
+        fixedChip: fixedChip(search.folder, props, messages),
+        hint: searchHint(search, messages),
+        suggestions: {
+          label: messages.search.suggestions,
+          items: props.state.suggestions.map((suggestion) => ({
+            id: suggestion.id,
+            label: suggestionLabel(suggestion, messages),
+            detail: messages.filter.format,
+            onSelect: suggestion.onSelect,
+          })),
+        },
+      }}
+      filter={filterMenu(props, messages)}
+      result={result(props.state.results, messages)}
+    />
   );
+}
+
+/** What the bar says about the results: only that nothing was found. */
+function result(
+  found: FilesSearchResults,
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (found.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+    case "invalid":
+    case "loaded":
+      return undefined;
+    case "nothing-found":
+      return { text: messages.fileSearch.nothingFound, isEmpty: true };
+  }
 }
 
 /**
@@ -613,7 +657,7 @@ function fixedChip(
     case "open":
       return {
         label: folder.name,
-        removeLabel: messages.search.removeFolder(folder.name),
+        removeLabel: messages.fileSearch.removeFolder(folder.name),
         onRemove: props.onRemoveFolder,
       };
   }
@@ -627,93 +671,74 @@ function searchHint(
     case "none":
       return undefined;
     case "outside-view":
-      return { text: messages.search.outsideViewHint, href: search.hint.href };
+      return {
+        text: messages.fileSearch.outsideViewHint,
+        href: search.hint.href,
+      };
     case "invalid":
-      return { text: messages.search.invalidHint, href: search.hint.href };
+      return { text: messages.fileSearch.invalidHint, href: search.hint.href };
   }
 }
 
-const ALL_FORMATS = "all";
 const CUSTOM = "custom";
-
-const FORMATS: readonly FileFormat[] = [
-  "image",
-  "document",
-  "spreadsheet",
-  "presentation",
-  "pdf",
-  "audio",
-  "video",
-  "archive",
-];
 
 type MenuOption = Extract<
   FilterMenuSection,
   { kind: "single" }
 >["options"][number];
 
-function filterSections(
-  props: Props,
-  messages: Messages,
-): readonly FilterMenuSection[] {
+function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
   const filter = props.state.filter;
-  return [
-    // ponytail: one format at a time, as the query reads one format:;
-    // a multiselect needs format: to take several values.
-    {
-      kind: "single",
-      id: "format",
-      title: messages.filter.format,
-      selectedId: filter.format,
-      defaultId: ALL_FORMATS,
-      options: [
-        {
-          id: ALL_FORMATS,
-          label: messages.filter.formats.all,
-          onSelect: () => props.onFormatChoice("all"),
-        },
-        ...FORMATS.map((format) => ({
-          id: format,
-          label: messages.filter.formats[format],
-          onSelect: () => props.onFormatChoice(format),
+  return {
+    ...messages.search.filter,
+    sections: [
+      ...filter.sections.map((section) => ({
+        ...section,
+        title: messages.filter.format,
+        options: section.options.map((option) => ({
+          ...option,
+          label: formatLabel(option.id, option.label, messages),
         })),
-        ...customFormatOption(filter.format, messages),
-      ],
-    },
-    {
-      kind: "single",
-      id: "sort",
-      title: messages.filter.sort,
-      selectedId: filter.sort,
-      defaultId: "name",
-      options: [
-        ...filter.sorts.map((field) => ({
-          id: field,
-          label: messages.filter.sorts[field],
-          onSelect: () => props.onSortChoice(field),
-        })),
-        ...customSortOption(filter.sort, messages),
-      ],
-    },
-  ];
+      })),
+      {
+        kind: "single",
+        id: "sort",
+        title: messages.filter.sort,
+        selectedId: filter.sort,
+        defaultId: "name",
+        options: [
+          ...filter.sorts.map((field) => ({
+            id: field,
+            label: messages.filter.sorts[field],
+            onSelect: () => props.onSortChoice(field),
+          })),
+          ...customSortOption(filter.sort, messages),
+        ],
+      },
+    ],
+    reset: { label: messages.search.reset, onReset: props.onFilterReset },
+  };
+}
+
+function suggestionLabel(
+  suggestion: FileSuggestion,
+  messages: Messages,
+): string {
+  const about = suggestion.about;
+  switch (about.kind) {
+    case "keyword":
+      return suggestion.label;
+    case "format":
+      return formatLabel(about.id, suggestion.label, messages);
+  }
 }
 
 /**
- * The option a menu shows while the query holds what it cannot show,
- * such as -format:pdf; choosing it changes nothing.
+ * The name of a format by ID, or the given label for any other option,
+ * such as a format filter the menu cannot show.
  */
-function customOption(messages: Messages): readonly MenuOption[] {
-  return [{ id: CUSTOM, label: messages.filter.custom, onSelect: noop }];
-}
-
-function customFormatOption(
-  format: FileFormatChoice,
-  messages: Messages,
-): readonly MenuOption[] {
-  switch (format) {
-    case "custom":
-      return customOption(messages);
-    case "all":
+function formatLabel(id: string, label: string, messages: Messages): string {
+  switch (id) {
     case "image":
     case "document":
     case "spreadsheet":
@@ -722,17 +747,22 @@ function customFormatOption(
     case "audio":
     case "video":
     case "archive":
-      return [];
+      return messages.filter.formats[id];
   }
+  return label;
 }
 
+/**
+ * The option the sort menu shows while the query holds a sort it cannot
+ * show, such as sort:name-ab; choosing it changes nothing.
+ */
 function customSortOption(
   sort: FileSortChoice,
   messages: Messages,
 ): readonly MenuOption[] {
   switch (sort) {
     case "custom":
-      return customOption(messages);
+      return [{ id: CUSTOM, label: messages.filter.custom, onSelect: noop }];
     case "name":
     case "changed":
     case "changed-by":
@@ -755,14 +785,14 @@ function results(
   props: Props,
   messages: Messages,
   format: Format,
-): ReactElement {
+): ReactNode {
   const resultTable = (
     state: "loading" | "empty" | "loaded",
     rows: readonly FoundRowItem[],
     empty: string,
   ): ReactElement => (
     <OrgDataTable
-      label={messages.search.results}
+      label={messages.fileSearch.results}
       columns={columns(messages)}
       rows={rows.map((row) => foundRow(row, props, messages, format))}
       state={state}
@@ -780,18 +810,19 @@ function results(
   );
   switch (found.kind) {
     case "loading":
-      return resultTable("loading", [], messages.search.nothingFound);
+      return resultTable("loading", [], messages.fileSearch.nothingFound);
     case "failed":
-      return <MolNotice tone="danger" text={messages.search.failed} />;
+      return <MolNotice tone="danger" text={messages.fileSearch.failed} />;
     case "invalid":
-      return resultTable("empty", [], messages.search.queryInvalid);
+      return resultTable("empty", [], messages.fileSearch.queryInvalid);
     case "nothing-found":
-      return resultTable("empty", [], messages.search.nothingFound);
+      // The search bar says so and offers the filter's reset.
+      return null;
     case "loaded":
       return (
         <>
           {guessNotice(found.guesses, messages)}
-          {resultTable("loaded", found.rows, messages.search.nothingFound)}
+          {resultTable("loaded", found.rows, messages.fileSearch.nothingFound)}
           {moreControls(found.more, messages, props.onLoadMore)}
         </>
       );
@@ -804,7 +835,7 @@ function guessNotice(guesses: Guesses, messages: Messages): ReactNode {
     case "none":
       return null;
     case "some":
-      return <MolNotice tone="info" text={messages.search.guessed} />;
+      return <MolNotice tone="info" text={messages.fileSearch.guessed} />;
   }
 }
 
@@ -859,7 +890,7 @@ function folderActions(
         [
           {
             id: "showInFolder",
-            label: messages.search.showInFolder,
+            label: messages.fileSearch.showInFolder,
             onAction: () => props.onShowInFolder(row.id),
           },
         ],
@@ -890,7 +921,7 @@ function moreControls(
 ): ReactElement | undefined {
   const button = (state: ButtonState): ReactElement => (
     <AtomButton
-      label={messages.search.loadMore}
+      label={messages.fileSearch.loadMore}
       appearance="secondary"
       state={state}
       onPress={onLoadMore}
@@ -906,7 +937,7 @@ function moreControls(
     case "failed":
       return (
         <>
-          <MolNotice tone="danger" text={messages.search.loadMoreFailed} />
+          <MolNotice tone="danger" text={messages.fileSearch.loadMoreFailed} />
           {button("enabled")}
         </>
       );
