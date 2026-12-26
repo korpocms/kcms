@@ -108,12 +108,14 @@ Option 3.
     backend and the frontend alike, is an application-level question
     and is decided separately; until then each feature names its own
     filters.
--   The photos are the first and, for now, only user: the photo
-    overview, the album, and the event search of the upload panel.
-    Their filters are held by the page, not yet in the address, so
-    Back and links do not keep them until the adapter below exists; the
-    other pages keep their current search until the photos have been
-    tested.
+-   The photos are the first user: the photo overview, the album, and
+    the event search of the upload panel. Their filters are held by the
+    page, not yet in the address, so Back and links do not keep them
+    until the adapter below exists.
+-   "Personen" is the second user and the first with its filter in the
+    query: a status the menu can show is a tag instead of text, through
+    `tagSplit` below. The other pages, the member administration among
+    them, keep their current search.
 
 ### The tags in the design system
 
@@ -193,6 +195,17 @@ useQuerySearch({
 A page then only names its view, passes its values, writes the address,
 and filters with `criteria` or `matches`.
 
+The first piece of it exists as `tagSplit(query, keywords, isTyping)`
+in `core/search-query`: it leaves the filters of the given keywords out
+of the field's text and shifts the marks, and its `join` puts them back
+in front of a new text from the field, so the address keeps the whole
+query. A filter at the very end stays text while it is typed, until a
+space. The page still builds the menu and decides which keywords are
+tags: "Personen" passes `status` only while the menu can show the
+status. A filter the menu cannot show, such as `-status:Fux`, stays
+text, and its section shows as a tag "Benutzerdefiniert" whose ×
+removes it.
+
 ### Rollout
 
 1.  The tag field in the design system, with stories for every case.
@@ -242,3 +255,5 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Proposed.
 -   2026-12-26: Added suggestions, the Cmd+F shortcut, and the placement
     in list pages and side panels.
+-   2026-12-26: "Personen" uses the bar, with its status as a tag
+    through `tagSplit`, the first piece of the adapter.

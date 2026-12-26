@@ -6,7 +6,7 @@ import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   OrgPersonGrid,
@@ -18,10 +18,7 @@ import {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
-import {
-  type FilterMenuProps,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { SearchFilterFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
  * A group of people the grid can show: those who have neither left nor
@@ -209,17 +206,20 @@ export function DirectoryView(props: Props): ReactElement {
           )}
         />
       }
-      toolbarSearch={
-        <MolQueryField
-          label={messages.directory.search}
-          placeholder={messages.directory.searchExample}
-          query={props.state.search.query}
-          onQueryChange={props.onQueryChange}
-          marks={props.state.search.marks}
-          hint={searchHint(props.state.search, messages.directory)}
+      listToolbar={
+        <OrgListToolbar
+          search={{
+            label: messages.directory.search,
+            shortcutLabels: messages.directory.shortcut,
+            placeholder: messages.directory.searchExample,
+            query: props.state.search.query,
+            onQueryChange: props.onQueryChange,
+            marks: props.state.search.marks,
+            hint: searchHint(props.state.search, messages.directory),
+          }}
+          filter={filter(props, messages.directory)}
         />
       }
-      toolbar={controls(props, messages.directory)}
       content={content(
         props,
         messages.directory,
@@ -593,14 +593,17 @@ function membersDescription(
 }
 
 // The filter waits for the counts of its scopes.
-function controls(props: Props, messages: Messages): ReactNode {
+function filter(
+  props: Props,
+  messages: Messages,
+): SearchFilterFilter | undefined {
   const list = props.state.list;
   switch (list.kind) {
     case "loading":
     case "failed":
       return undefined;
     case "loaded":
-      return <OrgFilterMenu {...filterMenu(props, list, messages)} />;
+      return filterMenu(props, list, messages);
   }
 }
 
@@ -611,13 +614,14 @@ function filterMenu(
   props: Props,
   list: Extract<DirectoryState["list"], { kind: "loaded" }>,
   messages: Messages,
-): FilterMenuProps {
+): SearchFilterFilter {
   const filter = props.state.filter;
   const offered = list.scopes.map((entry) => entry.scope);
   const statusIds = list.statuses.map((status) => status.id);
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {
     label: messages.filter,
+    tagLabels: { edit: messages.editTag, remove: messages.removeTag },
     only: messages.onlyFilter,
     selectAll: messages.selectAll,
     sections: [

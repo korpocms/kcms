@@ -199,21 +199,14 @@ export const LoadFailed = meta.story({
 });
 
 /**
- * The query chooses one status: the status menu shows it, and choosing
- * another writes it into the query.
+ * The query chooses one status: it shows as a tag instead of text, the
+ * status menu shows it, and choosing another writes it into the query.
  */
 export const OneStatus = meta.story({
   args: {
     state: {
       ...PAGE,
-      search: {
-        query: "status:Bursch",
-        marks: [
-          { start: 0, end: 7, kind: "keyword" },
-          { start: 7, end: 13, kind: "value" },
-        ],
-        hint: { kind: "none" },
-      },
+      search: NO_SEARCH,
       status: { kind: "some", ids: ["bursch"] },
       list: {
         kind: "loaded",
@@ -234,7 +227,21 @@ export const OneStatus = meta.story({
   },
   play: async ({ args, canvas }) => {
     await expect(canvas.getAllByText("1 Person")[0]).toBeVisible();
-    const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Status: Bursch (1), Status ändern",
+      }),
+    ).not.toHaveLength(0);
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Filter Status entfernen",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.onStatusFilter).toHaveBeenCalledWith([
+      "fux",
+      "bursch",
+      "ah",
+    ]);
+    const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     await expect(
       await screen.findByRole("checkbox", { name: "Bursch (1)" }),
@@ -242,7 +249,10 @@ export const OneStatus = meta.story({
     await userEvent.click(
       await screen.findByRole("checkbox", { name: "Fux (1)" }),
     );
-    await expect(args.onStatusFilter).toHaveBeenCalledWith(["bursch", "fux"]);
+    await expect(args.onStatusFilter).toHaveBeenLastCalledWith([
+      "bursch",
+      "fux",
+    ]);
     await userEvent.keyboard("{Escape}");
   },
 });
@@ -267,7 +277,7 @@ export const CustomStatus = meta.story({
     },
   },
   play: async ({ canvas }) => {
-    const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
+    const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     await expect(
       await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),

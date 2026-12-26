@@ -4,7 +4,10 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { useViewQuery } from "../../../../core/search-query/public-api/view-query";
+import {
+  tagSplit,
+  useViewQuery,
+} from "../../../../core/search-query/public-api/view-query";
 import type {
   FoundMember,
   FoundMembers,
@@ -108,16 +111,30 @@ export function useDirectoryViewModel(
     displayName: status.displayName,
   }));
   const typed = query.parsed;
+  const status = directoryStatus(statusChoiceOf(typed, statusNames));
+  // Whether the field's text ends in a word being typed, which stays text.
+  const [isTyping, setTyping] = useState(false);
+  // A status the menu can show is a tag, not text (ADR 049).
+  const split = tagSplit(
+    typed,
+    status.kind === "some" ? ["status"] : [],
+    isTyping,
+  );
   // A control writes the query and searches for it at once.
   const writeQuery = (text: string): void => {
+    setTyping(false);
     query.settle(text);
     address.onQueryChange(text, "control");
   };
   const found = foundHits(isInvalid, criteria, search);
   const state: DirectoryState = {
-    search: searchField(typed, address.globalSearchHref),
+    search: {
+      ...searchField(typed, address.globalSearchHref),
+      query: split.text,
+      marks: split.marks,
+    },
     filter,
-    status: directoryStatus(statusChoiceOf(typed, statusNames)),
+    status,
     described: describedOf(filter.scopes),
     former: directory.data?.includesFormer === true ? "offered" : "hidden",
     list:
@@ -138,7 +155,9 @@ export function useDirectoryViewModel(
   };
   return {
     state,
-    onQueryChange: (text: string) => {
+    onQueryChange: (shown: string) => {
+      const text = split.join(shown);
+      setTyping(/\S$/u.test(shown));
       query.type(text);
       address.onQueryChange(text, "typing");
     },

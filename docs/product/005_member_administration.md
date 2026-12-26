@@ -274,6 +274,14 @@ It groups by status in the order of the statuses, or not at all, and
 sorts by last name, first name, or the day the person joined, earliest
 first.
 
+The search and the filter sit in a bar under the header that stays in
+view while scrolling; Cmd+F or Strg+F jumps to the search. A changed
+filter shows as a tag in the search, such as "Status: Fux": a press on
+it changes the filter, its × removes it. A status typed into the
+search, such as `status:Fux`, becomes such a tag once a space follows
+it. The address keeps the whole query, so Back and links keep the
+status.
+
 A profile has a "Zurück zu Personen" button. A profile the user may not
 see answers like a missing one, so nobody learns whether the person
 exists (ADR 021): logged in, "Seite nicht gefunden" with "Zurück zu
