@@ -1092,6 +1092,7 @@ export const SuggestsFormats = meta.story({
           id: "format-pdf",
           label: "pdf",
           formatId: "pdf",
+          keyword: "format",
           onSelect: fn(),
         },
       ],

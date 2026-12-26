@@ -10,7 +10,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
+import {
+  type QueryFilter,
+  useQuerySearch,
+} from "../../../../core/search-query/public-api/query-search";
 import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import type {
   FileConflictChoice,
@@ -140,6 +143,7 @@ export function useFilesViewModel(
   directoryId: string | null,
   canCreateRoot: boolean,
   navigation: FilesNavigation,
+  people: readonly string[] = [],
 ):
   | {
       readonly state: FilesState;
@@ -176,7 +180,11 @@ export function useFilesViewModel(
     view: "files",
     text: navigation.query,
     onText: navigation.onQueryChange,
-    filters: [FORMAT_FILTER],
+    filters: [
+      FORMAT_FILTER,
+      personFilter("by", people),
+      personFilter("changed-by", people),
+    ],
     // An order the sort menu shows is its tag, not text too.
     tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
     ...(folder === undefined ? {} : { folder }),
@@ -403,6 +411,10 @@ export function useFilesViewModel(
           label: suggestion.label,
           onSelect: suggestion.onSelect,
           formatId: suggestion.valueId,
+          keyword:
+            suggestion.keyword === "format"
+              ? "format"
+              : personKeyword(suggestion.keyword),
         }),
       ),
       results: searching
@@ -709,4 +721,26 @@ function createProblem(outcome: FileCreateOutcome): NameProblem {
           return "failed";
       }
   }
+}
+
+/**
+ * von: or geändert-von: with every person as a value, so it offers them
+ * and shows "Alle" while chosen on purpose.
+ */
+function personFilter(
+  keyword: "by" | "changed-by",
+  people: readonly string[],
+): QueryFilter<never> {
+  return {
+    keyword,
+    offers: "every",
+    values: people.map((name) => ({ id: name, value: name, label: name })),
+    // The API matches names by word, so von:Weber finds every Weber.
+    byWords: true,
+  };
+}
+
+/** The person keyword of a suggestion, by uploader unless changed-by. */
+function personKeyword(keyword: string): "by" | "changed-by" {
+  return keyword === "changed-by" ? "changed-by" : "by";
 }

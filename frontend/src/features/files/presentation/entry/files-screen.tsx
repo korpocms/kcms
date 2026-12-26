@@ -11,11 +11,13 @@ import { useFilesFacade } from "./files-facade-context";
 /**
  * The Dateiablage at the directory, or at the top without one, or missing
  * when the directory does not exist or the user may not read it.
- * canCreateRoot offers new Ablagen to holders of files.manage.
+ * canCreateRoot offers new Ablagen to holders of files.manage. people are
+ * the names von: and geändert-von: offer.
  */
 export function FilesScreen(props: {
   directoryId: string | undefined;
   canCreateRoot: boolean;
+  people: readonly string[];
   navigation: FilesNavigation;
   missing: ReactNode;
 }): ReactNode {
@@ -30,6 +32,7 @@ export function FilesScreen(props: {
 function Directory(props: {
   directoryId: string | null;
   canCreateRoot: boolean;
+  people: readonly string[];
   navigation: FilesNavigation;
   missing: ReactNode;
 }): ReactNode {
@@ -38,6 +41,7 @@ function Directory(props: {
     props.directoryId,
     props.canCreateRoot,
     props.navigation,
+    props.people,
   );
   const info = useDirectoryInfoViewModel(useFilesFacade());
   const changes = useEntryChangesViewModel(useFilesFacade(), props.directoryId);

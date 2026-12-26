@@ -322,3 +322,20 @@ describe("emptyFilters", () => {
     expect(emptyFilters(parsed("status:"), "members", [STATUS])).toEqual([]);
   });
 });
+
+describe("a filter matched by words", () => {
+  const PEOPLE: QueryFilter<never> = {
+    keyword: "status",
+    offers: "every",
+    byWords: true,
+    values: [
+      { id: "a", value: "Max Weber", label: "Max Weber" },
+      { id: "b", value: "Anna Weber", label: "Anna Weber" },
+    ],
+  };
+
+  it("takes part of a name, and flags only what matches no one", () => {
+    expect(unknownValues(parsed("status:Web"), [PEOPLE])).toEqual([]);
+    expect(unknownValues(parsed("status:Xyz"), [PEOPLE])).toHaveLength(1);
+  });
+});

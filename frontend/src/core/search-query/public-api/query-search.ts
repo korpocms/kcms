@@ -49,14 +49,17 @@ export type QueryFilterValue = {
  * value and no filter means all of them, such as the statuses; "chosen"
  * when values are picked from the suggestions, the menu lists only
  * those, and no filter means none, such as events. glyph is handed on to
- * the suggestions. The view adds the titles of sections and suggestions,
- * which this module does not know.
+ * the suggestions. byWords says that the API matches a value by its
+ * words, such as von:Weber for every Weber, so only a value whose words no
+ * value's label starts holds is unknown. The view adds the titles of
+ * sections and suggestions, which this module does not know.
  */
 export type QueryFilter<Glyph> = {
   readonly keyword: FilterKeyword | "type";
   readonly values: readonly QueryFilterValue[];
   readonly offers: "every" | "chosen";
   readonly glyph?: Glyph;
+  readonly byWords?: boolean;
 };
 
 /**
@@ -382,7 +385,8 @@ export function unknownValues<Glyph>(
         candidate.values.length > 0,
     );
     return filter === undefined ||
-      matching(filter.values, token.value).length > 0
+      matching(filter.values, token.value).length > 0 ||
+      (filter.byWords === true && containsWords(filter.values, token.value))
       ? []
       : [
           {
@@ -461,6 +465,20 @@ export function choiceOf<Glyph>(
   }
   const ids = matched.flat().map((value) => value.id);
   return { kind: "some", ids: ids.filter((id, at) => ids.indexOf(id) === at) };
+}
+
+/** Whether a value's label holds every word typed, each as a word start. */
+function containsWords(
+  values: readonly QueryFilterValue[],
+  typed: string,
+): boolean {
+  const words = fold(typed)
+    .split(/\s+/u)
+    .filter((word) => word !== "");
+  return values.some((value) => {
+    const label = fold(value.label).split(/\s+/u);
+    return words.every((word) => label.some((part) => part.startsWith(word)));
+  });
 }
 
 /** The values a typed value means, ignoring case and accents. */

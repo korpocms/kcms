@@ -122,6 +122,8 @@ export type FileSuggestion = {
   readonly label: string;
   readonly onSelect: () => void;
   readonly formatId: string;
+  /** The filter a pick applies, which names its group. */
+  readonly keyword: "format" | "by" | "changed-by";
 };
 
 /**
@@ -589,7 +591,9 @@ function searchBar(props: Props, messages: Messages): ReactElement {
           items: props.state.suggestions.map((suggestion) => ({
             id: suggestion.id,
             label: formatLabel(suggestion.formatId, suggestion.label, messages),
-            group: messages.search.filterBy(messages.filter.format),
+            group: messages.search.filterBy(
+              suggestionGroup(suggestion.keyword, messages),
+            ),
             onSelect: suggestion.onSelect,
           })),
         },
@@ -643,14 +647,15 @@ function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
   return {
     ...messages.search.filter,
     sections: [
-      ...filter.sections.map((section) => ({
-        ...section,
-        title: messages.filter.format,
-        options: section.options.map((option) => ({
-          ...option,
-          label: formatLabel(option.id, option.label, messages),
-        })),
-      })),
+      ...labelledSections(
+        filter.sections,
+        {
+          format: messages.filter.format,
+          by: messages.filter.sorts.by,
+          "changed-by": messages.filter.sorts["changed-by"],
+        },
+        messages.filter.formats,
+      ),
       ...labelledSections(
         [filter.sortSection],
         { sort: messages.filter.sort },
@@ -1477,5 +1482,20 @@ function dialogNotice(problem: NameProblem, messages: Messages): ReactNode {
     case "taken":
     case "invalid":
       return null;
+  }
+}
+
+/** What a suggestion's pick filters by, for its group's heading. */
+function suggestionGroup(
+  keyword: FileSuggestion["keyword"],
+  messages: Messages,
+): string {
+  switch (keyword) {
+    case "format":
+      return messages.filter.format;
+    case "by":
+      return messages.filter.sorts.by;
+    case "changed-by":
+      return messages.filter.sorts["changed-by"];
   }
 }

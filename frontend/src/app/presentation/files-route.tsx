@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { FilesScreen } from "../../features/files/presentation/entry/files-screen";
+import { useMemberNames } from "../../features/members/presentation/entry/use-member-names";
 import { filesHref } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
@@ -25,9 +26,11 @@ export function FilesRoute(): ReactElement {
   const { directoryId } = useParams({ strict: false });
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const people = useMemberNames();
   return (
     <FilesScreen
       directoryId={directoryId}
+      people={people}
       canCreateRoot={user.managesFiles}
       navigation={{
         href: filesHref,
