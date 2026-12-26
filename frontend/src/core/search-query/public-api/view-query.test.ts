@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseQuery, viewScope } from "./search-query";
-import { queryMarks, tagSplit, viewQueryHint } from "./view-query";
+import {
+  partProblems,
+  queryMarks,
+  tagSplit,
+  withoutRanges,
+} from "./view-query";
 
 const parsed = (text: string) =>
   parseQuery(text, {
@@ -24,22 +29,6 @@ describe("queryMarks", () => {
       { start: 0, end: 7, kind: "problem" },
       { start: 0, end: 7, kind: "keyword" },
     ]);
-  });
-});
-
-describe("viewQueryHint", () => {
-  it("is none without problems", () => {
-    expect(viewQueryHint(parsed("Weber status:Fux"))).toBe("none");
-  });
-
-  it("sends keywords and OR the view lacks to the global search", () => {
-    expect(viewQueryHint(parsed("Weber semester:WS24"))).toBe("outside-view");
-    expect(viewQueryHint(parsed("Weber OR Müller"))).toBe("outside-view");
-  });
-
-  it("calls any other problem invalid", () => {
-    expect(viewQueryHint(parsed("status:"))).toBe("invalid");
-    expect(viewQueryHint(parsed("status: semester:WS24"))).toBe("invalid");
   });
 });
 
@@ -71,5 +60,33 @@ describe("tagSplit", () => {
     expect(tagSplit(parsed("Weber status:Fux "), ["status"], true).text).toBe(
       "Weber ",
     );
+  });
+});
+
+describe("withoutRanges", () => {
+  it("leaves out the parts, overlapping or not, with their spaces", () => {
+    expect(
+      withoutRanges("status: Weber sort:alter", [
+        { start: 0, end: 7 },
+        { start: 3, end: 7 },
+        { start: 14, end: 24 },
+      ]),
+    ).toBe("Weber");
+  });
+
+  it("leaves a query that searches once its parts are gone", () => {
+    const query = parsed("Weber semester:WS24");
+    expect(
+      parsed(withoutRanges(query.text, partProblems(query))).problems,
+    ).toEqual([]);
+  });
+});
+
+describe("tagSplit with parts", () => {
+  it("leaves a part out of the text and puts it back on join", () => {
+    const query = parsed("Weber semester:WS24");
+    const split = tagSplit(query, [], false, partProblems(query));
+    expect(split.text).toBe("Weber ");
+    expect(split.join("Weber Müller")).toBe("semester:WS24 Weber Müller");
   });
 });

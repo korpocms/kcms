@@ -266,9 +266,12 @@ A view allows only the keywords its kind needs, and no `OR`:
 | Chargen und Ämter | words, phrases, `-`, `typ:charge`, `typ:amt`, `typ:position`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
 | Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, `ordner:`, date and change-date filters, `sort:` |
 
-Autocomplete offers only these keywords. The empty field shows an
-example, such as "Mitglieder suchen, z. B. Weber status:Fux". Anything
-else is invalid and links to the same query in the global search.
+Autocomplete offers only these keywords. Two letters of one, such as
+"fo", suggest it, here `format:`; choosing it types the keyword, and
+the suggestions then show every value it takes, not only the first few.
+The empty field shows an example, such as "Mitglieder suchen, z. B.
+Weber status:Fux". Anything else does not apply, as the next sections
+describe.
 
 ### Filter controls write the query
 
@@ -357,6 +360,33 @@ is searched as text, even if that finds nothing.
   keinen Filter semester:".
 - Any other word with a colon, such as `12:30` or `Notiz:Kasse`, is
   text.
+
+The global search explains each problem below its field. A view does so
+in place, as the next section describes.
+
+### A part that does not apply
+
+In a view, an invalid part of the query, or a keyword the view does
+not allow, does not empty the list. The part leaves the field's text
+and shows as a red chip, dashed and crossed out, so it never reads as a
+filter that applies. The rest of the query still searches.
+
+Below the field each part says what is wrong and offers fixes that
+replace it:
+
+- `status:` alone, or `status:Fuxx`: "Hinter status: fehlt ein Wert.
+  Möglich:" and every status of the list.
+- `semester:WS24` on the people page: "semester: gibt es auf dieser
+  Seite nicht. Filter auf dieser Seite:" with `status:` and `sort:`,
+  and a link that opens the same query in the global search, where it
+  applies.
+- `stauts:Fux`: "Unbekannter Filter stauts: Meintest du:" with
+  `status:Fux`.
+- `sort:alter`: the fields the list sorts by.
+
+The chip's × removes the part, and so does Backspace at the start of an
+empty field. Only a query with too many alternatives has no chip: it
+cannot search at all, and says so.
 
 ### Search shows only what the caller may see
 

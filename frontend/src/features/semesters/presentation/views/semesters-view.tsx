@@ -1,3 +1,9 @@
+import {
+  completionItems,
+  problemNotes,
+  type SearchCompletion,
+  type SearchProblem,
+} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
@@ -158,10 +164,9 @@ export type MoreEntries = "none" | "available" | "loading" | "failed";
 export type SearchFieldState = {
   readonly query: string;
   readonly marks: readonly QueryMark[];
-  readonly hint:
-    | { readonly kind: "none" }
-    | { readonly kind: "outside-view"; readonly href: string }
-    | { readonly kind: "invalid"; readonly href: string };
+  readonly problems: readonly SearchProblem[];
+  readonly globalHref: string;
+  readonly completions: readonly SearchCompletion[];
 };
 
 /**
@@ -312,9 +317,19 @@ export function SemestersView(props: Props): ReactElement {
             query: props.state.search.query,
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
-            hint: searchHint(props.state.search, messages),
+            problems: problemNotes(
+              props.state.search.problems,
+              messages.search,
+              props.state.search.globalHref,
+            ),
             // The bar suggests the order's options when typed.
-            suggestions: { label: messages.search.suggestions, items: [] },
+            suggestions: {
+              label: messages.search.suggestions,
+              items: completionItems(
+                props.state.search.completions,
+                messages.search,
+              ),
+            },
           }}
           filter={semesterFilter(props, messages)}
           result={semesterResult(props.state.list, messages)}
@@ -407,24 +422,6 @@ function semesterList(
           {moreControls(list.more, messages, props.onLoadMore)}
         </>
       );
-  }
-}
-
-/**
- * The general hint below a search field, with the link to the same
- * query in the global search.
- */
-export function searchHint(
-  search: SearchFieldState,
-  messages: Messages,
-): { text: string; href: string } | undefined {
-  switch (search.hint.kind) {
-    case "none":
-      return undefined;
-    case "outside-view":
-      return { text: messages.common.outsideViewHint, href: search.hint.href };
-    case "invalid":
-      return { text: messages.common.invalidHint, href: search.hint.href };
   }
 }
 

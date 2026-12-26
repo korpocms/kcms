@@ -45,8 +45,6 @@ export const filesMessages = defineCatalog({
       nothingFound: "Keine Dateien oder Ordner gefunden.",
       guessed: "Ähnlich geschrieben oder gesprochen",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
-      outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
-      invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
       failed: "Die Suche hat nicht geklappt. Bitte versuche es erneut.",
       loadMore: "Weitere laden",
       loadMoreFailed: "Weitere Treffer konnten nicht geladen werden.",

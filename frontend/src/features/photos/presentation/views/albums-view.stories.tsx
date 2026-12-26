@@ -98,6 +98,8 @@ const loaded: AlbumsState = {
   },
   query: "",
   marks: [],
+  problems: [],
+  completions: [],
   suggestions: [],
   filter: {
     sections: [semesterSection(SEMESTER_IDS), eventSection([])],

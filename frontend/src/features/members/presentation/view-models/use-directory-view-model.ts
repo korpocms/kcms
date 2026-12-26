@@ -115,15 +115,13 @@ export function useDirectoryViewModel(
     withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),
   );
   const found = foundHits(isInvalid, criteria, search);
-  const hint = query.search.hint;
   const state: DirectoryState = {
     search: {
       query: query.search.query,
       marks: query.search.marks,
-      hint:
-        hint === "none"
-          ? { kind: "none" }
-          : { kind: hint, href: address.globalSearchHref(query.text) },
+      problems: query.search.problems,
+      completions: query.search.completions,
+      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions,
     statusSections: directory.data === undefined ? [] : query.sections,

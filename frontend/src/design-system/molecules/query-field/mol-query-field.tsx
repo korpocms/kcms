@@ -39,13 +39,14 @@ import {
  * what is wrong, such as "Hinter status: fehlt der Status. Auf dieser
  * Seite gibt es:"; options, such as the statuses the list knows, replace
  * the part when chosen; link, such as to the global search, goes where
- * the part does apply.
+ * the part does apply. A problem of the whole query, such as too many
+ * alternatives, has no part and no chip.
  */
 export type QueryFieldProblem = {
   readonly id: string;
-  readonly part: string;
-  readonly removeLabel: string;
-  readonly onRemove: () => void;
+  readonly part?: string;
+  readonly removeLabel?: string;
+  readonly onRemove?: () => void;
   readonly text: string;
   readonly options?: readonly {
     readonly id: string;
@@ -109,6 +110,20 @@ export function MolQueryField(props: {
 }): ReactElement {
   const fixedChip = props.fixedChip;
   const problems = props.problems ?? [];
+  const chips = problems.flatMap((problem) =>
+    problem.part === undefined ||
+    problem.removeLabel === undefined ||
+    problem.onRemove === undefined
+      ? []
+      : [
+          {
+            id: problem.id,
+            part: problem.part,
+            removeLabel: problem.removeLabel,
+            onRemove: problem.onRemove,
+          },
+        ],
+  );
   const [isApple] = useState(isApplePlatform);
   const [focusRequest, setFocusRequest] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -165,7 +180,7 @@ export function MolQueryField(props: {
           start={
             fixedChip === undefined &&
             props.tags === undefined &&
-            problems.length === 0 ? undefined : (
+            chips.length === 0 ? undefined : (
               <>
                 {fixedChip !== undefined && (
                   <AtomRemovableChip
@@ -175,12 +190,12 @@ export function MolQueryField(props: {
                   />
                 )}
                 {props.tags}
-                {problems.map((problem) => (
+                {chips.map((chip) => (
                   <AtomRemovableChip
-                    key={problem.id}
-                    label={problem.part}
-                    removeLabel={problem.removeLabel}
-                    onRemove={problem.onRemove}
+                    key={chip.id}
+                    label={chip.part}
+                    removeLabel={chip.removeLabel}
+                    onRemove={chip.onRemove}
                     isUnapplied
                   />
                 ))}
@@ -196,7 +211,7 @@ export function MolQueryField(props: {
               return false;
             }
             const remove =
-              problems.at(-1)?.onRemove ??
+              chips.at(-1)?.onRemove ??
               props.onBackspaceAtStart ??
               fixedChip?.onRemove;
             remove?.();

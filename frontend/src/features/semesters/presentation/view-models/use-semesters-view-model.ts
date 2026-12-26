@@ -161,16 +161,14 @@ export function useSemestersViewModel(
   const close = (): void => setDialog({ kind: "none" });
 
   const typed = query.parsed;
-  const hint = query.search.hint;
 
   const state: SemestersState = {
     search: {
       query: query.search.query,
       marks: query.search.marks,
-      hint:
-        hint === "none"
-          ? { kind: "none" }
-          : { kind: hint, href: address.globalSearchHref(query.text) },
+      problems: query.search.problems,
+      completions: query.search.completions,
+      globalHref: address.globalSearchHref(query.text),
     },
     list: listState(isInvalid, criteria, pages, today),
     filter: { period: periodChoiceOf(typed), order: orderChoiceOf(typed) },

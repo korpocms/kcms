@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CUSTOM_CHOICE,
   choiceOf,
+  completionsOf,
+  problemsOf,
   type QueryFilter,
   sectionOf,
   suggestionsOf,
@@ -117,5 +119,91 @@ describe("withoutTypedTail", () => {
     const query = withoutTypedTail(parsed("status:Fux status:B"), true);
     expect(choiceOf(query, STATUS)).toEqual({ kind: "some", ids: ["fux"] });
     expect(withoutTypedTail(parsed("status:B"), false).tokens).toHaveLength(1);
+  });
+});
+
+describe("problemsOf", () => {
+  const problems = (text: string, write = vi.fn()) => {
+    const query = parsed(text);
+    return problemsOf(query, query.problems, "members", [STATUS], write);
+  };
+
+  it("offers the filter's values for a missing value", () => {
+    const write = vi.fn();
+    const [problem] = problems("Weber status:", write);
+    expect(problem).toMatchObject({
+      part: "status:",
+      code: "missingValue",
+      keyword: "status",
+      offers: "values",
+    });
+    expect(problem?.fixes.map((fix) => fix.label)).toEqual([
+      "Fux",
+      "Bursch",
+      "Ohne Status",
+    ]);
+    problem?.fixes[0]?.onSelect();
+    expect(write).toHaveBeenCalledWith("Weber status:Fux");
+  });
+
+  it("offers the view's keywords and the global search for a keyword it lacks", () => {
+    const [problem] = problems("semester:WS24");
+    expect(problem).toMatchObject({
+      code: "notAllowedInView",
+      offers: "keywords",
+      isGlobal: true,
+    });
+    expect(problem?.fixes.map((fix) => fix.label)).toEqual([
+      "status:",
+      "sort:",
+    ]);
+  });
+
+  it("offers the corrected spelling of a misspelt keyword", () => {
+    const [problem] = problems("stauts:Fux");
+    expect(problem).toMatchObject({ offers: "fix", keyword: "stauts" });
+    expect(problem?.fixes.map((fix) => fix.label)).toEqual(["status:Fux"]);
+  });
+
+  it("removes the part with the spaces after it", () => {
+    const write = vi.fn();
+    problems("status: Weber", write)[0]?.onRemove?.();
+    expect(write).toHaveBeenCalledWith("Weber");
+  });
+});
+
+describe("completionsOf", () => {
+  it("completes a keyword from two letters, which it types", () => {
+    const type = vi.fn();
+    const [sort] = completionsOf(
+      "Weber so",
+      "members",
+      [STATUS],
+      type,
+      vi.fn(),
+    );
+    expect(sort?.label).toBe("sort:");
+    sort?.onSelect();
+    expect(type).toHaveBeenCalledWith("Weber sort:");
+    expect(completionsOf("s", "members", [STATUS], vi.fn(), vi.fn())).toEqual(
+      [],
+    );
+  });
+
+  it("offers every value of a keyword without a filter of the page", () => {
+    const write = vi.fn();
+    const values = completionsOf("sort:", "members", [STATUS], vi.fn(), write);
+    expect(values.map((value) => value.label)).toEqual([
+      "sort:name",
+      "sort:status",
+    ]);
+    values[0]?.onSelect();
+    expect(write).toHaveBeenCalledWith("sort:name");
+  });
+
+  it("leaves the values of a page's filter to the suggestions", () => {
+    expect(
+      completionsOf("status:", "members", [STATUS], vi.fn(), vi.fn()),
+    ).toEqual([]);
   });
 });

@@ -1,3 +1,9 @@
+import {
+  completionItems,
+  problemNotes,
+  type SearchCompletion,
+  type SearchProblem,
+} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
@@ -168,10 +174,9 @@ export type FilesSearchField = {
   readonly folder:
     | { readonly kind: "none" }
     | { readonly kind: "open"; readonly name: string };
-  readonly hint:
-    | { readonly kind: "none" }
-    | { readonly kind: "outside-view"; readonly href: string }
-    | { readonly kind: "invalid"; readonly href: string };
+  readonly problems: readonly SearchProblem[];
+  readonly globalHref: string;
+  readonly completions: readonly SearchCompletion[];
 };
 
 /**
@@ -585,15 +590,26 @@ function searchBar(props: Props, messages: Messages): ReactElement {
         onCommit: props.onQueryCommit,
         marks: search.marks,
         fixedChip: fixedChip(search.folder, props, messages),
-        hint: searchHint(search, messages),
+        problems: problemNotes(
+          search.problems,
+          messages.search,
+          search.globalHref,
+        ),
         suggestions: {
           label: messages.search.suggestions,
-          items: props.state.suggestions.map((suggestion) => ({
-            id: suggestion.id,
-            label: formatLabel(suggestion.formatId, suggestion.label, messages),
-            group: messages.search.filterBy(messages.filter.format),
-            onSelect: suggestion.onSelect,
-          })),
+          items: [
+            ...completionItems(search.completions, messages.search),
+            ...props.state.suggestions.map((suggestion) => ({
+              id: suggestion.id,
+              label: formatLabel(
+                suggestion.formatId,
+                suggestion.label,
+                messages,
+              ),
+              group: messages.search.filterBy(messages.filter.format),
+              onSelect: suggestion.onSelect,
+            })),
+          ],
         },
       }}
       filter={filterMenu(props, messages)}
@@ -655,23 +671,6 @@ function fixedChip(
         removeLabel: messages.fileSearch.removeFolder(folder.name),
         onRemove: props.onRemoveFolder,
       };
-  }
-}
-
-function searchHint(
-  search: FilesSearchField,
-  messages: Messages,
-): { text: string; href: string } | undefined {
-  switch (search.hint.kind) {
-    case "none":
-      return undefined;
-    case "outside-view":
-      return {
-        text: messages.fileSearch.outsideViewHint,
-        href: search.hint.href,
-      };
-    case "invalid":
-      return { text: messages.fileSearch.invalidHint, href: search.hint.href };
   }
 }
 

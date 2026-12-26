@@ -178,8 +178,6 @@ export const membersMessages = defineCatalog({
       nothingFound: "Keine Mitglieder gefunden.",
       guessesFound: "Ähnlich geschrieben oder gesprochen",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
-      outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
-      invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
       loadMore: "Weitere laden",
       loadMoreFailed: "Weitere Mitglieder konnten nicht geladen werden.",
       history: "Statusverlauf",
@@ -223,8 +221,6 @@ export const membersMessages = defineCatalog({
       empty: "Keine Personen für diesen Filter.",
       search: "Personen durchsuchen",
       searchExample: "Name oder Biername, z. B. Weber status:Fux",
-      outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
-      invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
       nothingFound: "Niemand heißt so.",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
       count: (count: number): string =>

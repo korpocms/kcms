@@ -77,7 +77,13 @@ const rows: readonly ChargenRow[] = [
 ];
 
 const loaded: ChargenState = {
-  search: { query: "", marks: [], hint: { kind: "none" } },
+  search: {
+    query: "",
+    marks: [],
+    problems: [],
+    globalHref: "/app/",
+    completions: [],
+  },
   suggestions: [],
   type: "both",
   dischargedSections: [dischargedSection(["yes", "no"])],
@@ -148,7 +154,9 @@ export const Searched = meta.story({
           { start: 7, end: 12, kind: "keyword" },
           { start: 12, end: 20, kind: "value" },
         ],
-        hint: { kind: "none" },
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
       },
       dischargedSections: [dischargedSection(["yes"])],
       sort: { column: "member", direction: "ascending" },
@@ -205,7 +213,13 @@ export const SuggestsAnswers = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "ne", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "ne",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       suggestions: [
         {
           id: "discharged-no",
@@ -231,7 +245,13 @@ export const Guessed = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "Kassenwrt", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Kassenwrt",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       table: {
         kind: "loaded",
         rows: [
@@ -300,7 +320,13 @@ export const NothingFound = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "Zebra", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Zebra",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       dischargedSections: [dischargedSection(["custom"], "-dechargiert:ja")],
       table: { kind: "nothing-found" },
     },
@@ -329,68 +355,106 @@ export const NothingFound = meta.story({
 });
 
 /**
- * A query with a keyword the table does not allow: it is marked, the
- * table shows no rows, and the hint links to the global search.
+ * A keyword this table does not have: a red chip that does not
+ * apply, while the rest still searches; the hint offers the table's
+ * filters and the global search.
  */
-export const QueryOutsideView = meta.story({
+export const PartNotApplied = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "Senior status:Fux",
-        marks: [
-          { start: 7, end: 17, kind: "problem" },
-          { start: 7, end: 14, kind: "keyword" },
-          { start: 14, end: 17, kind: "value" },
+        query: "Senior",
+        marks: [],
+        problems: [
+          {
+            id: "7-notAllowedInView",
+            part: "status:Fux",
+            code: "notAllowedInView",
+            keyword: "status",
+            value: "Fux",
+            offers: "keywords",
+            fixes: [
+              { id: "typ:", label: "typ:", onSelect: fn() },
+              { id: "mitglied:", label: "mitglied:", onSelect: fn() },
+              { id: "semester:", label: "semester:", onSelect: fn() },
+              { id: "position:", label: "position:", onSelect: fn() },
+              { id: "charge:", label: "charge:", onSelect: fn() },
+              { id: "amt:", label: "amt:", onSelect: fn() },
+              { id: "dechargiert:", label: "dechargiert:", onSelect: fn() },
+              { id: "sort:", label: "sort:", onSelect: fn() },
+            ],
+            isGlobal: true,
+            onRemove: fn(),
+          },
         ],
-        hint: {
-          kind: "outside-view",
-          href: "/app/?suche=Senior%20status%3AFux",
-        },
+        completions: [],
+        globalHref: "/app/?suche=Senior%20status%3AFux",
       },
-      table: { kind: "invalid" },
     },
   },
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "status:Fux entfernen, wird nicht angewendet",
+      }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText(
+        "status: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
+      ).length,
+    ).toBeGreaterThan(0);
     const [link] = canvas.getAllByRole("link", {
-      name: "Geht nur in der globalen Suche – dort öffnen",
+      name: "In der globalen Suche suchen",
     });
     await expect(link).toHaveAttribute(
       "href",
       "/app/?suche=Senior%20status%3AFux",
     );
-    await expect(
-      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
-        .length,
-    ).toBeGreaterThan(0);
   },
 });
 
-/** A query that cannot be understood, such as dechargiert:vielleicht. */
-export const QueryInvalid = meta.story({
+/**
+ * A value the keyword does not take: the hint offers the values it
+ * takes, which replace it.
+ */
+export const WrongValue = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "dechargiert:vielleicht",
-        marks: [
-          { start: 0, end: 22, kind: "problem" },
-          { start: 0, end: 12, kind: "keyword" },
-          { start: 12, end: 22, kind: "value" },
+        query: "",
+        marks: [],
+        problems: [
+          {
+            id: "0-invalidYesNo",
+            part: "dechargiert:vielleicht",
+            code: "invalidYesNo",
+            keyword: "dechargiert",
+            value: "vielleicht",
+            offers: "values",
+            fixes: [
+              { id: "ja", label: "ja", onSelect: fn() },
+              { id: "nein", label: "nein", onSelect: fn() },
+            ],
+            isGlobal: false,
+            onRemove: fn(),
+          },
         ],
-        hint: {
-          kind: "invalid",
-          href: "/app/?suche=dechargiert%3Avielleicht",
-        },
+        completions: [],
+        globalHref: "/app/?suche=dechargiert%3Avielleicht",
       },
-      table: { kind: "invalid" },
     },
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getAllByRole("link", {
-        name: "Suche unklar – in der globalen Suche erklären lassen",
+      canvas.getAllByRole("button", {
+        name: "dechargiert:vielleicht entfernen, wird nicht angewendet",
       }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText("dechargiert: erwartet ja oder nein. Möglich:")
+        .length,
     ).toBeGreaterThan(0);
   },
 });

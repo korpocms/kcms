@@ -28,7 +28,13 @@ const semesters = [
 ] as const;
 
 const loaded: SemestersState = {
-  search: { query: "", marks: [], hint: { kind: "none" } },
+  search: {
+    query: "",
+    marks: [],
+    problems: [],
+    globalHref: "/app/",
+    completions: [],
+  },
   list: { kind: "loaded", semesters, guesses: "none", more: "none" },
   filter: { period: "all", order: "newest" },
   selectedId: undefined,
@@ -129,7 +135,13 @@ export const Guessed = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "2062", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "2062",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         semesters: [{ ...current, highlights: [[3, 7]], isGuess: true }],
@@ -159,7 +171,9 @@ export const Searched = meta.story({
           { start: 5, end: 14, kind: "keyword" },
           { start: 14, end: 19, kind: "value" },
         ],
-        hint: { kind: "none" },
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
       },
       list: {
         kind: "loaded",
@@ -226,68 +240,99 @@ export const LoadMoreFailed = meta.story({
 });
 
 /**
- * A query with a keyword the semester list does not allow: it is marked,
- * the list shows no results, and the hint links to the global search.
+ * A keyword this list does not have: a red chip that does not
+ * apply, while the rest still searches; the hint offers the list's
+ * filters and the global search.
  */
-export const QueryOutsideView = meta.story({
+export const PartNotApplied = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "WS mitglied:Weber",
-        marks: [
-          { start: 3, end: 17, kind: "problem" },
-          { start: 3, end: 12, kind: "keyword" },
-          { start: 12, end: 17, kind: "value" },
+        query: "WS",
+        marks: [],
+        problems: [
+          {
+            id: "3-notAllowedInView",
+            part: "mitglied:Weber",
+            code: "notAllowedInView",
+            keyword: "mitglied",
+            value: "Weber",
+            offers: "keywords",
+            fixes: [
+              { id: "nach:", label: "nach:", onSelect: fn() },
+              { id: "vor:", label: "vor:", onSelect: fn() },
+              { id: "sort:", label: "sort:", onSelect: fn() },
+            ],
+            isGlobal: true,
+            onRemove: fn(),
+          },
         ],
-        hint: {
-          kind: "outside-view",
-          href: "/app/?suche=WS%20mitglied%3AWeber",
-        },
+        completions: [],
+        globalHref: "/app/?suche=WS%20mitglied%3AWeber",
       },
-      list: { kind: "invalid" },
     },
   },
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "mitglied:Weber entfernen, wird nicht angewendet",
+      }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText(
+        "mitglied: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
+      ).length,
+    ).toBeGreaterThan(0);
     const [link] = canvas.getAllByRole("link", {
-      name: "Geht nur in der globalen Suche – dort öffnen",
+      name: "In der globalen Suche suchen",
     });
     await expect(link).toHaveAttribute(
       "href",
       "/app/?suche=WS%20mitglied%3AWeber",
     );
-    await expect(
-      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
-        .length,
-    ).toBeGreaterThan(0);
   },
 });
 
 /**
- * A query that cannot be understood; the hint offers the explanation in
- * the global search.
+ * A date in no format the search knows: the hint says how to write
+ * one, and the rest still searches.
  */
-export const QueryInvalid = meta.story({
+export const WrongDate = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "nach:01-12-2025",
-        marks: [
-          { start: 0, end: 15, kind: "problem" },
-          { start: 0, end: 5, kind: "keyword" },
-          { start: 5, end: 15, kind: "value" },
+        query: "",
+        marks: [],
+        problems: [
+          {
+            id: "0-invalidDate",
+            part: "nach:01-12-2025",
+            code: "invalidDate",
+            keyword: "nach",
+            value: "01-12-2025",
+            offers: "values",
+            fixes: [{ id: "heute", label: "heute", onSelect: fn() }],
+            isGlobal: false,
+            onRemove: fn(),
+          },
         ],
-        hint: { kind: "invalid", href: "/app/?suche=nach%3A01-12-2025" },
+        completions: [],
+        globalHref: "/app/?suche=nach%3A01-12-2025",
       },
-      list: { kind: "invalid" },
     },
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getAllByRole("link", {
-        name: "Suche unklar – in der globalen Suche erklären lassen",
+      canvas.getAllByRole("button", {
+        name: "nach:01-12-2025 entfernen, wird nicht angewendet",
       }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText(
+        "„01-12-2025“ ist kein Datum. Schreibe zum Beispiel 01.12.2025, 12.2025 oder 2025. Möglich:",
+      ).length,
     ).toBeGreaterThan(0);
   },
 });
@@ -307,7 +352,9 @@ export const NothingFound = meta.story({
           { start: 0, end: 11, kind: "keyword" },
           { start: 11, end: 15, kind: "value" },
         ],
-        hint: { kind: "none" },
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
       },
       list: { kind: "nothing-found" },
       filter: { period: "custom", order: "newest" },

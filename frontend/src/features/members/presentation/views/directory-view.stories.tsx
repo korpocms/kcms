@@ -15,7 +15,13 @@ const DEFAULT: DirectoryFilter = {
   sort: "lastName",
 };
 
-const NO_SEARCH = { query: "", marks: [], hint: { kind: "none" } } as const;
+const NO_SEARCH = {
+  query: "",
+  marks: [],
+  problems: [],
+  globalHref: "/app/",
+  completions: [],
+} as const;
 
 const STATUS_IDS = ["fux", "bursch", "ah"];
 
@@ -298,7 +304,13 @@ export const SuggestsStatuses = meta.story({
   args: {
     state: {
       ...byStatusState,
-      search: { query: "bu", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "bu",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       suggestions: [{ id: "status-bursch", label: "Bursch", onSelect: fn() }],
     },
   },
@@ -321,7 +333,13 @@ export const Searched = meta.story({
   args: {
     state: {
       ...PAGE,
-      search: { query: "berg", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "berg",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -373,7 +391,13 @@ export const WidenedToFormer = meta.story({
   args: {
     state: {
       ...PAGE,
-      search: { query: "Vogel", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Vogel",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -451,7 +475,13 @@ export const Guessed = meta.story({
   args: {
     state: {
       ...PAGE,
-      search: { query: "Mayr", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Mayr",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -494,7 +524,13 @@ export const NothingFound = meta.story({
     state: {
       ...PAGE,
       former: "hidden",
-      search: { query: "Zander", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Zander",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         scopes: [{ scope: "members", count: 4 }],
@@ -520,34 +556,55 @@ export const NothingFound = meta.story({
 });
 
 /**
- * A query with a keyword the people page does not allow: no results, and
- * the hint links to the global search.
+ * A keyword this page does not have: a red chip that does not
+ * apply, while the rest still searches; the hint offers the page's
+ * filters and the global search.
  */
-export const QueryOutsideView = meta.story({
+export const PartNotApplied = meta.story({
   args: {
     state: {
-      ...PAGE,
+      ...byStatusState,
       search: {
-        query: "Weber semester:WS24",
-        marks: [{ start: 6, end: 19, kind: "problem" }],
-        hint: { kind: "outside-view", href: "/app/?suche=Weber" },
-      },
-      list: {
-        kind: "loaded",
-        scopes: SCOPES,
-        groups: [],
-        result: { kind: "invalid" },
+        query: "Weber",
+        marks: [],
+        problems: [
+          {
+            id: "6-notAllowedInView",
+            part: "semester:WS24",
+            code: "notAllowedInView",
+            keyword: "semester",
+            value: "WS24",
+            offers: "keywords",
+            fixes: [
+              { id: "status:", label: "status:", onSelect: fn() },
+              { id: "sort:", label: "sort:", onSelect: fn() },
+            ],
+            isGlobal: true,
+            onRemove: fn(),
+          },
+        ],
+        completions: [],
+        globalHref: "/app/?suche=Weber%20semester%3AWS24",
       },
     },
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")[0],
-    ).toBeVisible();
+      canvas.getAllByRole("button", {
+        name: "semester:WS24 entfernen, wird nicht angewendet",
+      }).length,
+    ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByRole("link", {
-        name: "Geht nur in der globalen Suche – dort öffnen",
-      })[0],
-    ).toHaveAttribute("href", "/app/?suche=Weber");
+      canvas.getAllByText(
+        "semester: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
+      ).length,
+    ).toBeGreaterThan(0);
+    const [link] = canvas.getAllByRole("link", {
+      name: "In der globalen Suche suchen",
+    });
+    await expect(link).toHaveAttribute(
+      "href",
+      "/app/?suche=Weber%20semester%3AWS24",
+    );
   },
 });

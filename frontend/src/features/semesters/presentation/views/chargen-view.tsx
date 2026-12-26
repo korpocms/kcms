@@ -1,3 +1,7 @@
+import {
+  completionItems,
+  problemNotes,
+} from "../../../../core/i18n/public-api/search-labels";
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
@@ -26,7 +30,6 @@ import {
   type MoreEntries,
   moreControls,
   type SearchFieldState,
-  searchHint,
 } from "./semesters-view";
 
 /** A name as found, with the parts that matched the words. */
@@ -178,15 +181,25 @@ export function ChargenView(props: Props): ReactElement {
             onQueryChange: props.onQueryChange,
             onCommit: props.onQueryCommit,
             marks: props.state.search.marks,
-            hint: searchHint(props.state.search, messages),
+            problems: problemNotes(
+              props.state.search.problems,
+              messages.search,
+              props.state.search.globalHref,
+            ),
             suggestions: {
               label: messages.search.suggestions,
-              items: props.state.suggestions.map((suggestion) => ({
-                id: suggestion.id,
-                label: suggestionLabel(suggestion, messages),
-                group: messages.search.filterBy(messages.chargen.discharged),
-                onSelect: suggestion.onSelect,
-              })),
+              items: [
+                ...completionItems(
+                  props.state.search.completions,
+                  messages.search,
+                ),
+                ...props.state.suggestions.map((suggestion) => ({
+                  id: suggestion.id,
+                  label: suggestionLabel(suggestion, messages),
+                  group: messages.search.filterBy(messages.chargen.discharged),
+                  onSelect: suggestion.onSelect,
+                })),
+              ],
             },
           }}
           filter={filter(props, messages)}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ViewName } from "../internal/catalogue";
-import type { KeywordName, ParsedQuery, ProblemCode } from "../internal/model";
+import type { KeywordName, ParsedQuery, Problem } from "../internal/model";
 import { parseQuery } from "../internal/parser";
 import { viewScope } from "../internal/suggestions";
 import { useSearchQuery } from "./search-query-context";
@@ -23,13 +23,6 @@ export type QueryMarkData = {
 };
 
 /**
- * Which general hint a view shows below its search field: none, that a
- * part of the query works only in the global search, or that the query
- * cannot be understood. The global search explains each problem.
- */
-export type ViewQueryHint = "none" | "outside-view" | "invalid";
-
-/**
  * The query of a view's search field (PRD 011, "Each view searches only
  * its own kind"). text is the query in the address. parsed is the query
  * as typed, for the field, its marks, the filter controls, and the hint;
@@ -38,7 +31,9 @@ export type ViewQueryHint = "none" | "outside-view" | "invalid";
  * type for a keystroke, settle for a filter control, whose query is
  * requested at once. The typed text leads while the address catches up,
  * so the field never jumps back; a query from elsewhere, such as Back,
- * replaces it. The file explorer passes its open folder.
+ * replaces it. The file explorer passes its open folder. settled
+ * leaves out the parts of the query that do not apply, so the rest
+ * still searches (PRD 011, "A part that does not apply").
  */
 export function useViewQuery(
   view: ViewName,
@@ -82,9 +77,13 @@ export function useViewQuery(
     setDraft(next);
     setSent((previous) => [...previous, next]);
   };
+  const typed = parseQuery(settledText, context);
   return {
     parsed: parseQuery(draft, context),
-    settled: parseQuery(settledText, context),
+    settled: parseQuery(
+      withoutRanges(settledText, partProblems(typed)),
+      context,
+    ),
     type: send,
     settle: (next) => {
       send(next);
@@ -127,8 +126,9 @@ export function queryMarks(query: ParsedQuery): readonly QueryMarkData[] {
  * what the field shows, without the filters of the given keywords that
  * tags stand for, and marks are its marks. join puts those filters back
  * in front of a new text from the field, so the address keeps the whole
- * query. While typing, a filter at the very end stays text until a space
- * completes it.
+ * query. parts, such as those that do not apply, leave the text too.
+ * While typing, a filter or part at the very end stays text until a
+ * space completes it.
  */
 export type TagSplit = {
   readonly text: string;
@@ -140,18 +140,19 @@ export function tagSplit(
   query: ParsedQuery,
   tagged: readonly KeywordName[],
   isTyping: boolean,
+  parts: readonly QueryRange[] = [],
 ): TagSplit {
   const text = query.text;
-  const hidden = query.tokens.filter(
-    (token) =>
-      token.type === "keyword" &&
-      tagged.includes(token.keyword) &&
-      !(isTyping && token.end === text.length),
-  );
+  const hidden = merged([
+    ...query.tokens.filter(
+      (token) => token.type === "keyword" && tagged.includes(token.keyword),
+    ),
+    ...parts,
+  ]).filter((range) => !(isTyping && range.end === text.length));
   // Each filter goes with the spaces after it, so no double space stays.
-  const ranges = hidden.map((token) => ({
-    start: token.start,
-    end: token.end + (/^\s*/u.exec(text.slice(token.end))?.[0].length ?? 0),
+  const ranges = hidden.map((range) => ({
+    start: range.start,
+    end: range.end + (/^\s*/u.exec(text.slice(range.end))?.[0].length ?? 0),
   }));
   const removedBefore = (offset: number): number =>
     ranges
@@ -178,19 +179,48 @@ export function tagSplit(
   };
 }
 
-/** The problems a view cannot search but the global search can. */
-const OUTSIDE_VIEW: readonly ProblemCode[] = ["notAllowedInView", "orInView"];
+/** A part of a query, from start up to, not including, end. */
+export type QueryRange = { readonly start: number; readonly end: number };
 
 /**
- * The general hint for a view's query: outside-view when every problem
- * is a part the global search understands, invalid for any other
- * problem, none without problems.
+ * The problems that a part of the query has, which a view leaves out
+ * and shows as a red chip: all but too many alternatives, which only the
+ * whole query has.
  */
-export function viewQueryHint(query: ParsedQuery): ViewQueryHint {
-  if (query.problems.length === 0) {
-    return "none";
-  }
-  return query.problems.every((problem) => OUTSIDE_VIEW.includes(problem.code))
-    ? "outside-view"
-    : "invalid";
+export function partProblems(query: ParsedQuery): readonly Problem[] {
+  return query.problems.filter(
+    (problem) => problem.code !== "tooManyAlternatives",
+  );
+}
+
+/** The text without the ranges, each with the spaces after it. */
+export function withoutRanges(
+  text: string,
+  ranges: readonly QueryRange[],
+): string {
+  return merged(ranges)
+    .reverse()
+    .reduce(
+      (rest, range) =>
+        rest.slice(0, range.start) + rest.slice(range.end).replace(/^\s+/u, ""),
+      text,
+    )
+    .trim();
+}
+
+/** The ranges in order, overlapping ones joined. */
+function merged(ranges: readonly QueryRange[]): QueryRange[] {
+  return [...ranges]
+    .sort((a, b) => a.start - b.start)
+    .reduce<QueryRange[]>((joined, range) => {
+      const last = joined.at(-1);
+      if (last !== undefined && range.start <= last.end) {
+        joined[joined.length - 1] = {
+          start: last.start,
+          end: Math.max(last.end, range.end),
+        };
+        return joined;
+      }
+      return [...joined, range];
+    }, []);
 }

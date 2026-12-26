@@ -524,7 +524,6 @@ function searchField(
   folder: string | null,
   navigation: FilesNavigation,
 ): FilesSearchField {
-  const hint = query.search.hint;
   return {
     query: query.search.query,
     marks: query.search.marks,
@@ -532,10 +531,9 @@ function searchField(
       folder === null || replacesFolder(query.parsed)
         ? { kind: "none" }
         : { kind: "open", name: folder },
-    hint:
-      hint === "none"
-        ? { kind: "none" }
-        : { kind: hint, href: navigation.globalSearchHref(query.text) },
+    problems: query.search.problems,
+    completions: query.search.completions,
+    globalHref: navigation.globalSearchHref(query.text),
   };
 }
 

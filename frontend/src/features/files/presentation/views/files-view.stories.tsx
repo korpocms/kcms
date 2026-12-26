@@ -124,7 +124,9 @@ const directory: FilesState = {
     query: "",
     marks: [],
     folder: { kind: "open", name: "2026" },
-    hint: { kind: "none" },
+    problems: [],
+    globalHref: "/app/",
+    completions: [],
   },
   suggestions: [],
   results: { kind: "none" },
@@ -889,7 +891,9 @@ export const SearchRoots = meta.story({
         query: "Protokoll",
         marks: [],
         folder: { kind: "none" },
-        hint: { kind: "none" },
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
       },
     },
   },
@@ -960,25 +964,51 @@ export const LoadMoreFailed = meta.story({
   },
 });
 
-export const InvalidQuery = meta.story({
+/**
+ * A keyword the Dateiablage does not have: a red chip that does not
+ * apply, while the rest still searches; the hint offers its filters and
+ * the global search.
+ */
+export const PartNotApplied = meta.story({
   args: {
     state: searching(
-      "status:Fux",
-      { kind: "invalid" },
+      "",
+      { kind: "loaded", rows: found, guesses: "none", more: "none" },
       {
-        marks: [{ start: 0, end: 10, kind: "problem" }],
-        hint: { kind: "outside-view", href: "/app/?suche=status%3AFux" },
+        problems: [
+          {
+            id: "0-notAllowedInView",
+            part: "status:Fux",
+            code: "notAllowedInView",
+            keyword: "status",
+            value: "Fux",
+            offers: "keywords",
+            fixes: [
+              { id: "format:", label: "format:", onSelect: fn() },
+              { id: "von:", label: "von:", onSelect: fn() },
+              { id: "geändert-von:", label: "geändert-von:", onSelect: fn() },
+              { id: "ordner:", label: "ordner:", onSelect: fn() },
+              { id: "sort:", label: "sort:", onSelect: fn() },
+            ],
+            isGlobal: true,
+            onRemove: fn(),
+          },
+        ],
+        completions: [],
+        globalHref: "/app/?suche=status%3AFux",
       },
     ),
   },
   play: async ({ canvas }) => {
-    const [hint] = canvas.getAllByRole("link", {
-      name: "Geht nur in der globalen Suche – dort öffnen",
-    });
-    await expect(hint).toHaveAttribute("href", "/app/?suche=status%3AFux");
     await expect(
-      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")[0],
-    ).toBeVisible();
+      canvas.getAllByRole("button", {
+        name: "status:Fux entfernen, wird nicht angewendet",
+      }).length,
+    ).toBeGreaterThan(0);
+    const [link] = canvas.getAllByRole("link", {
+      name: "In der globalen Suche suchen",
+    });
+    await expect(link).toHaveAttribute("href", "/app/?suche=status%3AFux");
   },
 });
 

@@ -185,6 +185,8 @@ export function useAlbumsViewModel(
       list,
       query: query.search.query,
       marks: query.search.marks,
+      problems: query.search.problems,
+      completions: query.search.completions,
       suggestions,
       filter: {
         sections: query.sections.map((section) => ({

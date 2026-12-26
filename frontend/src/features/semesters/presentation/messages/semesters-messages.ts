@@ -41,8 +41,6 @@ export const semestersMessages = defineCatalog({
       nameMissing: "Bitte gib eine Bezeichnung an.",
       custom: "Benutzerdefiniert",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
-      outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
-      invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
       loadMore: "Weitere laden",
       loadMoreFailed: "Weitere Einträge konnten nicht geladen werden.",
     },

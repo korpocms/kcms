@@ -186,8 +186,6 @@ export function useMembersViewModel(
   const groups = fields.data ?? [];
   const accountList = accounts.data ?? [];
 
-  const hint = query.search.hint;
-
   const open = (next: Dialog): void => {
     change.clearNotice();
     setDialog(next);
@@ -198,10 +196,9 @@ export function useMembersViewModel(
     search: {
       query: query.search.query,
       marks: query.search.marks,
-      hint:
-        hint === "none"
-          ? { kind: "none" }
-          : { kind: hint, href: address.globalSearchHref(query.text) },
+      problems: query.search.problems,
+      completions: query.search.completions,
+      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions,
     statusSections:

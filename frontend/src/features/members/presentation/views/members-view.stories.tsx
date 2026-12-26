@@ -34,7 +34,13 @@ function statusSection(
 }
 
 const loaded: MembersState = {
-  search: { query: "", marks: [], hint: { kind: "none" } },
+  search: {
+    query: "",
+    marks: [],
+    problems: [],
+    globalHref: "/app/",
+    completions: [],
+  },
   suggestions: [],
   statusSections: [statusSection(STATUS_IDS)],
   list: {
@@ -178,7 +184,13 @@ export const Searched = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "Mu", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Mu",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       statusSections: [statusSection(["s-2"])],
       list: {
         kind: "loaded",
@@ -232,7 +244,13 @@ export const Guessed = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "Mayr", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Mayr",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       list: {
         kind: "loaded",
         members: [
@@ -267,40 +285,56 @@ export const Guessed = meta.story({
 });
 
 /**
- * A query with a keyword the member list does not allow: it is marked,
- * the list shows no results, and the hint links to the global search.
+ * A keyword this list does not have: a red chip that does not
+ * apply, while the rest still searches; the hint offers the list's
+ * filters and the global search.
  */
-export const QueryOutsideView = meta.story({
+export const PartNotApplied = meta.story({
   args: {
     state: {
       ...loaded,
       search: {
-        query: "Weber semester:WS24",
-        marks: [
-          { start: 6, end: 19, kind: "problem" },
-          { start: 6, end: 15, kind: "keyword" },
-          { start: 15, end: 19, kind: "value" },
+        query: "Weber",
+        marks: [],
+        problems: [
+          {
+            id: "6-notAllowedInView",
+            part: "semester:WS24",
+            code: "notAllowedInView",
+            keyword: "semester",
+            value: "WS24",
+            offers: "keywords",
+            fixes: [
+              { id: "status:", label: "status:", onSelect: fn() },
+              { id: "sort:", label: "sort:", onSelect: fn() },
+            ],
+            isGlobal: true,
+            onRemove: fn(),
+          },
         ],
-        hint: {
-          kind: "outside-view",
-          href: "/app/?suche=Weber%20semester%3AWS24",
-        },
+        completions: [],
+        globalHref: "/app/?suche=Weber%20semester%3AWS24",
       },
-      list: { kind: "invalid" },
     },
   },
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "semester:WS24 entfernen, wird nicht angewendet",
+      }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText(
+        "semester: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
+      ).length,
+    ).toBeGreaterThan(0);
     const [link] = canvas.getAllByRole("link", {
-      name: "Geht nur in der globalen Suche – dort öffnen",
+      name: "In der globalen Suche suchen",
     });
     await expect(link).toHaveAttribute(
       "href",
       "/app/?suche=Weber%20semester%3AWS24",
     );
-    await expect(
-      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
-        .length,
-    ).toBeGreaterThan(0);
   },
 });
 
@@ -312,7 +346,13 @@ export const NothingFound = meta.story({
   args: {
     state: {
       ...loaded,
-      search: { query: "Zebra", marks: [], hint: { kind: "none" } },
+      search: {
+        query: "Zebra",
+        marks: [],
+        problems: [],
+        globalHref: "/app/",
+        completions: [],
+      },
       statusSections: [statusSection(["custom"], "-status:Fux")],
       list: { kind: "nothing-found" },
     },

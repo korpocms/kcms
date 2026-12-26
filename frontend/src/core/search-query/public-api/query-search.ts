@@ -1,19 +1,23 @@
 import { useState } from "react";
 import type { ViewName } from "../internal/catalogue";
-import { keywordSpec } from "../internal/catalogue";
+import { keywordSpec, VIEWS, valueSuggestionsOf } from "../internal/catalogue";
 import { fold } from "../internal/fold";
 import type {
   FilterKeyword,
   KeywordName,
   ParsedQuery,
+  Problem,
+  ProblemCode,
 } from "../internal/model";
 import { withKeyword } from "../internal/serializer";
+import { writeValue } from "../internal/tokenizer";
 import {
+  partProblems,
   type QueryMarkData,
+  type QueryRange,
   tagSplit,
   useViewQuery,
-  type ViewQueryHint,
-  viewQueryHint,
+  withoutRanges,
 } from "./view-query";
 
 /**
@@ -78,6 +82,45 @@ export type QuerySuggestion<Glyph> = {
   readonly onSelect: () => void;
 };
 
+/**
+ * A part of a view's query that does not apply (PRD 011, "A part that
+ * does not apply"), as data without text; the view words it. part is the
+ * text of the part, for its red chip, or null for a problem of the whole
+ * query. keyword and value are the part as typed, such as "status" and
+ * "Fuxx". fixes replace the part, and offers says what they are: values
+ * of the keyword, keywords this view has, or one corrected spelling.
+ * isGlobal says that the global search applies the part. onRemove takes
+ * the part out of the query.
+ */
+export type QueryProblem = {
+  readonly id: string;
+  readonly part: string | null;
+  readonly code: ProblemCode;
+  readonly keyword: string;
+  readonly value: string;
+  readonly offers: "values" | "keywords" | "fix" | "none";
+  readonly fixes: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly onSelect: () => void;
+  }[];
+  readonly isGlobal: boolean;
+  readonly onRemove: (() => void) | null;
+};
+
+/**
+ * A completion of the word being typed, in the design system's shape
+ * without its group: a keyword of the view, such as "format:" for "fo",
+ * which it types so its values follow; or, after a keyword without a
+ * filter of the page, such as "sort:", a value the keyword takes, which
+ * it writes. label is query text, such as "sort:name".
+ */
+export type QueryCompletion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+};
+
 /** Whether a change of the query was typed or made by a control. */
 export type QueryChange = "typing" | "control";
 
@@ -92,11 +135,6 @@ export type QueryChoice =
 
 /** The ID of the option that stands for a filter the menu cannot show. */
 export const CUSTOM_CHOICE = "custom";
-
-const SUGGESTED_PER_FILTER = 5;
-
-/** How many values of each filter an empty field suggests. */
-const SUGGESTED_WHEN_EMPTY = 3;
 
 /**
  * The search and filter of a view with the query as the one truth
@@ -123,15 +161,22 @@ export function useQuerySearch<Glyph>(options: {
   const { onText, filters } = options;
   const query = useViewQuery(options.view, options.text, options.folder);
   const [isTyping, setTyping] = useState(false);
-  // While typing, a filter at the very end is still text, not a choice.
-  const parsed = withoutTypedTail(query.parsed, isTyping);
+  const typed = query.parsed;
+  // While typing, a part at the very end is still text: no chip yet.
+  const problems = partProblems(typed).filter(
+    (problem) => !(isTyping && problem.end === typed.text.length),
+  );
+  // While typing, a filter at the very end is still text, not a choice;
+  // a part that does not apply chooses nothing either.
+  const parsed = withoutRanges_(withoutTypedTail(typed, isTyping), problems);
   const split = tagSplit(
-    query.parsed,
+    typed,
     [
       ...filters.map((filter) => filter.keyword),
-      ...(options.tagged?.(query.parsed) ?? []),
+      ...(options.tagged?.(typed) ?? []),
     ],
     isTyping,
+    problems,
   );
   const write = (text: string): void => {
     setTyping(false);
@@ -167,10 +212,25 @@ export function useQuerySearch<Glyph>(options: {
     search: {
       query: split.text,
       marks: split.marks as readonly QueryMarkData[],
-      hint: viewQueryHint(parsed) as ViewQueryHint,
+      problems: problemsOf(
+        typed,
+        typed.problems.filter(
+          (problem) => !(isTyping && problem.end === typed.text.length),
+        ),
+        options.view,
+        filters,
+        write,
+      ),
       onQueryChange: type,
       onCommit: () => setTyping(false),
       suggestions: suggestionsOf(parsed, split.text, filters, add),
+      completions: completionsOf(
+        split.text,
+        options.view,
+        filters,
+        type,
+        (shown) => write(split.join(shown)),
+      ),
     },
     sections: filters.map((filter) => sectionOf(parsed, filter, write)),
     choice: (keyword: FilterKeyword): QueryChoice => {
@@ -187,6 +247,21 @@ export function useQuerySearch<Glyph>(options: {
           parsed.text,
         ),
       ),
+  };
+}
+
+/** The query without the tokens inside the ranges, for the controls. */
+function withoutRanges_(
+  query: ParsedQuery,
+  ranges: readonly QueryRange[],
+): ParsedQuery {
+  return {
+    ...query,
+    tokens: query.tokens.filter((token) =>
+      ranges.every(
+        (range) => token.end <= range.start || token.start >= range.end,
+      ),
+    ),
   };
 }
 
@@ -317,8 +392,7 @@ export function sectionOf<Glyph>(
 
 /**
  * What the search suggests for the field's text: on an empty field the
- * first values of each filter, so the filters show without their
- * keywords; after a keyword, such as "status:F", its values that contain
+ * values of each filter, so the filters show without their keywords; after a keyword, such as "status:F", its values that contain
  * what follows; otherwise the values that contain every word, which
  * replace the text. Values already chosen are left out.
  */
@@ -334,9 +408,7 @@ export function suggestionsOf<Glyph>(
 ): readonly QuerySuggestion<Glyph>[] {
   if (shown.trim() === "") {
     return filters.flatMap((filter) =>
-      valueSuggestions(query, filter, [], (value) =>
-        add(filter, value, ""),
-      ).slice(0, SUGGESTED_WHEN_EMPTY),
+      valueSuggestions(query, filter, [], (value) => add(filter, value, "")),
     );
   }
   const last = /(?:^|\s)([\p{L}-]+):(\S*)$/u.exec(shown);
@@ -379,7 +451,6 @@ function valueSuggestions<Glyph>(
           fold(`${value.label} ${value.matches ?? ""}`).includes(word),
         ),
     )
-    .slice(0, SUGGESTED_PER_FILTER)
     .map((value) => ({
       id: `${filter.keyword}-${value.id}`,
       keyword: filter.keyword,
@@ -388,4 +459,210 @@ function valueSuggestions<Glyph>(
       ...(filter.glyph === undefined ? {} : { glyph: filter.glyph }),
       onSelect: () => onSelect(value),
     }));
+}
+
+/**
+ * The problems of a view's query with their fixes: a corrected spelling
+ * where the parser has one; the values of the keyword for a missing or
+ * wrong value, from the view's filter or the catalogue; the keywords of
+ * the view for a keyword it does not have.
+ */
+export function problemsOf<Glyph>(
+  query: ParsedQuery,
+  problems: readonly Problem[],
+  view: ViewName,
+  filters: readonly QueryFilter<Glyph>[],
+  write: (text: string) => void,
+): readonly QueryProblem[] {
+  const text = query.text;
+  const parts = partProblems({ ...query, problems });
+  return problems.map((problem) => {
+    const isPart = parts.includes(problem);
+    const raw = text.slice(problem.start, problem.end);
+    const colon = raw.indexOf(":");
+    const typedKeyword =
+      colon < 0 ? "" : raw.slice(0, colon).replace(/^-/u, "");
+    const prefix = raw.startsWith("-") ? "-" : "";
+    const replace = (replacement: string) => () =>
+      write(
+        `${text.slice(0, problem.start)}${replacement}${text.slice(problem.end)}`,
+      );
+    const fixes = fixesOf(problem, view, filters);
+    return {
+      id: `${problem.start}-${problem.code}`,
+      part: isPart ? raw : null,
+      code: problem.code,
+      keyword: typedKeyword,
+      value: colon < 0 ? raw : raw.slice(colon + 1).replaceAll('"', ""),
+      offers: fixes.offers,
+      fixes: fixes.list.map((fix) => ({
+        id: fix.label,
+        label: fix.label,
+        onSelect: replace(
+          fixes.offers === "fix" ? fix.text : `${prefix}${fix.text}`,
+        ),
+      })),
+      isGlobal:
+        problem.code === "notAllowedInView" || problem.code === "orInView",
+      onRemove: isPart ? () => write(withoutRanges(text, [problem])) : null,
+    };
+  });
+}
+
+type Fixes = {
+  readonly offers: QueryProblem["offers"];
+  readonly list: readonly { readonly label: string; readonly text: string }[];
+};
+
+function fixes(offers: Fixes["offers"], list: Fixes["list"]): Fixes {
+  return { offers, list };
+}
+
+/** Value problems: the value is missing or not one the keyword takes. */
+const VALUE_PROBLEMS: readonly ProblemCode[] = [
+  "missingValue",
+  "unknownType",
+  "invalidYesNo",
+  "invalidFormat",
+  "invalidDate",
+  "unknownSortField",
+];
+
+function fixesOf<Glyph>(
+  problem: Problem,
+  view: ViewName,
+  filters: readonly QueryFilter<Glyph>[],
+): Fixes {
+  const fix = problem.fix;
+  if (fix !== undefined) {
+    return fixes("fix", [{ label: fix.replacement, text: fix.replacement }]);
+  }
+  const keyword = problem.keyword;
+  if (
+    problem.code === "notAllowedInView" ||
+    problem.code === "filterNotForType" ||
+    problem.code === "filtersWithoutKind"
+  ) {
+    return fixes(
+      "keywords",
+      VIEWS[view].allowed
+        // Of the date keywords only those of the main date, such as nach:.
+        .filter((name) => {
+          const spec = keywordSpec(name);
+          return (
+            name !== keyword &&
+            (spec.value !== "date" || spec.date?.basis === "date")
+          );
+        })
+        .map((name) => {
+          const spelling = `${keywordSpec(name).de}:`;
+          return { label: spelling, text: spelling };
+        }),
+    );
+  }
+  if (keyword === undefined || !VALUE_PROBLEMS.includes(problem.code)) {
+    return fixes("none", []);
+  }
+  const values = keywordValues(keyword, view, filters);
+  return fixes(values.length === 0 ? "none" : "values", values);
+}
+
+/**
+ * The values a keyword takes in a view, each with its query text, such
+ * as "status:Fux": the values of the page's filter for the keyword, else
+ * those of the catalogue for the view's kinds, such as the sort fields.
+ */
+function keywordValues<Glyph>(
+  keyword: KeywordName,
+  view: ViewName,
+  filters: readonly QueryFilter<Glyph>[],
+): readonly { readonly label: string; readonly text: string }[] {
+  const spelling = keywordSpec(keyword).de;
+  const filter = filters.find((candidate) => candidate.keyword === keyword);
+  const kinds = VIEWS[view].types;
+  const values =
+    filter !== undefined
+      ? filter.values
+          .filter((value) => value.label !== "")
+          .map((value) => ({ label: value.label, value: value.value }))
+      : (valueSuggestionsOf(keywordSpec(keyword)) ?? [])
+          .filter(
+            (value) =>
+              value.kinds === undefined ||
+              value.kinds.some((kind) => kinds.includes(kind)),
+          )
+          .map((value) => ({ label: value.de, value: value.de }));
+  return values.map((value) => ({
+    label: value.label,
+    text: `${spelling}:${writeValue(value.value)}`,
+  }));
+}
+
+/** The fewest letters of a word that suggest the keywords it starts. */
+const COMPLETES_FROM = 2;
+
+/**
+ * What completes the last word of the field's text, shown: the view's
+ * keywords it starts, from COMPLETES_FROM letters; or, after a keyword
+ * of the view that has no filter on the page, its values that start with
+ * what follows, until one is typed in full. type types a new text of the field; write writes one.
+ */
+export function completionsOf<Glyph>(
+  shown: string,
+  view: ViewName,
+  filters: readonly QueryFilter<Glyph>[],
+  type: (shown: string) => void,
+  write: (shown: string) => void,
+): readonly QueryCompletion[] {
+  const allowed = VIEWS[view].allowed;
+  const after = /(^|\s)(-?)([\p{L}-]+):(\S*)$/u.exec(shown);
+  if (after !== null) {
+    const keyword = allowed.find((name) =>
+      spellingsOf(name).includes(fold(after[3] ?? "")),
+    );
+    if (
+      keyword === undefined ||
+      filters.some((filter) => filter.keyword === keyword)
+    ) {
+      return [];
+    }
+    const rest = shown.slice(0, after.index + (after[1] ?? "").length);
+    const typed = fold(after[4] ?? "");
+    return keywordValues(keyword, view, filters)
+      .filter(
+        (value) =>
+          fold(value.label).startsWith(typed) && fold(value.label) !== typed,
+      )
+      .map((value) => ({
+        id: `value-${value.text}`,
+        label: value.text,
+        onSelect: () => write(`${rest}${after[2] ?? ""}${value.text}`),
+      }));
+  }
+  const word = /(^|\s)(-?)([\p{L}-]+)$/u.exec(shown);
+  const typed = fold(word?.[3] ?? "");
+  if (word === null || typed.length < COMPLETES_FROM) {
+    return [];
+  }
+  const rest = shown.slice(0, word.index + (word[1] ?? "").length);
+  return allowed
+    .filter((name) =>
+      spellingsOf(name).some(
+        (spelling) => spelling.startsWith(typed) && spelling !== typed,
+      ),
+    )
+    .map((name) => {
+      const spelling = `${keywordSpec(name).de}:`;
+      return {
+        id: `keyword-${name}`,
+        label: spelling,
+        onSelect: () => type(`${rest}${word[2] ?? ""}${spelling}`),
+      };
+    });
+}
+
+/** The folded spellings of a keyword in both languages. */
+function spellingsOf(name: KeywordName): readonly string[] {
+  const spec = keywordSpec(name);
+  return [fold(spec.de), fold(spec.en)];
 }

@@ -92,16 +92,14 @@ export function useChargenViewModel(
   });
   const typed = query.parsed;
   const sort = assignmentSortOf(typed);
-  const hint = query.search.hint;
 
   const state: ChargenState = {
     search: {
       query: query.search.query,
       marks: query.search.marks,
-      hint:
-        hint === "none"
-          ? { kind: "none" }
-          : { kind: hint, href: address.globalSearchHref(query.text) },
+      problems: query.search.problems,
+      completions: query.search.completions,
+      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions.map(suggestionOf),
     type: typeChoiceOf(typed),

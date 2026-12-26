@@ -1,6 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
+  completionItems,
+  problemNotes,
+  type SearchCompletion,
+  type SearchProblem,
+} from "../../../../core/i18n/public-api/search-labels";
+import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
@@ -76,7 +82,8 @@ export type QuerySection = Omit<
 /**
  * What the page "Fotos" shows: the albums the search and the filter let
  * through, grouped by semester or not, none at all, or none matching;
- * the search's text without its tags, its marks, and its suggestions;
+ * the search's text without its tags, its marks, the parts that do not
+ * apply, its completions, and its suggestions;
  * and the filter: the semester and event sections, which read and write
  * the query, and the grouping.
  */
@@ -93,6 +100,8 @@ export type AlbumsState = {
       };
   readonly query: string;
   readonly marks: readonly QueryMark[];
+  readonly problems: readonly SearchProblem[];
+  readonly completions: readonly SearchCompletion[];
   readonly suggestions: readonly Suggestion[];
   /** The semester section, unless semesters are unknown, and the events'. */
   readonly filter: {
@@ -142,11 +151,16 @@ export function AlbumsView(props: Props): ReactElement {
             marks: props.state.marks,
             onQueryChange: props.onQueryChange,
             onCommit: props.onQueryCommit,
+            // The global search offers no albums, so no link leads there.
+            problems: problemNotes(props.state.problems, messages.search),
             suggestions: {
               label: messages.search.suggestions,
-              items: props.state.suggestions.map((suggestion) =>
-                suggestionItem(suggestion, messages, format),
-              ),
+              items: [
+                ...completionItems(props.state.completions, messages.search),
+                ...props.state.suggestions.map((suggestion) =>
+                  suggestionItem(suggestion, messages, format),
+                ),
+              ],
             },
           }}
           filter={filter(props, messages)}
