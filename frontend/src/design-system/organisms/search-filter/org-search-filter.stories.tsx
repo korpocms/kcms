@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import { useState } from "react";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { FilterMenuSection } from "../filter-menu/org-filter-menu.tsx";
 import { OrgSearchFilter } from "./org-search-filter.tsx";
@@ -609,3 +610,47 @@ export const ProblemNextToTag: Story = {
   },
 };
 
+/** A status filter that keeps its own choice, as a page does. */
+function StatefulStatus() {
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>(["fux"]);
+  return (
+    <OrgSearchFilter
+      search={{ ...MEMBER_SEARCH, query: "" }}
+      filter={filter(
+        statusFilter.sections.map((section) =>
+          section.kind === "multi"
+            ? { ...section, selectedIds, onChange: setSelectedIds }
+            : section,
+        ),
+      )}
+    />
+  );
+}
+
+/**
+ * "Select all" in a tag's section returns the filter to its default, yet
+ * the section stays open, so one option can be unchecked next. The tag
+ * goes once the section closes.
+ */
+export const SelectAllKeepsTagOpen: Story = {
+  render: () => <StatefulStatus />,
+  play: async ({ canvas }) => {
+    const [edit] = canvas.getAllByRole("button", {
+      name: "Status: Fux, Status ändern",
+    });
+    await userEvent.click(edit as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Alle auswählen" }),
+    );
+    const bursch = await screen.findByRole("checkbox", { name: "Bursch (8)" });
+    await expect(bursch).toBeChecked();
+    await userEvent.click(bursch);
+    await expect(bursch).not.toBeChecked();
+    await userEvent.keyboard("{Escape}");
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Status: Fux, Alter Herr, Status ändern",
+      }),
+    ).not.toHaveLength(0);
+  },
+};

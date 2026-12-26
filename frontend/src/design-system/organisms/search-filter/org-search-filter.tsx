@@ -163,9 +163,18 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const hasRoom = useHasRoom(rootRef, probeRef);
-  const tagList = filter === undefined ? [] : tagsOf(filter);
+  // The tag whose section is open stays while the section returns to its
+  // default, such as after "select all", so the open section stays too.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const tagList = filter === undefined ? [] : tagsOf(filter, openId);
   const tags = tagList.map((tag) => (
-    <FilterTag key={tag.section.id} tag={tag} filter={filter} />
+    <FilterTag
+      key={tag.section.id}
+      tag={tag}
+      filter={filter}
+      isOpen={openId === tag.section.id}
+      onOpenChange={(isOpen) => setOpenId(isOpen ? tag.section.id : null)}
+    />
   ));
   const inline =
     hasRoom && tags.length > 0 ? (
@@ -463,8 +472,13 @@ type Tag = {
   readonly remove: () => void;
 };
 
-function tagsOf(filter: SearchFilterFilter): readonly Tag[] {
-  return filter.sections.filter(isChanged).map(tagOf);
+function tagsOf(
+  filter: SearchFilterFilter,
+  openId: string | null,
+): readonly Tag[] {
+  return filter.sections
+    .filter((section) => isChanged(section) || section.id === openId)
+    .map(tagOf);
 }
 
 function tagOf(section: FilterMenuSection): Tag {
@@ -543,8 +557,9 @@ function fold(text: string): string {
 function FilterTag(props: {
   tag: Tag;
   filter: SearchFilterFilter | undefined;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }): ReactElement {
-  const [isOpen, setOpen] = useState(false);
   const section = props.tag.section;
   const filter = props.filter;
   return (
@@ -553,8 +568,8 @@ function FilterTag(props: {
       value={props.tag.value}
       editLabel={filter?.tagLabels.edit(section.title) ?? section.title}
       removeLabel={filter?.tagLabels.remove(section.title) ?? section.title}
-      isOpen={isOpen}
-      onOpenChange={setOpen}
+      isOpen={props.isOpen}
+      onOpenChange={props.onOpenChange}
       onRemove={props.tag.remove}
     >
       {filterSection(section, filter?.selectAll ?? "", filter?.only ?? "")}
