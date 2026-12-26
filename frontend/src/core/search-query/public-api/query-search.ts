@@ -94,12 +94,15 @@ export type QuerySuggestion<Glyph> = {
  * are the part as typed, such as "status" and "Fuxx"; name is the keyword
  * it means, if any. fixes replace the part, and offers says what they
  * are: values of the keyword, keywords this view has, or one corrected
- * spelling. onRemove takes the part out of the query.
+ * spelling. onRemove takes the part out of the query. kind says whether
+ * the part does not apply or is an empty filter, such as semester:
+ * alone, which applies nothing and offers its values.
  */
 export type QueryProblem = {
   readonly id: string;
   readonly part: string | null;
-  readonly code: ProblemCode | "unknownValue";
+  readonly code: ProblemCode | "unknownValue" | "emptyValue";
+  readonly kind: "unapplied" | "empty";
   readonly keyword: string;
   readonly name?: KeywordName;
   readonly value: string;
@@ -178,6 +181,7 @@ export function useQuerySearch<Glyph>(options: {
   const found: readonly ViewProblem[] = [
     ...typed.problems,
     ...unknown(typed),
+    ...emptyFilters(typed, options.view, filters),
   ].sort((a, b) => a.start - b.start);
   // While typing, a part at the very end is still text: no tag yet.
   const shown = found.filter(
@@ -265,7 +269,7 @@ export function useQuerySearch<Glyph>(options: {
  * page's filter does not know, unknownValue, which only views report.
  */
 type ViewProblem = Omit<Problem, "code"> & {
-  readonly code: ProblemCode | "unknownValue";
+  readonly code: ProblemCode | "unknownValue" | "emptyValue";
 };
 
 /** Whether a problem has a part a view leaves out, as a red tag. */
@@ -287,6 +291,32 @@ export function unknownKeywords(query: ParsedQuery): readonly ViewProblem[] {
       (problem) => problem.start === token.start && problem.end === token.end,
     )
       ? [{ start: token.start, end: token.end, code: "unknownKeyword" }]
+      : [],
+  );
+}
+
+/**
+ * The filters without a value whose values the view can offer, such as
+ * semester: alone: they filter nothing, but show as a tag that offers
+ * the values, emptyValue.
+ */
+export function emptyFilters<Glyph>(
+  query: ParsedQuery,
+  view: ViewName,
+  filters: readonly QueryFilter<Glyph>[],
+): readonly ViewProblem[] {
+  return query.tokens.flatMap((token): ViewProblem[] =>
+    token.type === "keyword" &&
+    token.value.trim() === "" &&
+    keywordValues(token.keyword, view, filters).length > 0
+      ? [
+          {
+            start: token.start,
+            end: token.end,
+            code: "emptyValue",
+            keyword: token.keyword,
+          },
+        ]
       : [],
   );
 }
@@ -568,6 +598,7 @@ export function problemsOf<Glyph>(
     return {
       id: `${problem.start}-${problem.code}`,
       part: hasPart ? raw : null,
+      kind: problem.code === "emptyValue" ? "empty" : "unapplied",
       code: problem.code,
       keyword: typedKeyword,
       ...(problem.keyword === undefined ? {} : { name: problem.keyword }),
@@ -596,6 +627,7 @@ function fixes(offers: Fixes["offers"], list: Fixes["list"]): Fixes {
 
 /** Value problems: the value is missing or not one the keyword takes. */
 const VALUE_PROBLEMS: readonly ViewProblem["code"][] = [
+  "emptyValue",
   "unknownValue",
   "unknownType",
   "invalidYesNo",

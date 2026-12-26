@@ -79,11 +79,14 @@ export type SearchFilterSearch = {
  * the whole query; code what is wrong; keyword and value the part as
  * typed; name the keyword it means, such as "status", which is the id of
  * its filter section, if any. fixes replace the part, and offers says what
- * they are. onRemove takes the part out of the query.
+ * they are. onRemove takes the part out of the query. kind empty marks a
+ * filter without a value, such as "semester:", which applies nothing: a
+ * plain tag that offers the values, with no line below the field.
  */
 export type SearchFilterProblem = {
   readonly id: string;
   readonly part: string | null;
+  readonly kind?: "unapplied" | "empty";
   readonly code: string;
   readonly keyword: string;
   readonly name?: string;
@@ -109,11 +112,13 @@ export type SearchFilterCompletion = {
 
 /**
  * The words for problems and completions: the heading of the
- * completions; what is wrong with a part; the title of its fixes by what
- * they are; and the names of a red tag's buttons.
+ * completions; the value of an empty filter's tag, such as "auswählen";
+ * what is wrong with a part; the title of its fixes by what they are;
+ * and the names of a red tag's buttons.
  */
 export type SearchFilterQueryLabels = {
   readonly complete: string;
+  readonly choose: string;
   readonly problems: {
     readonly text: (problem: SearchFilterProblem) => string;
     readonly offers: {
@@ -437,10 +442,12 @@ function Search(props: {
         notes={
           search.queryLabels === undefined
             ? undefined
-            : (search.problems ?? []).map((problem) => ({
-                id: problem.id,
-                text: search.queryLabels?.problems.text(problem) ?? "",
-              }))
+            : (search.problems ?? [])
+                .filter((problem) => problem.kind !== "empty")
+                .map((problem) => ({
+                  id: problem.id,
+                  text: search.queryLabels?.problems.text(problem) ?? "",
+                }))
         }
         shortcut={{ key: "f", labels: search.shortcutLabels }}
         isLabelHidden
@@ -658,9 +665,10 @@ function fold(text: string): string {
 }
 
 /**
- * A part of the query that does not apply, as a red tag. Its panel is the
- * filter's own section where the part means one, such as the statuses,
- * so a pick replaces the part; otherwise the part's fixes. × removes it.
+ * A part of the query that does not apply, as a red tag, or an empty
+ * filter, as a plain one. Its panel is the filter's own section where the
+ * part means one, such as the statuses, so a pick replaces the part;
+ * otherwise the part's fixes. × removes it.
  */
 function ProblemTag(props: {
   problem: SearchFilterProblem;
@@ -676,13 +684,23 @@ function ProblemTag(props: {
     problem.offers === "values"
       ? filter?.sections.find((candidate) => candidate.id === problem.name)
       : undefined;
+  const isEmpty = problem.kind === "empty";
+  const name = isEmpty ? (section?.title ?? props.part) : props.part;
   return (
     <AtomFilterTag
-      name={props.part}
-      value=""
-      isUnapplied
-      editLabel={labels.problems.fix(props.part)}
-      removeLabel={labels.problems.remove(props.part)}
+      name={name}
+      value={isEmpty ? labels.choose : ""}
+      isUnapplied={!isEmpty}
+      editLabel={
+        isEmpty && filter !== undefined
+          ? filter.tagLabels.edit(name)
+          : labels.problems.fix(props.part)
+      }
+      removeLabel={
+        isEmpty && filter !== undefined
+          ? filter.tagLabels.remove(name)
+          : labels.problems.remove(props.part)
+      }
       isOpen={props.isOpen}
       onOpenChange={props.onOpenChange}
       onRemove={props.onRemove}

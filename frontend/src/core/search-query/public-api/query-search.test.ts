@@ -3,6 +3,7 @@ import {
   CUSTOM_CHOICE,
   choiceOf,
   completionsOf,
+  emptyFilters,
   problemsOf,
   type QueryFilter,
   unknownKeywords,
@@ -285,5 +286,25 @@ describe("unknownKeywords", () => {
       "status:",
       "sort:",
     ]);
+  });
+});
+
+describe("emptyFilters", () => {
+  it("offers the values of an empty filter the view can list", () => {
+    const query = parsed("status: Weber");
+    const [problem] = problemsOf(
+      query,
+      emptyFilters(query, "members", [STATUS]),
+      "members",
+      [STATUS],
+      vi.fn(),
+    );
+    expect(problem).toMatchObject({
+      part: "status:",
+      kind: "empty",
+      name: "status",
+      offers: "values",
+    });
+    expect(query.problems).toEqual([]);
   });
 });

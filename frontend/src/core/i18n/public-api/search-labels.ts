@@ -14,6 +14,8 @@ export type SearchLabels = {
   readonly filterBy: (title: string) => string;
   /** The heading of the suggestions that complete the typed word. */
   readonly complete: string;
+  /** The value of a filter's tag while it has no value, such as "Semester: auswählen". */
+  readonly choose: string;
   readonly filter: {
     readonly label: string;
     readonly selectAll: string;
@@ -101,6 +103,7 @@ export const searchLabels = defineCatalog<SearchLabels>({
     suggestions: "Vorschläge",
     filterBy: (title) => `Filtern nach ${title}`,
     complete: "Suche ergänzen",
+    choose: "auswählen",
     filter: {
       label: "Filter",
       selectAll: "Alle auswählen",

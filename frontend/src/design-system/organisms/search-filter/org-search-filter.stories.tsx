@@ -461,6 +461,7 @@ const MEMBER_SEARCH = {
 /** The words of the shared search labels, as the catalogue words them. */
 const QUERY_LABELS: SearchFilterQueryLabels = {
   complete: "Suche ergänzen",
+  choose: "auswählen",
   problems: {
     text: (problem) => {
       switch (problem.code) {
@@ -623,6 +624,38 @@ export const ProblemNextToTag: Story = {
     await userEvent.keyboard("{Backspace}");
     await expect(removeProblem).toHaveBeenCalled();
     (search as HTMLElement).blur();
+  },
+};
+
+/**
+ * A filter without a value applies nothing: a plain tag, "Status:
+ * auswählen", that opens the filter's section, and no line below.
+ */
+export const EmptyFilter: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "",
+      problems: [
+        {
+          ...problem("status:", "emptyValue", "values", [], "status"),
+          kind: "empty",
+        },
+      ],
+      queryLabels: QUERY_LABELS,
+    },
+    result: { text: "27 Mitglieder" },
+  },
+  play: async ({ canvas }) => {
+    const [tag] = canvas.getAllByRole("button", {
+      name: "Status: auswählen, Status ändern",
+    });
+    await userEvent.click(tag as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Fux (8)" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 
