@@ -3,10 +3,27 @@
  * API of core/search-query hands them on unchanged.
  */
 
-/** A kind of search result. */
-export type Kind = "member" | "semester" | "charge" | "office" | "file";
+/**
+ * A kind of search result. An album is searched only in its own view, in
+ * the browser; the global search does not offer it.
+ */
+export type Kind =
+  | "member"
+  | "semester"
+  | "charge"
+  | "office"
+  | "file"
+  | "album";
 
-/** Every kind, in the order the search lists them. */
+/** A kind the global search offers. */
+export type GlobalKind = Exclude<Kind, "album">;
+
+/** Whether the global search offers the kind. */
+export function isGlobalKind(kind: Kind): kind is GlobalKind {
+  return kind !== "album";
+}
+
+/** Every kind the global search offers, in the order it lists them. */
 export const ALL_KINDS: readonly Kind[] = [
   "member",
   "semester",
@@ -42,6 +59,7 @@ export type KeywordName =
   | "by"
   | "changed-by"
   | "format"
+  | "event"
   | DateRelation
   | `changed-${DateRelation}`
   | `ends-${DateRelation}`
@@ -239,7 +257,8 @@ export type CriteriaFilterName =
   | "folder"
   | "by"
   | "changed-by"
-  | "format";
+  | "format"
+  | "event";
 
 /** The date of a result a criteria date compares. */
 export type CriteriaDateField = "start" | "end" | "uploaded" | "changed";

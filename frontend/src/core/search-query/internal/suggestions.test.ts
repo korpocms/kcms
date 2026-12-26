@@ -22,9 +22,10 @@ describe("the catalogue", () => {
 });
 
 describe("keywordsFor", () => {
-  it("offers every keyword in the global search", () => {
+  it("offers every keyword but those only albums understand in the global search", () => {
     const keywords = keywordsFor({ kind: "global" });
-    expect(keywords).toHaveLength(KEYWORDS.length);
+    expect(keywords).toHaveLength(KEYWORDS.length - 1);
+    expect(keywords.some((keyword) => keyword.keyword === "event")).toBe(false);
     expect(keywords.find((keyword) => keyword.keyword === "office")).toEqual({
       keyword: "office",
       en: "office",

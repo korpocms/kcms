@@ -1,5 +1,6 @@
 import {
   criteriaFor,
+  isGlobalKind,
   type KeywordSuggestion,
   type ParsedQuery,
   type Problem,
@@ -51,6 +52,7 @@ export function omnisearchRequestOf(
     return null;
   }
   const kinds = query.kinds
+    .filter(isGlobalKind)
     .map((kind) => ({ kind, criteria: criteriaFor(query, kind) }))
     .filter((entry) => entry.criteria.length > 0);
   return kinds.length === 0 ? null : { kinds };
@@ -247,7 +249,7 @@ export function queryProblemOf(text: string, problem: Problem): QueryProblem {
     part,
     keyword,
     value,
-    kinds: problem.kinds ?? [],
+    kinds: (problem.kinds ?? []).filter(isGlobalKind),
     ...(fix === undefined
       ? {}
       : {

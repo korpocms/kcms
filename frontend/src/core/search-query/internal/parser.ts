@@ -91,6 +91,7 @@ const SORT_FAMILY: Readonly<Record<Kind, string>> = {
   charge: "assignment",
   office: "assignment",
   file: "file",
+  album: "album",
 };
 
 /**
@@ -141,7 +142,7 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
 
   const kinds = refused
     ? []
-    : ALL_KINDS.filter((kind) =>
+    : types.kinds.filter((kind) =>
         groups.some((group) => group.group.kinds.includes(kind)),
       );
   const sort = sortOf(items, kinds, problems);

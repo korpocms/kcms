@@ -5,17 +5,26 @@ import {
   type ViewName,
   valueSuggestionsOf,
 } from "./catalogue";
-import type { Kind, KeywordSuggestion, Scope, Sort } from "./model";
+import {
+  isGlobalKind,
+  type Kind,
+  type KeywordSuggestion,
+  type Scope,
+  type Sort,
+} from "./model";
 
 /**
  * The keywords a scope offers, for the empty state and autocomplete:
- * every keyword in the global search, only the allowed ones in a view.
+ * every keyword a kind of the global search understands there, only the
+ * allowed ones in a view.
  * Sort fields are limited to the kinds of a view, types to those within
  * them.
  */
 export function keywordsFor(scope: Scope): KeywordSuggestion[] {
-  return KEYWORDS.filter(
-    (spec) => scope.kind === "global" || scope.allowed.includes(spec.name),
+  return KEYWORDS.filter((spec) =>
+    scope.kind === "global"
+      ? spec.kinds.some(isGlobalKind)
+      : scope.allowed.includes(spec.name),
   ).map((spec) => {
     const values = valueSuggestionsOf(spec)?.filter(
       (value) =>

@@ -119,6 +119,11 @@ Option 3.
     of the user's text untouched.
 -   **Views** call the parser with their fixed kind and their allowed
     keywords (PRD 011, "Each view searches only its own kind").
+-   **Albums** are a kind of their own that only the photo overview
+    searches, in the browser, by `semester:` and `veranstaltung:`
+    (PRD 013). The global search does not offer the kind, lists no
+    keyword only albums understand, and never sends album criteria to
+    the API.
 
 ### Criteria in the API
 
@@ -233,6 +238,10 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              Add the album kind and  Project stakeholders
+                          veranstaltung: for the
+                          photo overview
+
   2026-12-23              Name the session field  Project stakeholders
                           and the provider that
                           carry the time zone;

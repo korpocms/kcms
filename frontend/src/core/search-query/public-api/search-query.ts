@@ -1,6 +1,6 @@
 import type * as Catalogue from "../internal/catalogue";
 import { criteriaFor as criteriaOf } from "../internal/criteria";
-import type * as Model from "../internal/model";
+import * as Model from "../internal/model";
 import { parseQuery as parse } from "../internal/parser";
 import {
   withKeyword as write,
@@ -29,6 +29,7 @@ export type FilterKeyword = Model.FilterKeyword;
 export type GroupDate = Model.GroupDate;
 export type GroupFilter = Model.GroupFilter;
 export type Kind = Model.Kind;
+export type GlobalKind = Model.GlobalKind;
 export type KeywordName = Model.KeywordName;
 export type KeywordSuggestion = Model.KeywordSuggestion;
 export type Language = Model.Language;
@@ -106,3 +107,8 @@ export function defaultSort(kind: Kind): Sort {
 
 /** The scope of the global search. */
 export const GLOBAL_SCOPE: Scope = { kind: "global" };
+
+/** Whether the global search offers the kind; it never offers albums. */
+export function isGlobalKind(kind: Kind): kind is GlobalKind {
+  return Model.isGlobalKind(kind);
+}

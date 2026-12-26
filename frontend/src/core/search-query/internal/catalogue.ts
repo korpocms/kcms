@@ -94,7 +94,14 @@ export const KEYWORDS: readonly KeywordSpec[] = [
     en: "semester",
     de: "semester",
     value: "text",
-    kinds: ASSIGNMENTS,
+    kinds: [...ASSIGNMENTS, "album"],
+  },
+  {
+    name: "event",
+    en: "event",
+    de: "veranstaltung",
+    value: "text",
+    kinds: ["album"],
   },
   {
     name: "position",
@@ -389,6 +396,7 @@ export const DEFAULT_SORTS: Readonly<
   charge: { field: "semester", direction: "desc" },
   office: { field: "semester", direction: "desc" },
   file: { field: "name", direction: "asc" },
+  album: { field: "start", direction: "desc" },
 };
 
 /** The listed value a typed value means, ignoring case and accents. */
@@ -434,7 +442,12 @@ export const COUNTERPARTS: Partial<
 };
 
 /** The kinds that each view fixes, and the keywords each allows. */
-export type ViewName = "members" | "semesters" | "assignments" | "files";
+export type ViewName =
+  | "members"
+  | "semesters"
+  | "assignments"
+  | "files"
+  | "photos";
 
 const DATE_KEYWORDS = RELATIONS.map(({ relation }) => relation);
 
@@ -464,6 +477,7 @@ export const VIEWS: Readonly<
       "sort",
     ],
   },
+  photos: { types: ["album"], allowed: ["semester", "event"] },
   files: {
     types: ["file"],
     allowed: [
