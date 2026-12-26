@@ -187,9 +187,9 @@ describe("sort choice", () => {
     expect(sortChoiceOf(parsed("sort:name-ab"))).toBe("custom");
   });
 
-  it("writes only a sort other than the default", () => {
+  it("writes the sort chosen, also the default", () => {
     expect(withSortChoice("Weber", "status")).toBe("Weber sort:status");
-    expect(withSortChoice("Weber sort:status", "name")).toBe("Weber");
+    expect(withSortChoice("Weber sort:status", "name")).toBe("Weber sort:name");
   });
 
   it("resets status and sort, keeping the words", () => {

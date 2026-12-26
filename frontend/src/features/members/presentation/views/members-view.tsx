@@ -297,6 +297,8 @@ export type MemberDialogState =
  */
 export type MemberFilter = {
   readonly sort: "name" | "status" | "custom";
+  /** Whether the query holds sort:, chosen on purpose, also by name. */
+  readonly isSortSet: boolean;
 };
 
 /** The status option's ID of members without a status. */
@@ -357,6 +359,7 @@ type Props = {
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
   onSortChange: (sort: "name" | "status") => void;
+  onSortUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onCreate: () => void;
@@ -573,6 +576,8 @@ function memberFilter(props: Props, messages: Messages): SearchFilterFilter {
         title: messages.members.sort,
         selectedId: filter.sort,
         defaultId: "name",
+        isSet: filter.isSortSet,
+        onUnset: props.onSortUnset,
         options: [
           ...sorts.map((sort) => ({
             id: sort,

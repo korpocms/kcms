@@ -12,7 +12,9 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
  * such as the grouping or the order; defaultId names its default, the
  * first option without it. Option ids must be unique within their
  * section. count, when given, is how many entries an option shows; the
- * menu adds it to the label, a tag does not.
+ * menu adds it to the label, a tag does not. isSet says that the user
+ * chose the section on purpose, also its default, so it shows as a tag;
+ * onUnset then returns it to not chosen, which the tag's × calls.
  */
 export type FilterMenuSection =
   | {
@@ -27,6 +29,8 @@ export type FilterMenuSection =
         readonly count?: number;
       }[];
       readonly onChange: (ids: readonly string[]) => void;
+      readonly isSet?: boolean;
+      readonly onUnset?: () => void;
     }
   | {
       readonly kind: "single";
@@ -39,6 +43,8 @@ export type FilterMenuSection =
         readonly label: string;
         readonly onSelect: () => void;
       }[];
+      readonly isSet?: boolean;
+      readonly onUnset?: () => void;
     };
 
 /**

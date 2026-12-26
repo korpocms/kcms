@@ -23,6 +23,8 @@ export type SearchLabels = {
     readonly tagLabels: {
       readonly edit: (title: string) => string;
       readonly remove: (title: string) => string;
+      /** A tag's value when every option is chosen on purpose, such as "Semester: Alle". */
+      readonly all: string;
     };
   };
   readonly reset: string;
@@ -111,6 +113,7 @@ export const searchLabels = defineCatalog<SearchLabels>({
       tagLabels: {
         edit: (title) => `${title} ändern`,
         remove: (title) => `Filter ${title} entfernen`,
+        all: "Alle",
       },
     },
     reset: "Filter zurücksetzen",

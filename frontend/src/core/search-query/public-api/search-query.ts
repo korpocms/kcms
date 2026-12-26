@@ -112,3 +112,14 @@ export const GLOBAL_SCOPE: Scope = { kind: "global" };
 export function isGlobalKind(kind: Kind): kind is GlobalKind {
   return Model.isGlobalKind(kind);
 }
+
+/**
+ * Whether the query holds the keyword, also without a value, such as
+ * sort: alone: the user chose it on purpose, so its control shows as a
+ * tag even at its default.
+ */
+export function hasKeyword(query: ParsedQuery, keyword: KeywordName): boolean {
+  return query.tokens.some(
+    (token) => token.type === "keyword" && token.keyword === keyword,
+  );
+}

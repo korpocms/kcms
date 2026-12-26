@@ -5,6 +5,10 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  hasKeyword,
+  withSort,
+} from "../../../../core/search-query/public-api/search-query";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
@@ -147,7 +151,7 @@ export function useMembersViewModel(
     text: address.query,
     onText: address.onQueryChange,
     // An order the sort menu shows is its tag, not text too.
-    tagged: (parsed) => (sortChoiceOf(parsed) === "status" ? ["sort"] : []),
+    tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
     filters: [
       {
         keyword: "status",
@@ -217,6 +221,7 @@ export function useMembersViewModel(
     ),
     filter: {
       sort: sortChoiceOf(query.parsed),
+      isSortSet: hasKeyword(query.parsed, "sort"),
     },
     selectedId,
     detail: detailState(
@@ -256,6 +261,7 @@ export function useMembersViewModel(
     onQueryCommit: query.search.onCommit,
     onSortChange: (sort: "name" | "status") =>
       query.write(withSortChoice(query.text, sort)),
+    onSortUnset: () => query.write(withSort(query.text, null)),
     onFilterReset: () => query.write(withoutFilters(query.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();

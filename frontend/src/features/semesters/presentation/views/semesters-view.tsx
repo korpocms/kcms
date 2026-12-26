@@ -228,6 +228,8 @@ export type SemesterDialogState =
 export type SemesterFilter = {
   readonly period: "all" | "upcoming" | "past" | "custom";
   readonly order: "newest" | "oldest" | "custom";
+  /** Whether the query holds sort:, chosen on purpose, also newest first. */
+  readonly isOrderSet: boolean;
 };
 
 /**
@@ -255,6 +257,7 @@ type Props = {
   /** The periods the menu chose; it writes the query. */
   onPeriodChange: (periods: readonly ("upcoming" | "past")[]) => void;
   onOrderChange: (order: "newest" | "oldest") => void;
+  onOrderUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onCreate: () => void;
@@ -523,6 +526,8 @@ function semesterFilter(props: Props, messages: Messages): SearchFilterFilter {
         title: messages.common.order,
         selectedId: filter.order,
         defaultId: "newest",
+        isSet: filter.isOrderSet,
+        onUnset: props.onOrderUnset,
         options: [
           ...orders.map((value) => ({
             id: value,

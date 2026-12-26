@@ -256,13 +256,14 @@ export function sortChoiceOf(query: ParsedQuery): SortChoice {
 }
 
 /**
- * The query with the sort the menu chose. The default, by name, is not
- * written (PRD 011, "Filter controls write the query").
+ * The query with the sort the menu chose, written also for the default,
+ * by name, since the user chose it (PRD 011, "Filter controls write the
+ * query").
  */
 export function withSortChoice(text: string, sort: "name" | "status"): string {
   switch (sort) {
     case "name":
-      return withSort(text, null);
+      return withSort(text, { field: "name", direction: "asc" });
     case "status":
       return withSort(text, { field: "status", direction: "asc" });
   }

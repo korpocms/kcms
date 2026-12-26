@@ -13,6 +13,7 @@ const DEFAULT: DirectoryFilter = {
   scopes: ["members"],
   grouping: "status",
   sort: "lastName",
+  isSortSet: false,
 };
 
 const NO_SEARCH = {
@@ -135,6 +136,7 @@ const meta = preview.meta({
     onQueryChange: fn(),
     onQueryCommit: fn(),
     onFilterChange: fn(),
+    onSortUnset: fn(),
     onFilterReset: fn(),
   },
 });
@@ -167,6 +169,7 @@ export const EveryoneUngroupedByEntry = meta.story({
         scopes: ["members", "left", "died"],
         grouping: "none",
         sort: "joined",
+        isSortSet: true,
       },
       described: "everyone",
       list: {

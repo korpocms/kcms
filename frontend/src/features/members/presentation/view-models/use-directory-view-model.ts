@@ -6,6 +6,7 @@ import {
 import { useState } from "react";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import {
+  hasKeyword,
   type ParsedQuery,
   type SortField,
   withKeyword,
@@ -93,7 +94,7 @@ export function useDirectoryViewModel(
     text: address.query,
     onText: address.onQueryChange,
     // An order the sort menu shows is its tag, not text.
-    tagged: (parsed) => (parsed.sort === undefined ? [] : ["sort"]),
+    tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
     filters: [
       {
         keyword: "status",
@@ -113,6 +114,7 @@ export function useDirectoryViewModel(
   const filter: DirectoryFilter = {
     ...settings,
     sort: directorySortOf(query.parsed),
+    isSortSet: hasKeyword(query.parsed, "sort"),
   };
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
@@ -171,6 +173,7 @@ export function useDirectoryViewModel(
         query.write(withSort(query.text, sortOf(next.sort)));
       }
     },
+    onSortUnset: () => query.write(withSort(query.text, null)),
     onFilterReset: () => {
       setSettings(DEFAULT_SETTINGS);
       query.write(withKeyword(withSort(query.text, null), "status", null));
@@ -192,13 +195,12 @@ function directorySortOf(query: ParsedQuery): DirectoryFilter["sort"] {
   }
 }
 
-/** The sort: of an order of the menu; the default writes none. */
-function sortOf(
-  sort: DirectoryFilter["sort"],
-): { field: SortField; direction: "asc" } | null {
-  return sort === "lastName"
-    ? null
-    : { field: SORT_FIELDS[sort], direction: "asc" };
+/** The sort: of an order of the menu, also of the default. */
+function sortOf(sort: DirectoryFilter["sort"]): {
+  field: SortField;
+  direction: "asc";
+} {
+  return { field: SORT_FIELDS[sort], direction: "asc" };
 }
 
 /**

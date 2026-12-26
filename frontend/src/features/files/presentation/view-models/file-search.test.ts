@@ -204,13 +204,13 @@ describe("tableSortOf", () => {
 });
 
 describe("withTableSort", () => {
-  it("leaves the default out", () => {
+  it("writes the default too, since the user chose it", () => {
     expect(
       withTableSort("Protokoll sort:größe", {
         column: "name",
         direction: "ascending",
       }),
-    ).toBe("Protokoll");
+    ).toBe("Protokoll sort:name");
   });
 
   it("writes the column with its direction", () => {
@@ -251,8 +251,10 @@ describe("sortChoiceOf", () => {
 });
 
 describe("withSortChoice", () => {
-  it("removes sort: for name", () => {
-    expect(withSortChoice("Protokoll sort:größe", "name")).toBe("Protokoll");
+  it("writes sort:name for name, since the user chose it", () => {
+    expect(withSortChoice("Protokoll sort:größe", "name")).toBe(
+      "Protokoll sort:name",
+    );
   });
 
   it("writes the field so that the menu reads it back", () => {

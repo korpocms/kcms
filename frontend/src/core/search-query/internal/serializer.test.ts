@@ -33,7 +33,7 @@ describe("withKeyword", () => {
     expect(withKeyword("status:Fux Weber", "status", null)).toBe("Weber");
     expect(withKeyword("Weber status:Fux", "status", null)).toBe("Weber");
     expect(withKeyword("Weber status:Fux Müller", "status", [])).toBe(
-      "Weber Müller",
+      "Weber status: Müller",
     );
     expect(withKeyword("status:Fux", "status", null)).toBe("");
     expect(withKeyword("Weber", "status", null)).toBe("Weber");

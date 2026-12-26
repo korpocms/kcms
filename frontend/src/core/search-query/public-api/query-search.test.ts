@@ -79,6 +79,16 @@ describe("sectionOf", () => {
       label: "-status:Fux",
     });
     section.onChange([CUSTOM_CHOICE, "fux", "bursch", "none"]);
+    expect(write).toHaveBeenCalledWith("status: Weber");
+  });
+
+  it("keeps every value chosen on purpose as a set filter", () => {
+    const write = vi.fn();
+    expect(sectionOf(parsed("Weber"), STATUS, write).isSet).toBe(false);
+    const all = sectionOf(parsed("status: Weber"), STATUS, write);
+    expect(all.isSet).toBe(true);
+    expect(all.selectedIds).toEqual(["fux", "bursch", "none"]);
+    all.onUnset();
     expect(write).toHaveBeenCalledWith("Weber");
   });
 });
@@ -290,8 +300,8 @@ describe("unknownKeywords", () => {
 });
 
 describe("emptyFilters", () => {
-  it("offers the values of an empty filter the view can list", () => {
-    const query = parsed("status: Weber");
+  it("offers the values of an empty filter no section shows", () => {
+    const query = parsed("sort: Weber");
     const [problem] = problemsOf(
       query,
       emptyFilters(query, "members", [STATUS]),
@@ -300,11 +310,15 @@ describe("emptyFilters", () => {
       vi.fn(),
     );
     expect(problem).toMatchObject({
-      part: "status:",
+      part: "sort:",
       kind: "empty",
-      name: "status",
+      name: "sort",
       offers: "values",
     });
     expect(query.problems).toEqual([]);
+  });
+
+  it("leaves an empty filter with a section to the section's tag", () => {
+    expect(emptyFilters(parsed("status:"), "members", [STATUS])).toEqual([]);
   });
 });

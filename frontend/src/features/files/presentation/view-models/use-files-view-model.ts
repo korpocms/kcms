@@ -11,7 +11,11 @@ import {
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
-import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import {
+  hasKeyword,
+  type ParsedQuery,
+  withSort,
+} from "../../../../core/search-query/public-api/search-query";
 import type {
   FileConflictChoice,
   FileCreateOutcome,
@@ -153,6 +157,7 @@ export function useFilesViewModel(
       readonly onQueryCommit: () => void;
       readonly onRemoveFolder: () => void;
       readonly onSortChoice: (field: FileSortField) => void;
+      readonly onSortUnset: () => void;
       readonly onFilterReset: () => void;
       readonly onLoadMore: () => void;
       readonly onShowInFolder: (id: string) => void;
@@ -185,10 +190,7 @@ export function useFilesViewModel(
     onText: navigation.onQueryChange,
     filters: [FORMAT_FILTER],
     // An order the sort menu shows is its tag, not text too.
-    tagged: (parsed) => {
-      const sort = sortChoiceOf(parsed);
-      return sort === "name" || sort === "custom" ? [] : ["sort"];
-    },
+    tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
     ...(folder === undefined ? {} : { folder }),
   });
   const typed = query.parsed;
@@ -421,6 +423,7 @@ export function useFilesViewModel(
       filter: {
         sections: query.sections,
         ...sortState(typed, searching ? SEARCH_SORTS : LIST_SORTS),
+        isSortSet: hasKeyword(typed, "sort"),
       },
       dialog,
       conflict: conflictState(conflicts, unfinished, applyToAll, entries),
@@ -431,6 +434,7 @@ export function useFilesViewModel(
     onQueryCommit: query.search.onCommit,
     onRemoveFolder: () => navigation.searchEverywhere(typed.text),
     onSortChoice: (field) => query.write(withSortChoice(typed.text, field)),
+    onSortUnset: () => query.write(withSort(typed.text, null)),
     // One write, as query.reset() and a second write would each start
     // from the same text.
     onFilterReset: () => query.write(withoutFilters(typed.text)),

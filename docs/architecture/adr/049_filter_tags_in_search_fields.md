@@ -125,20 +125,23 @@ flexible about the data: a page passes the search and the sections of
 its filter menu, and the component does the rest.
 
 -   **Tags come from the sections:** every multi section that differs
-    from its default is a filter that applies and shows as a tag with
+    from its default, or that the user set on purpose (`isSet`, such as
+    `semester:` for every semester, shown as "Semester: Alle"), is a
+    filter that applies and shows as a tag with
     the section's title and the chosen options, such as "Semester: WS
     2026/27". A page builds no tags, so the menu, the tags, and the
     count on "Filter (n)" cannot disagree. An option's count, such as
     "Fux (5)", shows in the menu, not in the tag.
 -   **Ways of showing are tags too:** a single section, such as the
     grouping or the order, shows as a tag while it differs from its
-    default, such as "Gruppieren: Nicht gruppieren", so the bar says
+    default or is set, such as "Gruppieren: Nicht gruppieren" or
+    `sort:name` as "Sortieren: Nachname", so the bar says
     everything the filter button counts. Typing a section's title or an
     option's name, such as "grupp" or "Vorname", suggests the options of
     single sections; choosing one replaces the typed word and picks the
     option once the field has the new text.
 -   **Changing and removing:** a press on a tag opens its section in a
-    panel below it; × returns the section to its default, and so does
+    panel below it; × unsets it (`onUnset`), back to its default, and so does
     Backspace at the start of an empty query for the last tag.
 -   **Layout:** tags sit inside the search field before the query, or
     after the result when there is no search. Each tag is drawn once. Where the component is
@@ -314,6 +317,10 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-26: The query is the one state: a control writes its choice
+    also when it equals the default, and a set section shows as a tag;
+    choosing every option writes the keyword without a value ("Alle");
+    × and the reset unset it.
 -   2026-12-26: A keyword without a value filters nothing; where the
     view can list its values, it shows as a plain tag ("Semester:
     Alle") that opens them, otherwise it stays text.

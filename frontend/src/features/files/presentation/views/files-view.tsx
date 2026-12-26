@@ -182,6 +182,8 @@ export type FilesSearchField = {
 export type FilesFilter = {
   readonly sections: readonly FormatSection[];
   readonly sort: FileSortChoice;
+  /** Whether the query holds sort:, chosen on purpose, also by name. */
+  readonly isSortSet: boolean;
   readonly sorts: readonly FileSortField[];
 };
 
@@ -337,6 +339,7 @@ type Props = {
   onQueryCommit: () => void;
   onRemoveFolder: () => void;
   onSortChoice: (field: FileSortField) => void;
+  onSortUnset: () => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onShowInFolder: (id: string) => void;
@@ -686,6 +689,8 @@ function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
         title: messages.filter.sort,
         selectedId: filter.sort,
         defaultId: "name",
+        isSet: filter.isSortSet,
+        onUnset: props.onSortUnset,
         options: [
           ...filter.sorts.map((field) => ({
             id: field,

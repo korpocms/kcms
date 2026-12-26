@@ -150,12 +150,7 @@ export function tagSplit(
   const text = query.text;
   const hidden = merged([
     ...query.tokens.filter(
-      // An empty filter, such as status: alone, chooses nothing and stays
-      // text, so typing its value goes on.
-      (token) =>
-        token.type === "keyword" &&
-        token.value !== "" &&
-        tagged.includes(token.keyword),
+      (token) => token.type === "keyword" && tagged.includes(token.keyword),
     ),
     ...parts,
   ]).filter((range) => !(isTyping && range.end === text.length));

@@ -38,6 +38,8 @@ export type DirectoryFilter = {
   readonly scopes: readonly DirectoryScope[];
   readonly grouping: "status" | "none";
   readonly sort: "lastName" | "firstName" | "joined";
+  /** Whether the query holds sort:, chosen on purpose, also by last name. */
+  readonly isSortSet: boolean;
 };
 
 /**
@@ -190,6 +192,7 @@ type Props = {
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
   onFilterChange: (filter: DirectoryFilter) => void;
+  onSortUnset: () => void;
   onFilterReset: () => void;
 };
 
@@ -698,6 +701,8 @@ function filterMenu(
         id: "sort",
         title: messages.sort,
         selectedId: filter.sort,
+        isSet: filter.isSortSet,
+        onUnset: props.onSortUnset,
         options: sorts.map((sort) => ({
           id: sort,
           label: sortLabel(sort, messages),

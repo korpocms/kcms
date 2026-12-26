@@ -191,15 +191,16 @@ export function tableSortOf(query: ParsedQuery): FilesSort | null {
 }
 
 /**
- * The query with the order a column heading chose. The default, by name
- * A to Z, is not written (PRD 011, "Filter controls write the query").
+ * The query with the order a column heading chose, written also for the
+ * default, by name A to Z, since the user chose it (PRD 011, "Filter
+ * controls write the query").
  */
 export function withTableSort(text: string, sort: FilesSort): string {
   const direction = sort.direction === "ascending" ? "asc" : "desc";
   const field = FILE_SORT_FIELDS.find(
     (candidate) => COLUMN[candidate] === sort.column,
   );
-  if (field === undefined || (field === "name" && direction === "asc")) {
+  if (field === undefined) {
     return withSort(text, null);
   }
   return withSort(text, { field, direction });
@@ -221,13 +222,11 @@ export function sortChoiceOf(query: ParsedQuery): FileSortChoice {
 }
 
 /**
- * The query with the sort the menu chose, in its natural direction. The
- * default, by name, is not written.
+ * The query with the sort the menu chose, in its natural direction,
+ * written also for the default, by name.
  */
 export function withSortChoice(text: string, field: FileSortField): string {
-  return field === "name"
-    ? withSort(text, null)
-    : withSort(text, { field, direction: NATURAL[field] });
+  return withSort(text, { field, direction: NATURAL[field] });
 }
 
 /**

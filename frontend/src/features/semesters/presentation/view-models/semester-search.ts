@@ -163,8 +163,8 @@ export function orderChoiceOf(query: ParsedQuery): OrderChoice {
 }
 
 /**
- * The query with the order the menu chose. The default, newest first,
- * is not written; oldest first is sort:start-auf.
+ * The query with the order the menu chose, written also for the
+ * default, newest first, as sort:start-ab; oldest first is sort:start-auf.
  */
 export function withOrderChoice(
   text: string,
@@ -172,7 +172,7 @@ export function withOrderChoice(
 ): string {
   switch (order) {
     case "newest":
-      return withSort(text, null);
+      return withSort(text, { field: "start", direction: "desc" });
     case "oldest":
       return withSort(text, { field: "start", direction: "asc" });
   }

@@ -58,11 +58,14 @@ export type QueryFilter<Glyph> = {
 
 /**
  * A section of the filter menu, in the shape of the design system's
- * without its title; id is the keyword.
+ * without its title; id is the keyword. isSet says that the query holds
+ * the keyword, also when it chooses the default, such as semester:
+ * alone for every semester; onUnset removes it, back to the default.
  */
 export type QuerySection = {
   readonly kind: "multi";
   readonly id: FilterKeyword;
+  readonly isSet: boolean;
   readonly selectedIds: readonly string[];
   readonly defaultIds: readonly string[];
   readonly options: readonly {
@@ -71,6 +74,7 @@ export type QuerySection = {
     readonly count?: number;
   }[];
   readonly onChange: (ids: readonly string[]) => void;
+  readonly onUnset: () => void;
 };
 
 /**
@@ -178,10 +182,11 @@ export function useQuerySearch<Glyph>(options: {
   );
   const [isTyping, setTyping] = useState(false);
   const typed = query.parsed;
+  const tagged = options.tagged?.(typed) ?? [];
   const found: readonly ViewProblem[] = [
     ...typed.problems,
     ...unknown(typed),
-    ...emptyFilters(typed, options.view, filters),
+    ...emptyFilters(typed, options.view, filters, tagged),
   ].sort((a, b) => a.start - b.start);
   // While typing, a part at the very end is still text: no tag yet.
   const shown = found.filter(
@@ -193,10 +198,7 @@ export function useQuerySearch<Glyph>(options: {
   const parsed = withoutRanges_(withoutTypedTail(typed, isTyping), problems);
   const split = tagSplit(
     typed,
-    [
-      ...filters.map((filter) => filter.keyword),
-      ...(options.tagged?.(typed) ?? []),
-    ],
+    [...filters.map((filter) => filter.keyword), ...tagged],
     isTyping,
     problems,
   );
@@ -296,18 +298,22 @@ export function unknownKeywords(query: ParsedQuery): readonly ViewProblem[] {
 }
 
 /**
- * The filters without a value whose values the view can offer, such as
- * semester: alone: they filter nothing, but show as a tag that offers
- * the values, emptyValue.
+ * The filters without a value whose values the view can offer but that no
+ * section of the page shows, such as nach: alone: they filter nothing,
+ * but show as a tag that offers the values, emptyValue. Those of a
+ * section, such as semester:, show as its tag.
  */
 export function emptyFilters<Glyph>(
   query: ParsedQuery,
   view: ViewName,
   filters: readonly QueryFilter<Glyph>[],
+  tagged: readonly KeywordName[] = [],
 ): readonly ViewProblem[] {
   return query.tokens.flatMap((token): ViewProblem[] =>
     token.type === "keyword" &&
     token.value.trim() === "" &&
+    !tagged.includes(token.keyword) &&
+    !filters.some((filter) => filter.keyword === token.keyword) &&
     keywordValues(token.keyword, view, filters).length > 0
       ? [
           {
@@ -448,7 +454,8 @@ function valuesOf<Glyph>(
 
 /**
  * The menu's section of a filter. A filter the menu cannot show is one
- * option with its text; choosing values replaces it.
+ * option with its text; choosing values replaces it. Choosing every
+ * value writes the keyword without a value, so the choice stays a tag.
  */
 export function sectionOf<Glyph>(
   query: ParsedQuery,
@@ -474,6 +481,9 @@ export function sectionOf<Glyph>(
   return {
     kind: "multi",
     id: filter.keyword,
+    isSet: query.tokens.some(
+      (token) => token.type === "keyword" && token.keyword === filter.keyword,
+    ),
     selectedIds: choice.kind === "custom" ? [CUSTOM_CHOICE] : chosen,
     defaultIds,
     options:
@@ -487,14 +497,16 @@ export function sectionOf<Glyph>(
       if (filter.offers === "every" && picked.length === 0) {
         return;
       }
+      // Every value chosen on purpose stays in the query, as keyword:.
       write(
         withKeyword(
           query.text,
           filter.keyword,
-          all || picked.length === 0 ? null : valuesOf(filter, picked),
+          all ? [] : picked.length === 0 ? null : valuesOf(filter, picked),
         ),
       );
     },
+    onUnset: () => write(withKeyword(query.text, filter.keyword, null)),
   };
 }
 

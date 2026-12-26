@@ -94,9 +94,11 @@ describe("the order menu", () => {
     expect(orderChoiceOf(parsed("sort:start-auf"))).toBe("oldest");
   });
 
-  it("writes oldest first and leaves the default out", () => {
+  it("writes the order chosen, also the default", () => {
     expect(withOrderChoice("WS", "oldest")).toBe("WS sort:start-auf");
-    expect(withOrderChoice("WS sort:start-auf", "newest")).toBe("WS");
+    expect(withOrderChoice("WS sort:start-auf", "newest")).toBe(
+      "WS sort:start-ab",
+    );
   });
 });
 

@@ -107,8 +107,9 @@ function replaceParts(
 }
 
 /**
- * The query with a keyword set to values, or removed for null or no
- * values (PRD 011, "Filter controls write the query"). The keyword is
+ * The query with a keyword set to values, written without a value for
+ * none, which means every value the user chose on purpose, or removed
+ * for null (PRD 011, "Filter controls write the query"). The keyword is
  * replaced where it first stands, every other occurrence, also an
  * excluded one, is removed, and the rest of the text stays as typed. A
  * keyword already in the query keeps its spelling; a new one is spelled
@@ -131,12 +132,15 @@ export function withKeyword(
       ? undefined
       : keywordBySpelling(existing)?.language) ?? languageOf(lexemes);
   const spelling = existing ?? spell(spec, language);
-  const replacement = (values ?? [])
-    .map(
-      (value) =>
-        `${spelling}:${writeValue(translated(keyword, value, language))}`,
-    )
-    .join(" ");
+  const replacement =
+    values?.length === 0
+      ? `${spelling}:`
+      : (values ?? [])
+          .map(
+            (value) =>
+              `${spelling}:${writeValue(translated(keyword, value, language))}`,
+          )
+          .join(" ");
   return replaceParts(text, parts, replacement);
 }
 

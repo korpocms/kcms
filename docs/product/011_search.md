@@ -284,14 +284,18 @@ The filter menus and sortable columns of a view only edit the query in
 its search field, as on GitHub. Choosing "Status: Fux" writes
 `status:Fux`; typing `status:Fux` sets the menu.
 
-- Defaults are not written; an empty field means the view's default
-  filter and sort.
+- The query is the one state. A keyword in it is a choice the user
+  made, and it applies and shows as a tag even when it equals the
+  default, such as `sort:name` ("Sortieren: Nachname") or `semester:`
+  ("Semester: Alle"). A keyword not in it means the view's default, with
+  no tag. A tag's × and the menu's reset remove the keyword.
 - A control replaces its own keyword, or appends it.
 - A query a control cannot show, such as `-status:Fux`, still works;
   the control shows "Benutzerdefiniert".
 - A menu section that picks several entries writes its keyword once
   for each: checking Fux and Bursch writes `status:Fux status:Bursch`,
-  which finds either. With every option checked, nothing is written.
+  which finds either. Checking every option writes the keyword without
+  a value, `semester:`, which shows as "Semester: Alle".
 
 The existing controls keep their meaning:
 

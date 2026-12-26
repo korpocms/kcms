@@ -5,6 +5,10 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  hasKeyword,
+  withSort,
+} from "../../../../core/search-query/public-api/search-query";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
@@ -111,7 +115,7 @@ export function useSemestersViewModel(
       periodChoiceOf(parsed) === "past"
         ? END_KEYWORDS
         : []),
-      ...(orderChoiceOf(parsed) === "oldest" ? (["sort"] as const) : []),
+      ...(hasKeyword(parsed, "sort") ? (["sort"] as const) : []),
     ],
   });
   const { today } = useSearchQuery();
@@ -168,7 +172,11 @@ export function useSemestersViewModel(
       completions: query.search.completions,
     },
     list: listState(isInvalid, criteria, pages, today),
-    filter: { period: periodChoiceOf(typed), order: orderChoiceOf(typed) },
+    filter: {
+      period: periodChoiceOf(typed),
+      order: orderChoiceOf(typed),
+      isOrderSet: hasKeyword(typed, "sort"),
+    },
     selectedId,
     detail,
     dialog: dialogState(dialog, form, detail, {
@@ -217,6 +225,7 @@ export function useSemestersViewModel(
     },
     onOrderChange: (order: "newest" | "oldest") =>
       query.write(withOrderChoice(typed.text, order)),
+    onOrderUnset: () => query.write(withSort(typed.text, null)),
     onFilterReset: () => query.write(withoutFilters(typed.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();

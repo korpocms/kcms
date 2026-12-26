@@ -161,6 +161,7 @@ export type SearchFilterFilter = {
   readonly tagLabels: {
     readonly edit: (title: string) => string;
     readonly remove: (title: string) => string;
+    readonly all?: string;
   };
   readonly label: string;
   readonly selectAll: string;
@@ -214,9 +215,11 @@ export type SearchFilterProps =
  * never cut short. A single section, such as the grouping or the order,
  * shows as a tag too while it differs from its default, such as
  * "Gruppieren: Nicht gruppieren", so the bar always says what the filter
- * button counts. A press on a tag opens its section to change it; ×
- * returns the section to its default, and so does Backspace at the start
- * of an empty query for the last tag. Typing a section's title or an
+ * button counts. A section the user set on purpose, isSet, shows as a
+ * tag even at its default, such as "Semester: Alle" when every option is
+ * chosen and tagLabels.all says "Alle". A press on a tag opens its section
+ * to change it; × returns the section to its default, unset, and so does
+ * Backspace at the start of an empty query for the last tag. Typing a section's title or an
  * option's name, such as "grupp" or "Vorname", suggests the options of
  * single sections; choosing one replaces the typed word.
  */
@@ -587,21 +590,30 @@ function tagsOf(
   openId: string | null,
 ): readonly Tag[] {
   return filter.sections
-    .filter((section) => isChanged(section) || section.id === openId)
-    .map(tagOf);
+    .filter(
+      (section) =>
+        isChanged(section) || section.isSet === true || section.id === openId,
+    )
+    .map((section) => tagOf(section, filter.tagLabels.all));
 }
 
-function tagOf(section: FilterMenuSection): Tag {
+function tagOf(section: FilterMenuSection, all: string | undefined): Tag {
   switch (section.kind) {
-    case "multi":
+    case "multi": {
+      const chosen = section.options.filter((option) =>
+        section.selectedIds.includes(option.id),
+      );
       return {
         section,
-        value: section.options
-          .filter((option) => section.selectedIds.includes(option.id))
-          .map((option) => option.label)
-          .join(", "),
-        remove: () => section.onChange(section.defaultIds),
+        value:
+          all !== undefined &&
+          chosen.length > 1 &&
+          chosen.length === section.options.length
+            ? all
+            : chosen.map((option) => option.label).join(", "),
+        remove: section.onUnset ?? (() => section.onChange(section.defaultIds)),
       };
+    }
     case "single": {
       const defaultId = section.defaultId ?? section.options[0]?.id;
       return {
@@ -609,8 +621,12 @@ function tagOf(section: FilterMenuSection): Tag {
         value:
           section.options.find((option) => option.id === section.selectedId)
             ?.label ?? "",
-        remove: () =>
-          section.options.find((option) => option.id === defaultId)?.onSelect(),
+        remove:
+          section.onUnset ??
+          (() =>
+            section.options
+              .find((option) => option.id === defaultId)
+              ?.onSelect()),
       };
     }
   }

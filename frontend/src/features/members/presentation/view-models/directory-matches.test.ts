@@ -181,6 +181,7 @@ describe("directoryGroups", () => {
     scopes: ["members"],
     grouping: "status",
     sort: "lastName",
+    isSortSet: false,
   } as const;
 
   it("shows the matched people with what matched", () => {
