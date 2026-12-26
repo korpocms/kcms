@@ -38,8 +38,9 @@ final readonly class DavEntry
      * @param ?string $associationName the name contacts apps show for the
      *                                 account, the address book, and as the company
      *                                 of every contact, null while none is set
+     * @param ?string $profileBaseUrl  the absolute URL of a profile without the member ID, null for no links
      */
-    public function __construct(private MembersFacade $members, private ?string $associationName) {}
+    public function __construct(private MembersFacade $members, private ?string $associationName, private ?string $profileBaseUrl = null) {}
 
     /**
      * What contacts sync offers. It needs neither a login nor the facade.
@@ -214,7 +215,7 @@ final readonly class DavEntry
             };
         }
 
-        return AddressBook::of($contacts, $this->associationName);
+        return AddressBook::of($contacts, $this->associationName, $this->profileBaseUrl);
     }
 
     private static function body(Request $request): DavBody|Response

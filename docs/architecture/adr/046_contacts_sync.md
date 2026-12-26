@@ -261,6 +261,10 @@ permission, or the shown fields would have to keep correct.
     App from the Bierfamilie feature, with the caller's own
     `bierfamilie.all.view`; without it the cards have none. A failure to
     read them fails the whole answer.
+-   **Profile link:** every card has a `URL` labelled "KCMS" to the
+    member's profile in the app, under the first origin of
+    `config/instance.php`, never the `Host` of the request. Without an
+    origin, the cards have no link.
 -   **Photos:** a member's square photo is embedded as `PHOTO`. A photo
     that cannot be read fails the whole answer.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
@@ -313,6 +317,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Link every card to the  Project stakeholders
+                          profile
   2026-12-27              Leibbursch and          Project stakeholders
                           Leibfüchse as related
                           names

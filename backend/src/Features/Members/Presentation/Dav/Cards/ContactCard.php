@@ -29,10 +29,12 @@ final readonly class ContactCard
     ) {}
 
     /**
-     * @param ?string $organization the name of the association, written as
-     *                              the company of every card; null or empty writes none
+     * @param ?string $organization   the name of the association, written as
+     *                                the company of every card; null or empty writes none
+     * @param ?string $profileBaseUrl the absolute URL of a profile without the member ID;
+     *                                null writes no link
      */
-    public static function of(ContactView $contact, ?string $organization = null): self
+    public static function of(ContactView $contact, ?string $organization = null, ?string $profileBaseUrl = null): self
     {
         $firstName = self::text($contact->firstName);
         $lastName = self::text($contact->lastName);
@@ -79,6 +81,11 @@ final readonly class ContactCard
             // link to another card, so the name matches the other FN.
             $card->add(new Unknown($card, 'X-ABRELATEDNAMES', self::text($relation->name), [], $group));
             $card->add(new Unknown($card, 'X-ABLabel', self::text($relation->label), [], $group));
+        }
+        if (null !== $profileBaseUrl) {
+            $group = 'item'.(count($contact->addresses) + count($contact->related) + 1);
+            $card->add($group.'.URL', $profileBaseUrl.rawurlencode($contact->id));
+            $card->add(new Unknown($card, 'X-ABLabel', 'KCMS', [], $group));
         }
         if (null !== $contact->photo) {
             $card->add('PHOTO', base64_decode($contact->photo->base64, true), ['ENCODING' => 'b', 'TYPE' => strtoupper(substr($contact->photo->mediaType, strlen('image/')))]);

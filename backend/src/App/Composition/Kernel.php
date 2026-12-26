@@ -1437,8 +1437,13 @@ final class Kernel implements Entry
     private function contactsResponse(Request $request): Response
     {
         $members = $this->members();
+        // The origins were checked when the kernel was built; without one, cards link to no profile.
+        $origins = $this->configuration()->instanceOrigins();
+        $origin = is_array($origins) && [] !== $origins ? rtrim($origins[0], '/') : null;
 
-        return null === $members ? $this->requestFailed(ContactsUnavailable::DatabaseFailed) : new DavEntry($members, $this->publicTitleName())->respond($request);
+        return null === $members
+            ? $this->requestFailed(ContactsUnavailable::DatabaseFailed)
+            : new DavEntry($members, $this->publicTitleName(), null === $origin ? null : $origin.'/app/profile/')->respond($request);
     }
 
     /**

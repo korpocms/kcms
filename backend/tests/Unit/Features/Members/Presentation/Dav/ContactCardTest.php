@@ -83,6 +83,16 @@ final class ContactCardTest extends TestCase
         }
     }
 
+    public function testTheProfileLinkFollowsTheRelatedNames(): void
+    {
+        $contact = new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [], null, [new RelatedNameView('Leibbursch', 'Ben Kontakt')]);
+
+        $card = ContactCard::of($contact, null, 'https://verein.example/app/profile/')->vcard;
+        self::assertStringContainsString("\r\nitem2.URL;VALUE=URI:https://verein.example/app/profile/m-1\r\n", $card);
+        self::assertStringContainsString("\r\nitem2.X-ABLabel:KCMS\r\n", $card);
+        self::assertStringNotContainsString('URL', ContactCard::of($contact)->vcard);
+    }
+
     public function testThePhotoIsEmbedded(): void
     {
         $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [], new PhotoView('image/jpeg', base64_encode("\xFF\xD8abc"))));
