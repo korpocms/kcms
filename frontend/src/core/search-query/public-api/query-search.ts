@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { ViewName } from "../internal/catalogue";
-import { keywordSpec, VIEWS, valueSuggestionsOf } from "../internal/catalogue";
+import {
+  keywordSpec,
+  sortFieldsFor,
+  VIEWS,
+  valueSuggestionsOf,
+} from "../internal/catalogue";
 import { fold } from "../internal/fold";
 import type {
   FilterKeyword,
@@ -585,13 +590,21 @@ function keywordValues<Glyph>(
       ? filter.values
           .filter((value) => value.label !== "")
           .map((value) => ({ label: value.label, value: value.value }))
-      : (valueSuggestionsOf(keywordSpec(keyword)) ?? [])
-          .filter(
-            (value) =>
-              value.kinds === undefined ||
-              value.kinds.some((kind) => kinds.includes(kind)),
-          )
-          .map((value) => ({ label: value.de, value: value.de }));
+      : keyword === "sort"
+        ? kinds
+            .flatMap((kind) => sortFieldsFor(kind, VIEWS[view].sorts))
+            .map((field) => ({ label: field.de, value: field.de }))
+            .filter(
+              (value, at, all) =>
+                all.findIndex((other) => other.value === value.value) === at,
+            )
+        : (valueSuggestionsOf(keywordSpec(keyword)) ?? [])
+            .filter(
+              (value) =>
+                value.kinds === undefined ||
+                value.kinds.some((kind) => kinds.includes(kind)),
+            )
+            .map((value) => ({ label: value.de, value: value.de }));
   return values.map((value) => ({
     label: value.label,
     text: `${spelling}:${writeValue(value.value)}`,

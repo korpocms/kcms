@@ -9,7 +9,7 @@ import {
   suggestionsOf,
   withoutTypedTail,
 } from "./query-search";
-import { parseQuery, viewScope } from "./search-query";
+import { criteriaFor, parseQuery, viewScope } from "./search-query";
 
 const parsed = (text: string) =>
   parseQuery(text, {
@@ -205,5 +205,33 @@ describe("completionsOf", () => {
     expect(
       completionsOf("status:", "members", [STATUS], vi.fn(), vi.fn()),
     ).toEqual([]);
+  });
+});
+
+describe("sort fields of a view", () => {
+  const inView = (view: "people" | "members", text: string) =>
+    parseQuery(text, {
+      scope: viewScope(view),
+      timeZone: "Europe/Berlin",
+      today: "2026-12-26",
+    });
+
+  it("offers the people page the orders of its menu", () => {
+    const values = completionsOf("sort:", "people", [STATUS], vi.fn(), vi.fn());
+    expect(values.map((value) => value.label)).toEqual([
+      "sort:name",
+      "sort:vorname",
+      "sort:eintritt",
+    ]);
+  });
+
+  it("keeps a local order out of other views and the criteria", () => {
+    const people = inView("people", "sort:vorname");
+    expect(people.problems).toEqual([]);
+    expect(people.sort).toEqual({ field: "first-name", direction: "asc" });
+    expect(criteriaFor(people, "member")[0]?.sort).toBeUndefined();
+    expect(inView("members", "sort:vorname").problems[0]?.code).toBe(
+      "unknownSortField",
+    );
   });
 });

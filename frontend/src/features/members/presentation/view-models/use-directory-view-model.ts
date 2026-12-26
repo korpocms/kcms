@@ -5,6 +5,12 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
+import {
+  type ParsedQuery,
+  type SortField,
+  withKeyword,
+  withSort,
+} from "../../../../core/search-query/public-api/search-query";
 import type {
   FoundMember,
   FoundMembers,
@@ -36,10 +42,16 @@ import {
 import { memberCriteriaOf, NO_ONE, narrowsMembers } from "./member-search";
 import type { QueryChange } from "./use-members-view-model";
 
-const DEFAULT_FILTER: DirectoryFilter = {
-  scopes: ["members"],
-  grouping: "status",
-  sort: "lastName",
+/** Which people the grid shows and how it groups them. */
+type Settings = Pick<DirectoryFilter, "scopes" | "grouping">;
+
+const DEFAULT_SETTINGS: Settings = { scopes: ["members"], grouping: "status" };
+
+/** The sort: field of each order of the menu; last name is the default. */
+const SORT_FIELDS: Readonly<Record<DirectoryFilter["sort"], SortField>> = {
+  lastName: "name",
+  firstName: "first-name",
+  joined: "joined",
 };
 
 type Person = PersonDirectory["people"][number];
@@ -61,32 +73,34 @@ export type DirectoryAddress = {
  * statuses' order and sorted by last name. Those who left or died can be
  * shown only when the server included them. The query in the address
  * searches the people by name and Biername once typing pauses (PRD 011,
- * "The people page searches the people it shows"); the status menu
- * reads its choice from the query and writes it there, while scope,
- * grouping, and sort stay settings of the page.
+ * "The people page searches the people it shows"); the status and sort
+ * menus read their choice from the query and write it there, while
+ * scope and grouping stay settings of the page.
  */
 export function useDirectoryViewModel(
   facade: MembersFacade,
   chargen: ReadonlyMap<string, readonly string[]>,
   address: DirectoryAddress,
 ) {
-  const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const directory = useQuery(directoryQuery(facade));
   const day = today();
   // A status the menu can show is a tag, not text (ADR 049). The page
   // offers no option for people without a status, so status:keiner stays
   // custom.
   const query = useQuerySearch<never>({
-    view: "members",
+    view: "people",
     text: address.query,
     onText: address.onQueryChange,
+    // An order the sort menu shows is its tag, not text.
+    tagged: (parsed) => (parsed.sort === undefined ? [] : ["sort"]),
     filters: [
       {
         keyword: "status",
         offers: "every",
         values: (directory.data === undefined
           ? []
-          : statusesOf(directory.data, filter.scopes, day)
+          : statusesOf(directory.data, settings.scopes, day)
         ).map((status) => ({
           id: status.id,
           value: status.name,
@@ -96,6 +110,10 @@ export function useDirectoryViewModel(
       },
     ],
   });
+  const filter: DirectoryFilter = {
+    ...settings,
+    sort: directorySortOf(query.parsed),
+  };
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
   const own = useQuery(profileQuery(facade, null));
@@ -148,12 +166,40 @@ export function useDirectoryViewModel(
     state,
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onFilterChange: setFilter,
+    onFilterChange: (next: DirectoryFilter) => {
+      setSettings({ scopes: next.scopes, grouping: next.grouping });
+      if (next.sort !== filter.sort) {
+        query.write(withSort(query.text, sortOf(next.sort)));
+      }
+    },
     onFilterReset: () => {
-      setFilter(DEFAULT_FILTER);
-      query.reset();
+      setSettings(DEFAULT_SETTINGS);
+      query.write(withKeyword(withSort(query.text, null), "status", null));
     },
   };
+}
+
+/** The order of the menu that the query's sort: names. */
+function directorySortOf(query: ParsedQuery): DirectoryFilter["sort"] {
+  // ponytail: a direction such as sort:vorname-ab is ignored; give the
+  // filter a direction once someone asks for one.
+  switch (query.sort?.field) {
+    case "first-name":
+      return "firstName";
+    case "joined":
+      return "joined";
+    default:
+      return "lastName";
+  }
+}
+
+/** The sort: of an order of the menu; the default writes none. */
+function sortOf(
+  sort: DirectoryFilter["sort"],
+): { field: SortField; direction: "asc" } | null {
+  return sort === "lastName"
+    ? null
+    : { field: SORT_FIELDS[sort], direction: "asc" };
 }
 
 /**

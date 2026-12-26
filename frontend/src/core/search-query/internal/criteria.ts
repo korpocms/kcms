@@ -29,15 +29,18 @@ function dateField(basis: DateBasis, kind: Kind): CriteriaDateField {
 /**
  * The criteria to send for one kind (ADR 042): one per OR group that
  * searches the kind, with canonical English filter names and dates as
- * inclusive ranges of the kind's date. Empty when the query does not
- * search the kind.
+ * inclusive ranges of the kind's date, and the sort unless it is local.
+ * Empty when the query does not search the kind.
  */
 export function criteriaFor(query: ParsedQuery, kind: Kind): Criteria[] {
   const sort = query.sort;
   const sorted =
     sort !== undefined &&
     SORT_FIELDS.some(
-      (field) => field.value === sort.field && field.kinds.includes(kind),
+      (field) =>
+        field.value === sort.field &&
+        field.kinds.includes(kind) &&
+        field.local !== true,
     );
   return query.groups
     .filter((group) => group.kinds.includes(kind))

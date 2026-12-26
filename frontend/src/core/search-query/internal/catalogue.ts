@@ -303,10 +303,14 @@ export const FORMAT_GROUPS: readonly (ListedValue & {
 
 /**
  * The fields of sort:, the kinds sortable by each, and their natural
- * direction: names A to Z, dates newest first, sizes biggest first.
+ * direction: names A to Z, dates newest first, sizes biggest first. A
+ * local field is an order only a view keeps, in the browser, such as the
+ * people page's first name: only views that list it in their sorts take
+ * it, and it never reaches the API.
  */
 export const SORT_FIELDS: readonly (ListedValue & {
   readonly value: SortField;
+  readonly local?: boolean;
   readonly kinds: readonly Kind[];
   readonly natural: SortDirection;
 })[] = [
@@ -375,7 +379,40 @@ export const SORT_FIELDS: readonly (ListedValue & {
     kinds: ["file"],
     natural: "desc",
   },
+  {
+    value: "first-name",
+    en: "first-name",
+    de: "vorname",
+    kinds: ["member"],
+    natural: "asc",
+    local: true,
+  },
+  {
+    value: "joined",
+    en: "joined",
+    de: "eintritt",
+    kinds: ["member"],
+    natural: "asc",
+    local: true,
+  },
 ];
+
+/**
+ * The sort fields of a kind in a scope: those a view lists in its sorts,
+ * else every field of the kind that is not local.
+ */
+export function sortFieldsFor(
+  kind: Kind,
+  sorts?: readonly SortField[],
+): typeof SORT_FIELDS {
+  return SORT_FIELDS.filter(
+    (field) =>
+      field.kinds.includes(kind) &&
+      (sorts === undefined
+        ? field.local !== true
+        : sorts.includes(field.value)),
+  );
+}
 
 export const SORT_DIRECTIONS: readonly (ListedValue & {
   readonly value: SortDirection;
@@ -441,8 +478,12 @@ export const COUNTERPARTS: Partial<
   "changed-by": { charge: "member", office: "member" },
 };
 
-/** The kinds that each view fixes, and the keywords each allows. */
+/**
+ * The kinds that each view fixes, the keywords each allows, and, where
+ * they differ from its kinds', the fields it sorts by.
+ */
 export type ViewName =
+  | "people"
   | "members"
   | "semesters"
   | "assignments"
@@ -452,8 +493,20 @@ export type ViewName =
 const DATE_KEYWORDS = RELATIONS.map(({ relation }) => relation);
 
 export const VIEWS: Readonly<
-  Record<ViewName, { types: readonly Kind[]; allowed: readonly KeywordName[] }>
+  Record<
+    ViewName,
+    {
+      types: readonly Kind[];
+      allowed: readonly KeywordName[];
+      sorts?: readonly SortField[];
+    }
+  >
 > = {
+  people: {
+    types: ["member"],
+    allowed: ["status", "sort"],
+    sorts: ["name", "first-name", "joined"],
+  },
   members: { types: ["member"], allowed: ["status", "sort"] },
   semesters: {
     types: ["semester"],
@@ -513,12 +566,14 @@ export function valueSuggestionsOf(
         extensions,
       }));
     case "sort":
-      return SORT_FIELDS.map(({ value, en, de, kinds }) => ({
-        value,
-        en,
-        de,
-        kinds,
-      }));
+      return SORT_FIELDS.filter((field) => field.local !== true).map(
+        ({ value, en, de, kinds }) => ({
+          value,
+          en,
+          de,
+          kinds,
+        }),
+      );
     case "date":
       return [{ ...TODAY }];
     case "text":

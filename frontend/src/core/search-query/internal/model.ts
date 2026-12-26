@@ -89,7 +89,9 @@ export type SortField =
   | "changed-by"
   | "by"
   | "size"
-  | "uploaded";
+  | "uploaded"
+  | "first-name"
+  | "joined";
 
 export type SortDirection = "asc" | "desc";
 
@@ -112,6 +114,8 @@ export type Scope =
       readonly allowed: readonly KeywordName[];
       /** The open folder, a folder filter value that a typed folder: replaces. */
       readonly folder?: string;
+      /** The fields the view sorts by, where they differ from its kinds'. */
+      readonly sorts?: readonly SortField[];
     };
 
 /**

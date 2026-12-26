@@ -35,8 +35,8 @@ export type DirectoryScope = "members" | "left" | "died";
 
 /**
  * Which people the grid shows, how it groups them, and how it sorts them
- * within a group. These stay settings of the page; the status is part of
- * the query (PRD 011).
+ * within a group. Scope and grouping stay settings of the page; the
+ * status and the order are part of the query (PRD 011).
  */
 export type DirectoryFilter = {
   readonly scopes: readonly DirectoryScope[];

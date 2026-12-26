@@ -54,6 +54,7 @@ export function viewScope(view: ViewName, folder?: string): Scope {
     kind: "view",
     types: VIEWS[view].types,
     allowed: VIEWS[view].allowed,
+    ...(VIEWS[view].sorts === undefined ? {} : { sorts: VIEWS[view].sorts }),
     ...(folder === undefined ? {} : { folder }),
   };
 }

@@ -10,6 +10,7 @@ import {
   NO_STATUS,
   SORT_DIRECTIONS,
   SORT_FIELDS,
+  sortFieldsFor,
   spell,
   spellingsOf,
   TYPES,
@@ -145,7 +146,7 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
     : types.kinds.filter((kind) =>
         groups.some((group) => group.group.kinds.includes(kind)),
       );
-  const sort = sortOf(items, kinds, problems);
+  const sort = sortOf(items, kinds, view?.sorts, problems);
   return {
     text,
     tokens,
@@ -729,6 +730,7 @@ export function readSort(
 function sortOf(
   items: readonly Item[],
   kinds: readonly Kind[],
+  viewSorts: readonly SortField[] | undefined,
   problems: Problems,
 ): Sort | null {
   const sorts = items.flatMap((item) => (item.part === "sort" ? [item] : []));
@@ -748,7 +750,7 @@ function sortOf(
     return null;
   }
   const kind = kinds[0] as Kind;
-  const fields = SORT_FIELDS.filter((field) => field.kinds.includes(kind));
+  const fields = sortFieldsFor(kind, viewSorts);
   const read = readSort(first.value);
   const field = fields.find((candidate) => candidate.value === read?.field);
   if (read === null || field === undefined) {

@@ -118,7 +118,11 @@ Option 3.
     control replace or remove its own keyword in place, leaving the rest
     of the user's text untouched.
 -   **Views** call the parser with their fixed kind and their allowed
-    keywords (PRD 011, "Each view searches only its own kind").
+    keywords (PRD 011, "Each view searches only its own kind"). A view
+    may name its own sort fields: local fields, such as the people
+    page's `vorname` and `eintritt`, are orders it keeps in the
+    browser; only views that name them take them, and they never reach
+    the criteria.
 -   **Albums** are a kind of their own that only the photo overview
     searches, in the browser, by `semester:` and `veranstaltung:`
     (PRD 013). The global search does not offer the kind, lists no
@@ -238,6 +242,9 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              Add local sort fields   Project stakeholders
+                          for the people page
+
   2026-12-26              Add the album kind and  Project stakeholders
                           veranstaltung: for the
                           photo overview

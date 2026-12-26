@@ -243,6 +243,11 @@ sort A to Z, dates newest first, and sizes biggest first.
 | Chargen und Ämter | `semester`, `position`, `mitglied` | newest semester first |
 | Dateien und Ordner | `name`, `geändert`, `geändert-von`, `von`, `größe`, `hochgeladen` | name, folders first |
 
+The people page sorts its grid in the browser and offers the orders
+of its "Sortieren" menu instead: `sort:name` (by last name, the
+default), `sort:vorname`, and `sort:eintritt` (earliest first). Only
+that page takes the last two.
+
 `sort:` needs a single kind. In global search without one, it gets a
 hint. With free text, a view keeps its sort order; the global search
 ranks by relevance.
@@ -295,6 +300,7 @@ The existing controls keep their meaning:
 | Mitglieder | some statuses | `status:Fux status:Bursch` |
 | Mitglieder | ohne Status | `status:keiner` |
 | Mitglieder | nach Status sortieren | `sort:status` |
+| Personen | Sortieren: Vorname, Eintritt | `sort:vorname`, `sort:eintritt` |
 | Semester | Laufende und kommende | `endet-ab:heute` |
 | Semester | Vergangene | `endet-vor:heute` |
 | Semester | älteste zuerst | `sort:start-auf` |
