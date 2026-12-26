@@ -20,9 +20,7 @@ final readonly class ContactCard
     public const string CONTENT_TYPE = 'text/vcard; charset=utf-8';
 
     /**
-     * @param string $memberId the UID of the card, which names its path: the
-     *                         member ID, or the status ID of a group
-     * @param string $etag     the entity tag with its quotes; it changes exactly when the vCard does
+     * @param string $etag the entity tag with its quotes; it changes exactly when the vCard does
      */
     private function __construct(
         public string $memberId,
@@ -64,39 +62,9 @@ final readonly class ContactCard
             $card->add('PHOTO', base64_decode($contact->photo->base64, true), ['ENCODING' => 'b', 'TYPE' => strtoupper(substr($contact->photo->mediaType, strlen('image/')))]);
         }
 
-        return self::serialized($contact->id, $card);
-    }
-
-    /**
-     * A group of the members with one status, in the form of Apple's
-     * Contacts, which DAVx⁵ reads too: a card of its own that names the
-     * UIDs of its members.
-     *
-     * @param list<string> $memberIds
-     */
-    public static function group(string $statusId, string $statusName, array $memberIds): self
-    {
-        $name = self::text($statusName);
-        $card = new VCard(['VERSION' => '3.0'], false);
-        $card->add('UID', self::text($statusId));
-        $card->add('N', [$name, '', '', '', '']);
-        $card->add('FN', $name);
-        $card->add('X-ADDRESSBOOKSERVER-KIND', 'group');
-        foreach ($memberIds as $memberId) {
-            $card->add('X-ADDRESSBOOKSERVER-MEMBER', 'urn:uuid:'.self::text($memberId));
-        }
-
-        return self::serialized($statusId, $card);
-    }
-
-    /**
-     * @param VCard<mixed> $card
-     */
-    private static function serialized(string $uid, VCard $card): self
-    {
         $vcard = $card->serialize();
 
-        return new self($uid, $vcard, '"'.hash('sha256', $vcard).'"');
+        return new self($contact->id, $vcard, '"'.hash('sha256', $vcard).'"');
     }
 
     /**

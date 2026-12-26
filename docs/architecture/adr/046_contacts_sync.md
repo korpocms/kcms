@@ -250,10 +250,8 @@ permission, or the shown fields would have to keep correct.
 -   **`GET`** delivers single cards. Collections answer `405`.
 -   **Names:** the account and the address book carry the name of the
     association as `displayname`, so apps list them by it.
--   **Groups and photos:** each status of today is a group card in
-    Apple's form (`X-ADDRESSBOOKSERVER-KIND:group`), which DAVx⁵ reads
-    too; its UID is the status ID. A member's square photo is embedded
-    as `PHOTO`. A photo that cannot be read fails the whole answer.
+-   **Photos:** a member's square photo is embedded as `PHOTO`. A photo
+    that cannot be read fails the whole answer.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
     and `REPORT` answers `403` with `need-privileges`, whatever the path.
 -   **XML input:** a body with a document type or that is not
@@ -304,8 +302,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
-  2026-12-26              Group the contacts by   Project stakeholders
-                          status; embed photos
+  2026-12-26              Embed photos; no        Project stakeholders
+                          groups by status
   2026-12-26              Name the account and    Project stakeholders
                           the address book after
                           the association

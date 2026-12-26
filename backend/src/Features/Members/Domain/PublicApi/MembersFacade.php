@@ -286,8 +286,6 @@ final class MembersFacade
                 $contact->mobile,
                 $contact->phone,
                 array_map(self::addressView(...), $contact->addresses),
-                $contact->statusId,
-                $contact->statusName,
                 null === $photo ? null : new PhotoView($photo->mediaType, base64_encode($photo->bytes)),
             );
         }

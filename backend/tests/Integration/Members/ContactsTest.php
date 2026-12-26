@@ -61,8 +61,8 @@ final class ContactsTest extends DatabaseTestCase
 
         self::assertEquals(
             [
-                new ContactView($anna, 'Anna', 'Kontakt', 'anna@verein.example', '+49 170 1234567', '0251 12345', $addresses, $this->testStatus(), 'Teststatus', null),
-                new ContactView($zoe, 'Zoe', 'Kontakt', null, null, null, [], $this->testStatus(), 'Teststatus', null),
+                new ContactView($anna, 'Anna', 'Kontakt', 'anna@verein.example', '+49 170 1234567', '0251 12345', $addresses, null),
+                new ContactView($zoe, 'Zoe', 'Kontakt', null, null, null, [], null),
             ],
             $this->contacts(['members.contacts.sync']),
             'Zoe has no contact data, but is a contact too.',
@@ -74,7 +74,7 @@ final class ContactsTest extends DatabaseTestCase
         $anna = $this->member('Anna');
         $this->persistence->connection()->executeStatement("UPDATE members_member SET email = '', mobile = '', phone = '' WHERE id = ?", [$anna]);
 
-        self::assertEquals([new ContactView($anna, 'Anna', 'Kontakt', null, null, null, [], $this->testStatus(), 'Teststatus', null)], $this->contacts(['members.contacts.sync']));
+        self::assertEquals([new ContactView($anna, 'Anna', 'Kontakt', null, null, null, [], null)], $this->contacts(['members.contacts.sync']));
     }
 
     public function testThoseWhoLeftOrDiedAreNoContactsForAnyone(): void
