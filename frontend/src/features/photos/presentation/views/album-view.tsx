@@ -292,7 +292,10 @@ function listToolbar(props: Props, messages: Messages): ReactNode {
         case false:
           return (
             <OrgListToolbar
-              summary={summary(album.shownCount, album.photoCount, messages)}
+              result={{
+                text: summary(album.shownCount, album.photoCount, messages),
+                isEmpty: album.shownCount === 0,
+              }}
               filter={{
                 label: messages.filter.label,
                 selectAll: messages.filter.selectAll,

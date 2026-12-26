@@ -1,33 +1,42 @@
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
 
-// Container queries accept no CSS variables, so the width from which
-// tags fit inside the search field comes from the token's value.
-const roomForTags = `(min-width: ${themeIndependentValues.size.content.narrow})`;
-
-// The component measures its own width, so it decides the same on a
-// page and in a side panel.
 export const root = style({
-  containerType: "inline-size",
+  position: "relative",
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.regular,
 });
 
-// Narrower than that, the tags take a row of their own below the search
-// or the summary, so they are never cut short; wider, they sit inside the
-// field or after the summary.
+// The width from which tags fit inside the search field; the component
+// compares its own width with it.
+export const probe = style({
+  position: "absolute",
+  width: vars.size.content.narrow,
+  height: 0,
+  visibility: "hidden",
+  pointerEvents: "none",
+});
+
+// Narrower, the tags take a row of their own below the search or the
+// result, so they are never cut short.
 export const tagRow = style({
   display: "flex",
   flexWrap: "wrap",
   gap: vars.space.stack.regular,
-  "@container": { [roomForTags]: { display: "none" } },
 });
 
 export const inlineTags = style({
-  display: "none",
-  "@container": { [roomForTags]: { display: "contents" } },
+  display: "contents",
+});
+
+// The result's text, link, and reset share a line and wrap below it.
+export const resultLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: vars.space.element.regular,
+  rowGap: vars.space.stack.tight,
 });
 
 // A tag keeps a row as tall as the field's text, so a wrapped row of

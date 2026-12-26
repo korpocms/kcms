@@ -74,6 +74,73 @@ export const Filtered: Story = {
   },
 };
 
+/**
+ * A search with its result below: how many it found and a link onward.
+ * The tag names the status without the count the menu shows.
+ */
+export const SearchWithResult: Story = {
+  args: {
+    search: {
+      label: "Mitglieder suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+      query: "Müller",
+      onQueryChange: fn(),
+    },
+    filter: filter(
+      statusFilter.sections.map((section) =>
+        section.kind === "multi"
+          ? { ...section, selectedIds: ["fux"] }
+          : section,
+      ),
+    ),
+    result: {
+      text: "3 Personen",
+      link: {
+        label: "Auch in Dateien suchen",
+        href: "/app/?suche=M%C3%BCller",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("3 Personen")).not.toHaveLength(0);
+    await expect(
+      canvas.getAllByRole("button", { name: "Status: Fux, Status ändern" }),
+    ).not.toHaveLength(0);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Filter zurücksetzen" }),
+    ).toHaveLength(0);
+  },
+};
+
+/** Nothing found while a filter applies: the result offers its reset. */
+export const NothingFound: Story = {
+  args: {
+    search: {
+      label: "Mitglieder suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+      query: "Zander",
+      onQueryChange: fn(),
+    },
+    filter: filter(
+      statusFilter.sections.map((section) =>
+        section.kind === "multi"
+          ? { ...section, selectedIds: ["fux"] }
+          : section,
+      ),
+    ),
+    result: { text: "Niemand gefunden", isEmpty: true },
+  },
+  play: async ({ args, canvas }) => {
+    const [reset] = canvas.getAllByRole("button", {
+      name: "Filter zurücksetzen",
+    });
+    await userEvent.click(reset as HTMLElement);
+    await expect(args.filter?.reset.onReset).toHaveBeenCalled();
+  },
+};
+
 /** The files: the open folder as a chip and a hint below the field. */
 export const SearchInFolder: Story = {
   args: {
@@ -127,13 +194,13 @@ export const SearchOnly: Story = {
 };
 
 /**
- * Only a filter, such as in an album: a summary takes the search's place,
+ * Only a filter, such as in an album: the result takes the search's place,
  * so the filter stays at the end.
  */
 export const FilterOnly: Story = {
   args: {
     search: undefined,
-    summary: "48 Fotos",
+    result: { text: "48 Fotos" },
     filter: visibilityFilter(["internal", "public"]),
   } as Story["args"],
   play: async ({ canvas }) => {
@@ -142,11 +209,11 @@ export const FilterOnly: Story = {
   },
 };
 
-/** Only a filter, changed: the summary says how many are left. */
+/** Only a filter, changed: the result says how many are left. */
 export const FilterOnlyFiltered: Story = {
   args: {
     search: undefined,
-    summary: "12 von 48 Fotos",
+    result: { text: "12 von 48 Fotos" },
     filter: visibilityFilter(["public"]),
   } as Story["args"],
 };
@@ -239,11 +306,11 @@ export const SearchWithTags: Story = {
   },
 };
 
-/** Without a search the tags follow the summary, such as in an album. */
+/** Without a search the tags follow the result, such as in an album. */
 export const FilterOnlyWithTags: Story = {
   args: {
     search: undefined,
-    summary: "12 von 48 Fotos",
+    result: { text: "12 von 48 Fotos" },
     filter: albumTagFilter,
   } as Story["args"],
 };

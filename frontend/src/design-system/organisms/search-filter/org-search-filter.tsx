@@ -1,7 +1,17 @@
-import { type ReactElement, type ReactNode, useId, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomFilterTag } from "../../atoms/filter-tag/atom-filter-tag.tsx";
 import type { ShortcutLabels } from "../../atoms/key-hint/platform.ts";
 import type { QueryMark } from "../../atoms/query-input/atom-query-input.tsx";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSuggestionOption } from "../../atoms/suggestion-option/atom-suggestion-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
@@ -16,6 +26,8 @@ import {
   filterSlot,
   inlineTags,
   lead,
+  probe,
+  resultLine,
   root,
   row,
   searchArea,
@@ -82,33 +94,46 @@ export type SearchFilterFilter = {
 };
 
 /**
+ * What the list shows for the search and the filter, such as "12 von 48
+ * Fotos", with an optional link, such as to the global search. isEmpty
+ * says that nothing matched; while a filter applies, the result then
+ * offers the filter's reset.
+ */
+export type SearchFilterResult = {
+  readonly text: string;
+  readonly link?: { readonly label: string; readonly href: string };
+  readonly isEmpty?: boolean;
+};
+
+/**
  * What a search filter holds: a search with or without a filter, or a
- * filter alone with an optional summary, such as "12 von 48 Fotos".
+ * filter alone, each with an optional result.
  */
 export type SearchFilterProps =
   | {
       readonly search: SearchFilterSearch;
       readonly filter?: SearchFilterFilter;
-      readonly summary?: never;
+      readonly result?: SearchFilterResult;
     }
   | {
       readonly search?: never;
       readonly filter: SearchFilterFilter;
-      readonly summary?: string;
+      readonly result?: SearchFilterResult;
     };
 
 /**
  * The search and filter of a list in one row, the same wherever a list is
  * narrowed, such as a page's toolbar or a list in a side panel: the
  * search takes the room and the filter keeps its place at the end, also
- * on a phone. Without a search the summary takes its place. The search
+ * on a phone. Without a search the result takes its place, otherwise it
+ * shows on a line below. The search
  * takes Command+F or Ctrl+F from the browser's find, everywhere on the
  * page, and shows that shortcut while it has no focus.
  *
  * Every multi section that differs from its default is a filter that
  * applies, and shows as a tag with the section's title and the chosen
  * options, such as "Semester: WS 2026/27": inside the search field before
- * the query, or after the summary; where the component is too narrow for
+ * the query, or after the result; where the component is too narrow for
  * that, such as on a phone, in a row of their own below, so they are
  * never cut short. A press on a tag opens its section to
  * change it; × returns the section to its default, and so does Backspace
@@ -118,15 +143,37 @@ export type SearchFilterProps =
  */
 export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   const filter = props.filter;
-  const tags = (filter === undefined ? [] : tagsOf(filter)).map((tag) => (
+  const rootRef = useRef<HTMLDivElement>(null);
+  const probeRef = useRef<HTMLDivElement>(null);
+  const hasRoom = useHasRoom(rootRef, probeRef);
+  const tagList = filter === undefined ? [] : tagsOf(filter);
+  const tags = tagList.map((tag) => (
     <FilterTag key={tag.section.id} tag={tag} filter={filter} />
   ));
-  const hasTagRow = tags.length > 0;
+  const inline =
+    hasRoom && tags.length > 0 ? (
+      <div className={inlineTags}>{tags}</div>
+    ) : undefined;
+  const result = props.result;
   return (
-    <div className={root}>
+    <div className={root} ref={rootRef}>
+      <div className={probe} ref={probeRef} />
       <div className={row}>
         <div className={lead}>
-          {leading(props.search, props.summary, filter, tags)}
+          {props.search === undefined ? (
+            <div className={summaryLine}>
+              {result !== undefined && (
+                <ResultLine result={result} filter={filter} />
+              )}
+              {inline}
+            </div>
+          ) : (
+            <Search
+              search={props.search}
+              tags={inline}
+              onBackspaceAtStart={lastRemoval(tagList)}
+            />
+          )}
         </div>
         {filter !== undefined && (
           <div className={filterSlot}>
@@ -140,38 +187,62 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
           </div>
         )}
       </div>
-      {hasTagRow && <div className={tagRow}>{tags}</div>}
+      {!hasRoom && tags.length > 0 && <div className={tagRow}>{tags}</div>}
+      {props.search !== undefined && result !== undefined && (
+        <ResultLine result={result} filter={filter} />
+      )}
     </div>
   );
 }
 
-function leading(
-  search: SearchFilterSearch | undefined,
-  summary: string | undefined,
-  filter: SearchFilterFilter | undefined,
-  tagList: readonly ReactElement[],
-): ReactNode {
-  if (search !== undefined) {
-    return (
-      <Search
-        search={search}
-        tags={
-          tagList.length === 0 ? undefined : (
-            <div className={inlineTags}>{tagList}</div>
-          )
-        }
-        onBackspaceAtStart={lastRemoval(
-          filter === undefined ? [] : tagsOf(filter),
-        )}
-      />
-    );
-  }
+/**
+ * Whether the component is at least as wide as its probe, so tags fit
+ * inside the field. It measures itself, so it decides the same on a page
+ * and in a side panel.
+ */
+function useHasRoom(
+  rootRef: RefObject<HTMLDivElement | null>,
+  probeRef: RefObject<HTMLDivElement | null>,
+): boolean {
+  const [hasRoom, setRoom] = useState(true);
+  useLayoutEffect(() => {
+    const rootElement = rootRef.current;
+    const probeElement = probeRef.current;
+    if (rootElement === null || probeElement === null) {
+      return;
+    }
+    const measure = () =>
+      setRoom(rootElement.clientWidth >= probeElement.offsetWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(rootElement);
+    return () => observer.disconnect();
+  }, [rootRef, probeRef]);
+  return hasRoom;
+}
+
+function ResultLine(props: {
+  result: SearchFilterResult;
+  filter: SearchFilterFilter | undefined;
+}): ReactElement {
+  const { result, filter } = props;
+  const reset =
+    result.isEmpty === true && filter?.sections.some(isChanged) === true
+      ? filter.reset
+      : undefined;
   return (
-    <div className={summaryLine}>
-      {summary !== undefined && (
-        <AtomText text={summary} font="body" color="muted" />
+    <div className={resultLine}>
+      <AtomText text={result.text} font="body-small" color="muted" />
+      {result.link !== undefined && (
+        <AtomLink label={result.link.label} href={result.link.href} />
       )}
-      <div className={inlineTags}>{tagList}</div>
+      {reset !== undefined && (
+        <AtomButton
+          label={reset.label}
+          appearance="secondary"
+          onPress={reset.onReset}
+        />
+      )}
     </div>
   );
 }

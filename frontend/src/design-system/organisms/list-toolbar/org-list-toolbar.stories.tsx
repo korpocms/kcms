@@ -62,7 +62,7 @@ export const SearchAndFilter: Story = {
 export const FilterOnly: Story = {
   args: {
     search: undefined,
-    summary: "12 von 48 Fotos",
+    result: { text: "12 von 48 Fotos" },
     filter: visibilityFilter(["public"]),
   } as Story["args"],
   render: (args) => (

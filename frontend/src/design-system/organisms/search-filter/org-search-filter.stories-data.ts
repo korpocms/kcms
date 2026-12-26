@@ -5,9 +5,9 @@ import type { SearchFilterFilter } from "./org-search-filter.tsx";
 // Filters of the SearchFilter and ListToolbar stories.
 
 const STATUSES = [
-  { id: "bursch", label: "Bursch (8)" },
-  { id: "fux", label: "Fux (8)" },
-  { id: "ah", label: "Alter Herr (11)" },
+  { id: "bursch", label: "Bursch", count: 8 },
+  { id: "fux", label: "Fux", count: 8 },
+  { id: "ah", label: "Alter Herr", count: 11 },
 ];
 
 const ALL_STATUSES = STATUSES.map((status) => status.id);

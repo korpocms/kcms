@@ -11,7 +11,8 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
  * defaultIds: picked, they filter; its tag removes them all. A single section picks one way to show them,
  * such as the grouping or the order; defaultId names its default, the
  * first option without it. Option ids must be unique within their
- * section.
+ * section. count, when given, is how many entries an option shows; the
+ * menu adds it to the label, a tag does not.
  */
 export type FilterMenuSection =
   | {
@@ -23,6 +24,7 @@ export type FilterMenuSection =
       readonly options: readonly {
         readonly id: string;
         readonly label: string;
+        readonly count?: number;
       }[];
       readonly onChange: (ids: readonly string[]) => void;
     }
@@ -80,7 +82,13 @@ export function filterSection(
     <MolFilterMultiSelect
       key={section.id}
       title={section.title}
-      options={section.options}
+      options={section.options.map((option) => ({
+        id: option.id,
+        label:
+          option.count === undefined
+            ? option.label
+            : `${option.label} (${option.count})`,
+      }))}
       selectedIds={section.selectedIds}
       onChange={section.onChange}
       selectAll={selectAll}
