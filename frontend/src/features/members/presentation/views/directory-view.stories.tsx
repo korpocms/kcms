@@ -304,19 +304,19 @@ export const CustomStatus = meta.story({
   args: {
     state: {
       ...byStatusState,
-      statusSections: [statusSection(["custom"], "-status:Fux")],
+      statusSections: [statusSection(["custom"], "-Fux")],
     },
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("button", {
-        name: "Status: -status:Fux, Status ändern",
+        name: "Status: -Fux, Status ändern",
       }),
     ).not.toHaveLength(0);
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "-status:Fux" }),
+      await screen.findByRole("checkbox", { name: "-Fux" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

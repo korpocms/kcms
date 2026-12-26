@@ -143,7 +143,8 @@ export type QueryChange = "typing" | "control";
 
 /**
  * What a filter keyword chooses in a query: nothing, some values by ID,
- * or something the menu cannot show, such as -status:Fux, with its text.
+ * or something the menu cannot show, such as -status:Fux, with its values
+ * as typed, such as "-Fux".
  */
 export type QueryChoice =
   | { readonly kind: "none" }
@@ -221,7 +222,7 @@ export function useQuerySearch<Glyph>(options: {
   const found: readonly ViewProblem[] = [
     ...typed.problems,
     ...unknown(typed),
-    ...emptyFilters(typed, options.view, filters, tagged),
+    ...emptyFilters(typed, filters, tagged),
   ].sort((a, b) => a.start - b.start);
   // While typing, a part at the very end is still text: no tag yet.
   const shown = found.filter(
@@ -336,14 +337,13 @@ export function unknownKeywords(query: ParsedQuery): readonly ViewProblem[] {
 }
 
 /**
- * The filters without a value whose values the view can offer but that no
- * section of the page shows, such as nach: alone: they filter nothing,
- * but show as a tag that offers the values, emptyValue. Those of a
- * section, such as semester:, show as its tag.
+ * The filters without a value that no section of the page shows, such as
+ * nach: or mitglied: alone: they filter nothing, so they show as a tag
+ * that says "Alle" and offers the values the view knows, if any,
+ * emptyValue. Those of a section, such as semester:, show as its tag.
  */
 export function emptyFilters<Glyph>(
   query: ParsedQuery,
-  view: ViewName,
   filters: readonly QueryFilter<Glyph>[],
   tagged: readonly KeywordName[] = [],
 ): readonly ViewProblem[] {
@@ -351,8 +351,7 @@ export function emptyFilters<Glyph>(
     token.type === "keyword" &&
     token.value.trim() === "" &&
     !tagged.includes(token.keyword) &&
-    !filters.some((filter) => filter.keyword === token.keyword) &&
-    keywordValues(token.keyword, view, filters).length > 0
+    !filters.some((filter) => filter.keyword === token.keyword)
       ? [
           {
             start: token.start,
@@ -458,8 +457,9 @@ export function choiceOf<Glyph>(
   if (matched.some((values) => values.length === 0)) {
     return {
       kind: "custom",
+      // The values without their keyword, which the tag already names.
       text: tokens
-        .map((token) => query.text.slice(token.start, token.end))
+        .map((token) => `${token.negated ? "-" : ""}${token.value}`)
         .join(" "),
     };
   }

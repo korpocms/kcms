@@ -354,7 +354,7 @@ export const NothingFound = meta.story({
         problems: [],
         completions: [],
       },
-      statusSections: [statusSection(["custom"], "-status:Fux")],
+      statusSections: [statusSection(["custom"], "-Fux")],
       list: { kind: "nothing-found" },
     },
   },
@@ -365,7 +365,7 @@ export const NothingFound = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "-status:Fux" }),
+      await screen.findByRole("checkbox", { name: "-Fux" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

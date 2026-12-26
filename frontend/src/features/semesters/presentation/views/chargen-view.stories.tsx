@@ -337,10 +337,7 @@ export const NothingFound = meta.story({
         problems: [],
         completions: [],
       },
-      sections: [
-        TYPE_SECTION,
-        dischargedSection(["custom"], "-dechargiert:ja"),
-      ],
+      sections: [TYPE_SECTION, dischargedSection(["custom"], "-ja")],
       table: { kind: "nothing-found" },
     },
   },
@@ -350,7 +347,7 @@ export const NothingFound = meta.story({
     ).toBeGreaterThan(0);
     await expect(
       canvas.getAllByRole("button", {
-        name: "Dechargiert: -dechargiert:ja, Dechargiert ändern",
+        name: "Dechargiert: -ja, Dechargiert ändern",
       }),
     ).not.toHaveLength(0);
     const [reset] = canvas.getAllByRole("button", {
@@ -361,7 +358,7 @@ export const NothingFound = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "-dechargiert:ja" }),
+      await screen.findByRole("checkbox", { name: "-ja" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

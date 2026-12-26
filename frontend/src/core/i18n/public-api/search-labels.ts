@@ -57,6 +57,8 @@ function problemText(problem: SearchProblem): string {
   const keyword = `${problem.keyword}:`;
   const value = `„${problem.value}“`;
   switch (problem.code) {
+    case "emptyValue":
+      return `Hinter ${keyword} steht nichts, also gilt jeder Wert. Schreibe einen dahinter, um zu filtern.`;
     case "unknownValue":
       return `${keyword} kennt ${value} nicht.`;
     case "unknownType":

@@ -1119,7 +1119,7 @@ export const CustomFilter = meta.story({
         more: "none",
       }),
       filter: {
-        sections: [formatSection(["custom"], "-format:pdf")],
+        sections: [formatSection(["custom"], "-pdf")],
         sortSection: sortSection(SEARCH_SORTS, "custom"),
       },
     },
@@ -1128,9 +1128,7 @@ export const CustomFilter = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: "Filter (2)" });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
-    await expect(
-      menu.getByRole("checkbox", { name: "-format:pdf" }),
-    ).toBeChecked();
+    await expect(menu.getByRole("checkbox", { name: "-pdf" })).toBeChecked();
     await expect(
       menu.getByRole("radio", { name: "Benutzerdefiniert" }),
     ).toBeChecked();

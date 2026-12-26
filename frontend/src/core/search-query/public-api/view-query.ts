@@ -99,8 +99,7 @@ export function useViewQuery(
 
 /**
  * The marks of a query for its search field: each problem, then each
- * keyword with its value. Problems come first, so they win where marks
- * overlap.
+ * keyword with its value that has none.
  */
 export function queryMarks(query: ParsedQuery): readonly QueryMarkData[] {
   const problems = query.problems.map((problem) => ({
@@ -109,7 +108,14 @@ export function queryMarks(query: ParsedQuery): readonly QueryMarkData[] {
     kind: "problem" as const,
   }));
   const keywords = query.tokens.flatMap((token): QueryMarkData[] => {
-    if (token.type !== "keyword") {
+    // A keyword with a problem, such as one the view lacks, is marked as
+    // the problem alone, so it never looks like it applies.
+    if (
+      token.type !== "keyword" ||
+      query.problems.some(
+        (problem) => problem.start < token.end && problem.end > token.start,
+      )
+    ) {
       return [];
     }
     // The keyword runs from a leading "-" through its colon.

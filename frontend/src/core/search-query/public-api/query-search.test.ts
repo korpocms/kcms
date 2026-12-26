@@ -51,11 +51,11 @@ describe("choiceOf", () => {
   it("is custom for what the menu cannot show", () => {
     expect(choiceOf(parsed("Weber -status:Fux"), STATUS)).toEqual({
       kind: "custom",
-      text: "-status:Fux",
+      text: "-Fux",
     });
     expect(choiceOf(parsed("status:Senior"), STATUS)).toEqual({
       kind: "custom",
-      text: "status:Senior",
+      text: "Senior",
     });
   });
 });
@@ -76,7 +76,7 @@ describe("sectionOf", () => {
     expect(section.selectedIds).toEqual([CUSTOM_CHOICE]);
     expect(section.options.at(-1)).toEqual({
       id: CUSTOM_CHOICE,
-      label: "-status:Fux",
+      label: "-Fux",
     });
     section.onChange([CUSTOM_CHOICE, "fux", "bursch", "none"]);
     expect(write).toHaveBeenCalledWith("status: Weber");
@@ -304,7 +304,7 @@ describe("emptyFilters", () => {
     const query = parsed("sort: Weber");
     const [problem] = problemsOf(
       query,
-      emptyFilters(query, "members", [STATUS]),
+      emptyFilters(query, [STATUS]),
       "members",
       [STATUS],
       vi.fn(),
@@ -319,7 +319,7 @@ describe("emptyFilters", () => {
   });
 
   it("leaves an empty filter with a section to the section's tag", () => {
-    expect(emptyFilters(parsed("status:"), "members", [STATUS])).toEqual([]);
+    expect(emptyFilters(parsed("status:"), [STATUS])).toEqual([]);
   });
 });
 

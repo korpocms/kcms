@@ -788,7 +788,7 @@ export const PersonFilterOne: Story = {
 
 /**
  * Part of a name, von:Weber, matches every Weber by its words: it applies,
- * and the tag shows it as typed.
+ * and the tag names the value as typed, "Hochgeladen von: Weber".
  */
 export const PersonFilterPartOfName: Story = {
   args: {
@@ -796,13 +796,13 @@ export const PersonFilterPartOfName: Story = {
     filter: uploaderFilter({
       selectedIds: ["custom"],
       isSet: true,
-      custom: "von:Weber",
+      custom: "Weber",
     }),
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("button", {
-        name: "Hochgeladen von: von:Weber, Hochgeladen von ändern",
+        name: "Hochgeladen von: Weber, Hochgeladen von ändern",
       }),
     ).not.toHaveLength(0);
   },

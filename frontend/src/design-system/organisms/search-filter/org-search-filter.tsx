@@ -695,7 +695,8 @@ function ProblemTag(props: {
       ? filter?.sections.find((candidate) => candidate.id === problem.name)
       : undefined;
   const isEmpty = problem.kind === "empty";
-  const name = isEmpty ? (section?.title ?? props.part) : props.part;
+  // An empty filter names its keyword, which the tag follows with a colon.
+  const name = isEmpty ? (section?.title ?? problem.keyword) : props.part;
   return (
     <AtomFilterTag
       name={name}

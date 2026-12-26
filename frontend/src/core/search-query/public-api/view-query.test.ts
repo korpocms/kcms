@@ -24,11 +24,12 @@ describe("queryMarks", () => {
     ]);
   });
 
-  it("puts problems first, so they win where marks overlap", () => {
+  it("marks a keyword with a problem as the problem alone", () => {
     expect(queryMarks(parsed("sort:alter"))).toEqual([
       { start: 0, end: 10, kind: "problem" },
-      { start: 0, end: 5, kind: "keyword" },
-      { start: 5, end: 10, kind: "value" },
+    ]);
+    expect(queryMarks(parsed("semester:WS24"))).toEqual([
+      { start: 0, end: 13, kind: "problem" },
     ]);
   });
 });

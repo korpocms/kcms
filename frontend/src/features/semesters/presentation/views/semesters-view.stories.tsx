@@ -376,7 +376,7 @@ export const NothingFound = meta.story({
       },
       list: { kind: "nothing-found" },
       filter: {
-        periodSections: [periodSection(["custom"], "-zeitraum:laufend")],
+        periodSections: [periodSection(["custom"], "-laufend")],
         orderSection: ORDER_SECTION,
       },
     },
@@ -393,7 +393,7 @@ export const NothingFound = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "-zeitraum:laufend" }),
+      await screen.findByRole("checkbox", { name: "-laufend" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },
