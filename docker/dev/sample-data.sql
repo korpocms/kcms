@@ -23,11 +23,17 @@
 -- Profile pictures are files, not rows: docker/dev/load-sample-data.sh
 -- loads this file and copies them from docker/dev/sample-photos/.
 --
+-- It names the Verbindung, unless a name is set already.
+--
 -- The statuses Fux and Bursch, the positions Senior and Fuchsmajor, and a
 -- semester that includes today are reused by name or date if they exist.
 -- Running it again changes nothing.
 
 SET @now = UTC_TIMESTAMP();
+
+-- The name of the Verbindung, unless one was set on purpose.
+INSERT INTO association (id, name, updated_at) VALUES (1, 'K.St.V. Beispielia Münster', @now)
+ON DUPLICATE KEY UPDATE name = COALESCE(name, VALUES(name));
 SET @password = '$argon2id$v=19$m=65536,t=4,p=1$My4zeVdDaC8zSjlOck95RA$NPIezy53AKWduwTLzBCiDBc7spzT4/VoCouEZAtCGRA';
 
 INSERT INTO members_status (id, display_name, sort_order)
