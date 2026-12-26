@@ -73,6 +73,13 @@ final readonly class ContactCard
                 $card->add(new Unknown($card, 'X-ABLabel', $label, [], $group));
             }
         }
+        foreach ($contact->related as $index => $relation) {
+            $group = 'item'.(count($contact->addresses) + $index + 1);
+            // Apple's related name: vCard 3.0 has none, and apps read no
+            // link to another card, so the name matches the other FN.
+            $card->add(new Unknown($card, 'X-ABRELATEDNAMES', self::text($relation->name), [], $group));
+            $card->add(new Unknown($card, 'X-ABLabel', self::text($relation->label), [], $group));
+        }
         if (null !== $contact->photo) {
             $card->add('PHOTO', base64_decode($contact->photo->base64, true), ['ENCODING' => 'b', 'TYPE' => strtoupper(substr($contact->photo->mediaType, strlen('image/')))]);
         }

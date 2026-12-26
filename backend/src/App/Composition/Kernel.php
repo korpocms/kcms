@@ -16,6 +16,7 @@ use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
+use Kcms\App\Workflows\BierfamilieContactRelations;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
@@ -918,6 +919,8 @@ final class Kernel implements Entry
             ],
             // Lazy: building Files needs this facade for its person names and groups.
             [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
+            // Lazy: building Bierfamilie needs this facade for its member directory.
+            new BierfamilieContactRelations($this->lazyBierfamilie()),
         );
     }
 

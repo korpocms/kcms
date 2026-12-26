@@ -11,10 +11,11 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 final readonly class ContactView
 {
     /**
-     * @param ?string           $email     null without one, like mobile, phone, and nickname
-     * @param ?string           $status    the name of today's status, null without one
-     * @param list<AddressView> $addresses at most four, in their order
-     * @param ?PhotoView        $photo     the square photo, null without one
+     * @param ?string               $email     null without one, like mobile, phone, and nickname
+     * @param ?string               $status    the name of today's status, null without one
+     * @param list<AddressView>     $addresses at most four, in their order
+     * @param ?PhotoView            $photo     the square photo, null without one
+     * @param list<RelatedNameView> $related   other contacts, by their full name
      */
     public function __construct(
         public string $id,
@@ -27,5 +28,6 @@ final readonly class ContactView
         public ?string $status,
         public array $addresses,
         public ?PhotoView $photo,
+        public array $related = [],
     ) {}
 }

@@ -12,6 +12,8 @@ use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
 use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
 use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
+use Kcms\Features\Members\Domain\Extensions\ContactRelations;
+use Kcms\Features\Members\Domain\Extensions\ContactRelationsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 use Kcms\Features\Members\Domain\Extensions\FieldValueRejected;
 use Kcms\Features\Members\Domain\Extensions\GroupDenied;
@@ -88,6 +90,7 @@ final class MembersFacade
      * @param null|string                  $storageDirectory        the feature's directory in persistent storage, with the photos of members below it; without it photos are unavailable
      * @param list<MemberDeletionListener> $deletionListeners       the features that delete their data of a deleted member
      * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status, in its transaction
+     * @param null|ContactRelations        $contactRelations        how members are related, for address books; no relations without it
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -99,6 +102,7 @@ final class MembersFacade
         private readonly ?string $storageDirectory = null,
         private readonly array $deletionListeners = [],
         private readonly array $statusDeletionListeners = [],
+        private readonly ?ContactRelations $contactRelations = null,
     ) {}
 
     /**
@@ -250,6 +254,9 @@ final class MembersFacade
      * whose account lost the permission keep asking, so a denied call is
      * a normal answer and must not log a warning each time.
      *
+     * A relation names another contact by first and last name, so
+     * relations to members who are no contacts are left out.
+     *
      * @return ContactsFailure|list<ContactView> ordered by last and first name
      */
     #[Unprotected]
@@ -263,6 +270,20 @@ final class MembersFacade
         $contacts = $this->assembly()->members()->contacts();
         if ($contacts instanceof ServiceContactsFailure) {
             return ContactsUnavailable::DatabaseFailed;
+        }
+        $relations = $this->contactRelations?->relations() ?? [];
+        if ($relations instanceof ContactRelationsUnavailable) {
+            return ContactsUnavailable::RelationsUnavailable;
+        }
+        $names = [];
+        foreach ($contacts as $contact) {
+            $names[$contact->id] = implode(' ', array_filter([$contact->firstName, $contact->lastName], static fn (string $part): bool => '' !== $part));
+        }
+        $related = [];
+        foreach ($relations as $relation) {
+            if (isset($names[$relation->memberId], $names[$relation->relatedId])) {
+                $related[$relation->memberId][] = new RelatedNameView($relation->label, $names[$relation->relatedId]);
+            }
         }
 
         $views = [];
@@ -289,6 +310,7 @@ final class MembersFacade
                 $contact->status,
                 array_map(self::addressView(...), $contact->addresses),
                 null === $photo ? null : new PhotoView($photo->mediaType, base64_encode($photo->bytes)),
+                $related[$contact->id] ?? [],
             );
         }
 

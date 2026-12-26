@@ -7,12 +7,17 @@ namespace Kcms\Tests\Integration\Members;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Members\Domain\Extensions\ContactRelation;
+use Kcms\Features\Members\Domain\Extensions\ContactRelations;
+use Kcms\Features\Members\Domain\Extensions\ContactRelationsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\AddressView;
 use Kcms\Features\Members\Domain\PublicApi\ContactsDenied;
+use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\ContactView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\RelatedNameView;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
@@ -91,6 +96,33 @@ final class ContactsTest extends DatabaseTestCase
         }
     }
 
+    public function testARelationNamesAnotherContactByItsFullName(): void
+    {
+        [$anna, $ben] = array_map($this->member(...), ['Anna', 'Ben']);
+        $relations = self::relations([
+            new ContactRelation($anna, 'Leibbursch', $ben),
+            new ContactRelation($ben, 'Leibbursch', 'm-unknown'),
+            new ContactRelation('m-unknown', 'Leibfux', $ben),
+        ]);
+
+        $contacts = $this->members(['members.contacts.sync'], $relations)->contacts();
+        self::assertIsList($contacts);
+        $related = [];
+        foreach ($contacts as $contact) {
+            $related[$contact->id] = $contact->related;
+        }
+
+        self::assertEquals([new RelatedNameView('Leibbursch', 'Ben Kontakt')], $related[$anna]);
+        self::assertSame([], $related[$ben], 'A member who is no contact is not named.');
+    }
+
+    public function testUnreadableRelationsFailTheContacts(): void
+    {
+        $this->member('Anna');
+
+        self::assertSame(ContactsUnavailable::RelationsUnavailable, $this->members(['members.contacts.sync'], self::relations(ContactRelationsUnavailable::Failed))->contacts());
+    }
+
     public function testViewingMembersIsNotEnough(): void
     {
         $this->member('Anna');
@@ -126,9 +158,25 @@ final class ContactsTest extends DatabaseTestCase
     }
 
     /**
+     * @param ContactRelationsUnavailable|list<ContactRelation> $relations
+     */
+    private static function relations(array|ContactRelationsUnavailable $relations): ContactRelations
+    {
+        return new readonly class($relations) implements ContactRelations {
+            /** @param ContactRelationsUnavailable|list<ContactRelation> $relations */
+            public function __construct(private array|ContactRelationsUnavailable $relations) {}
+
+            public function relations(): array|ContactRelationsUnavailable
+            {
+                return $this->relations;
+            }
+        };
+    }
+
+    /**
      * @param list<string> $permissions
      */
-    private function members(array $permissions): MembersFacade
+    private function members(array $permissions, ?ContactRelations $relations = null): MembersFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), $permissions));
@@ -139,6 +187,6 @@ final class ContactsTest extends DatabaseTestCase
             }
         };
 
-        return new MembersFacade($this->persistence, $clock, $security, new NullLogger());
+        return new MembersFacade($this->persistence, $clock, $security, new NullLogger(), contactRelations: $relations);
     }
 }

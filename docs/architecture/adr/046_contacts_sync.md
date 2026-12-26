@@ -254,6 +254,13 @@ permission, or the shown fields would have to keep correct.
     a name, the cards have no `ORG`. The nickname is the `NICKNAME`, and
     the name of today's status the `TITLE`, which apps show next to the
     company.
+-   **Related names:** a member's Leibbursch and Leibfüchse are Apple's
+    `X-ABRELATEDNAMES` with an `X-ABLabel`, which DAVx⁵ reads too. Apps
+    link no related name to another card, so it is the other card's full
+    name, and only members who are contacts are named. They come through
+    App from the Bierfamilie feature, with the caller's own
+    `bierfamilie.all.view`; without it the cards have none. A failure to
+    read them fails the whole answer.
 -   **Photos:** a member's square photo is embedded as `PHOTO`. A photo
     that cannot be read fails the whole answer.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
@@ -306,6 +313,9 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Leibbursch and          Project stakeholders
+                          Leibfüchse as related
+                          names
   2026-12-27              Nickname and status on  Project stakeholders
                           every card
   2026-12-26              Give every card the     Project stakeholders

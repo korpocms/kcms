@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Features\Members\Presentation\Dav;
 use Kcms\Features\Members\Domain\PublicApi\AddressView;
 use Kcms\Features\Members\Domain\PublicApi\ContactView;
 use Kcms\Features\Members\Domain\PublicApi\PhotoView;
+use Kcms\Features\Members\Domain\PublicApi\RelatedNameView;
 use Kcms\Features\Members\Presentation\Dav\Cards\ContactCard;
 use PHPUnit\Framework\TestCase;
 use Sabre\VObject\Component\VCard;
@@ -69,6 +70,17 @@ final class ContactCardTest extends TestCase
         $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, 'Zwiebel', 'Fux', [], null), 'Corps Example');
 
         self::assertStringContainsString("\r\nFN:Zoe\r\nNICKNAME:Zwiebel\r\nORG:Corps Example\r\nTITLE:Fux\r\n", $card->vcard);
+    }
+
+    public function testRelatedNamesFollowTheAddresses(): void
+    {
+        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [
+            new AddressView('Zuhause', null, 'Weg', null, '1010', 'Wien', null, 'AT', null, null),
+        ], null, [new RelatedNameView('Leibbursch', 'Ben Kontakt'), new RelatedNameView('Leibfux', 'Carl Kontakt')]));
+
+        foreach (['item2.X-ABRELATEDNAMES:Ben Kontakt', 'item2.X-ABLabel:Leibbursch', 'item3.X-ABRELATEDNAMES:Carl Kontakt', 'item3.X-ABLabel:Leibfux'] as $line) {
+            self::assertStringContainsString("\r\n".$line."\r\n", $card->vcard);
+        }
     }
 
     public function testThePhotoIsEmbedded(): void

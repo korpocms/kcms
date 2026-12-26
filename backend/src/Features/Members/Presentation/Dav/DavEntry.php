@@ -209,7 +209,7 @@ final readonly class DavEntry
             return match (true) {
                 $contacts instanceof ContactsDenied => AddressBook::of([]),
                 $contacts instanceof ContactsUnavailable => match ($contacts) {
-                    ContactsUnavailable::DatabaseFailed => Problem::internalError()->toResponse(),
+                    ContactsUnavailable::DatabaseFailed, ContactsUnavailable::RelationsUnavailable => Problem::internalError()->toResponse(),
                 },
             };
         }
