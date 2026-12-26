@@ -2,7 +2,11 @@ import { useState } from "react";
 import type { ViewName } from "../internal/catalogue";
 import { keywordSpec } from "../internal/catalogue";
 import { fold } from "../internal/fold";
-import type { FilterKeyword, ParsedQuery } from "../internal/model";
+import type {
+  FilterKeyword,
+  KeywordName,
+  ParsedQuery,
+} from "../internal/model";
 import { withKeyword } from "../internal/serializer";
 import {
   type QueryMarkData,
@@ -101,7 +105,10 @@ const SUGGESTED_PER_FILTER = 5;
  * the menu's sections for them; choice reads what the settled query
  * chooses, for filtering a list. write sets the whole query, such as for
  * a control the page keeps itself; reset removes the filters. The file
- * explorer passes its open folder, as useViewQuery takes it.
+ * explorer passes its open folder, as useViewQuery takes it. tagged
+ * names, for the parsed query, keywords of sections the page builds
+ * itself, such as typ:, that leave the text too while the page shows
+ * them as a tag.
  */
 export function useQuerySearch<Glyph>(options: {
   readonly view: ViewName;
@@ -109,6 +116,7 @@ export function useQuerySearch<Glyph>(options: {
   readonly onText: (text: string, change: QueryChange) => void;
   readonly filters: readonly QueryFilter<Glyph>[];
   readonly folder?: string;
+  readonly tagged?: (query: ParsedQuery) => readonly KeywordName[];
 }) {
   const { onText, filters } = options;
   const query = useViewQuery(options.view, options.text, options.folder);
@@ -117,7 +125,10 @@ export function useQuerySearch<Glyph>(options: {
   const parsed = withoutTypedTail(query.parsed, isTyping);
   const split = tagSplit(
     query.parsed,
-    filters.map((filter) => filter.keyword),
+    [
+      ...filters.map((filter) => filter.keyword),
+      ...(options.tagged?.(query.parsed) ?? []),
+    ],
     isTyping,
   );
   const write = (text: string): void => {

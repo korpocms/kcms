@@ -110,7 +110,10 @@ Option 3.
     filters.
 -   Pages that search keep their filters in the query and the address
     through the adapter below, so Back and links keep them: the photo
-    overview and "Personen".
+    overview, "Personen", the member administration, the file explorer,
+    the semester list, and the Chargen table.
+-   The global search keeps its own field in its dialog; it shares the
+    language, not this bar.
 -   The album's Sichtbarkeit and "Hochgeladen von" and the upload
     panel's semester stay held by the page: they narrow one album or
     one upload, not a search worth keeping in the address.
@@ -162,8 +165,8 @@ its filter menu, and the component does the rest.
     of the page; elsewhere, such as in a side panel, `OrgSearchFilter`
     stands on its own.
 
-The fixed folder chip of the file explorer becomes an ordinary
-`ordner:` tag.
+The open folder of the file explorer stays a fixed chip in the field:
+it is where the search starts, not a filter the menu changes.
 
 ### The adapter in the core
 
@@ -204,6 +207,10 @@ const query = useQuerySearch({
     its criteria (ADR 042) or, like the photos, filter a list they hold
     by its groups. `choice(keyword)` says what a keyword chooses, such
     as for the upload panel's prefill.
+-   **Sections the page builds:** filters the adapter cannot take, such
+    as `typ:` or a period of end dates, stay sections of the page.
+    `tagged` names, for the parsed query, their keywords while the
+    page's section shows them as a tag, so they leave the text too.
 -   **Words:** the hook knows no UI text. Sections come without titles
     and suggestions without details; the view adds them, and the shared
     words of every bar, such as "Filter" or "⌘F", come from
@@ -217,13 +224,11 @@ and filters with the settled query.
 ### Rollout
 
 1.  The tag field in the design system, with stories for every case.
-2.  The photos use it, with filters held by the page: the overview's
-    search, the album's Sichtbarkeit and "Hochgeladen von" as tags
-    after the summary, and the upload panel's semester as a tag in the
-    event search.
-3.  After testing with the photos: the adapter in the core, then the
-    member list, the file explorer, the semester list, and the global
-    search.
+2.  The photos, then the adapter in the core.
+3.  Every page that searches: "Personen", the member administration,
+    the file explorer, the semester list, and the Chargen table.
+4.  Pages that only filter keep the filter button alone until they get
+    a search.
 
 ## Rationale
 
@@ -245,7 +250,10 @@ while the language stays in one module that the global search shares.
 
 -   The field becomes a composite widget; its keyboard and screen reader
     behaviour needs careful tests.
--   Until the adapter exists, the photos map their own filters to tags.
+-   The adapter knows no UI text, so each view adds the titles of its
+    sections and suggestions.
+-   Suggestions match a value's label as the view model knows it, such
+    as `bild`, not the view's "Bilder".
 
 ### Neutral Consequences
 
@@ -268,3 +276,5 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: The adapter `useQuerySearch` exists; the photo overview
     and "Personen" use it. Added the result line, done typing, keyword
     suggestions, and counts that stay out of tags.
+-   2026-12-26: Every page that searches uses the adapter; added
+    `tagged` for sections the page builds; the folder stays a chip.
