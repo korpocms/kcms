@@ -51,7 +51,6 @@ export const photosMessages = defineCatalog({
       clear: "Auswahl leeren",
       choose: "Veranstaltung wählen",
       change: "Ändern",
-      back: "Zurück",
       close: "Schließen",
       latest: "Die letzten Veranstaltungen",
       found: "Gefundene Veranstaltungen",

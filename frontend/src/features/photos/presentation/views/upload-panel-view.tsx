@@ -75,9 +75,9 @@ export type UploadPanelProps = {
   readonly onQueryChange: (query: string) => void;
   readonly onSemesterChange: (semesterIds: readonly string[]) => void;
   readonly onSelect: (eventId: string) => void;
-  /** Lays the choice of the event over the panel. */
+  /** Opens the choice of the event on top of the panel. */
   readonly onChoose: () => void;
-  /** Leaves the choice and keeps the event chosen before. */
+  /** Closes the choice and keeps the event chosen before. */
   readonly onChooseCancel: () => void;
   readonly onFiles: (files: readonly File[]) => void;
   readonly onClearFiles: () => void;
@@ -91,11 +91,10 @@ type Open = Extract<UploadPanelState, { kind: "open" }>;
 
 /**
  * The side panel that uploads photos: it shows the chosen event as a card,
- * collects the photos, and only "Hochladen" uploads them. "Ändern" lays
- * the choice of the event over the whole panel: a search with the events
- * it finds, where a press chooses one; "Zurück" keeps the event before,
- * and × closes the panel. The photo overview and an album open the same
- * panel.
+ * collects the photos, and only "Hochladen" uploads them. "Ändern" opens
+ * the choice of the event as a second panel on top: a search with the
+ * events it finds, where a press chooses one; its × keeps the event
+ * before. The photo overview and an album open the same panel.
  */
 export function UploadPanelView(props: UploadPanelProps): ReactNode {
   const messages = useMessages(photosMessages);
@@ -105,62 +104,67 @@ export function UploadPanelView(props: UploadPanelProps): ReactNode {
     case "closed":
       return null;
     case "open":
-      switch (state.isChoosing) {
-        case true:
-          return (
-            <AtomModal
-              isOpen
-              presentation="side-panel"
-              title={messages.picker.choose}
-              onClose={props.onClose}
-              actions={
-                <>
-                  <AtomButton
-                    label={messages.picker.back}
-                    appearance="secondary"
-                    onPress={props.onChooseCancel}
-                  />
-                  <AtomButton
-                    label={messages.picker.close}
-                    glyph={glyphs.close}
-                    appearance="quiet"
-                    onPress={props.onClose}
-                  />
-                </>
-              }
-            >
-              <OrgSearchFilter {...eventSearch(state, props, messages)} />
-              {choices(state, props, messages, format)}
-            </AtomModal>
-          );
-        case false:
-          return (
-            <OrgEditDialog
-              isOpen
-              presentation="side-panel"
-              title={messages.picker.title}
-              description={messages.picker.description}
-              submitLabel={messages.picker.submit}
-              cancelLabel={messages.picker.cancel}
-              submitState={submitState(state.isReady)}
-              onSubmit={props.onSubmit}
-              onClose={props.onClose}
-              fields={
-                <>
-                  {chosenEvent(state, props, messages, format)}
-                  <MolDropZone
-                    text={messages.picker.dropText}
-                    pickLabel={messages.picker.pick}
-                    dropText={messages.picker.dropping}
-                    accept="images"
-                    onAdd={props.onFiles}
-                  />
-                  {chosenFiles(state.fileCount, props, messages)}
-                </>
-              }
+      return (
+        <OrgEditDialog
+          isOpen
+          presentation="side-panel"
+          title={messages.picker.title}
+          description={messages.picker.description}
+          submitLabel={messages.picker.submit}
+          cancelLabel={messages.picker.cancel}
+          submitState={submitState(state.isReady)}
+          onSubmit={props.onSubmit}
+          onClose={props.onClose}
+          fields={
+            <>
+              {chosenEvent(state, props, messages, format)}
+              <MolDropZone
+                text={messages.picker.dropText}
+                pickLabel={messages.picker.pick}
+                dropText={messages.picker.dropping}
+                accept="images"
+                onAdd={props.onFiles}
+              />
+              {chosenFiles(state.fileCount, props, messages)}
+              {eventChoice(state, props, messages, format)}
+            </>
+          }
+        />
+      );
+  }
+}
+
+// The choice opens as a second panel on top of the upload panel, so its
+// ×, Escape, and a press outside close only the choice.
+function eventChoice(
+  state: Open,
+  props: UploadPanelProps,
+  messages: Messages,
+  format: Format,
+): ReactNode {
+  switch (state.isChoosing) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomModal
+          isOpen
+          presentation="side-panel"
+          title={messages.picker.choose}
+          onClose={props.onChooseCancel}
+          actions={
+            <AtomButton
+              label={messages.picker.close}
+              glyph={glyphs.close}
+              appearance="quiet"
+              onPress={props.onChooseCancel}
             />
-          );
-      }
+          }
+        >
+          <OrgSearchFilter {...eventSearch(state, props, messages)} />
+          {choices(state, props, messages, format)}
+        </AtomModal>
+      );
   }
 }
 

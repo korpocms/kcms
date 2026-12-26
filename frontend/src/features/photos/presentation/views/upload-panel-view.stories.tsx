@@ -103,8 +103,8 @@ export const NoEventYet = meta.story({
 });
 
 /**
- * The choice over the whole panel: the search, the latest events, a press
- * chooses one; "Zurück" keeps the event, × closes the panel.
+ * The choice as a second panel on top: the search, the latest events, a
+ * press chooses one; its × closes only the choice.
  */
 export const ChoosingAnEvent = meta.story({
   args: { state: choosing },
@@ -117,14 +117,12 @@ export const ChoosingAnEvent = meta.story({
       await userEvent.click(event);
     }
     await expect(args.onSelect).toHaveBeenCalledWith("e-5");
-    for (const back of body.getAllByRole("button", { name: "Zurück" })) {
-      await userEvent.click(back);
-    }
-    await expect(args.onChooseCancel).toHaveBeenCalled();
+    await expect(body.queryAllByRole("button", { name: "Zurück" })).toEqual([]);
     for (const close of body.getAllByRole("button", { name: "Schließen" })) {
       await userEvent.click(close);
     }
-    await expect(args.onClose).toHaveBeenCalled();
+    await expect(args.onChooseCancel).toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
   },
 });
 
