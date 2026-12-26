@@ -1,13 +1,21 @@
-import { type ReactElement, useEffect, useRef } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
-import { actions, picture, spacer } from "./org-image-viewer.css.ts";
+import { OrgDescriptionList } from "../description-list/org-description-list.tsx";
+import {
+  actions,
+  details as detailsPanel,
+  picture,
+  spacer,
+  stage,
+} from "./org-image-viewer.css.ts";
 
 /** How far a finger must move sideways, in CSS pixels, to count as a swipe. */
 const SWIPE = 60;
@@ -22,18 +30,34 @@ export type ImageViewerStep = {
 };
 
 /**
+ * What is known about a picture, shown beside it on request: the labels
+ * of the button that shows and hides it, such as "Infos einblenden" and
+ * "Infos ausblenden", its title, and terms with their values, such as
+ * the event and who uploaded the picture.
+ */
+export type ImageViewerDetails = {
+  readonly showLabel: string;
+  readonly hideLabel: string;
+  readonly title: string;
+  readonly rows: readonly { readonly label: string; readonly value: string }[];
+};
+
+/**
  * One picture looked at on its own, nearly as large as the screen: its
- * title, such as "Foto 3 von 24", a description with what is known about
- * it, the picture whole, its badges, steps to the previous and the
- * next picture, which the arrow keys and a swipe on a touch screen take
- * too, a link to download it, and
- * a button that closes the viewer, as Escape and a press outside do. A
- * missing step, such as before the first picture, is disabled.
+ * title, such as "Foto 3 von 24", an optional description, the picture
+ * whole, its badges, steps to the previous and the next picture, which
+ * the arrow keys and a swipe on a touch screen take too, a link to
+ * download it, and a button that closes the viewer, as Escape and a
+ * press outside do. A missing step, such as before the first picture, is
+ * disabled. With details, a button shows what is known about the picture
+ * beside it, or below it on a phone; hidden at first, the details stay
+ * shown or hidden while the user steps through the pictures.
  */
 export function OrgImageViewer(props: {
   isOpen: boolean;
   title: string;
-  description: string;
+  description?: string;
+  details?: ImageViewerDetails;
   src: string;
   alt: string;
   badges?: readonly {
@@ -51,6 +75,8 @@ export function OrgImageViewer(props: {
 }): ReactElement {
   const { isOpen, hasPrevious, hasNext, previous, next } = props;
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const [showsDetails, setShowsDetails] = useState(false);
+  const details = props.details;
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -83,6 +109,13 @@ export function OrgImageViewer(props: {
             />
           ))}
           <div className={spacer} />
+          {details !== undefined && (
+            <AtomButton
+              label={showsDetails ? details.hideLabel : details.showLabel}
+              appearance="secondary"
+              onPress={() => setShowsDetails(!showsDetails)}
+            />
+          )}
           <AtomButton
             label={previous.label}
             glyph={glyphs.chevronLeft}
@@ -111,37 +144,50 @@ export function OrgImageViewer(props: {
         </div>
       }
     >
-      {/* A swipe sideways steps to the neighbouring picture; the buttons
-          below do the same for every other pointer and the keyboard. */}
-      <div
-        className={picture}
-        onPointerDown={(event) => {
-          swipe.current =
-            event.pointerType === "touch"
-              ? { x: event.clientX, y: event.clientY }
-              : null;
-        }}
-        onPointerUp={(event) => {
-          const start = swipe.current;
-          swipe.current = null;
-          if (start === null) {
-            return;
-          }
-          const dx = event.clientX - start.x;
-          if (
-            Math.abs(dx) < SWIPE ||
-            Math.abs(dx) < Math.abs(event.clientY - start.y)
-          ) {
-            return;
-          }
-          if (dx > 0 && hasPrevious) {
-            previous.onPress();
-          } else if (dx < 0 && hasNext) {
-            next.onPress();
-          }
-        }}
-      >
-        <AtomImage src={props.src} alt={props.alt} fit="contain" />
+      <div className={stage}>
+        {/* A swipe sideways steps to the neighbouring picture; the buttons
+            below do the same for every other pointer and the keyboard. */}
+        <div
+          className={picture}
+          onPointerDown={(event) => {
+            swipe.current =
+              event.pointerType === "touch"
+                ? { x: event.clientX, y: event.clientY }
+                : null;
+          }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (start === null) {
+              return;
+            }
+            const dx = event.clientX - start.x;
+            if (
+              Math.abs(dx) < SWIPE ||
+              Math.abs(dx) < Math.abs(event.clientY - start.y)
+            ) {
+              return;
+            }
+            if (dx > 0 && hasPrevious) {
+              previous.onPress();
+            } else if (dx < 0 && hasNext) {
+              next.onPress();
+            }
+          }}
+        >
+          <AtomImage src={props.src} alt={props.alt} fit="contain" />
+        </div>
+        {details !== undefined && showsDetails && (
+          <aside className={detailsPanel} aria-label={details.title}>
+            <AtomText text={details.title} font="title" element="h2" />
+            <OrgDescriptionList
+              rows={details.rows.map((row) => ({
+                label: row.label,
+                value: <AtomText text={row.value} font="body" />,
+              }))}
+            />
+          </aside>
+        )}
       </div>
     </AtomModal>
   );

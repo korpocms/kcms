@@ -21,8 +21,20 @@ const meta = {
   args: {
     isOpen: true,
     title: "Foto 3 von 24",
-    description:
-      "IMG_2043.jpg · aufgenommen am 16.01.2027, 21:04 · hochgeladen von Max Muster",
+    details: {
+      showLabel: "Infos einblenden",
+      hideLabel: "Infos ausblenden",
+      title: "Infos zum Foto",
+      rows: [
+        {
+          label: "Veranstaltung",
+          value: "Weihnachtskneipe, 12. Dezember 2026",
+        },
+        { label: "Aufgenommen", value: "12.12.26, 21:04" },
+        { label: "Hochgeladen", value: "13.12.26, 09:15" },
+        { label: "Hochgeladen von", value: "Max Muster" },
+      ],
+    },
     src: PICTURE,
     alt: "IMG_2043.jpg",
     badges: [
@@ -69,5 +81,29 @@ export const First: Story = {
     })) {
       await waitFor(() => expect(button).toBeDisabled());
     }
+  },
+};
+
+/**
+ * The details beside the picture, or below it on a phone, after "Infos
+ * einblenden"; hidden at first.
+ */
+export const DetailsShown: Story = {
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(body.queryAllByText("Hochgeladen von")).toEqual([]);
+    for (const button of body.getAllByRole("button", {
+      name: "Infos einblenden",
+    })) {
+      await waitFor(() => expect(button).toBeVisible());
+      await userEvent.click(button);
+    }
+    await expect(
+      body.getAllByRole("complementary", { name: "Infos zum Foto" }),
+    ).not.toHaveLength(0);
+    await expect(body.getAllByText("Max Muster")).not.toHaveLength(0);
+    await expect(
+      body.getAllByRole("button", { name: "Infos ausblenden" }),
+    ).not.toHaveLength(0);
   },
 };
