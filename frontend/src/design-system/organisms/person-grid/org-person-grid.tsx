@@ -35,8 +35,8 @@ import {
  * detail below, highlights such as a Charge or a coming birthday, and an
  * optional
  * badge, such as a date the person left, and an optional pictureBadge,
- * which a card shows on its picture's bottom start corner and a row
- * beside the name, such as "Du" for the signed-in member. match emphasises the parts of
+ * which a card shows filled on its picture's bottom start corner and a
+ * row beside the name, such as "Du" for the signed-in member. match emphasises the parts of
  * the name and nickname that matched a search, in the guess look when
  * the match is only a guess, such as a name spelled or sounding alike.
  */
@@ -274,6 +274,7 @@ function PictureBadge(props: { badge: PersonGridBadge }): ReactElement {
       label={props.badge.label}
       glyph={props.badge.glyph}
       tone={props.badge.tone}
+      emphasis="strong"
     />
   );
 }

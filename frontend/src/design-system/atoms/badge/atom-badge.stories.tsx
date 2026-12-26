@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { AtomBadge } from "./atom-badge.tsx";
+import type { BadgeToneRole } from "./roles/badge-tone-role.ts";
 
 const meta = {
   title: "Atoms/Badge",
@@ -44,5 +45,68 @@ export const WithGlyph: Story = {
       "aria-hidden",
       "true",
     );
+  },
+};
+
+/** A filled badge, such as "Du" on a person's picture. */
+export const Strong: Story = {
+  args: {
+    tone: "primary",
+    emphasis: "strong",
+    label: "Du",
+    glyph: glyphs.user,
+  },
+};
+
+const TONES: readonly BadgeToneRole[] = [
+  "neutral",
+  "primary",
+  "success",
+  "warning",
+  "danger",
+];
+
+/** Every tone in both emphases, with and without a glyph. */
+export const AllStyles: Story = {
+  render: () => (
+    <table>
+      <thead>
+        <tr>
+          <th>Ton</th>
+          <th>soft</th>
+          <th>soft, Symbol</th>
+          <th>strong</th>
+          <th>strong, Symbol</th>
+        </tr>
+      </thead>
+      <tbody>
+        {TONES.map((tone) => (
+          <tr key={tone}>
+            <th>{tone}</th>
+            <td>
+              <AtomBadge tone={tone} label="Beispiel" />
+            </td>
+            <td>
+              <AtomBadge tone={tone} label="Beispiel" glyph={glyphs.user} />
+            </td>
+            <td>
+              <AtomBadge tone={tone} emphasis="strong" label="Beispiel" />
+            </td>
+            <td>
+              <AtomBadge
+                tone={tone}
+                emphasis="strong"
+                label="Beispiel"
+                glyph={glyphs.user}
+              />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ),
+  play: async ({ canvas }) => {
+    // Five tones in four looks, in the light and the dark theme.
+    await expect(canvas.getAllByText("Beispiel")).toHaveLength(40);
   },
 };

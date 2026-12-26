@@ -46,8 +46,9 @@ export const contrastPairs: readonly ContrastPair[] = [
   ]),
   pair("onPrimary", "primary", 4.5),
   pair("onDanger", "danger", 4.5),
-  // Icons on a filled marker, such as of a lifeline.
-  pair("onSuccess", "success", 3),
+  // Strong badges: text on the tone's own colour.
+  pair("onSuccess", "success", 4.5),
+  pair("onWarning", "warning", 4.5),
   // The selected item, such as the current page of a navigation, and the
   // primary badge.
   pair("onSelected", "selected", 4.5),

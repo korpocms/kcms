@@ -63,6 +63,7 @@ export type ThemeValues = {
     readonly successContainer: string;
     readonly onSuccessContainer: string;
     readonly warning: string;
+    readonly onWarning: string;
     readonly warningContainer: string;
     readonly onWarningContainer: string;
     readonly focusRing: string;

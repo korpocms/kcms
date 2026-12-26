@@ -45,6 +45,7 @@ export const dark: ThemeValues = {
     successContainer: green[950],
     onSuccessContainer: green[200],
     warning: amber[400],
+    onWarning: amber[950],
     warningContainer: amber[950],
     onWarningContainer: amber[200],
     focusRing: purple[300],

@@ -45,6 +45,7 @@ export const light: ThemeValues = {
     successContainer: green[50],
     onSuccessContainer: green[800],
     warning: amber[700],
+    onWarning: neutral[0],
     warningContainer: amber[50],
     onWarningContainer: amber[800],
     focusRing: purple[600],

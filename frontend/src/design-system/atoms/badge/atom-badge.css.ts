@@ -52,3 +52,30 @@ const toneStyles: Record<BadgeToneRole, StyleRule> = {
 };
 
 export const tones = styleVariants(toneStyles);
+
+// Filled with the tone's own colour, to stand out on a picture or beside
+// soft badges.
+const strongToneStyles: Record<BadgeToneRole, StyleRule> = {
+  neutral: {
+    backgroundColor: vars.color.onSurface,
+    color: vars.color.surface,
+  },
+  primary: {
+    backgroundColor: vars.color.primary,
+    color: vars.color.onPrimary,
+  },
+  success: {
+    backgroundColor: vars.color.success,
+    color: vars.color.onSuccess,
+  },
+  warning: {
+    backgroundColor: vars.color.warning,
+    color: vars.color.onWarning,
+  },
+  danger: {
+    backgroundColor: vars.color.danger,
+    color: vars.color.onDanger,
+  },
+};
+
+export const strongTones = styleVariants(strongToneStyles);
