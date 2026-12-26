@@ -38,8 +38,12 @@ export const search = style({
 });
 
 // A wide table scrolls within its own box, so the page never scrolls
-// sideways.
+// sideways. The parts of the content, such as a notice, a grid, and the
+// uploads below it, keep their distance from each other.
 export const content = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
   minWidth: 0,
   overflowX: "auto",
 });
