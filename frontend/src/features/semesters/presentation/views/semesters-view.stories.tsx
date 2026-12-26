@@ -116,7 +116,7 @@ export const NothingSelected = meta.story({
     const [semester] = canvas.getAllByRole("button", { name: /WS 2026\/27/ });
     await userEvent.click(semester);
     await expect(args.onSelect).toHaveBeenCalledWith("sem-1");
-    const [field] = canvas.getAllByRole("searchbox", {
+    const [field] = canvas.getAllByRole("combobox", {
       name: "Semester durchsuchen",
     });
     await userEvent.type(field as HTMLElement, "W");

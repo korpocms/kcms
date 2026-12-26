@@ -241,7 +241,8 @@ the page is open. The lists offer:
   sorted by name or by status. The filter sits next to the search in
   one bar; a status picked from the suggestions or typed out, such as
   `status:Fux` or `status:keiner`, shows as a tag in the search, and
-  the address keeps it.
+  the address keeps it. An order other than by name shows as a tag
+  too, and typing "sort" or "Status" suggests the orders.
 - Status: those that count as membership and the others, both by
   default.
 - Semester: the running and upcoming ones and the past ones, both by

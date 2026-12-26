@@ -186,6 +186,11 @@ export function useFilesViewModel(
     text: navigation.query,
     onText: navigation.onQueryChange,
     filters: [FORMAT_FILTER],
+    // An order the sort menu shows is its tag, not text too.
+    tagged: (parsed) => {
+      const sort = sortChoiceOf(parsed);
+      return sort === "name" || sort === "custom" ? [] : ["sort"];
+    },
     ...(folder === undefined ? {} : { folder }),
   });
   const typed = query.parsed;

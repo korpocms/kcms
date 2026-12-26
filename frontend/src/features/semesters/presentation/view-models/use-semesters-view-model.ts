@@ -107,11 +107,14 @@ export function useSemestersViewModel(
     text: address.query,
     onText: address.onQueryChange,
     filters: [],
-    // An end filter the period menu shows is its tag, not text too.
-    tagged: (parsed) =>
-      periodChoiceOf(parsed) === "upcoming" || periodChoiceOf(parsed) === "past"
+    // An end filter or order the menu shows is its tag, not text too.
+    tagged: (parsed) => [
+      ...(periodChoiceOf(parsed) === "upcoming" ||
+      periodChoiceOf(parsed) === "past"
         ? END_KEYWORDS
-        : [],
+        : []),
+      ...(orderChoiceOf(parsed) === "oldest" ? (["sort"] as const) : []),
+    ],
   });
   const { today } = useSearchQuery();
   const isInvalid = query.settled.problems.length > 0;

@@ -148,6 +148,8 @@ export function useMembersViewModel(
     view: "members",
     text: address.query,
     onText: address.onQueryChange,
+    // An order the sort menu shows is its tag, not text too.
+    tagged: (parsed) => (sortChoiceOf(parsed) === "status" ? ["sort"] : []),
     filters: [
       {
         keyword: "status",

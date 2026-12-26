@@ -313,6 +313,8 @@ export function SemestersView(props: Props): ReactElement {
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
             hint: searchHint(props.state.search, messages),
+            // The bar suggests the order's options when typed.
+            suggestions: { label: messages.search.suggestions, items: [] },
           }}
           filter={semesterFilter(props, messages)}
           result={semesterResult(props.state.list, messages)}
