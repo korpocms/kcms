@@ -69,6 +69,8 @@ export type SearchFilterSearch = {
   readonly queryLabels?: SearchFilterQueryLabels;
   readonly suggestions?: SearchFilterSuggestions;
   readonly onCommit?: () => void;
+  /** Whether the field takes the focus when it appears, such as in a panel opened to search. */
+  readonly autoFocus?: boolean;
 };
 
 /**
@@ -444,6 +446,7 @@ function Search(props: {
         isLabelHidden
         tags={props.tags}
         onBackspaceAtStart={props.onBackspaceAtStart}
+        autoFocus={search.autoFocus}
         onFocusChange={(isFocused) => {
           setFocus(isFocused);
           setActiveIndex(-1);

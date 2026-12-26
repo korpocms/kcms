@@ -54,7 +54,8 @@ import { field, hint as hintRow, problemRow } from "./mol-query-field.css.ts";
  *
  * With combobox, the field controls a list of suggestions; onKey gets the
  * keys that move through it first and returns whether it used the key.
- * onFocusChange tells whether the input has the focus.
+ * onFocusChange tells whether the input has the focus. With autoFocus,
+ * the input takes the focus when it appears.
  */
 export function MolQueryField(props: {
   label: string;
@@ -76,6 +77,7 @@ export function MolQueryField(props: {
   combobox?: QueryInputCombobox;
   onKey?: (key: QueryInputKey) => boolean;
   onFocusChange?: (hasFocus: boolean) => void;
+  autoFocus?: boolean;
 }): ReactElement {
   const fixedChip = props.fixedChip;
   const [isApple] = useState(isApplePlatform);
@@ -118,6 +120,7 @@ export function MolQueryField(props: {
           marks={props.marks}
           placeholder={props.placeholder}
           focusRequest={focusRequest}
+          autoFocus={props.autoFocus}
           keyShortcuts={
             shortcut === undefined
               ? undefined
