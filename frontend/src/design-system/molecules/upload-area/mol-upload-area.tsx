@@ -12,31 +12,24 @@ import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.t
 import type { UploadAcceptRole } from "../../atoms/upload-button/roles/upload-accept-role.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import {
+  MolUploadList,
+  type UploadListEntry,
+} from "../upload-list/mol-upload-list.tsx";
+import {
   actions,
   bar,
   content,
   dragOnly,
   dragOver,
-  progress,
   prompt,
-  status,
-  upload,
-  uploads,
   zone,
 } from "./mol-upload-area.css.ts";
-import type {
-  UploadAreaState,
-  UploadAreaUploadState,
-} from "./state/upload-area-state.ts";
+import type { UploadAreaState } from "./state/upload-area-state.ts";
 
 /**
  * Something the zone is uploading or has uploaded, with how that stands.
  */
-export type UploadAreaUpload = {
-  readonly id: string;
-  readonly name: string;
-  readonly status: UploadAreaUploadState;
-};
+export type UploadAreaUpload = UploadListEntry;
 
 /**
  * A further action next to the upload, such as creating a folder. It is
@@ -175,46 +168,7 @@ export function MolUploadArea(props: {
         )}
       </div>
       <div className={content}>{props.children}</div>
-      <ul
-        className={uploads}
-        aria-label={props.uploadsLabel}
-        aria-live="polite"
-      >
-        {(props.uploads ?? []).map((entry) => (
-          <li key={entry.id} className={upload}>
-            <AtomText text={entry.name} font="body" />
-            {uploadStatus(entry)}
-          </li>
-        ))}
-      </ul>
+      <MolUploadList label={props.uploadsLabel} uploads={props.uploads ?? []} />
     </fieldset>
   );
-}
-
-function uploadStatus(entry: UploadAreaUpload): ReactElement {
-  switch (entry.status.kind) {
-    case "sending":
-      return (
-        <progress
-          className={progress}
-          value={entry.status.fraction}
-          max={1}
-          aria-label={entry.name}
-        />
-      );
-    case "done":
-      return (
-        <div className={status}>
-          <AtomIcon glyph={glyphs.check} size="s" color="success" />
-          <AtomText text={entry.status.text} font="body-small" color="muted" />
-        </div>
-      );
-    case "failed":
-      return (
-        <div className={status}>
-          <AtomIcon glyph={glyphs.alertCircle} size="s" color="danger" />
-          <AtomText text={entry.status.text} font="body-small" color="danger" />
-        </div>
-      );
-  }
 }
