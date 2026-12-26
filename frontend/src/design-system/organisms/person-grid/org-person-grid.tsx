@@ -22,6 +22,7 @@ import {
   highlightedNickname,
   listRow,
   picture,
+  pictureCorner,
   plainList,
   row,
   rows,
@@ -33,7 +34,9 @@ import {
  * linking to the person's page from anywhere on the card or row, an optional nickname, an optional muted
  * detail below, highlights such as a Charge or a coming birthday, and an
  * optional
- * badge, such as a date the person left. match emphasises the parts of
+ * badge, such as a date the person left, and an optional pictureBadge,
+ * which a card shows on its picture's bottom start corner and a row
+ * beside the name, such as "Du" for the signed-in member. match emphasises the parts of
  * the name and nickname that matched a search, in the guess look when
  * the match is only a guess, such as a name spelled or sounding alike.
  */
@@ -46,7 +49,15 @@ export type PersonGridPerson = {
   readonly pictureUrl?: string;
   readonly highlights?: readonly PersonGridHighlight[];
   readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
+  readonly pictureBadge?: PersonGridBadge;
   readonly match?: PersonGridMatch;
+};
+
+/** A badge on a person's picture, such as "Du" with a person glyph. */
+export type PersonGridBadge = {
+  readonly label: string;
+  readonly glyph: IconGlyph;
+  readonly tone: BadgeToneRole;
 };
 
 /**
@@ -155,6 +166,9 @@ function Group(props: {
             />
             <div className={rowText}>
               <Details person={person} />
+              {person.pictureBadge !== undefined && (
+                <PictureBadge badge={person.pictureBadge} />
+              )}
             </div>
           </li>
         ) : (
@@ -165,6 +179,11 @@ function Group(props: {
                 pictureUrl={person.pictureUrl}
                 size="fill"
               />
+              {person.pictureBadge !== undefined && (
+                <div className={pictureCorner}>
+                  <PictureBadge badge={person.pictureBadge} />
+                </div>
+              )}
             </div>
             <div className={cardText}>
               <Details person={person} />
@@ -246,6 +265,16 @@ function Details(props: { person: PersonGridPerson }): ReactElement {
         <AtomBadge label={person.badge.label} tone={person.badge.tone} />
       )}
     </>
+  );
+}
+
+function PictureBadge(props: { badge: PersonGridBadge }): ReactElement {
+  return (
+    <AtomBadge
+      label={props.badge.label}
+      glyph={props.badge.glyph}
+      tone={props.badge.tone}
+    />
   );
 }
 

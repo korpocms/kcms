@@ -52,10 +52,23 @@ export const card = style({
 // than it, such as with a long name, leaves room below instead of
 // cropping the picture.
 export const picture = style({
+  position: "relative",
   display: "flex",
   flex: "none",
   inlineSize: vars.size.avatarLarge,
   blockSize: vars.size.avatarLarge,
+});
+
+// A ring in the card's colour sets the badge off the initials, which
+// share its tint.
+export const pictureCorner = style({
+  position: "absolute",
+  insetBlockEnd: vars.space.element.compact,
+  insetInlineStart: vars.space.element.compact,
+  display: "flex",
+  borderRadius: vars.radius.full,
+  boxShadow: `0 0 0 ${vars.border.width.regular} ${vars.color.surface}`,
+  pointerEvents: "none",
 });
 
 export const cardText = style({

@@ -37,7 +37,13 @@ const meta = {
               },
             ],
           },
-          { id: "2", name: "Jonas Klein", href: "#jonas", detail: "Aktive" },
+          {
+            id: "2",
+            name: "Jonas Klein",
+            href: "#jonas",
+            detail: "Aktive",
+            pictureBadge: { label: "Du", glyph: glyphs.user, tone: "primary" },
+          },
         ],
       },
       {

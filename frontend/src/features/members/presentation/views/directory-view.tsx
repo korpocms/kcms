@@ -513,7 +513,14 @@ function withBadge(
     case "none":
       return person;
     case "own":
-      return { ...person, badge: { label: messages.own, tone: "neutral" } };
+      return {
+        ...person,
+        pictureBadge: {
+          label: messages.own,
+          glyph: glyphs.user,
+          tone: "primary",
+        },
+      };
     case "left":
       return {
         ...person,
