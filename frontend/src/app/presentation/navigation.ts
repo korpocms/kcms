@@ -1,3 +1,7 @@
+import {
+  keywordValuesIn,
+  withKeyword,
+} from "../../core/search-query/public-api/search-query";
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
   OmnisearchKind,
@@ -211,7 +215,7 @@ export function searchViewHref(
     case "office":
       return chargenHref(query);
     case "file":
-      return `/app/dateiablage${search}`;
+      return filesSearchHref(query);
   }
 }
 
@@ -361,4 +365,19 @@ export function appNavigation(
           },
         ]),
   ];
+}
+
+/**
+ * The Dateiablage for a query of the global search: a folder its ordner:
+ * names opens there, with the rest of the query, since the Dateiablage
+ * always searches the open folder.
+ */
+export function filesSearchHref(query: string): string {
+  const [folder] = keywordValuesIn(query, "folder");
+  const rest = withKeyword(query, "folder", null).trim();
+  const search = new URLSearchParams({
+    ...(folder === undefined ? {} : { ordner: folder }),
+    ...(rest === "" ? {} : { q: rest }),
+  }).toString();
+  return `/app/dateiablage${search === "" ? "" : `?${search}`}`;
 }

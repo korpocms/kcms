@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ResultTarget } from "../../features/omnisearch/presentation/entry/omnibox";
 import { validateGlobalSearch, withoutGlobalSearch } from "./global-search";
 import {
+  filesSearchHref,
   globalSearchHrefOver,
   type NavigationUser,
   resultHref,
@@ -138,5 +139,15 @@ describe("globalSearchHrefOver", () => {
     expect(globalSearchHrefOver({ pathname: "/", searchStr: "" })("x")).toBe(
       "/app/?suche=x",
     );
+  });
+});
+
+describe("filesSearchHref", () => {
+  it("opens the folder ordner: names, with the rest as the query", () => {
+    expect(filesSearchHref('Protokoll ordner:"Vorstand/Protokolle"')).toBe(
+      "/app/dateiablage?ordner=Vorstand%2FProtokolle&q=Protokoll",
+    );
+    expect(filesSearchHref("Protokoll")).toBe("/app/dateiablage?q=Protokoll");
+    expect(filesSearchHref("")).toBe("/app/dateiablage");
   });
 });

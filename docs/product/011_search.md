@@ -367,6 +367,11 @@ The query of the global search and of every view is part of the URL, as
 on GitHub (`/issues?q=…`). Back and forward restore it, a filtered
 list can be shared as a link, and "Alle anzeigen" is such a link.
 
+The global search's link to the Dateiablage opens the folder its
+`ordner:` names, since the Dateiablage always searches the open folder:
+`/app/dateiablage?ordner=Vorstand/Protokolle&q=…` looks the folder up and
+replaces the address with the folder's own, `/app/dateiablage/<id>?q=…`.
+
 A view's link to the global search is `/app/?suche=…`: any page of the
 app with `suche` in its URL opens the global search with that query.
 Closing the global search removes `suche` from the URL.

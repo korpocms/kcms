@@ -9,7 +9,13 @@ import { FilesScreen } from "../../features/files/presentation/entry/files-scree
 import { useMemberNames } from "../../features/members/presentation/entry/use-member-names";
 import { filesHref } from "./navigation";
 import { ProblemPage } from "./problem-page";
-import { queryOf, querySearch, replacesHistory } from "./query-search";
+import {
+  type FilesSearch,
+  folderFoundTarget,
+  queryOf,
+  querySearch,
+  replacesHistory,
+} from "./query-search";
 
 const shell = getRouteApi("/shell");
 
@@ -24,13 +30,19 @@ const shell = getRouteApi("/shell");
 export function FilesRoute(): ReactElement {
   const { user } = shell.useRouteContext();
   const { directoryId } = useParams({ strict: false });
-  const query = queryOf(useSearch({ strict: false }));
+  const search: FilesSearch = useSearch({ strict: false });
+  const query = queryOf(search);
   const navigate = useNavigate();
   const people = useMemberNames();
   return (
     <FilesScreen
       directoryId={directoryId}
       people={people}
+      folderPath={search.ordner}
+      // The folder's own address replaces the path, also in history.
+      onFolderFound={(id) => {
+        void navigate(folderFoundTarget(id, query));
+      }}
       canCreateRoot={user.managesFiles}
       navigation={{
         href: filesHref,
