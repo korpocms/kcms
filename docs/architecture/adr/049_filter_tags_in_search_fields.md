@@ -316,7 +316,7 @@ while the language stays in one module that the global search shares.
     not keywords.
 -   2026-12-26: A keyword without a value filters nothing; where the
     view can list its values, it shows as a plain tag ("Semester:
-    alle") that opens them, otherwise it stays text.
+    Alle") that opens them, otherwise it stays text.
 -   2026-12-26: In a view, any word of letters before a colon that is no
     keyword is a part that does not apply; its tag offers every keyword
     of the view.

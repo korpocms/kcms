@@ -461,7 +461,7 @@ const MEMBER_SEARCH = {
 /** The words of the shared search labels, as the catalogue words them. */
 const QUERY_LABELS: SearchFilterQueryLabels = {
   complete: "Suche ergänzen",
-  choose: "alle",
+  choose: "Alle",
   problems: {
     text: (problem) => {
       switch (problem.code) {
@@ -629,7 +629,7 @@ export const ProblemNextToTag: Story = {
 
 /**
  * A filter without a value applies nothing: a plain tag, "Status:
- * alle", that opens the filter's section, and no line below.
+ * Alle", that opens the filter's section, and no line below.
  */
 export const EmptyFilter: Story = {
   args: {
@@ -648,7 +648,7 @@ export const EmptyFilter: Story = {
   },
   play: async ({ canvas }) => {
     const [tag] = canvas.getAllByRole("button", {
-      name: "Status: alle, Status ändern",
+      name: "Status: Alle, Status ändern",
     });
     await userEvent.click(tag as HTMLElement);
     await expect(
