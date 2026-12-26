@@ -163,7 +163,10 @@ export function useQuerySearch<Glyph>(options: {
   readonly tagged?: (query: ParsedQuery) => readonly KeywordName[];
 }) {
   const { onText, filters } = options;
-  const unknown = (parsed: ParsedQuery) => unknownValues(parsed, filters);
+  const unknown = (parsed: ParsedQuery) => [
+    ...unknownKeywords(parsed),
+    ...unknownValues(parsed, filters),
+  ];
   const query = useViewQuery(
     options.view,
     options.text,
@@ -268,6 +271,24 @@ type ViewProblem = Omit<Problem, "code"> & {
 /** Whether a problem has a part a view leaves out, as a red tag. */
 function isPart(problem: ViewProblem): boolean {
   return problem.code !== "tooManyAlternatives";
+}
+
+/**
+ * The words of letters before a colon that name no keyword and are too
+ * far from one for the parser to guess, such as "gi:" or "Notiz:Kasse".
+ * The global search searches them as text; a view, whose keywords are
+ * few, reads them as a keyword it does not know. 12:30 stays text.
+ */
+export function unknownKeywords(query: ParsedQuery): readonly ViewProblem[] {
+  return query.tokens.flatMap((token): ViewProblem[] =>
+    token.type === "word" &&
+    /^-?[\p{L}-]+:/u.test(token.text) &&
+    !query.problems.some(
+      (problem) => problem.start === token.start && problem.end === token.end,
+    )
+      ? [{ start: token.start, end: token.end, code: "unknownKeyword" }]
+      : [],
+  );
 }
 
 /**
@@ -517,8 +538,8 @@ function valueSuggestions<Glyph>(
 /**
  * The problems of a view's query with their fixes: a corrected spelling
  * where the parser has one; the values of the keyword for a missing or
- * wrong value, from the view's filter or the catalogue; the keywords of
- * the view for a keyword it does not have.
+ * wrong value, from the view's filter or the catalogue; every keyword of
+ * the view for a keyword it does not have or know.
  */
 export function problemsOf<Glyph>(
   query: ParsedQuery,
@@ -591,6 +612,7 @@ function fixesOf<Glyph>(
   }
   const keyword = problem.keyword;
   if (
+    problem.code === "unknownKeyword" ||
     problem.code === "notAllowedInView" ||
     problem.code === "filterNotForType" ||
     problem.code === "filtersWithoutKind"
@@ -598,14 +620,7 @@ function fixesOf<Glyph>(
     return fixes(
       "keywords",
       VIEWS[view].allowed
-        // Of the date keywords only those of the main date, such as nach:.
-        .filter((name) => {
-          const spec = keywordSpec(name);
-          return (
-            name !== keyword &&
-            (spec.value !== "date" || spec.date?.basis === "date")
-          );
-        })
+        .filter((name) => name !== keyword)
         .map((name) => {
           const spelling = `${keywordSpec(name).de}:`;
           return { label: spelling, text: spelling };

@@ -5,6 +5,7 @@ import {
   completionsOf,
   problemsOf,
   type QueryFilter,
+  unknownKeywords,
   unknownValues,
   sectionOf,
   suggestionsOf,
@@ -248,5 +249,29 @@ describe("unknownValues", () => {
     expect(
       unknownValues(parsed("status:Fuxx"), [{ ...STATUS, values: [] }]),
     ).toEqual([]);
+  });
+});
+
+describe("unknownKeywords", () => {
+  it("reads a word before a colon as a keyword the view does not know", () => {
+    expect(unknownKeywords(parsed("gi: iuhiu 12:30"))).toEqual([
+      { start: 0, end: 3, code: "unknownKeyword" },
+    ]);
+  });
+
+  it("offers every keyword of the view in its place", () => {
+    const query = parsed("gi: Weber");
+    const [problem] = problemsOf(
+      query,
+      unknownKeywords(query),
+      "members",
+      [STATUS],
+      vi.fn(),
+    );
+    expect(problem).toMatchObject({ part: "gi:", offers: "keywords" });
+    expect(problem?.fixes.map((fix) => fix.label)).toEqual([
+      "status:",
+      "sort:",
+    ]);
   });
 });

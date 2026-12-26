@@ -225,8 +225,9 @@ const query = useQuerySearch({
     text, since the user is typing it, under the heading "Suche
     ergänzen".
 -   **Parts that do not apply:** an invalid part, a keyword the view
-    does not allow, or a value a filter with known values does not know,
-    such as `status:Fuxx`, leaves the text like a tag. `search.problems`
+    does not allow or does not know, such as `gi:`, or a value a filter
+    with known values does not know, such as `status:Fuxx`, leaves the
+    text like a tag. `search.problems`
     describes each, without text: the part, its problem code, the
     keyword it means, and fixes that replace it, such as the filter's
     values, the view's keywords, or a corrected spelling. `settled`
@@ -313,6 +314,9 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-26: In a view, any word of letters before a colon that is no
+    keyword is a part that does not apply; its tag offers every keyword
+    of the view.
 -   2026-12-26: The search component shows the parts that do not apply
     as red tags whose panel fixes them, and the completions, from the
     data the page passes; unknown filter values are such parts; no link

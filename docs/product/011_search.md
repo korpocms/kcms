@@ -365,7 +365,9 @@ is searched as text, even if that finds nothing.
 - A filter the chosen type does not understand says so: "Dateien kennen
   keinen Filter semester:".
 - Any other word with a colon, such as `12:30` or `Notiz:Kasse`, is
-  text.
+  text in the global search. In a view, whose keywords are few, a word
+  of letters before a colon, such as `gi:` or `Notiz:Kasse`, is a
+  keyword it does not know; `12:30` stays text.
 
 The global search explains each problem below its field. A view does so
 in place, as the next section describes.
@@ -387,6 +389,7 @@ press on the red tag opens what fixes it, like a press on any tag:
 - `semester:WS24` on the people page: the filters of this page,
   `status:` and `sort:`.
 - `stauts:Fux`: the corrected spelling, `status:Fux`.
+- `gi:`: every keyword of this page, its filters, dates, and `sort:`.
 - `sort:alter`: the orders of this page.
 
 The tag's × removes the part, and so does Backspace at the start of an
