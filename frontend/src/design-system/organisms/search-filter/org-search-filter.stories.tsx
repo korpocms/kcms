@@ -720,3 +720,127 @@ export const SelectAllKeepsTagOpen: Story = {
     ).not.toHaveLength(0);
   },
 };
+
+const FILE_SEARCH = {
+  label: "Dateien suchen",
+  shortcutLabels: SHORTCUT,
+  placeholder: "z. B. Protokoll format:pdf",
+  onQueryChange: fn(),
+};
+
+const PEOPLE = ["Klaus Becker", "Anna Weber", "Max Weber"];
+
+/**
+ * The uploader filter of the Dateiablage, which lists every member: with
+ * the IDs chosen, set on purpose or not, and a typed value the list does
+ * not name as one option with its text.
+ */
+function uploaderFilter(options: {
+  readonly selectedIds: readonly string[];
+  readonly isSet: boolean;
+  readonly custom?: string;
+}) {
+  return filter([
+    {
+      kind: "multi",
+      id: "by",
+      title: "Hochgeladen von",
+      selectedIds: options.selectedIds,
+      defaultIds: PEOPLE,
+      isSet: options.isSet,
+      onUnset: fn(),
+      options: [
+        ...PEOPLE.map((name) => ({ id: name, label: name })),
+        ...(options.custom === undefined
+          ? []
+          : [{ id: "custom", label: options.custom }]),
+      ],
+      onChange: fn(),
+    },
+  ]);
+}
+
+/**
+ * von: without a name means everyone: chosen on purpose, it stays a tag,
+ * "Hochgeladen von: Alle", whose panel lists every member.
+ */
+export const PersonFilterAll: Story = {
+  args: {
+    search: { ...FILE_SEARCH, query: "" },
+    filter: uploaderFilter({ selectedIds: PEOPLE, isSet: true }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Hochgeladen von: Alle, Hochgeladen von ändern",
+      }),
+    ).not.toHaveLength(0);
+  },
+};
+
+/** One member picked from the list: the tag names them. */
+export const PersonFilterOne: Story = {
+  args: {
+    search: { ...FILE_SEARCH, query: "Protokoll" },
+    filter: uploaderFilter({ selectedIds: ["Anna Weber"], isSet: true }),
+  },
+};
+
+/**
+ * Part of a name, von:Weber, matches every Weber by its words: it applies,
+ * and the tag shows it as typed.
+ */
+export const PersonFilterPartOfName: Story = {
+  args: {
+    search: { ...FILE_SEARCH, query: "" },
+    filter: uploaderFilter({
+      selectedIds: ["custom"],
+      isSet: true,
+      custom: "von:Weber",
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Hochgeladen von: von:Weber, Hochgeladen von ändern",
+      }),
+    ).not.toHaveLength(0);
+  },
+};
+
+/**
+ * A name no member's words match, von:Xyz, does not apply: a red tag whose
+ * panel lists the members, and a line that says so.
+ */
+export const PersonFilterNoMatch: Story = {
+  args: {
+    search: {
+      ...FILE_SEARCH,
+      query: "",
+      problems: [
+        {
+          id: "von:Xyz",
+          part: "von:Xyz",
+          code: "unknownValue",
+          keyword: "von",
+          name: "by",
+          value: "Xyz",
+          offers: "values",
+          fixes: PEOPLE.map((name) => ({
+            id: name,
+            label: name,
+            onSelect: fn(),
+          })),
+          onRemove: fn(),
+        },
+      ],
+      queryLabels: QUERY_LABELS,
+    },
+    filter: uploaderFilter({ selectedIds: PEOPLE, isSet: false }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("von: kennt „Xyz“ nicht.").length,
+    ).toBeGreaterThan(0);
+  },
+};

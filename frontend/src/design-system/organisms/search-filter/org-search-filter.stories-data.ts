@@ -24,6 +24,7 @@ export function filter(
     tagLabels: {
       edit: (title) => `${title} ändern`,
       remove: (title) => `Filter ${title} entfernen`,
+      all: "Alle",
     },
   };
 }
