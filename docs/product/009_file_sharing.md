@@ -124,9 +124,9 @@ Ordner", and "Hochladen".
 
 - **Files**, for writers: "Im Browser öffnen" (only for PDF and
   images), "Herunterladen", "Umbenennen …", "Ersetzen …",
-  "Verschieben …", and "Löschen …".
+  "Verschieben …", and "Löschen".
 - **Directories**, for writers: "Öffnen", "Ordnerinfo",
-  "Umbenennen …", "Verschieben …", and "Löschen …".
+  "Umbenennen …", "Verschieben …", and "Löschen".
 - **Readers** get only opening and downloading, and "Ordnerinfo" for
   directories.
 
@@ -136,7 +136,7 @@ heading selects all, and pressing a row selects it instead of opening
 it. "Fertig" in its place ends selection mode and clears the selection.
 A bar floats at the bottom of the screen while selecting, with "Noch
 nichts ausgewählt" or "N ausgewählt", "Verschieben …", and
-"Löschen …". Every row of a directory needs the same right, write access
+"Löschen". Every row of a directory needs the same right, write access
 on that directory, so a selection never mixes rows the member may and
 may not change.
 
@@ -192,7 +192,7 @@ or below itself.
 
 ### Deleting is permanent and says how much
 
-"Löschen …" asks for confirmation and names what will be deleted,
+"Löschen" asks for confirmation and names what will be deleted,
 counting everything below the selected folders, such as "37 Dateien
 und 4 Ordner löschen?", and says that deleting is permanent. The folder count includes
 the selected folders themselves. There is no trash; deleted files

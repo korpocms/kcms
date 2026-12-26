@@ -303,7 +303,7 @@ export const WriteActions = meta.story({
       "Umbenennen …",
       "Ersetzen …",
       "Verschieben …",
-      "Löschen …",
+      "Löschen",
     ]) {
       await expect(fileMenu.getByRole("menuitem", { name })).toBeVisible();
     }
@@ -317,7 +317,7 @@ export const WriteActions = meta.story({
     await userEvent.click(folderActions);
     const folderMenu = within(canvas.getAllByRole("menu")[0] ?? folderActions);
     await userEvent.click(
-      folderMenu.getByRole("menuitem", { name: "Löschen …" }),
+      folderMenu.getByRole("menuitem", { name: "Löschen" }),
     );
     await expect(args.changes.onDelete).toHaveBeenCalledWith(["d-2"]);
   },
@@ -337,7 +337,7 @@ export const Selection = meta.story({
     await userEvent.click(move as HTMLElement);
     await expect(args.changes.onMove).toHaveBeenCalledWith(["f-1", "f-3"]);
     const [remove] = canvas.getAllByRole("button", {
-      name: "Löschen …",
+      name: "Löschen",
     });
     await userEvent.click(remove as HTMLElement);
     await expect(args.changes.onDelete).toHaveBeenCalledWith(["f-1", "f-3"]);

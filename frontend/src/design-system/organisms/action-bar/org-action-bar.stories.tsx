@@ -18,7 +18,7 @@ const meta = {
           onPress={() => undefined}
         />
         <AtomButton
-          label="Löschen …"
+          label="Löschen"
           appearance="danger"
           onPress={() => undefined}
         />

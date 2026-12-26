@@ -329,7 +329,7 @@ export const SelectedWithPhotosOfOthers = meta.story({
   },
   play: async ({ canvas }) => {
     const [remove] = canvas.getAllByRole("button", {
-      name: "Löschen …",
+      name: "Löschen",
     });
     await expect(remove).toBeDisabled();
     await expect(
@@ -469,7 +469,7 @@ export const ReadOnlySelected = meta.story({
       canvas.getAllByRole("link", { name: "Herunterladen" }),
     ).toHaveLength(2);
     await expect(
-      canvas.queryAllByRole("button", { name: "Löschen …" }),
+      canvas.queryAllByRole("button", { name: "Löschen" }),
     ).toEqual([]);
   },
 });

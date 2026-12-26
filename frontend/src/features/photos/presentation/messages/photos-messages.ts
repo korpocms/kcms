@@ -117,7 +117,7 @@ export const photosMessages = defineCatalog({
       count: (count: number) => `${count} ausgewählt`,
       makePublic: "Öffentlich machen",
       makeInternal: "Intern machen",
-      delete: "Löschen …",
+      delete: "Löschen",
       deleteOthers: (count: number) =>
         count === 1
           ? "1 ausgewähltes Foto ist nicht von dir. Löschen kannst du nur deine eigenen."
