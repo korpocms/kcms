@@ -96,3 +96,14 @@ export const suggestionList = style({
   boxShadow: vars.shadow.m,
   backgroundColor: vars.color.surfaceOverlay,
 });
+
+// A group's heading says what choosing its entries does.
+export const suggestionGroup = style({
+  display: "flex",
+  flexDirection: "column",
+});
+
+export const groupHeading = style({
+  paddingBlock: vars.space.stack.tight,
+  paddingInline: vars.space.element.compact,
+});

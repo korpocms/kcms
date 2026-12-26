@@ -123,9 +123,9 @@ navigation entry and is reachable only from the search.
 The search and the filter of this table, as of the semester list, sit
 in one bar; Cmd+F or Strg+F jumps to the search. In the table a
 discharged filter shows as a tag in the search, such as "Dechargiert:
-Ja": a press on it changes the filter, its × removes it. On an empty
-field the search lists `dechargiert:`; while the user types, it
-suggests the matching answers. Below the bar a line says how many rows
+Ja": a press on it changes the filter, its × removes it. The search
+suggests the answers under "Filtern nach Dechargiert", on an empty
+field and while the user types. Below the bar a line says how many rows
 the table shows. When nothing matches, in the table or the semester
 list, that line says so and, while a filter applies, offers to reset
 it.

@@ -217,10 +217,9 @@ function suggestionOf(suggestion: QuerySuggestion<never>): ChargenSuggestion {
   const answer = suggestion.valueId;
   return {
     id: suggestion.id,
-    label:
-      answer !== undefined && isAnswer(answer)
-        ? { kind: "answer", answer }
-        : { kind: "text", text: suggestion.label },
+    label: isAnswer(answer)
+      ? { kind: "answer", answer }
+      : { kind: "text", text: suggestion.label },
     onSelect: suggestion.onSelect,
   };
 }

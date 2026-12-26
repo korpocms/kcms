@@ -157,16 +157,14 @@ export function useAlbumsViewModel(
       label: suggestion.label,
       onSelect: suggestion.onSelect,
       about:
-        suggestion.valueId === undefined
-          ? { kind: "keyword", keyword: photosKeyword(suggestion.keyword) }
-          : suggestion.keyword === "event"
-            ? {
-                kind: "event",
-                firstDay:
-                  knownEvents.find((event) => event.title === suggestion.label)
-                    ?.firstDay ?? "",
-              }
-            : { kind: "semester" },
+        suggestion.keyword === "event"
+          ? {
+              kind: "event",
+              firstDay:
+                knownEvents.find((event) => event.title === suggestion.label)
+                  ?.firstDay ?? "",
+            }
+          : { kind: "semester" },
     }),
   );
 

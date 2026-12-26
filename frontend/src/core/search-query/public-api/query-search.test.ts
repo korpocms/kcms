@@ -79,25 +79,20 @@ describe("sectionOf", () => {
 });
 
 describe("suggestionsOf", () => {
-  const noop = () => {};
-
-  it("offers the keywords on an empty field", () => {
-    const type = vi.fn();
-    const [keyword] = suggestionsOf(parsed(""), "", [STATUS], type, noop);
-    expect(keyword?.label).toBe("status:");
-    keyword?.onSelect();
-    expect(type).toHaveBeenCalledWith("status:");
+  it("offers the first values of each filter on an empty field", () => {
+    const add = vi.fn();
+    const found = suggestionsOf(parsed("status:Fux"), "", [STATUS], add);
+    expect(found.map((entry) => entry.label)).toEqual([
+      "Bursch",
+      "Ohne Status",
+    ]);
+    found[0]?.onSelect();
+    expect(add).toHaveBeenCalledWith(STATUS, STATUS.values[1], "");
   });
 
   it("offers the values that contain every word, without chosen ones", () => {
     const add = vi.fn();
-    const found = suggestionsOf(
-      parsed("status:Fux bu"),
-      "bu",
-      [STATUS],
-      noop,
-      add,
-    );
+    const found = suggestionsOf(parsed("status:Fux bu"), "bu", [STATUS], add);
     expect(found.map((entry) => entry.label)).toEqual(["Bursch"]);
     found[0]?.onSelect();
     expect(add).toHaveBeenCalledWith(STATUS, STATUS.values[1], "");
@@ -109,7 +104,6 @@ describe("suggestionsOf", () => {
       parsed("Weber status:f"),
       "Weber status:f",
       [STATUS],
-      noop,
       add,
     );
     expect(found.map((entry) => entry.label)).toEqual(["Fux"]);

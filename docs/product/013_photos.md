@@ -54,10 +54,12 @@ search and filter bar as on every list (ADR 049). Its search finds an
 event by its title or date, so a photo from five years ago is two words
 away, and emphasises the matched words in the titles; Cmd+F, or Strg+F
 outside Apple systems, jumps to it, and on a computer with a mouse the
-field shows that shortcut while it waits. On an empty field it lists
-`semester:` and `veranstaltung:`; while the user types, it suggests
+field shows that shortcut while it waits. On an empty field it
+suggests a few semesters and events; while the user types, it suggests
 matching semesters and events, also events without photos for those
-who may upload, and events with the same title once. A chosen
+who may upload, and events with the same title once. The suggestions
+stand under headings that say what a pick does, such as "Filtern nach
+Semester", and show an event's date, never the query's shorthand. A chosen
 suggestion, or a filter typed out such as `semester:"WS 2026/27"`,
 becomes a tag in the field, such as "Semester: WS 2026/27" or
 "Veranstaltung: Fuxenstunde": pressing the tag changes it, × removes

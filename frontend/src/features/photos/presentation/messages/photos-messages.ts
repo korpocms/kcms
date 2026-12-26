@@ -89,7 +89,6 @@ export const photosMessages = defineCatalog({
       ungrouped: "Nicht gruppieren",
       semester: "Semester",
       event: "Veranstaltung",
-      eventDetail: (day: string) => `Veranstaltung · ${day}`,
       bySemester: "Nach Semester",
     },
     uploads: {

@@ -51,7 +51,7 @@ export type StatusSection = Omit<
   "title"
 >;
 
-/** What the search suggests: a keyword to type or a status to filter by. */
+/** What the search suggests: a status to filter by. */
 export type DirectorySuggestion = {
   readonly id: string;
   readonly label: string;
@@ -228,7 +228,9 @@ export function DirectoryView(props: Props): ReactElement {
               label: messages.search.suggestions,
               items: props.state.suggestions.map((suggestion) => ({
                 ...suggestion,
-                detail: messages.directory.statusSection,
+                group: messages.search.filterBy(
+                  messages.directory.statusSection,
+                ),
               })),
             },
           }}

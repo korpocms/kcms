@@ -184,7 +184,7 @@ export function ChargenView(props: Props): ReactElement {
               items: props.state.suggestions.map((suggestion) => ({
                 id: suggestion.id,
                 label: suggestionLabel(suggestion, messages),
-                detail: messages.chargen.discharged,
+                group: messages.search.filterBy(messages.chargen.discharged),
                 onSelect: suggestion.onSelect,
               })),
             },

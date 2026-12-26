@@ -67,13 +67,12 @@ export type QuerySection = {
 
 /**
  * An entry of the search's suggestions, in the design system's shape
- * without its detail: a keyword to type, or a value of a keyword's
- * filter by ID.
+ * without its group and detail: a value of a keyword's filter by ID.
  */
 export type QuerySuggestion<Glyph> = {
   readonly id: string;
   readonly keyword: FilterKeyword;
-  readonly valueId?: string;
+  readonly valueId: string;
   readonly label: string;
   readonly glyph?: Glyph;
   readonly onSelect: () => void;
@@ -95,6 +94,9 @@ export type QueryChoice =
 export const CUSTOM_CHOICE = "custom";
 
 const SUGGESTED_PER_FILTER = 5;
+
+/** How many values of each filter an empty field suggests. */
+const SUGGESTED_WHEN_EMPTY = 3;
 
 /**
  * The search and filter of a view with the query as the one truth
@@ -168,7 +170,7 @@ export function useQuerySearch<Glyph>(options: {
       hint: viewQueryHint(parsed) as ViewQueryHint,
       onQueryChange: type,
       onCommit: () => setTyping(false),
-      suggestions: suggestionsOf(parsed, split.text, filters, type, add),
+      suggestions: suggestionsOf(parsed, split.text, filters, add),
     },
     sections: filters.map((filter) => sectionOf(parsed, filter, write)),
     choice: (keyword: FilterKeyword): QueryChoice => {
@@ -315,16 +317,15 @@ export function sectionOf<Glyph>(
 
 /**
  * What the search suggests for the field's text: on an empty field the
- * filter keywords, which it types; after a keyword, such as "status:F",
- * its values that contain what follows; otherwise the values that
- * contain every word, which replace the text. Values already chosen are
- * left out.
+ * first values of each filter, so the filters show without their
+ * keywords; after a keyword, such as "status:F", its values that contain
+ * what follows; otherwise the values that contain every word, which
+ * replace the text. Values already chosen are left out.
  */
 export function suggestionsOf<Glyph>(
   query: ParsedQuery,
   shown: string,
   filters: readonly QueryFilter<Glyph>[],
-  type: (shown: string) => void,
   add: (
     filter: QueryFilter<Glyph>,
     value: QueryFilterValue,
@@ -332,16 +333,11 @@ export function suggestionsOf<Glyph>(
   ) => void,
 ): readonly QuerySuggestion<Glyph>[] {
   if (shown.trim() === "") {
-    return filters.map((filter) => {
-      const spelling = `${keywordSpec(filter.keyword).de}:`;
-      return {
-        id: `keyword-${filter.keyword}`,
-        keyword: filter.keyword,
-        label: spelling,
-        ...(filter.glyph === undefined ? {} : { glyph: filter.glyph }),
-        onSelect: () => type(spelling),
-      };
-    });
+    return filters.flatMap((filter) =>
+      valueSuggestions(query, filter, [], (value) =>
+        add(filter, value, ""),
+      ).slice(0, SUGGESTED_WHEN_EMPTY),
+    );
   }
   const last = /(?:^|\s)([\p{L}-]+):(\S*)$/u.exec(shown);
   const after = filters.find((filter) => {

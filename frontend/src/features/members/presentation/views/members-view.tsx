@@ -320,7 +320,7 @@ export type MemberStatusSection = Omit<
   }[];
 };
 
-/** What the search suggests: a keyword to type or a status to filter by. */
+/** What the search suggests: a status to filter by. */
 export type MemberSuggestion = {
   readonly id: string;
   readonly label: string;
@@ -416,7 +416,7 @@ export function MembersView(props: Props): ReactElement {
               label: messages.search.suggestions,
               items: props.state.suggestions.map((suggestion) => ({
                 ...suggestion,
-                detail: messages.members.status,
+                group: messages.search.filterBy(messages.members.status),
               })),
             },
           }}

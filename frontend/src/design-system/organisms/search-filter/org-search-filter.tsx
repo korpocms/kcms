@@ -25,6 +25,7 @@ import {
 } from "../filter-menu/org-filter-menu.tsx";
 import {
   filterSlot,
+  groupHeading,
   inlineTags,
   lead,
   probe,
@@ -32,6 +33,7 @@ import {
   root,
   row,
   searchArea,
+  suggestionGroup,
   suggestionList,
   summaryLine,
   tagRow,
@@ -67,8 +69,10 @@ export type SearchFilterSearch = {
  * What the search suggests while it has the focus, such as filters to
  * add while the user types, or the keywords it understands while the
  * field is empty: the name of the list for assistive technology, such as
- * "Vorschläge", and its entries. Choosing an entry calls its onSelect,
- * which usually applies a filter and clears the query.
+ * "Vorschläge", and its entries. group, such as "Filtern nach Status",
+ * says what choosing the entries does; entries of one group follow each
+ * other under it. Choosing an entry calls its onSelect, which usually
+ * applies a filter and clears the query.
  */
 export type SearchFilterSuggestions = {
   readonly label: string;
@@ -77,6 +81,7 @@ export type SearchFilterSuggestions = {
     readonly label: string;
     readonly detail?: string;
     readonly glyph?: IconGlyph;
+    readonly group?: string;
     readonly onSelect: () => void;
   }[];
 };
@@ -291,7 +296,7 @@ function Search(props: {
     (entry): SearchFilterSuggestions["items"][number] => ({
       id: `option-${entry.section}-${entry.option}`,
       label: entry.label,
-      detail: entry.detail,
+      group: entry.group,
       onSelect: () => {
         search.onQueryChange(entry.rest);
         setPending({ section: entry.section, option: entry.option });
@@ -380,22 +385,65 @@ function Search(props: {
           aria-label={search.suggestions?.label}
           onPointerDown={(event) => event.preventDefault()}
         >
-          {items.map((item, index) => (
-            <AtomSuggestionOption
-              key={item.id}
-              id={optionId(item.id)}
-              label={item.label}
-              detail={item.detail}
-              glyph={item.glyph}
-              isActive={index === activeIndex}
-              onHover={() => setActiveIndex(index)}
-              onPress={() => choose(index)}
-            />
-          ))}
+          {runsOf(items).map((run) => {
+            const options = run.items.map(({ item, index }) => (
+              <AtomSuggestionOption
+                key={item.id}
+                id={optionId(item.id)}
+                label={item.label}
+                detail={item.detail}
+                glyph={item.glyph}
+                isActive={index === activeIndex}
+                onHover={() => setActiveIndex(index)}
+                onPress={() => choose(index)}
+              />
+            ));
+            if (run.group === undefined) {
+              return options;
+            }
+            const headingId = `${listId}-group-${run.items[0]?.index}`;
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: options of a listbox are grouped by role="group"; a fieldset groups form controls.
+              <div
+                key={headingId}
+                role="group"
+                aria-labelledby={headingId}
+                className={suggestionGroup}
+              >
+                <div id={headingId} className={groupHeading}>
+                  <AtomText text={run.group} font="body-small" color="muted" />
+                </div>
+                {options}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
   );
+}
+
+type SuggestionItem = SearchFilterSuggestions["items"][number];
+
+/** Runs of entries of the same group, each with its place in the list. */
+function runsOf(items: readonly SuggestionItem[]): readonly {
+  readonly group: string | undefined;
+  readonly items: readonly { item: SuggestionItem; index: number }[];
+}[] {
+  return items.reduce<
+    {
+      group: string | undefined;
+      items: { item: SuggestionItem; index: number }[];
+    }[]
+  >((runs, item, index) => {
+    const last = runs.at(-1);
+    if (last !== undefined && last.group === item.group) {
+      last.items.push({ item, index });
+      return runs;
+    }
+    runs.push({ group: item.group, items: [{ item, index }] });
+    return runs;
+  }, []);
 }
 
 type SingleSection = Extract<FilterMenuSection, { kind: "single" }>;
@@ -452,7 +500,7 @@ function optionSuggestions(
   readonly section: string;
   readonly option: string;
   readonly label: string;
-  readonly detail: string;
+  readonly group: string;
   readonly rest: string;
 }[] {
   const match = /(\S+)$/u.exec(query);
@@ -476,7 +524,7 @@ function optionSuggestions(
         section: section.id,
         option: option.id,
         label: option.label,
-        detail: section.title,
+        group: section.title,
         rest,
       })),
   );

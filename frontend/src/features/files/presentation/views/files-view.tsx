@@ -111,17 +111,12 @@ export type FormatSection = Omit<
   "title"
 >;
 
-/**
- * What the search suggests: the keyword format: to type, or a format by
- * ID to filter by as a tag.
- */
+/** What the search suggests: a format by ID to filter by as a tag. */
 export type FileSuggestion = {
   readonly id: string;
   readonly label: string;
   readonly onSelect: () => void;
-  readonly about:
-    | { readonly kind: "keyword" }
-    | { readonly kind: "format"; readonly id: string };
+  readonly formatId: string;
 };
 
 /**
@@ -595,8 +590,8 @@ function searchBar(props: Props, messages: Messages): ReactElement {
           label: messages.search.suggestions,
           items: props.state.suggestions.map((suggestion) => ({
             id: suggestion.id,
-            label: suggestionLabel(suggestion, messages),
-            detail: messages.filter.format,
+            label: formatLabel(suggestion.formatId, suggestion.label, messages),
+            group: messages.search.filterBy(messages.filter.format),
             onSelect: suggestion.onSelect,
           })),
         },
@@ -718,19 +713,6 @@ function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
     ],
     reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
-}
-
-function suggestionLabel(
-  suggestion: FileSuggestion,
-  messages: Messages,
-): string {
-  const about = suggestion.about;
-  switch (about.kind) {
-    case "keyword":
-      return suggestion.label;
-    case "format":
-      return formatLabel(about.id, suggestion.label, messages);
-  }
 }
 
 /**

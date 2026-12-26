@@ -414,10 +414,7 @@ export function useFilesViewModel(
           id: suggestion.id,
           label: suggestion.label,
           onSelect: suggestion.onSelect,
-          about:
-            suggestion.valueId === undefined
-              ? { kind: "keyword" }
-              : { kind: "format", id: suggestion.valueId },
+          formatId: suggestion.valueId,
         }),
       ),
       results: searching

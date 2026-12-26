@@ -49,15 +49,14 @@ export type AlbumGroupRow = {
 };
 
 /**
- * What the search suggests: a keyword to type, a semester, or an event
- * with its first day, each to filter by as a tag.
+ * What the search suggests: a semester, or an event with its first day,
+ * each to filter by as a tag.
  */
 export type Suggestion = {
   readonly id: string;
   readonly label: string;
   readonly onSelect: () => void;
   readonly about:
-    | { readonly kind: "keyword"; readonly keyword: PhotosKeyword }
     | { readonly kind: "semester" }
     | { readonly kind: "event"; readonly firstDay: string };
 };
@@ -282,8 +281,9 @@ function suggestionItem(
 ): {
   readonly id: string;
   readonly label: string;
-  readonly detail: string;
+  readonly detail?: string;
   readonly glyph: IconGlyph;
+  readonly group: string;
   readonly onSelect: () => void;
 } {
   const about = suggestion.about;
@@ -293,25 +293,18 @@ function suggestionItem(
     onSelect: suggestion.onSelect,
   };
   switch (about.kind) {
-    case "keyword":
-      return {
-        ...entry,
-        detail: sectionTitle(about.keyword, messages),
-        glyph: glyphOf(about.keyword),
-      };
     case "semester":
       return {
         ...entry,
-        detail: messages.filter.semester,
         glyph: glyphs.calendar,
+        group: messages.search.filterBy(messages.filter.semester),
       };
     case "event":
       return {
         ...entry,
-        detail: messages.filter.eventDetail(
-          format.date(dayOf(about.firstDay), "long"),
-        ),
+        detail: format.date(dayOf(about.firstDay), "long"),
         glyph: glyphs.images,
+        group: messages.search.filterBy(messages.filter.event),
       };
   }
 }
@@ -322,15 +315,6 @@ function sectionTitle(keyword: PhotosKeyword, messages: Messages): string {
       return messages.filter.semester;
     case "event":
       return messages.filter.event;
-  }
-}
-
-function glyphOf(keyword: PhotosKeyword): IconGlyph {
-  switch (keyword) {
-    case "semester":
-      return glyphs.calendar;
-    case "event":
-      return glyphs.images;
   }
 }
 

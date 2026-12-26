@@ -413,15 +413,16 @@ export const SearchWithSuggestions: Story = {
           {
             id: "semester-ws26",
             label: "WS 2026/27",
-            detail: "Semester",
             glyph: glyphs.calendar,
+            group: "Filtern nach Semester",
             onSelect: pickSemester,
           },
           {
             id: "event-1",
             label: "Weihnachtskneipe",
-            detail: "Veranstaltung · 12. Dezember 2026",
+            detail: "12. Dezember 2026",
             glyph: glyphs.images,
+            group: "Filtern nach Veranstaltung",
             onSelect: pickEvent,
           },
         ],
@@ -436,6 +437,9 @@ export const SearchWithSuggestions: Story = {
     await userEvent.click(search as HTMLElement);
     await expect(
       await screen.findByRole("option", { name: /Weihnachtskneipe/ }),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole("group", { name: "Filtern nach Veranstaltung" }),
     ).toBeVisible();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     await expect(pickEvent).toHaveBeenCalled();

@@ -10,6 +10,8 @@ import { defineCatalog } from "./catalog";
 export type SearchLabels = {
   readonly shortcut: { readonly apple: string; readonly other: string };
   readonly suggestions: string;
+  /** The heading of the suggestions that filter by a section, such as "Filtern nach Status". */
+  readonly filterBy: (title: string) => string;
   readonly filter: {
     readonly label: string;
     readonly selectAll: string;
@@ -26,6 +28,7 @@ export const searchLabels = defineCatalog<SearchLabels>({
   "de-DE": {
     shortcut: { apple: "⌘F", other: "Strg+F" },
     suggestions: "Vorschläge",
+    filterBy: (title) => `Filtern nach ${title}`,
     filter: {
       label: "Filter",
       selectAll: "Alle auswählen",

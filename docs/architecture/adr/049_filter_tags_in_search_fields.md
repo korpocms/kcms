@@ -155,7 +155,9 @@ its filter menu, and the component does the rest.
     field tell the page the user is done typing, so a filter typed last
     becomes a tag.
 -   **Suggestions:** while the field has the focus, the page may offer
-    suggestions below it, such as the keywords on an empty field, or
+    suggestions below it, grouped under headings that say what a pick
+    does, such as "Filtern nach Semester" or "Gruppieren": values on an
+    empty field, or
     semesters and events to filter by while the user types. The arrow keys move through them, Enter or a press
     chooses one, and the page applies it, usually as a filter that then
     shows as a tag. The field is then a combobox for assistive
@@ -203,10 +205,12 @@ const query = useQuerySearch({
     `-status:Fux` or an unknown value, is one option with its text, so
     its tag reads "Status: -status:Fux"; choosing values replaces it,
     and its × removes it.
--   **Suggestions:** on an empty field the keywords, such as `status:`,
-    which a pick types; after a keyword, its values; otherwise the
-    values that contain every word typed, such as the event for
-    "weihnacht 2021". A pick adds the value as a tag.
+-   **Suggestions:** on an empty field the first values of each filter;
+    after a keyword, its values; otherwise the values that contain
+    every word typed, such as the event for "weihnacht 2021". A pick
+    adds the value as a tag. Suggestions never show the shorthand: the
+    view puts them under a heading that says what a pick does, such as
+    "Filtern nach Status".
 -   **Filtering:** `settled` is the query once typing pauses; pages send
     its criteria (ADR 042) or, like the photos, filter a list they hold
     by its groups. `choice(keyword)` says what a keyword chooses, such
@@ -285,3 +289,6 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Grouping and order show as tags when changed, and their
     options are suggested when typed; an order kept as `sort:` leaves
     the text while its tag shows.
+-   2026-12-26: Suggestions stand under headings that say what a pick
+    does and never show the shorthand; an empty field suggests values,
+    not keywords.
