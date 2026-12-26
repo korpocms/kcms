@@ -113,9 +113,10 @@ export function useQuerySearch<Glyph>(options: {
   const { onText, filters } = options;
   const query = useViewQuery(options.view, options.text, options.folder);
   const [isTyping, setTyping] = useState(false);
-  const parsed = query.parsed;
+  // While typing, a filter at the very end is still text, not a choice.
+  const parsed = withoutTypedTail(query.parsed, isTyping);
   const split = tagSplit(
-    parsed,
+    query.parsed,
     filters.map((filter) => filter.keyword),
     isTyping,
   );
@@ -174,6 +175,25 @@ export function useQuerySearch<Glyph>(options: {
         ),
       ),
   };
+}
+
+/**
+ * The query without the keyword token at its very end while it is typed,
+ * so the menu and the tags read only the filters already complete.
+ */
+export function withoutTypedTail(
+  query: ParsedQuery,
+  isTyping: boolean,
+): ParsedQuery {
+  return isTyping
+    ? {
+        ...query,
+        tokens: query.tokens.filter(
+          (token) =>
+            token.type !== "keyword" || token.end !== query.text.length,
+        ),
+      }
+    : query;
 }
 
 /**

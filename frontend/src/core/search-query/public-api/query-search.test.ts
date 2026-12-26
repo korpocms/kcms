@@ -5,6 +5,7 @@ import {
   type QueryFilter,
   sectionOf,
   suggestionsOf,
+  withoutTypedTail,
 } from "./query-search";
 import { parseQuery, viewScope } from "./search-query";
 
@@ -114,5 +115,13 @@ describe("suggestionsOf", () => {
     expect(found.map((entry) => entry.label)).toEqual(["Fux"]);
     found[0]?.onSelect();
     expect(add).toHaveBeenCalledWith(STATUS, STATUS.values[0], "Weber");
+  });
+});
+
+describe("withoutTypedTail", () => {
+  it("leaves out a filter still being typed at the end", () => {
+    const query = withoutTypedTail(parsed("status:Fux status:B"), true);
+    expect(choiceOf(query, STATUS)).toEqual({ kind: "some", ids: ["fux"] });
+    expect(withoutTypedTail(parsed("status:B"), false).tokens).toHaveLength(1);
   });
 });
