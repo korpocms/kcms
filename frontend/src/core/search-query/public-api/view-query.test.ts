@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseQuery, viewScope } from "./search-query";
-import { queryMarks, viewQueryHint } from "./view-query";
+import { queryMarks, tagSplit, viewQueryHint } from "./view-query";
 
 const parsed = (text: string) =>
   parseQuery(text, {
@@ -40,5 +40,36 @@ describe("viewQueryHint", () => {
   it("calls any other problem invalid", () => {
     expect(viewQueryHint(parsed("status:"))).toBe("invalid");
     expect(viewQueryHint(parsed("status: semester:WS24"))).toBe("invalid");
+  });
+});
+
+describe("tagSplit", () => {
+  it("leaves the tagged filters out of the text and shifts the marks", () => {
+    const split = tagSplit(
+      parsed("status:Fux Weber sort:name"),
+      ["status"],
+      false,
+    );
+    expect(split.text).toBe("Weber sort:name");
+    expect(split.marks).toEqual([
+      { start: 6, end: 11, kind: "keyword" },
+      { start: 11, end: 15, kind: "value" },
+    ]);
+  });
+
+  it("puts the tagged filters back in front of a new text", () => {
+    const split = tagSplit(parsed("Weber status:Fux"), ["status"], false);
+    expect(split.text).toBe("Weber ");
+    expect(split.join("Müller")).toBe("status:Fux Müller");
+    expect(split.join("")).toBe("status:Fux");
+  });
+
+  it("keeps a filter being typed at the end as text", () => {
+    expect(tagSplit(parsed("Weber status:Fux"), ["status"], true).text).toBe(
+      "Weber status:Fux",
+    );
+    expect(tagSplit(parsed("Weber status:Fux "), ["status"], true).text).toBe(
+      "Weber ",
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ViewName } from "../internal/catalogue";
-import type { ParsedQuery, ProblemCode } from "../internal/model";
+import type { KeywordName, ParsedQuery, ProblemCode } from "../internal/model";
 import { parseQuery } from "../internal/parser";
 import { viewScope } from "../internal/suggestions";
 import { useSearchQuery } from "./search-query-context";
@@ -120,6 +120,62 @@ export function queryMarks(query: ParsedQuery): readonly QueryMarkData[] {
       : [keyword];
   });
   return [...problems, ...keywords];
+}
+
+/**
+ * A query split for a search field with filter tags (ADR 049): text is
+ * what the field shows, without the filters of the given keywords that
+ * tags stand for, and marks are its marks. join puts those filters back
+ * in front of a new text from the field, so the address keeps the whole
+ * query. While typing, a filter at the very end stays text until a space
+ * completes it.
+ */
+export type TagSplit = {
+  readonly text: string;
+  readonly marks: readonly QueryMarkData[];
+  readonly join: (text: string) => string;
+};
+
+export function tagSplit(
+  query: ParsedQuery,
+  tagged: readonly KeywordName[],
+  isTyping: boolean,
+): TagSplit {
+  const text = query.text;
+  const hidden = query.tokens.filter(
+    (token) =>
+      token.type === "keyword" &&
+      tagged.includes(token.keyword) &&
+      !(isTyping && token.end === text.length),
+  );
+  // Each filter goes with the spaces after it, so no double space stays.
+  const ranges = hidden.map((token) => ({
+    start: token.start,
+    end: token.end + (/^\s*/u.exec(text.slice(token.end))?.[0].length ?? 0),
+  }));
+  const removedBefore = (offset: number): number =>
+    ranges
+      .filter((range) => range.end <= offset)
+      .reduce((sum, range) => sum + range.end - range.start, 0);
+  const prefix = hidden.map((token) => text.slice(token.start, token.end));
+  return {
+    text: ranges.reduceRight(
+      (shown, range) => shown.slice(0, range.start) + shown.slice(range.end),
+      text,
+    ),
+    marks: queryMarks(query)
+      .filter((mark) =>
+        ranges.every(
+          (range) => mark.end <= range.start || mark.start >= range.end,
+        ),
+      )
+      .map((mark) => ({
+        ...mark,
+        start: mark.start - removedBefore(mark.start),
+        end: mark.end - removedBefore(mark.start),
+      })),
+    join: (shown) => [...prefix, shown].filter((part) => part !== "").join(" "),
+  };
 }
 
 /** The problems a view cannot search but the global search can. */
