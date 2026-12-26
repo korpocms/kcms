@@ -1,4 +1,5 @@
 import {
+  type DragEvent,
   type FormEvent,
   type ReactElement,
   type ReactNode,
@@ -14,10 +15,16 @@ import {
   Modal,
   ModalOverlay,
 } from "react-aria-components";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
+import { glyphs } from "../../icons/glyphs.ts";
 import {
   body,
   description,
   dialog,
+  dropArea,
+  dropGlyph,
+  dropLabel,
+  dropLayer,
   footer,
   frame,
   header,
@@ -37,7 +44,10 @@ import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
  * footer stay in view. With onSubmit, body and footer form one form:
  * a submit button or Enter in a field calls onSubmit once. With
  * onPressOutside, a press outside calls it instead of onClose, such as
- * for a panel on top of another that closes both.
+ * for a panel on top of another that closes both. With dropTarget, the
+ * whole modal takes files dropped on it: while files are dragged over
+ * it, a layer covers it with the label, such as "Zum Hinzufügen
+ * loslassen", and a drop calls onDrop.
  */
 export function AtomModal(props: {
   isOpen: boolean;
@@ -50,6 +60,10 @@ export function AtomModal(props: {
   onSubmit?: () => void;
   onClose: () => void;
   onPressOutside?: () => void;
+  dropTarget?: {
+    readonly label: string;
+    readonly onDrop: (files: readonly File[]) => void;
+  };
 }): ReactElement {
   const presentation = props.presentation ?? "dialog";
   const descriptionId = useId();
@@ -110,23 +124,98 @@ export function AtomModal(props: {
             props.description === undefined ? undefined : descriptionId
           }
         >
-          {onSubmit === undefined ? (
-            <div className={frame}>{content}</div>
-          ) : (
-            <Form
-              className={frame}
-              validationBehavior="aria"
-              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                event.preventDefault();
-                onSubmit();
-              }}
-            >
-              {content}
-            </Form>
-          )}
+          <DropTarget dropTarget={props.dropTarget}>
+            {onSubmit === undefined ? (
+              <div className={frame}>{content}</div>
+            ) : (
+              <Form
+                className={frame}
+                validationBehavior="aria"
+                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                  event.preventDefault();
+                  onSubmit();
+                }}
+              >
+                {content}
+              </Form>
+            )}
+          </DropTarget>
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+/**
+ * The area of a modal that takes dropped files, covered by a layer while
+ * files are dragged over it; without dropTarget it is the content alone.
+ */
+function DropTarget(props: {
+  dropTarget:
+    | {
+        readonly label: string;
+        readonly onDrop: (files: readonly File[]) => void;
+      }
+    | undefined;
+  children: ReactNode;
+}): ReactElement {
+  // Entering a child leaves its parent first, so the area counts the
+  // elements the drag is over and keeps the layer until it left them all.
+  const depth = useRef(0);
+  const [isOver, setOver] = useState(false);
+  const dropTarget = props.dropTarget;
+  if (dropTarget === undefined) {
+    return <>{props.children}</>;
+  }
+  const carriesFiles = (event: DragEvent): boolean =>
+    event.dataTransfer.types.includes("Files");
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: dropping files is an addition; the modal's own controls choose them too
+    <div
+      className={dropArea}
+      onDragEnter={(event) => {
+        if (!carriesFiles(event)) {
+          return;
+        }
+        event.preventDefault();
+        depth.current += 1;
+        setOver(true);
+      }}
+      onDragOver={(event) => {
+        if (!carriesFiles(event)) {
+          return;
+        }
+        // Without this, the browser would open a file dropped here.
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={() => {
+        depth.current = Math.max(0, depth.current - 1);
+        if (depth.current === 0) {
+          setOver(false);
+        }
+      }}
+      onDrop={(event) => {
+        if (!carriesFiles(event)) {
+          return;
+        }
+        event.preventDefault();
+        depth.current = 0;
+        setOver(false);
+        const files = [...event.dataTransfer.files];
+        if (files.length > 0) {
+          dropTarget.onDrop(files);
+        }
+      }}
+    >
+      {props.children}
+      {isOver && (
+        <div className={dropLayer} aria-hidden="true">
+          <svg className={dropGlyph} {...glyphSvgProps(glyphs.upload)} />
+          <span className={dropLabel}>{dropTarget.label}</span>
+        </div>
+      )}
+    </div>
   );
 }
 

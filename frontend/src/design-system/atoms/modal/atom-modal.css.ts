@@ -179,3 +179,43 @@ export const footer = style({
   padding: vars.space.element.spacious,
   paddingBlockStart: vars.space.element.relaxed,
 });
+
+// The whole modal takes dropped files.
+export const dropArea = style({
+  position: "relative",
+  display: "flex",
+  flexDirection: "column",
+  flex: 1,
+  minHeight: 0,
+});
+
+// While files are dragged over the modal, a layer says it takes them: a
+// dashed edge and the sign as well as the colour, so it is not told by
+// colour alone.
+export const dropLayer = style({
+  position: "absolute",
+  inset: vars.space.element.compact,
+  zIndex: 1,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: vars.space.stack.regular,
+  border: `${vars.border.width.strong} dashed ${vars.color.primary}`,
+  borderRadius: vars.radius.l,
+  backgroundColor: vars.color.selected,
+  color: vars.color.onSelected,
+  pointerEvents: "none",
+});
+
+export const dropGlyph = style({
+  width: vars.size.icon.l,
+  height: vars.size.icon.l,
+});
+
+export const dropLabel = style({
+  fontFamily: vars.font.family.text,
+  fontSize: vars.font.size.title,
+  fontWeight: vars.font.weight.title,
+  lineHeight: vars.font.lineHeight.title,
+});

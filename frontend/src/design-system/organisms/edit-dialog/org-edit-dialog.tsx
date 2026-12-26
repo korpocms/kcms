@@ -13,7 +13,8 @@ import type { EditDialogPresentationRole } from "./roles/edit-dialog-presentatio
  * deletes. The caller opens and closes it, and validates.
  * Submitting by button or by Enter calls onSubmit once; Cancel, Escape, or
  * a press outside call onClose. While Save is pending, the fields keep
- * their input.
+ * their input. With dropTarget, the whole dialog takes dropped files, as
+ * AtomModal does.
  */
 export function OrgEditDialog(props: {
   isOpen: boolean;
@@ -28,9 +29,14 @@ export function OrgEditDialog(props: {
   deleteAction?: { label: string; onPress: () => void };
   onSubmit: () => void;
   onClose: () => void;
+  dropTarget?: {
+    readonly label: string;
+    readonly onDrop: (files: readonly File[]) => void;
+  };
 }): ReactElement {
   return (
     <AtomModal
+      dropTarget={props.dropTarget}
       isOpen={props.isOpen}
       title={props.title}
       description={props.description}

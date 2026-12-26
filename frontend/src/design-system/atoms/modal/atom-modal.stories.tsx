@@ -137,3 +137,42 @@ export const Submit: Story = {
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
   },
 };
+
+/**
+ * A side panel that takes dropped files: while files are dragged over
+ * it, a layer covers it with its label; a drop hands them on.
+ */
+export const DropTarget: Story = {
+  args: {
+    presentation: "side-panel",
+    title: "Fotos hochladen",
+    description: "Zieh Fotos in diese Leiste oder wähle sie aus.",
+    dropTarget: { label: "Zum Hinzufügen loslassen", onDrop: fn() },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+      new File(["x"], "IMG_3010.jpg", { type: "image/jpeg" }),
+    );
+    // Every copy of the story is dragged over, so each shows the layer.
+    const drag = (type: string) => {
+      for (const panel of body.getAllByRole("dialog")) {
+        panel.querySelector("h2")?.dispatchEvent(
+          new DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer,
+          }),
+        );
+      }
+    };
+    drag("dragenter");
+    drag("drop");
+    await expect(args.dropTarget?.onDrop).toHaveBeenCalled();
+    drag("dragenter");
+    await waitFor(() =>
+      expect(body.getAllByText("Zum Hinzufügen loslassen")).not.toHaveLength(0),
+    );
+  },
+};
