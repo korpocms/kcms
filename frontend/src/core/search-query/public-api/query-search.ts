@@ -100,16 +100,18 @@ const SUGGESTED_PER_FILTER = 5;
  * the field without them, its marks, hint, and suggestions; sections are
  * the menu's sections for them; choice reads what the settled query
  * chooses, for filtering a list. write sets the whole query, such as for
- * a control the page keeps itself; reset removes the filters.
+ * a control the page keeps itself; reset removes the filters. The file
+ * explorer passes its open folder, as useViewQuery takes it.
  */
 export function useQuerySearch<Glyph>(options: {
   readonly view: ViewName;
   readonly text: string;
   readonly onText: (text: string, change: QueryChange) => void;
   readonly filters: readonly QueryFilter<Glyph>[];
+  readonly folder?: string;
 }) {
   const { onText, filters } = options;
-  const query = useViewQuery(options.view, options.text);
+  const query = useViewQuery(options.view, options.text, options.folder);
   const [isTyping, setTyping] = useState(false);
   const parsed = query.parsed;
   const split = tagSplit(
