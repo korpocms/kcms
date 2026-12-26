@@ -79,7 +79,6 @@ const loaded: AlbumState = {
     canSelectAll: true,
     download: { kind: "available", href: "#zip" },
   },
-  uploads: [],
   viewer: { kind: "closed" },
   dialog: { kind: "none" },
   notice: "none",
@@ -356,31 +355,6 @@ export const SelectedTooManyToDownload = meta.story({
     await expect(
       canvas.getAllByText("Höchstens 150 Fotos auf einmal herunterladen"),
     ).toHaveLength(2);
-  },
-});
-
-export const Uploading = meta.story({
-  args: {
-    state: {
-      ...loaded,
-      uploads: [
-        { id: "u-1", name: "IMG_3001.jpg", status: { kind: "done" } },
-        {
-          id: "u-2",
-          name: "IMG_3002.heic",
-          status: { kind: "sending", fraction: 0.4 },
-        },
-        { id: "u-3", name: "IMG_3003.jpg", status: { kind: "waiting" } },
-        {
-          id: "u-4",
-          name: "Scan.tiff",
-          status: { kind: "failed", problem: "unreadable" },
-        },
-      ],
-    },
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getAllByText("Hochgeladen")).toHaveLength(2);
   },
 });
 

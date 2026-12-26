@@ -103,9 +103,15 @@ from the photo library of a phone. Nothing is uploaded until
 chosen. The panel starts with what its page already knows: from an
 album, that album's event; from the page "Fotos", the same search and
 semesters, and the event when one event is chosen; when several events
-share the chosen title, the panel searches for it. "Hochladen" then
-opens the album, or stays in it, and the progress of each photo shows
-below the album while the user keeps looking.
+share the chosen title, the panel searches for it. "Hochladen" closes
+the panel at once, and the upload runs on while the user keeps looking
+or moves to another page. A small card in the corner of every page says
+how it stands, such as "Lädt hoch: 2 von 6"; a press on it opens a side
+panel with each photo and how it stands, which only its × closes. While
+photos upload, the card cannot be closed. Once all are uploaded, it says
+so with a link to the album in its panel and closes by itself after 5
+seconds, but not while the pointer or the focus is on it; when a photo
+failed, it says how many and stays until the user closes it.
 
 Photos are made smaller in the browser before they are sent, to at most
 3000 pixels on the longer side, so uploads are fast also on a phone. The

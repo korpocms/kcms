@@ -50,7 +50,6 @@ function Album(props: {
   const viewModel = useAlbumViewModel(
     usePhotosFacade(),
     props.eventId,
-    props.navigation,
     props.semesters,
   );
   return <AlbumView {...viewModel} albumsHref={props.navigation.albumsHref} />;

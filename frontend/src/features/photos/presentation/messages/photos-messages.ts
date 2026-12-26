@@ -103,6 +103,33 @@ export const photosMessages = defineCatalog({
       unknownEvent: "Diese Veranstaltung gibt es nicht mehr.",
       failed: "Das Hochladen hat nicht geklappt. Bitte versuche es erneut.",
     },
+    progress: {
+      open: "Details öffnen",
+      close: "Schließen",
+      running: (done: number, total: number) =>
+        `Lädt hoch: ${done} von ${total}`,
+      done: (total: number) =>
+        total === 1 ? "1 Foto hochgeladen" : `${total} Fotos hochgeladen`,
+      doneOf: (done: number, total: number) =>
+        `${done} von ${total} hochgeladen`,
+      failed: (count: number) =>
+        count === 1
+          ? "1 Foto nicht hochgeladen"
+          : `${count} Fotos nicht hochgeladen`,
+      inEvents: (events: string) => `in ${events}`,
+      events: (count: number) => `${count} Veranstaltungen`,
+      panelDescription: (events: string, title: string) =>
+        `${events} · ${title}`,
+      panelRunning: "Fotos werden hochgeladen",
+      panelDone: "Fotos hochgeladen",
+      panelFailed: "Nicht alle Fotos hochgeladen",
+      noteRunning:
+        "Schließt du die Leiste, läuft das Hochladen weiter, auch auf anderen Seiten.",
+      noteDone: "Die neuen Fotos sind intern.",
+      noteFailed:
+        "Wähle die Fotos, die nicht hochgeladen wurden, noch einmal aus, etwa in einem anderen Format.",
+      album: "Album ansehen",
+    },
     selection: {
       label: "Auswahl",
       start: "Auswählen",

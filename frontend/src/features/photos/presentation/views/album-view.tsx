@@ -12,10 +12,6 @@ import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx"
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import {
-  MolUploadList,
-  type UploadListEntry,
-} from "../../../../design-system/molecules/upload-list/mol-upload-list.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
@@ -86,31 +82,8 @@ export type PhotoGroup = {
 };
 
 /**
- * Why an upload failed, as the browser or the server said.
- */
-export type UploadProblem =
-  | "unreadable"
-  | "unsupported"
-  | "tooLarge"
-  | "unavailable"
-  | "unknownEvent"
-  | "failed";
-
-/** A photo on its way into the album. */
-export type UploadRow = {
-  readonly id: string;
-  readonly name: string;
-  readonly status:
-    | { readonly kind: "waiting" }
-    | { readonly kind: "sending"; readonly fraction: number }
-    | { readonly kind: "done" }
-    | { readonly kind: "failed"; readonly problem: UploadProblem };
-};
-
-/**
  * What an album shows: the album, or that it is loading, failed, or
- * missing; the filter; the selection with what it allows; the uploads;
- * the photo looked at large; the question before deleting; and the toast
+ * missing; the filter; the selection with what it allows; the photo looked at large; the question before deleting; and the toast
  * of the last change.
  */
 export type AlbumState = {
@@ -162,7 +135,6 @@ export type AlbumState = {
       | { readonly kind: "available"; readonly href: string }
       | { readonly kind: "tooMany"; readonly max: number };
   };
-  readonly uploads: readonly UploadRow[];
   readonly viewer:
     | { readonly kind: "closed" }
     | {
@@ -222,8 +194,8 @@ type Props = {
  * tags. The header offers "Auswählen" for a selection mode
  * with checkboxes and a floating bar of what the selected photos allow,
  * and "Hochladen" for those who may upload, which opens the upload
- * panel; the uploads then show below the photos. Each photo opens large
- * on its own.
+ * panel; the uploads then show in the corner of every page. Each photo
+ * opens large on its own.
  */
 export function AlbumView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -652,7 +624,6 @@ function content(props: Props, messages: Messages): ReactNode {
         <>
           {notice(props.state.notice, messages)}
           {grid(album, props, messages)}
-          {uploadList(album.canUpload, props, messages)}
         </>
       );
   }
@@ -666,58 +637,6 @@ function notice(state: AlbumState["notice"], messages: Messages): ReactNode {
       return <MolNotice tone="info" text={messages.changed.unknownPhoto} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.changed.failed} />;
-  }
-}
-
-// Photos are uploaded only through "Hochladen"; this shows how each
-// stands.
-function uploadList(
-  canUpload: boolean,
-  props: Props,
-  messages: Messages,
-): ReactNode {
-  switch (canUpload) {
-    case false:
-      return null;
-    case true:
-      return (
-        <MolUploadList
-          label={messages.uploads.list}
-          uploads={props.state.uploads.map((upload) =>
-            uploadEntry(upload, messages),
-          )}
-        />
-      );
-  }
-}
-
-function uploadEntry(upload: UploadRow, messages: Messages): UploadListEntry {
-  const status = upload.status;
-  switch (status.kind) {
-    case "waiting":
-      return {
-        id: upload.id,
-        name: upload.name,
-        status: { kind: "sending", fraction: 0 },
-      };
-    case "sending":
-      return {
-        id: upload.id,
-        name: upload.name,
-        status: { kind: "sending", fraction: status.fraction },
-      };
-    case "done":
-      return {
-        id: upload.id,
-        name: upload.name,
-        status: { kind: "done", text: messages.uploads.done },
-      };
-    case "failed":
-      return {
-        id: upload.id,
-        name: upload.name,
-        status: { kind: "failed", text: messages.uploads[status.problem] },
-      };
   }
 }
 

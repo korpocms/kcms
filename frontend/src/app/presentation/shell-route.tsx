@@ -10,6 +10,7 @@ import { SearchQueryProvider } from "../../core/search-query/public-api/search-q
 import { Omnibox } from "../../features/omnisearch/presentation/entry/omnibox";
 import { useAssociationName } from "../../features/association/presentation/entry/association-name";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
+import { PhotosUploadProgress } from "../../features/photos/presentation/entry/upload-progress";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { useGlobalSearch, withoutGlobalSearch } from "./global-search";
 import { appMessages } from "./messages/app-messages";
@@ -21,6 +22,7 @@ import {
   searchViewHref,
   showsPage,
 } from "./navigation";
+import { photosAlbumHref } from "./photos-route";
 import { ShellPage } from "./shell-page";
 
 const shell = getRouteApi("/shell");
@@ -29,8 +31,9 @@ const shell = getRouteApi("/shell");
  * The app shell around the pages of signed-in users, with the user the
  * route checked before it loaded, their member, once it loaded, and the
  * name of the association, once it loaded and while one is set, and the
- * global search, which ?suche=… in the address opens with a query. Search
- * queries below it read dates in the instance's time zone.
+ * global search, which ?suche=… in the address opens with a query, and the
+ * progress of photo uploads, which runs on across pages. Search queries
+ * below it read dates in the instance's time zone.
  */
 export function ShellRoute(): ReactElement {
   const { user, signOut } = shell.useRouteContext();
@@ -89,6 +92,7 @@ export function ShellRoute(): ReactElement {
         }
         content={<Outlet />}
       />
+      <PhotosUploadProgress albumHref={photosAlbumHref} />
     </SearchQueryProvider>
   );
 }

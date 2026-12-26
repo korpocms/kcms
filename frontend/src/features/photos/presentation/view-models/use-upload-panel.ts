@@ -6,6 +6,7 @@ import type {
   UploadPanelState,
 } from "../views/upload-panel-view";
 import { eventsFor, todayOf } from "./event-search";
+import type { UploadTarget } from "./photo-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 
 /**
@@ -36,12 +37,12 @@ type Panel = UploadPanelPrefill & { readonly files: readonly File[] };
 /**
  * The upload panel, the same from every page that opens it (PRD 013):
  * open fills it from where it was opened; "Hochladen" calls onUpload with
- * the event and the photos and closes it.
+ * the event, with its title, and the photos and closes it.
  */
 export function useUploadPanel(
   facade: PhotosFacade,
   semesters: PhotosSemesters | undefined,
-  onUpload: (eventId: string, files: readonly File[]) => void,
+  onUpload: (target: UploadTarget, files: readonly File[]) => void,
 ): {
   readonly props: UploadPanelProps;
   readonly open: (prefill: UploadPanelPrefill) => void;
@@ -149,7 +150,16 @@ export function useUploadPanel(
         ) {
           return;
         }
-        onUpload(panel.eventId, panel.files);
+        const eventId = panel.eventId;
+        onUpload(
+          {
+            id: eventId,
+            title:
+              choices.data?.find((event) => event.eventId === eventId)?.title ??
+              "",
+          },
+          panel.files,
+        );
         setPanel(null);
       },
       onClose: () => setPanel(null),

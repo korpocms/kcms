@@ -10,16 +10,15 @@ import { usePhotosSemesters } from "./use-photos-semesters";
 
 const ALBUMS_HREF = "/app/fotos";
 
-function usePhotosNavigation(): PhotosNavigation {
-  const navigate = useNavigate();
-  return {
-    albumsHref: ALBUMS_HREF,
-    albumHref: (eventId) => `${ALBUMS_HREF}/${encodeURIComponent(eventId)}`,
-    openAlbum: (eventId) => {
-      void navigate({ to: "/fotos/$eventId", params: { eventId } });
-    },
-  };
+/** The address of the album of an event. */
+export function photosAlbumHref(eventId: string): string {
+  return `${ALBUMS_HREF}/${encodeURIComponent(eventId)}`;
 }
+
+const PHOTOS_NAVIGATION: PhotosNavigation = {
+  albumsHref: ALBUMS_HREF,
+  albumHref: photosAlbumHref,
+};
 
 /**
  * The page "Fotos" at /app/fotos with every album the user may see, and
@@ -30,7 +29,7 @@ export function PhotosRoute(): ReactElement {
   const navigate = useNavigate();
   return (
     <PhotosAlbumsScreen
-      navigation={usePhotosNavigation()}
+      navigation={PHOTOS_NAVIGATION}
       semesters={usePhotosSemesters()}
       address={{
         query,
@@ -55,7 +54,7 @@ export function PhotosAlbumRoute(): ReactElement {
   return (
     <PhotosAlbumScreen
       eventId={eventId}
-      navigation={usePhotosNavigation()}
+      navigation={PHOTOS_NAVIGATION}
       semesters={usePhotosSemesters()}
     />
   );

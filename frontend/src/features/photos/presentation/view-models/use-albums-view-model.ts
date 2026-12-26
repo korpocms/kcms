@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   type QueryChange,
@@ -21,18 +21,17 @@ import type {
   Suggestion,
 } from "../views/albums-view";
 import { matches, rangesOf } from "./event-search";
-import { handOverUploads } from "./pending-uploads";
+import { startPhotoUploads } from "./photo-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
 
 /**
- * Where the photos lead: the address of the page "Fotos", the address of
- * an album, and the move to an album.
+ * Where the photos lead: the address of the page "Fotos" and the address
+ * of an album.
  */
 export type PhotosNavigation = {
   readonly albumsHref: string;
   readonly albumHref: (eventId: string) => string;
-  readonly openAlbum: (eventId: string) => void;
 };
 
 /**
@@ -48,7 +47,7 @@ export type PhotosAddress = {
  * The page "Fotos": the albums, narrowed by the query in the address,
  * whose semester: and veranstaltung: filters show as tags (ADR 049),
  * grouped by semester or not; and the upload panel, which opens with the
- * same search and filters, and then opens the album with the photos.
+ * same search and filters; its uploads show in the corner of every page.
  */
 export function useAlbumsViewModel(
   facade: PhotosFacade,
@@ -68,10 +67,14 @@ export function useAlbumsViewModel(
     queryFn: () => facade.eventChoices(),
     enabled: canUpload && address.query.trim() !== "",
   });
-  const panel = useUploadPanel(facade, semesters, (eventId, files) => {
-    handOverUploads(eventId, files);
-    navigation.openAlbum(eventId);
-  });
+  const queryClient = useQueryClient();
+  // The upload runs on while the user stays here or moves on; each photo
+  // that arrives shows in the albums.
+  const panel = useUploadPanel(facade, semesters, (target, files) =>
+    startPhotoUploads(facade, target, files, () => {
+      void queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
+    }),
+  );
   const knownEvents = choices.data ?? albums.data?.albums ?? [];
   const events = eventValues(knownEvents);
   const query = useQuerySearch<never>({

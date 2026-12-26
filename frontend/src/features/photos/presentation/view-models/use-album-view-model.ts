@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   type Album,
   type ChangeOutcome,
@@ -12,14 +12,11 @@ import type {
   Grouping,
   PhotoGroup,
   PhotoRow,
-  UploadProblem,
   Uploader,
-  UploadRow,
   Visibility,
 } from "../views/album-view";
-import { handOverUploads, takeUploads } from "./pending-uploads";
+import { startPhotoUploads, type UploadTarget } from "./photo-uploads";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
-import type { PhotosNavigation } from "./use-albums-view-model";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 
 const EVERY_VISIBILITY: readonly Visibility[] = ["internal", "public"];
@@ -28,13 +25,13 @@ type Toast = AlbumState["toast"];
 
 /**
  * The album of an event: its photos with the filter, the selection and
- * what it allows, uploads one after the other, the photo looked at large,
- * and the changes of Sichtbarkeit and deletions.
+ * what it allows, the upload panel, whose uploads run on outside the
+ * album, the photo looked at large, and the changes of Sichtbarkeit and
+ * deletions.
  */
 export function useAlbumViewModel(
   facade: PhotosFacade,
   eventId: string,
-  navigation: PhotosNavigation,
   semesters: PhotosSemesters | undefined,
 ) {
   const queryClient = useQueryClient();
@@ -52,94 +49,24 @@ export function useAlbumViewModel(
   const [grouping, setGrouping] = useState<Grouping>("visibility");
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
-  const [uploads, setUploads] = useState<readonly UploadRow[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"none" | "confirm" | "deleting">("none");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<AlbumState["notice"]>("none");
   const [toast, setToast] = useState<Toast>({ kind: "none" });
-  const queue = useRef<{ id: string; file: File }[]>([]);
-  const running = useRef(false);
-  const counter = useRef(0);
-
+  const toastKey = useRef(0);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
 
-  const setStatus = (id: string, status: UploadRow["status"]) =>
-    setUploads((current) =>
-      current.map((upload) =>
-        upload.id === id ? { ...upload, status } : upload,
-      ),
-    );
-
-  const run = async () => {
-    if (running.current) {
-      return;
-    }
-    running.current = true;
-    for (
-      let next = queue.current.shift();
-      next !== undefined;
-      next = queue.current.shift()
-    ) {
-      const { id, file } = next;
-      setStatus(id, { kind: "sending", fraction: 0 });
-      try {
-        const outcome = await facade.upload(eventId, file, (fraction) =>
-          setStatus(id, { kind: "sending", fraction }),
-        );
-        if (outcome.kind === "uploaded") {
-          setStatus(id, { kind: "done" });
-          await refresh();
-        } else {
-          setStatus(id, { kind: "failed", problem: outcome.kind });
-        }
-      } catch {
-        setStatus(id, {
-          kind: "failed",
-          problem: "failed" satisfies UploadProblem,
-        });
-      }
-    }
-    running.current = false;
-  };
-
-  const addFiles = (files: readonly File[]) => {
-    const added = files.map((file) => {
-      counter.current += 1;
-      return { id: `upload-${counter.current}`, file };
+  // Uploads run outside the album, so they go on when the user leaves it;
+  // each photo that arrives shows in its album.
+  const upload = (target: UploadTarget, files: readonly File[]) =>
+    startPhotoUploads(facade, target, files, () => {
+      void refresh();
     });
-    queue.current.push(...added);
-    setUploads((current) => [
-      ...current,
-      ...added.map(({ id, file }) => ({
-        id,
-        name: file.name,
-        status: { kind: "waiting" } as const,
-      })),
-    ]);
-    void run();
-  };
 
-  // The same upload panel as on the page "Fotos"; photos for another
-  // event go to that album.
-  const panel = useUploadPanel(facade, semesters, (target, files) => {
-    if (target === eventId) {
-      addFiles(files);
-      return;
-    }
-    handOverUploads(target, files);
-    navigation.openAlbum(target);
-  });
-
-  // Photos chosen on the page "Fotos" for this album start once it opens.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per album
-  useEffect(() => {
-    const files = takeUploads(eventId);
-    if (files.length > 0) {
-      addFiles(files);
-    }
-  }, [eventId]);
+  // The same upload panel as on the page "Fotos".
+  const panel = useUploadPanel(facade, semesters, upload);
 
   const loaded: Album | null =
     album.data?.kind === "album" ? album.data.album : null;
@@ -183,8 +110,8 @@ export function useAlbumViewModel(
   );
 
   const showToast = (kind: Exclude<Toast["kind"], "none">, count: number) => {
-    counter.current += 1;
-    setToast({ kind, count, key: counter.current });
+    toastKey.current += 1;
+    setToast({ kind, count, key: toastKey.current });
   };
 
   const applied = (outcome: ChangeOutcome): boolean => {
@@ -296,7 +223,6 @@ export function useAlbumViewModel(
               ),
             },
     },
-    uploads,
     viewer:
       openPhoto === null || openPhoto === undefined
         ? { kind: "closed" }
