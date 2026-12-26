@@ -11,7 +11,8 @@ import { MolDropZone } from "../../../../design-system/molecules/drop-zone/mol-d
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
-import { MolChoiceSummary } from "../../../../design-system/molecules/choice-summary/mol-choice-summary.tsx";
+import { AtomChoiceCard } from "../../../../design-system/atoms/choice-card/atom-choice-card.tsx";
+import { MolPreviewGrid } from "../../../../design-system/molecules/preview-grid/mol-preview-grid.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import {
@@ -66,6 +67,12 @@ export type UploadPanelState =
         | { readonly kind: "chosen"; readonly event: EventChoiceRow };
       readonly isChoosing: boolean;
       readonly fileCount: number;
+      /** The chosen photos as previews in the browser, not sent yet. */
+      readonly previews: readonly {
+        readonly id: string;
+        readonly src: string;
+        readonly name: string;
+      }[];
       readonly isReady: boolean;
     };
 
@@ -80,6 +87,7 @@ export type UploadPanelProps = {
   /** Closes the choice and keeps the event chosen before. */
   readonly onChooseCancel: () => void;
   readonly onFiles: (files: readonly File[]) => void;
+  readonly onRemoveFile: (id: string) => void;
   readonly onClearFiles: () => void;
   readonly onSubmit: () => void;
   readonly onClose: () => void;
@@ -94,7 +102,9 @@ type Open = Extract<UploadPanelState, { kind: "open" }>;
  * collects the photos, and only "Hochladen" uploads them. "Ändern" opens
  * the choice of the event as a second panel on top: a search with the
  * events it finds, where a press chooses one; its × keeps the event
- * before. The photo overview and an album open the same panel.
+ * before, and a press outside closes both panels. The chosen photos show
+ * as small previews, each with an × that removes it, before anything is
+ * sent. The photo overview and an album open the same panel.
  */
 export function UploadPanelView(props: UploadPanelProps): ReactNode {
   const messages = useMessages(photosMessages);
@@ -125,7 +135,7 @@ export function UploadPanelView(props: UploadPanelProps): ReactNode {
                 accept="images"
                 onAdd={props.onFiles}
               />
-              {chosenFiles(state.fileCount, props, messages)}
+              {chosenFiles(state, props, messages)}
               {eventChoice(state, props, messages, format)}
             </>
           }
@@ -134,8 +144,8 @@ export function UploadPanelView(props: UploadPanelProps): ReactNode {
   }
 }
 
-// The choice opens as a second panel on top of the upload panel, so its
-// ×, Escape, and a press outside close only the choice.
+// The choice opens as a second panel on top of the upload panel: its ×
+// and Escape close only the choice, a press outside both panels.
 function eventChoice(
   state: Open,
   props: UploadPanelProps,
@@ -152,6 +162,7 @@ function eventChoice(
           presentation="side-panel"
           title={messages.picker.choose}
           onClose={props.onChooseCancel}
+          onPressOutside={props.onClose}
           actions={
             <AtomButton
               label={messages.picker.close}
@@ -188,12 +199,13 @@ function chosenEvent(
       return <AtomSkeleton shape="block" label={messages.picker.loading} />;
     case "chosen":
       return (
-        <MolChoiceSummary
+        <AtomChoiceCard
           label={messages.picker.events}
           title={selected.event.title}
           detail={eventDetail(selected.event, messages, format)}
           glyph={glyphs.calendar}
-          change={{ label: messages.picker.change, onPress: props.onChoose }}
+          actionLabel={messages.picker.change}
+          onPress={props.onChoose}
         />
       );
   }
@@ -264,11 +276,11 @@ function eventSearch(
 }
 
 function chosenFiles(
-  count: number,
+  state: Open,
   props: UploadPanelProps,
   messages: Messages,
 ): ReactNode {
-  switch (count === 0) {
+  switch (state.fileCount === 0) {
     case true:
       return (
         <AtomText text={messages.picker.noFiles} font="body" color="muted" />
@@ -276,7 +288,13 @@ function chosenFiles(
     case false:
       return (
         <>
-          <AtomText text={messages.picker.files(count)} font="body" />
+          <AtomText text={messages.picker.files(state.fileCount)} font="body" />
+          <MolPreviewGrid
+            label={messages.picker.previews}
+            items={state.previews}
+            removeLabel={messages.picker.remove}
+            onRemove={props.onRemoveFile}
+          />
           <AtomButton
             label={messages.picker.clear}
             appearance="secondary"

@@ -5,6 +5,7 @@ import {
   type UploadPanelState,
   UploadPanelView,
 } from "./upload-panel-view";
+import { storyPicture } from "./picture.stories-data";
 import { closedPanel, STORY_SEMESTERS } from "./upload-panel.stories-data";
 
 const EVENTS: readonly EventChoiceRow[] = [
@@ -39,6 +40,7 @@ const form: Extract<UploadPanelState, { kind: "open" }> = {
   isChoosing: false,
   choices: { kind: "loaded", isSuggestion: true, events: EVENTS },
   fileCount: 0,
+  previews: [],
   isReady: false,
 };
 
@@ -67,19 +69,39 @@ export const EventChosen = meta.story({
     for (const button of body.getAllByRole("button", { name: "Hochladen" })) {
       await expect(button).toBeDisabled();
     }
-    for (const change of body.getAllByRole("button", { name: "Ändern" })) {
+    for (const change of body.getAllByRole("button", { name: /Ändern/ })) {
       await userEvent.click(change);
     }
     await expect(args.onChoose).toHaveBeenCalled();
   },
 });
 
-/** Event and photos chosen: "Hochladen" uploads them. */
+/**
+ * Event and photos chosen: the photos show as previews, each with an ×,
+ * and "Hochladen" uploads them.
+ */
 export const ReadyToUpload = meta.story({
-  args: { state: { ...form, fileCount: 12, isReady: true } },
+  args: {
+    state: {
+      ...form,
+      fileCount: 3,
+      previews: [0, 1, 2].map((index) => ({
+        id: `p-${index}`,
+        src: storyPicture(index),
+        name: `IMG_30${10 + index}.jpg`,
+      })),
+      isReady: true,
+    },
+  },
   play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.getAllByText("12 Fotos ausgewählt")).not.toHaveLength(0);
+    await expect(body.getAllByText("3 Fotos ausgewählt")).not.toHaveLength(0);
+    for (const remove of body.getAllByRole("button", {
+      name: "IMG_3011.jpg entfernen",
+    })) {
+      await userEvent.click(remove);
+    }
+    await expect(args.onRemoveFile).toHaveBeenCalledWith("p-1");
     const [upload] = body.getAllByRole("button", { name: "Hochladen" });
     await userEvent.click(upload);
     await expect(args.onSubmit).toHaveBeenCalled();
@@ -122,7 +144,6 @@ export const ChoosingAnEvent = meta.story({
       await userEvent.click(close);
     }
     await expect(args.onChooseCancel).toHaveBeenCalled();
-    await expect(args.onClose).not.toHaveBeenCalled();
   },
 });
 

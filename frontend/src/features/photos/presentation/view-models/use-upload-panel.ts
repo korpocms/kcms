@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PhotosFacade } from "../../domain/public-api/photos-facade";
 import type {
   UploadPanelProps,
@@ -32,8 +32,24 @@ export type UploadPanelPrefill = {
 /** The image types the upload takes, as the picker offers them. */
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+/**
+ * A photo chosen in the panel, with the address of its preview in the
+ * browser, which is released once the photo leaves the panel.
+ */
+type PickedFile = {
+  readonly id: string;
+  readonly file: File;
+  readonly url: string;
+};
+
+function release(files: readonly PickedFile[]): void {
+  for (const picked of files) {
+    URL.revokeObjectURL(picked.url);
+  }
+}
+
 type Panel = UploadPanelPrefill & {
-  readonly files: readonly File[];
+  readonly files: readonly PickedFile[];
   readonly isChoosing: boolean;
 };
 
@@ -51,6 +67,15 @@ export function useUploadPanel(
   readonly open: (prefill: UploadPanelPrefill) => void;
 } {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const picked = useRef(0);
+  // The previews of a panel still open when the page goes away.
+  const shown = useRef<readonly PickedFile[]>([]);
+  shown.current = panel?.files ?? [];
+  useEffect(() => () => release(shown.current), []);
+  const close = () => {
+    release(panel?.files ?? []);
+    setPanel(null);
+  };
   const choices = useQuery({
     queryKey: [...PHOTOS_QUERY_KEY, "choices"],
     queryFn: () => facade.eventChoices(),
@@ -80,6 +105,11 @@ export function useUploadPanel(
       selectedId: panel.eventId ?? undefined,
       isChoosing: panel.isChoosing,
       fileCount: panel.files.length,
+      previews: panel.files.map(({ id, file, url }) => ({
+        id,
+        src: url,
+        name: file.name,
+      })),
       isReady: false,
     };
     if (choices.isPending) {
@@ -154,14 +184,37 @@ export function useUploadPanel(
       onChooseCancel: () => update({ isChoosing: false }),
       onFiles: (files) => {
         // Dropped files skip the picker's filter.
-        const images = files.filter((file) => IMAGE_TYPES.includes(file.type));
+        const images = files
+          .filter((file) => IMAGE_TYPES.includes(file.type))
+          .map((file): PickedFile => {
+            picked.current += 1;
+            return {
+              id: `picked-${picked.current}`,
+              file,
+              url: URL.createObjectURL(file),
+            };
+          });
         setPanel((current) =>
           current === null
             ? null
             : { ...current, files: [...current.files, ...images] },
         );
       },
-      onClearFiles: () => update({ files: [] }),
+      onRemoveFile: (id) => {
+        release(panel?.files.filter((entry) => entry.id === id) ?? []);
+        setPanel((current) =>
+          current === null
+            ? null
+            : {
+                ...current,
+                files: current.files.filter((entry) => entry.id !== id),
+              },
+        );
+      },
+      onClearFiles: () => {
+        release(panel?.files ?? []);
+        update({ files: [] });
+      },
       onSubmit: () => {
         if (
           panel === null ||
@@ -178,11 +231,11 @@ export function useUploadPanel(
               choices.data?.find((event) => event.eventId === eventId)?.title ??
               "",
           },
-          panel.files,
+          panel.files.map((entry) => entry.file),
         );
-        setPanel(null);
+        close();
       },
-      onClose: () => setPanel(null),
+      onClose: close,
     },
   };
 }

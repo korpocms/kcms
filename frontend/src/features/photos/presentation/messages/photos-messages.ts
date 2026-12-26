@@ -49,6 +49,8 @@ export const photosMessages = defineCatalog({
       files: (count: number) =>
         count === 1 ? "1 Foto ausgewählt" : `${count} Fotos ausgewählt`,
       clear: "Auswahl leeren",
+      previews: "Ausgewählte Fotos",
+      remove: (name: string) => `${name} entfernen`,
       choose: "Veranstaltung wählen",
       change: "Ändern",
       close: "Schließen",
