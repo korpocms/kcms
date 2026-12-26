@@ -41,7 +41,9 @@ import {
  * technology, the placeholder that shows its purpose on the screen, such
  * as "Mitglieder suchen, z. B. status:Fux", the labels of the shortcut
  * that focuses it, such as "⌘F" and "Strg+F", and the query. marks,
- * fixedChip, and hint work as in MolQueryField.
+ * fixedChip, and hint work as in MolQueryField. onCommit, when given, is
+ * called when the user is done typing: on Enter without a chosen
+ * suggestion, and when the field loses the focus.
  */
 export type SearchFilterSearch = {
   readonly label: string;
@@ -57,13 +59,15 @@ export type SearchFilterSearch = {
   };
   readonly hint?: { readonly text: string; readonly href: string };
   readonly suggestions?: SearchFilterSuggestions;
+  readonly onCommit?: () => void;
 };
 
 /**
- * What the search suggests while the user types, such as filters to add:
- * the name of the list for assistive technology, such as "Vorschläge",
- * and its entries. Choosing an entry calls its onSelect, which usually
- * applies a filter and clears the query.
+ * What the search suggests while it has the focus, such as filters to
+ * add while the user types, or the keywords it understands while the
+ * field is empty: the name of the list for assistive technology, such as
+ * "Vorschläge", and its entries. Choosing an entry calls its onSelect,
+ * which usually applies a filter and clears the query.
  */
 export type SearchFilterSuggestions = {
   readonly label: string;
@@ -249,8 +253,8 @@ function ResultLine(props: {
 
 /**
  * The search field with its suggestions below it while it has the focus
- * and a query: the arrow keys move through them, Enter chooses the active
- * one, and so does a press.
+ * and there are any: the arrow keys move through them, Enter chooses the
+ * active one, and so does a press.
  */
 function Search(props: {
   search: SearchFilterSearch;
@@ -262,7 +266,7 @@ function Search(props: {
   const [hasFocus, setFocus] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const items = search.suggestions?.items ?? [];
-  const isOpen = hasFocus && search.query.trim() !== "" && items.length > 0;
+  const isOpen = hasFocus && items.length > 0;
   const active = isOpen ? items[activeIndex] : undefined;
   const optionId = (id: string) => `${listId}-${id}`;
   const choose = (index: number) => {
@@ -289,6 +293,9 @@ function Search(props: {
         onFocusChange={(isFocused) => {
           setFocus(isFocused);
           setActiveIndex(-1);
+          if (!isFocused) {
+            search.onCommit?.();
+          }
         }}
         combobox={
           search.suggestions === undefined
@@ -299,6 +306,10 @@ function Search(props: {
               }
         }
         onKey={(key) => {
+          if (key === "Enter" && active === undefined) {
+            search.onCommit?.();
+            return false;
+          }
           if (!isOpen) {
             return false;
           }
