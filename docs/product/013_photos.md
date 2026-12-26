@@ -55,16 +55,14 @@ event by its title or date, so a photo from five years ago is two words
 away, and emphasises the matched words in the titles; Cmd+F, or Strg+F
 outside Apple systems, jumps to it, and on a computer with a mouse the
 field shows that shortcut while it waits. On an empty field it
-suggests a few semesters and events; while the user types, it suggests
-matching semesters and events, also events without photos for those
-who may upload, and events with the same title once. The suggestions
-stand under headings that say what a pick does, such as "Filtern nach
-Semester", and show an event's date, never the query's shorthand. A chosen
+suggests the semesters; while the user types, it suggests matching
+semesters. The suggestions stand under a heading that says what a pick
+does, "Filtern nach Semester", never the query's shorthand. A chosen
 suggestion, or a filter typed out such as `semester:"WS 2026/27"`,
-becomes a tag in the field, such as "Semester: WS 2026/27" or
-"Veranstaltung: Fuxenstunde": pressing the tag changes it, × removes
-it. A Veranstaltung filter shows every event of that title. The filter
-next to the search offers the semesters, the chosen events, and
+becomes a tag in the field, such as "Semester: WS 2026/27": pressing
+the tag changes it, × removes it. Events are not a filter: each has
+one album, so typing its title finds it, and every event of that
+title. The filter next to the search offers the semesters and
 "Gruppieren" by semester or not at all. Below the bar a line says how
 many events match; when none does while a filter applies, it offers to
 reset the filter. The address keeps the search and the filters, so Back
@@ -102,8 +100,7 @@ from the photo library of a phone. Nothing is uploaded until
 "Hochladen" in the panel, which is enabled once an event and photos are
 chosen. The panel starts with what its page already knows: from an
 album, that album's event; from the page "Fotos", the same search and
-semesters, and the event when one event is chosen; when several events
-share the chosen title, the panel searches for it. "Hochladen" closes
+semesters. "Hochladen" closes
 the panel at once, and the upload runs on while the user keeps looking
 or moves to another page. A small card in the corner of every page says
 how it stands, such as "Lädt hoch: 2 von 6"; a press on it opens a side

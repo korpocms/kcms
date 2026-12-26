@@ -12,7 +12,6 @@ import {
 } from "../../../../core/i18n/public-api/format";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
-import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgCoverGrid } from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
@@ -54,30 +53,21 @@ export type AlbumGroupRow = {
   readonly albums: readonly AlbumRow[];
 };
 
-/**
- * What the search suggests: a semester, or an event with its first day,
- * each to filter by as a tag.
- */
+/** What the search suggests: a semester to filter by as a tag. */
 export type Suggestion = {
   readonly id: string;
   readonly label: string;
   readonly onSelect: () => void;
-  readonly about:
-    | { readonly kind: "semester" }
-    | { readonly kind: "event"; readonly firstDay: string };
 };
-
-/** The keywords the photos filter by. */
-export type PhotosKeyword = "semester" | "event";
 
 /**
  * A filter section that reads and writes the query, without its title;
- * id is its keyword.
+ * id is its keyword, semester.
  */
 export type QuerySection = Omit<
   Extract<FilterMenuSection, { kind: "multi" }>,
-  "title" | "id"
-> & { readonly id: PhotosKeyword };
+  "title"
+>;
 
 /**
  * What the page "Fotos" shows: the albums the search and the filter let
@@ -158,7 +148,7 @@ export function AlbumsView(props: Props): ReactElement {
               items: [
                 ...completionItems(props.state.completions, messages.search),
                 ...props.state.suggestions.map((suggestion) =>
-                  suggestionItem(suggestion, messages, format),
+                  suggestionItem(suggestion, messages),
                 ),
               ],
             },
@@ -288,48 +278,12 @@ function groupTitle(
   }
 }
 
-function suggestionItem(
-  suggestion: Suggestion,
-  messages: Messages,
-  format: Format,
-): {
-  readonly id: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly glyph: IconGlyph;
-  readonly group: string;
-  readonly onSelect: () => void;
-} {
-  const about = suggestion.about;
-  const entry = {
-    id: suggestion.id,
-    label: suggestion.label,
-    onSelect: suggestion.onSelect,
+function suggestionItem(suggestion: Suggestion, messages: Messages) {
+  return {
+    ...suggestion,
+    glyph: glyphs.calendar,
+    group: messages.search.filterBy(messages.filter.semester),
   };
-  switch (about.kind) {
-    case "semester":
-      return {
-        ...entry,
-        glyph: glyphs.calendar,
-        group: messages.search.filterBy(messages.filter.semester),
-      };
-    case "event":
-      return {
-        ...entry,
-        detail: format.date(dayOf(about.firstDay), "long"),
-        glyph: glyphs.images,
-        group: messages.search.filterBy(messages.filter.event),
-      };
-  }
-}
-
-function sectionTitle(keyword: PhotosKeyword, messages: Messages): string {
-  switch (keyword) {
-    case "semester":
-      return messages.filter.semester;
-    case "event":
-      return messages.filter.event;
-  }
 }
 
 function filter(props: Props, messages: Messages): SearchFilterFilter {
@@ -341,7 +295,7 @@ function filter(props: Props, messages: Messages): SearchFilterFilter {
         .filter((section) => section.options.length > 0)
         .map((section) => ({
           ...section,
-          title: sectionTitle(section.id, messages),
+          title: messages.filter.semester,
         })),
       ...groupingSection(
         sections.some((section) => section.id === "semester"),

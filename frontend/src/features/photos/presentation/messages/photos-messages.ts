@@ -87,7 +87,6 @@ export const photosMessages = defineCatalog({
       byUploader: "Nach Person",
       ungrouped: "Nicht gruppieren",
       semester: "Semester",
-      event: "Veranstaltung",
       bySemester: "Nach Semester",
     },
     uploads: {

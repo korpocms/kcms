@@ -59,7 +59,6 @@ export type KeywordName =
   | "by"
   | "changed-by"
   | "format"
-  | "event"
   | DateRelation
   | `changed-${DateRelation}`
   | `ends-${DateRelation}`
@@ -261,8 +260,7 @@ export type CriteriaFilterName =
   | "folder"
   | "by"
   | "changed-by"
-  | "format"
-  | "event";
+  | "format";
 
 /** The date of a result a criteria date compares. */
 export type CriteriaDateField = "start" | "end" | "uploaded" | "changed";

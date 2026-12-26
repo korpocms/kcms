@@ -124,8 +124,7 @@ Option 3.
     browser; only views that name them take them, and they never reach
     the criteria.
 -   **Albums** are a kind of their own that only the photo overview
-    searches, in the browser, by `semester:` and `veranstaltung:`
-    (PRD 013). The global search does not offer the kind, lists no
+    searches, in the browser, by its words and `semester:` (PRD 013). The global search does not offer the kind, lists no
     keyword only albums understand, and never sends album criteria to
     the API.
 
@@ -244,6 +243,11 @@ None at the moment.
   ----------------------- ----------------------- -----------------------
   2026-12-26              Add local sort fields   Project stakeholders
                           for the people page
+
+  2026-12-26              Drop veranstaltung:,    Project stakeholders
+                          since an event has one
+                          album, which its title
+                          finds
 
   2026-12-26              Add the album kind and  Project stakeholders
                           veranstaltung: for the

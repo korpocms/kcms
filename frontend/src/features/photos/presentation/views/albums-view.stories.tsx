@@ -65,20 +65,6 @@ function semesterSection(selectedIds: readonly string[]): QuerySection {
   };
 }
 
-/** The event section with the events chosen from the suggestions. */
-function eventSection(
-  events: readonly { id: string; label: string }[],
-): QuerySection {
-  return {
-    kind: "multi",
-    id: "event",
-    selectedIds: events.map((event) => event.id),
-    defaultIds: [],
-    options: events,
-    onChange: fn(),
-  };
-}
-
 const loaded: AlbumsState = {
   list: {
     kind: "loaded",
@@ -102,7 +88,7 @@ const loaded: AlbumsState = {
   completions: [],
   suggestions: [],
   filter: {
-    sections: [semesterSection(SEMESTER_IDS), eventSection([])],
+    sections: [semesterSection(SEMESTER_IDS)],
     grouping: "semester",
   },
 };
@@ -230,10 +216,7 @@ export const Ungrouped = meta.story({
   },
 });
 
-/**
- * While typing, the search suggests semesters and events, also events
- * without photos yet, to filter by.
- */
+/** While typing, the search suggests semesters to filter by. */
 export const WithSuggestions = meta.story({
   args: {
     state: {
@@ -244,19 +227,11 @@ export const WithSuggestions = meta.story({
           id: "semester-ws26",
           label: "WS 2026/27",
           onSelect: fn(),
-          about: { kind: "semester" },
         },
         {
           id: "semester-ss26",
           label: "SS 2026",
           onSelect: fn(),
-          about: { kind: "semester" },
-        },
-        {
-          id: "event-fuxenstunde",
-          label: "Fuxenstunde",
-          onSelect: fn(),
-          about: { kind: "event", firstDay: "2026-12-03" },
         },
       ],
     },
@@ -268,36 +243,30 @@ export const WithSuggestions = meta.story({
     await userEvent.click(search);
     const body = within(search.ownerDocument.body);
     const [option] = await body.findAllByRole("option", {
-      name: /Fuxenstunde/,
+      name: /SS 2026/,
     });
     await userEvent.click(option);
-    await expect(args.state.suggestions[2]?.onSelect).toHaveBeenCalled();
+    await expect(args.state.suggestions[1]?.onSelect).toHaveBeenCalled();
   },
 });
 
-/** Filtered to a semester and an event chosen from the suggestions. */
-export const FilteredBySemesterAndEvent = meta.story({
+/** Filtered to a semester: its tag shows, and the button counts it. */
+export const FilteredBySemester = meta.story({
   args: {
     state: {
       ...loaded,
       list: { kind: "noMatch", canUpload: true },
-      filter: {
-        ...loaded.filter,
-        sections: [
-          semesterSection(["ws26"]),
-          eventSection([{ id: "fuxenstunde", label: "Fuxenstunde" }]),
-        ],
-      },
+      filter: { ...loaded.filter, sections: [semesterSection(["ws26"])] },
     },
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("button", {
-        name: "Veranstaltung: Fuxenstunde, Veranstaltung ändern",
+        name: "Semester: WS 2026/27, Semester ändern",
       }),
     ).not.toHaveLength(0);
     await expect(
-      canvas.getAllByRole("button", { name: "Filter (2)" }),
+      canvas.getAllByRole("button", { name: "Filter (1)" }),
     ).not.toHaveLength(0);
   },
 });

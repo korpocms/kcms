@@ -97,13 +97,6 @@ export const KEYWORDS: readonly KeywordSpec[] = [
     kinds: [...ASSIGNMENTS, "album"],
   },
   {
-    name: "event",
-    en: "event",
-    de: "veranstaltung",
-    value: "text",
-    kinds: ["album"],
-  },
-  {
     name: "position",
     en: "position",
     de: "position",
@@ -530,7 +523,7 @@ export const VIEWS: Readonly<
       "sort",
     ],
   },
-  photos: { types: ["album"], allowed: ["semester", "event"] },
+  photos: { types: ["album"], allowed: ["semester"] },
   files: {
     types: ["file"],
     allowed: [

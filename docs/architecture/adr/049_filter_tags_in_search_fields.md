@@ -158,7 +158,7 @@ its filter menu, and the component does the rest.
     suggestions below it, grouped under headings that say what a pick
     does, such as "Filtern nach Semester" or "Gruppieren": values on an
     empty field, or
-    semesters and events to filter by while the user types. The arrow keys move through them, Enter or a press
+    semesters to filter by while the user types. The arrow keys move through them, Enter or a press
     chooses one, and the page applies it, usually as a filter that then
     shows as a tag. The field is then a combobox for assistive
     technology.
@@ -185,7 +185,6 @@ const query = useQuerySearch({
   onText: writeAddress,            // "typing" or "control"
   filters: [                       // the keywords that become tags
     { keyword: "semester", offers: "every", values: semesters },
-    { keyword: "event", offers: "chosen", values: events },
   ],
 });
 // → { parsed, settled, text, search, sections, choice, write, reset }
@@ -201,13 +200,13 @@ const query = useQuerySearch({
     of one query. `offers: "every"` lists every value and means all
     without a filter, such as statuses; `offers: "chosen"` lists only
     the values picked from the suggestions and means none without a
-    filter, such as events. A filter the menu cannot show, such as
+    filter, for values too many to list. A filter the menu cannot show, such as
     `-status:Fux` or an unknown value, is one option with its text, so
     its tag reads "Status: -status:Fux"; choosing values replaces it,
     and its × removes it.
 -   **Suggestions:** on an empty field every value of each filter;
     after a keyword, all its values; otherwise the values that contain
-    every word typed, such as the event for "weihnacht 2021". A pick
+    every word typed, such as the semester for "ws 2026". A pick
     adds the value as a tag. Suggestions never show the shorthand: the
     view puts them under a heading that says what a pick does, such as
     "Filtern nach Status".
@@ -307,6 +306,8 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-26: The photos filter by semester only; an event has one
+    album, which its title finds.
 -   2026-12-26: Parts that do not apply show as red chips with fixes,
     and the rest of the query still searches; typed keywords complete,
     and suggestions show every value.

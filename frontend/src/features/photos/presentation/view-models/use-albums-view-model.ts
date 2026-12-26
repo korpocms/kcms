@@ -2,13 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   type QueryChange,
-  type QueryFilterValue,
   useQuerySearch,
 } from "../../../../core/search-query/public-api/query-search";
-import type {
-  FilterKeyword,
-  ParsedQuery,
-} from "../../../../core/search-query/public-api/search-query";
+import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
 import type {
   AlbumCard,
   PhotosFacade,
@@ -17,7 +13,6 @@ import type {
   AlbumGroupRow,
   AlbumRow,
   AlbumsState,
-  PhotosKeyword,
   Suggestion,
 } from "../views/albums-view";
 import { matches, rangesOf } from "./event-search";
@@ -45,7 +40,7 @@ export type PhotosAddress = {
 
 /**
  * The page "Fotos": the albums, narrowed by the query in the address,
- * whose semester: and veranstaltung: filters show as tags (ADR 049),
+ * whose semester: filters show as tags (ADR 049),
  * grouped by semester or not; and the upload panel, which opens with the
  * same search and filters; its uploads show in the corner of every page.
  */
@@ -61,12 +56,6 @@ export function useAlbumsViewModel(
     queryFn: () => facade.albums(),
   });
   const canUpload = albums.data?.canUpload === true;
-  // Only those who may upload may list events without photos.
-  const choices = useQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "choices"],
-    queryFn: () => facade.eventChoices(),
-    enabled: canUpload && address.query.trim() !== "",
-  });
   const queryClient = useQueryClient();
   // The upload runs on while the user stays here or moves on; each photo
   // that arrives shows in the albums.
@@ -75,8 +64,6 @@ export function useAlbumsViewModel(
       void queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
     }),
   );
-  const knownEvents = choices.data ?? albums.data?.albums ?? [];
-  const events = eventValues(knownEvents);
   const query = useQuerySearch<never>({
     view: "photos",
     text: address.query,
@@ -95,7 +82,6 @@ export function useAlbumsViewModel(
               })),
             },
           ]),
-      { keyword: "event", offers: "chosen", values: events },
     ],
   });
   const semesterOf = (day: string) => semesters?.semesterOf(day);
@@ -159,29 +145,10 @@ export function useAlbumsViewModel(
       id: suggestion.id,
       label: suggestion.label,
       onSelect: suggestion.onSelect,
-      about:
-        suggestion.keyword === "event"
-          ? {
-              kind: "event",
-              firstDay:
-                knownEvents.find((event) => event.title === suggestion.label)
-                  ?.firstDay ?? "",
-            }
-          : { kind: "semester" },
     }),
   );
 
   const semesterChoice = query.choice("semester");
-  const eventChoice = query.choice("event");
-  // One chosen title preselects its event, or searches for it when
-  // several events have it.
-  const chosenTitle =
-    eventChoice.kind === "some" && eventChoice.ids.length === 1
-      ? events.find((value) => value.id === eventChoice.ids[0])?.value
-      : undefined;
-  const chosenEvent = knownEvents.filter(
-    (event) => event.title === chosenTitle,
-  );
 
   return {
     state: {
@@ -192,10 +159,7 @@ export function useAlbumsViewModel(
       completions: query.search.completions,
       suggestions,
       filter: {
-        sections: query.sections.map((section) => ({
-          ...section,
-          id: photosKeyword(section.id),
-        })),
+        sections: query.sections,
         grouping,
       },
     } satisfies AlbumsState,
@@ -208,55 +172,19 @@ export function useAlbumsViewModel(
     },
     onUpload: () =>
       panel.open({
-        query:
-          chosenEvent.length > 1
-            ? `${query.search.query} ${chosenTitle ?? ""}`.trim()
-            : query.search.query.trim(),
+        query: query.search.query.trim(),
         semesterIds: semesterChoice.kind === "some" ? semesterChoice.ids : null,
-        eventId:
-          chosenEvent.length === 1 ? (chosenEvent[0]?.eventId ?? null) : null,
+        eventId: null,
       }),
     uploadPanel: panel.props,
   };
 }
 
-/** The photos filter only by semester: and veranstaltung:. */
-function photosKeyword(keyword: FilterKeyword): PhotosKeyword {
-  return keyword === "semester" ? "semester" : "event";
-}
-
-/**
- * One value per event title, newest first, which veranstaltung: matches
- * by title, so every event of that title shows. It also matches the
- * first day, so a search such as "weihnacht 2021" suggests it.
- */
-function eventValues(
-  events: readonly { readonly title: string; readonly firstDay: string }[],
-): readonly QueryFilterValue[] {
-  const seen = new Set<string>();
-  return events.flatMap((event) => {
-    const key = event.title.toLocaleLowerCase("de-DE");
-    if (seen.has(key)) {
-      return [];
-    }
-    seen.add(key);
-    return [
-      {
-        id: key,
-        value: event.title,
-        label: event.title,
-        matches: event.firstDay,
-      },
-    ];
-  });
-}
-
 /**
  * The words of a settled query for the emphasis, and whether an album
  * matches it: every word and phrase in its title or first day, none of
- * the excluded ones, and each semester: and veranstaltung: filter, whose
- * values mean OR, by its semester's name and its title. A query with
- * problems matches nothing.
+ * the excluded ones, and each semester: filter, whose values mean OR, by
+ * its semester's name. A query with problems matches nothing.
  */
 function searchOf(query: ParsedQuery): {
   readonly words: readonly string[];
@@ -283,9 +211,8 @@ function searchOf(query: ParsedQuery): {
         matches(text, words) &&
         !excluded.some((word) => matches(text, [word])) &&
         (group?.filters ?? []).every((filter) => {
-          const of = filter.keyword === "event" ? album.title : semester;
           const hit = filter.values.some(
-            (value) => of !== undefined && same(of, value),
+            (value) => semester !== undefined && same(semester, value),
           );
           return hit !== filter.negated;
         })
