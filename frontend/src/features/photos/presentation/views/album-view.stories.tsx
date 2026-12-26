@@ -468,9 +468,9 @@ export const ReadOnlySelected = meta.story({
     await expect(
       canvas.getAllByRole("link", { name: "Herunterladen" }),
     ).toHaveLength(2);
-    await expect(
-      canvas.queryAllByRole("button", { name: "Löschen" }),
-    ).toEqual([]);
+    await expect(canvas.queryAllByRole("button", { name: "Löschen" })).toEqual(
+      [],
+    );
   },
 });
 
