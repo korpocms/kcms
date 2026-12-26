@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Internal;
 
 use Kcms\Core\TextMatching\PublicApi\MatchKind;
+use Kcms\Core\TextMatching\PublicApi\NameResolver;
 use Kcms\Core\TextMatching\PublicApi\TextNormalizer;
 use Kcms\Core\TextMatching\PublicApi\WordMatch;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
@@ -89,9 +90,8 @@ final readonly class MemberNames
     }
 
     /**
-     * The members a member filter names: for each value, those whose name
-     * has words starting with all of the value's words, in any order, or,
-     * if no name has, those close to it or sounding like it.
+     * The members a member filter names: for each value, those of the first
+     * level of NameResolver that finds any, guessing also by sound.
      *
      * @param list<string> $values
      *
@@ -100,16 +100,9 @@ final readonly class MemberNames
     public function named(array $values): array
     {
         $ids = [];
+        $names = $this->names;
         foreach ($values as $value) {
-            $words = TextNormalizer::words($value);
-            if ([] === $words) {
-                continue;
-            }
-            $found = array_keys(array_filter($this->names, static fn (string $name): bool => self::startsWords($name, $words)));
-            if ([] === $found) {
-                $found = array_keys(array_filter($this->names, static fn (string $name): bool => null !== WordMatch::guess([$name], $words, true)));
-            }
-            array_push($ids, ...$found);
+            array_push($ids, ...NameResolver::resolve($value, array_keys($names), static fn (string $id): array => [$names[$id]], true));
         }
 
         return array_values(array_unique($ids));

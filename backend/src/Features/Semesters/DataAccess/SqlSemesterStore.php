@@ -444,32 +444,17 @@ final readonly class SqlSemesterStore implements SemesterStore
         foreach ($criteria->excluded as $text) {
             $conditions[] = 'NOT '.self::assignmentText($text, LikePatterns::wordStart($text->text), $parameters);
         }
-        foreach ($criteria->memberRefs as $filter) {
-            if ([] === $filter->values) {
-                if (!$filter->negated) {
-                    $conditions[] = '1 = 0';
-                }
+        $byId = ['a.member_ref' => $criteria->memberRefs, 's.id' => $criteria->semesters, 'p.id' => $criteria->positions];
+        foreach ($byId as $column => $filters) {
+            foreach ($filters as $filter) {
+                if ([] === $filter->values) {
+                    $conditions[] = $filter->negated ? '1 = 1' : '1 = 0';
 
-                continue;
+                    continue;
+                }
+                $conditions[] = $column.' '.($filter->negated ? 'NOT IN' : 'IN').' ('.self::placeholders($filter->values).')';
+                array_push($parameters, ...$filter->values);
             }
-            $conditions[] = 'a.member_ref '.($filter->negated ? 'NOT IN' : 'IN').' ('.self::placeholders($filter->values).')';
-            array_push($parameters, ...$filter->values);
-        }
-        foreach ($criteria->semesters as $filter) {
-            $alternatives = [];
-            foreach ($filter->values as $value) {
-                $alternatives[] = self::anyLike('s.display_name', LikePatterns::wordStart($value), $parameters);
-            }
-            $conditions[] = self::filterCondition($alternatives, $filter->negated);
-        }
-        foreach ($criteria->positions as $filter) {
-            $alternatives = [];
-            foreach ($filter->values as $value) {
-                $alternatives[] = self::anyLike('p.display_name', LikePatterns::wordStart($value), $parameters);
-                $alternatives[] = "COALESCE(p.abbreviation, '') = ?";
-                $parameters[] = $value;
-            }
-            $conditions[] = self::filterCondition($alternatives, $filter->negated);
         }
         if (null !== $criteria->isCharge) {
             $conditions[] = 'p.is_charge = '.($criteria->isCharge ? '1' : '0');
@@ -502,18 +487,6 @@ final readonly class SqlSemesterStore implements SemesterStore
         }
 
         return '('.implode(' OR ', $alternatives).')';
-    }
-
-    /**
-     * @param list<string> $alternatives
-     */
-    private static function filterCondition(array $alternatives, bool $negated): string
-    {
-        if ([] === $alternatives) {
-            return $negated ? '1 = 1' : '1 = 0';
-        }
-
-        return ($negated ? 'NOT ' : '').'('.implode(' OR ', $alternatives).')';
     }
 
     /**

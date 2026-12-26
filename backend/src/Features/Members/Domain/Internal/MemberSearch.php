@@ -6,6 +6,7 @@ namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\TextMatching\PublicApi\MatchKind;
+use Kcms\Core\TextMatching\PublicApi\NameResolver;
 use Kcms\Core\TextMatching\PublicApi\Score;
 use Kcms\Core\TextMatching\PublicApi\TextNormalizer;
 use Kcms\Core\TextMatching\PublicApi\WordMatch;
@@ -124,9 +125,9 @@ final readonly class MemberSearch
     }
 
     /**
-     * The status IDs the names mean, compared like search text. A name no
-     * status has means "without a status" if it is keiner or none, and
-     * nothing otherwise, so an unknown status finds no one.
+     * The status IDs the names mean, by the levels of NameResolver. keiner
+     * and none mean "without a status"; a name that not even a guess
+     * matches finds no one.
      *
      * @param list<MemberStatus> $known
      */
@@ -135,14 +136,12 @@ final readonly class MemberSearch
         $ids = [];
         $none = $selection->none;
         foreach ($selection->names as $name) {
-            $wanted = TextNormalizer::normalize($name);
-            $matching = array_filter($known, static fn (MemberStatus $status): bool => TextNormalizer::normalize($status->displayName) === $wanted);
-            if ([] === $matching) {
-                $none = $none || in_array($wanted, self::NO_STATUS, true);
+            if (in_array(TextNormalizer::normalize($name), self::NO_STATUS, true)) {
+                $none = true;
 
                 continue;
             }
-            foreach ($matching as $status) {
+            foreach (NameResolver::resolve($name, $known, static fn (MemberStatus $status): array => [$status->displayName]) as $status) {
                 $ids[$status->id] = true;
             }
         }

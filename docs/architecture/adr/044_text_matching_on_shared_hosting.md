@@ -130,6 +130,12 @@ all kinds match and score alike:
 -   **Word matches with highlights:** given the normalized fields of a
     record and the words, it decides the score and the ranges of the
     first field that matched, which results show highlighted.
+-   **Filter values:** `NameResolver` turns a filter value, such as
+    `status:bur`, into the names it means: those of the best level any
+    name reaches on the scoring scale, from exact to a guess, with `*`
+    skipping exact (PRD 011, "Filter values match like names"). Statuses,
+    members, semesters, and positions resolve to IDs in PHP this way,
+    and SQL filters by those IDs.
 
 ### Matching in two passes
 
@@ -260,6 +266,11 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Filter values resolve   Project stakeholders
+                          by NameResolver's
+                          levels; semester and
+                          position filters by ID
+
   2026-12-23              Guess only when nothing Project stakeholders
                           matches; no sound match
                           on codes with fewer

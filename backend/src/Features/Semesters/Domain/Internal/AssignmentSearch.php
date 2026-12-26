@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Internal;
 
 use Kcms\Core\TextMatching\PublicApi\MatchKind;
+use Kcms\Core\TextMatching\PublicApi\NameResolver;
 use Kcms\Core\TextMatching\PublicApi\Score;
 use Kcms\Core\TextMatching\PublicApi\WordMatch;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
@@ -73,6 +74,11 @@ final readonly class AssignmentSearch
             };
         }
         $names = new MemberNames($members);
+        $semesters = [] === $query->semesters ? [] : $this->store->semesters();
+        $positions = [] === $query->positions ? [] : $this->store->positions();
+        if (!is_array($semesters) || !is_array($positions)) {
+            return SearchAssignmentsUnavailable::DatabaseFailed;
+        }
         $offset = max(0, $query->offset);
         $limit = max(1, min(self::MAX_LIMIT, $query->limit));
         $texts = self::texts([...$query->words, ...$query->phrases]);
@@ -80,8 +86,8 @@ final readonly class AssignmentSearch
             array_map(static fn (string $text): AssignmentText => new AssignmentText($text, $names->containing($text)), $texts),
             array_map(static fn (string $text): AssignmentText => new AssignmentText($text, $names->startingWith($text)), self::texts($query->excluded)),
             array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter($names->named($filter->values), $filter->negated), $query->members),
-            $query->semesters,
-            $query->positions,
+            array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter(self::named($filter->values, $semesters, static fn (Semester $semester): array => [$semester->displayName]), $filter->negated), $query->semesters),
+            array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter(self::named($filter->values, $positions, static fn (Position $position): array => [$position->displayName, $position->abbreviation ?? '']), $filter->negated), $query->positions),
             $query->isCharge,
             $query->discharged,
             $query->starts,
@@ -120,6 +126,30 @@ final readonly class AssignmentSearch
             array_map(static fn (array $row): FoundAssignment => self::matched($row, $texts, $names), $rows),
             $total,
         );
+    }
+
+    /**
+     * The IDs of the semesters or positions the values name, each by the
+     * levels of NameResolver.
+     *
+     * @template T of Semester|Position
+     *
+     * @param list<string>              $values
+     * @param list<T>                   $known
+     * @param callable(T): list<string> $spellingsOf
+     *
+     * @return list<string>
+     */
+    private static function named(array $values, array $known, callable $spellingsOf): array
+    {
+        $ids = [];
+        foreach ($values as $value) {
+            foreach (NameResolver::resolve($value, $known, $spellingsOf) as $found) {
+                $ids[] = $found->id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**
