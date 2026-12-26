@@ -51,3 +51,16 @@ export const text = style({
   paddingBlock: vars.space.element.regular,
   paddingInline: vars.space.element.relaxed,
 });
+
+// Groups stand apart; a heading stays close to its cards.
+export const groups = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
+});
+
+export const group = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+});

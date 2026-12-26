@@ -13,8 +13,9 @@ export const photosMessages = defineCatalog({
     albums: {
       label: "Alben",
       search: "Veranstaltung suchen",
-      noMatch: (query: string) =>
-        `Keine Veranstaltung mit Fotos passt zu „${query}“.`,
+      searchExample: "Veranstaltung suchen, z. B. Weihnachten 2021",
+      noMatch: "Keine Veranstaltung mit Fotos passt zu Suche und Filter.",
+      noSemester: "Vor dem ersten Semester",
       count: (count: number) => (count === 1 ? "1 Foto" : `${count} Fotos`),
       emptyTitle: "Noch keine Fotos",
       emptyMessage:
@@ -24,8 +25,10 @@ export const photosMessages = defineCatalog({
     },
     picker: {
       title: "Fotos hochladen",
-      description: "Zu welcher Veranstaltung gehören die Fotos?",
+      description:
+        "Wähle die Veranstaltung und die Fotos. Hochgeladen wird erst mit „Hochladen“.",
       search: "Veranstaltung suchen",
+      searchExample: "Veranstaltung suchen, z. B. Weihnachten 2021",
       events: "Veranstaltung",
       suggestions:
         "Die letzten Veranstaltungen. Ältere findest du über die Suche.",
@@ -37,7 +40,14 @@ export const photosMessages = defineCatalog({
             ? "1 Foto"
             : `${count} Fotos`,
       detail: (day: string, count: string) => `${day} · ${count}`,
-      choose: "Fotos auswählen …",
+      dropText: "Fotos hierher ziehen oder",
+      pick: "auswählen",
+      dropping: "Loslassen zum Hinzufügen",
+      noFiles: "Noch keine Fotos ausgewählt.",
+      files: (count: number) =>
+        count === 1 ? "1 Foto ausgewählt" : `${count} Fotos ausgewählt`,
+      clear: "Auswahl leeren",
+      submit: "Hochladen",
       cancel: "Abbrechen",
       loading: "Veranstaltungen werden geladen …",
       loadFailed: "Die Veranstaltungen konnten nicht geladen werden.",
@@ -46,6 +56,8 @@ export const photosMessages = defineCatalog({
       breadcrumbs: "Pfad",
       description: (day: string, count: string) => `${day} · ${count}`,
       photos: "Fotos",
+      shownOf: (shown: number, total: number) =>
+        `${shown} von ${total} ${total === 1 ? "Foto" : "Fotos"}`,
       empty:
         "Noch keine Fotos. Ziehe Fotos hierher oder wähle sie mit „Hochladen“.",
       emptyReadOnly: "Noch keine Fotos.",
@@ -75,6 +87,14 @@ export const photosMessages = defineCatalog({
       byUploader: "Nach Person",
       ungrouped: "Nicht gruppieren",
       reset: "Filter zurücksetzen",
+      shortcut: { apple: "⌘F", other: "Strg+F" },
+      suggestions: "Vorschläge",
+      semester: "Semester",
+      event: "Veranstaltung",
+      eventDetail: (day: string) => `Veranstaltung · ${day}`,
+      bySemester: "Nach Semester",
+      editTag: (title: string) => `${title} ändern`,
+      removeTag: (title: string) => `Filter ${title} entfernen`,
     },
     uploads: {
       prompt: "Fotos hierher ziehen",

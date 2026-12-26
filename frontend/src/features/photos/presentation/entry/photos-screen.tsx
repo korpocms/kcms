@@ -4,28 +4,37 @@ import {
   type PhotosNavigation,
   useAlbumsViewModel,
 } from "../view-models/use-albums-view-model";
+import type { PhotosSemesters } from "../view-models/use-upload-panel";
 import { AlbumView } from "../views/album-view";
 import { AlbumsView } from "../views/albums-view";
 import { usePhotosFacade } from "./photos-facade-context";
 
-export type { PhotosNavigation };
+export type { PhotosNavigation, PhotosSemesters };
 
 /**
- * The page "Fotos" with every album the user may see (PRD 013).
+ * The page "Fotos" with every album the user may see (PRD 013). Without
+ * semesters the upload panel has no semester filter.
  */
 export function PhotosAlbumsScreen(props: {
   navigation: PhotosNavigation;
+  semesters?: PhotosSemesters;
 }): ReactNode {
-  const viewModel = useAlbumsViewModel(usePhotosFacade(), props.navigation);
+  const viewModel = useAlbumsViewModel(
+    usePhotosFacade(),
+    props.navigation,
+    props.semesters,
+  );
   return <AlbumsView {...viewModel} />;
 }
 
 /**
- * The album of an event, which starts fresh for every event.
+ * The album of an event, which starts fresh for every event. Without
+ * semesters the upload panel has no semester filter.
  */
 export function PhotosAlbumScreen(props: {
   eventId: string;
   navigation: PhotosNavigation;
+  semesters?: PhotosSemesters;
 }): ReactNode {
   return <Album key={props.eventId} {...props} />;
 }
@@ -33,7 +42,13 @@ export function PhotosAlbumScreen(props: {
 function Album(props: {
   eventId: string;
   navigation: PhotosNavigation;
+  semesters?: PhotosSemesters;
 }): ReactNode {
-  const viewModel = useAlbumViewModel(usePhotosFacade(), props.eventId);
+  const viewModel = useAlbumViewModel(
+    usePhotosFacade(),
+    props.eventId,
+    props.navigation,
+    props.semesters,
+  );
   return <AlbumView {...viewModel} albumsHref={props.navigation.albumsHref} />;
 }

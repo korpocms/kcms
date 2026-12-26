@@ -3,7 +3,14 @@ import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
-import { card, cards, cover, text } from "./org-cover-grid.css.ts";
+import {
+  card,
+  cards,
+  cover,
+  group,
+  groups,
+  text,
+} from "./org-cover-grid.css.ts";
 
 /**
  * One card of a cover grid: the picture that stands for a collection, its
@@ -18,17 +25,28 @@ export type CoverGridCard = {
   readonly details: readonly string[];
 };
 
+/**
+ * The cards under one heading, with their count, such as the albums of a
+ * semester. Without a title, the cards stand on their own.
+ */
+export type CoverGridGroup = {
+  readonly id: string;
+  readonly title?: string;
+  readonly cards: readonly CoverGridCard[];
+};
+
 const placeholders = [0, 1, 2, 3] as const;
 
 /**
  * Collections as cards with a picture each, in as many columns as fit,
- * in the order given, such as the albums of events. With loadingLabel,
- * placeholder cards stand in for them and read the label to assistive
- * technology. The pictures are decoration: the title names each card.
+ * in the order given, such as the albums of events, in groups under
+ * their headings. With loadingLabel, placeholder cards stand in for them
+ * and read the label to assistive technology. The pictures are
+ * decoration: the title names each card.
  */
 export function OrgCoverGrid(props: {
   label: string;
-  cards: readonly CoverGridCard[];
+  groups: readonly CoverGridGroup[];
   loadingLabel?: string;
 }): ReactElement {
   return props.loadingLabel !== undefined ? (
@@ -48,25 +66,49 @@ export function OrgCoverGrid(props: {
       ))}
     </ul>
   ) : (
-    <ul className={cards} aria-label={props.label}>
-      {props.cards.map((entry) => (
-        <li key={entry.id} className={card}>
-          <div className={cover}>
-            <AtomImage src={entry.coverUrl} alt="" />
-          </div>
-          <div className={text}>
-            <AtomLink label={entry.title} href={entry.href} appearance="card" />
-            {entry.details.map((detail) => (
-              <AtomText
-                key={detail}
-                text={detail}
-                font="body-small"
-                color="muted"
-              />
-            ))}
-          </div>
-        </li>
+    <div className={groups}>
+      {props.groups.map((entry) => (
+        <Group key={entry.id} group={entry} label={props.label} />
       ))}
-    </ul>
+    </div>
+  );
+}
+
+function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
+  const title = props.group.title;
+  return (
+    <div className={group}>
+      {title !== undefined && (
+        <AtomText
+          text={`${title} (${props.group.cards.length})`}
+          font="title"
+          element="h2"
+        />
+      )}
+      <ul className={cards} aria-label={title ?? props.label}>
+        {props.group.cards.map((entry) => (
+          <li key={entry.id} className={card}>
+            <div className={cover}>
+              <AtomImage src={entry.coverUrl} alt="" />
+            </div>
+            <div className={text}>
+              <AtomLink
+                label={entry.title}
+                href={entry.href}
+                appearance="card"
+              />
+              {entry.details.map((detail) => (
+                <AtomText
+                  key={detail}
+                  text={detail}
+                  font="body-small"
+                  color="muted"
+                />
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -1,49 +1,72 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { type AlbumsState, AlbumsView } from "./albums-view";
+import { type AlbumRow, type AlbumsState, AlbumsView } from "./albums-view";
 import { storyPicture } from "./picture.stories-data";
+import { closedPanel, STORY_SEMESTERS } from "./upload-panel.stories-data";
+
+const ALBUMS: readonly AlbumRow[] = [
+  {
+    eventId: "e-1",
+    title: "Weihnachtskneipe",
+    firstDay: "2026-12-12",
+    photoCount: 48,
+    href: "#e-1",
+    coverUrl: storyPicture(0),
+  },
+  {
+    eventId: "e-2",
+    title: "Stiftungsfest",
+    firstDay: "2026-11-20",
+    photoCount: 132,
+    href: "#e-2",
+    coverUrl: storyPicture(1),
+  },
+  {
+    eventId: "e-3",
+    title: "Antrittskneipe",
+    firstDay: "2026-10-24",
+    photoCount: 1,
+    href: "#e-3",
+    coverUrl: storyPicture(2),
+  },
+  {
+    eventId: "e-4",
+    title: "Weihnachtskneipe",
+    firstDay: "2021-12-11",
+    photoCount: 24,
+    href: "#e-4",
+    coverUrl: storyPicture(3),
+  },
+];
 
 const loaded: AlbumsState = {
   list: {
     kind: "loaded",
     canUpload: true,
-    albums: [
+    groups: [
       {
-        eventId: "e-1",
-        title: "Weihnachtskneipe",
-        firstDay: "2026-12-12",
-        photoCount: 48,
-        href: "#e-1",
-        coverUrl: storyPicture(0),
+        id: "ws26",
+        heading: { kind: "semester", name: "WS 2026/27" },
+        albums: ALBUMS.slice(0, 3),
       },
       {
-        eventId: "e-2",
-        title: "Stiftungsfest",
-        firstDay: "2026-11-20",
-        photoCount: 132,
-        href: "#e-2",
-        coverUrl: storyPicture(1),
-      },
-      {
-        eventId: "e-3",
-        title: "Antrittskneipe",
-        firstDay: "2026-10-24",
-        photoCount: 1,
-        href: "#e-3",
-        coverUrl: storyPicture(2),
-      },
-      {
-        eventId: "e-4",
-        title: "Weihnachtskneipe",
-        firstDay: "2021-12-11",
-        photoCount: 24,
-        href: "#e-4",
-        coverUrl: storyPicture(3),
+        id: "ws21",
+        heading: { kind: "semester", name: "WS 2021/22" },
+        albums: ALBUMS.slice(3),
       },
     ],
   },
   query: "",
-  picker: { kind: "closed" },
+  suggestions: [],
+  filter: {
+    semester: {
+      kind: "known",
+      selectedIds: STORY_SEMESTERS.map((semester) => semester.id),
+      semesters: STORY_SEMESTERS,
+    },
+    events: [],
+    grouping: "semester",
+  },
 };
 
 const meta = preview.meta({
@@ -57,16 +80,22 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onQueryChange: fn(),
+    onSuggestion: fn(),
+    onSemesterFilter: fn(),
+    onEventFilter: fn(),
+    onGrouping: fn(),
+    onFilterReset: fn(),
     onUpload: fn(),
-    onPickerQueryChange: fn(),
-    onPickerSelect: fn(),
-    onPickerFiles: fn(),
-    onPickerClose: fn(),
+    uploadPanel: closedPanel(fn),
   },
 });
 
+/** Grouped by semester, newest first. */
 export const Loaded = meta.story({
   play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { name: "WS 2026/27 (3)" }),
+    ).toHaveLength(2);
     await expect(
       canvas.getAllByRole("link", { name: "Stiftungsfest" }),
     ).toHaveLength(2);
@@ -116,65 +145,79 @@ export const Failed = meta.story({
   args: { state: { ...loaded, list: { kind: "failed" } } },
 });
 
-/** The dialog that asks for the event before photos are chosen. */
-export const ChoosingAnEvent = meta.story({
+/** Not grouped: every album in one grid. */
+export const Ungrouped = meta.story({
   args: {
     state: {
       ...loaded,
-      picker: {
-        kind: "open",
-        query: "",
-        selectedId: "e-1",
-        choices: {
-          kind: "loaded",
-          isSuggestion: true,
-          events: [
-            {
-              eventId: "e-1",
-              title: "Weihnachtskneipe",
-              firstDay: "2026-12-12",
-              photoCount: 48,
-            },
-            {
-              eventId: "e-5",
-              title: "Fuxenstunde",
-              firstDay: "2026-12-03",
-              photoCount: 0,
-            },
-            {
-              eventId: "e-2",
-              title: "Stiftungsfest",
-              firstDay: "2026-11-20",
-              photoCount: 132,
-            },
-          ],
-        },
+      list: {
+        kind: "loaded",
+        canUpload: true,
+        groups: [{ id: "all", heading: { kind: "none" }, albums: ALBUMS }],
       },
+      filter: { ...loaded.filter, grouping: "none" },
     },
-  },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    for (const option of body.getAllByRole("radio", {
-      name: /Weihnachtskneipe/,
-    })) {
-      await expect(option).toBeChecked();
-    }
-    await expect(
-      body.getAllByText("12. Dezember 2026 · 48 Fotos"),
-    ).not.toHaveLength(0);
   },
 });
 
-export const ChoosingAnEventFailed = meta.story({
+/**
+ * While typing, the search suggests semesters and events, also events
+ * without photos yet, to filter by.
+ */
+export const WithSuggestions = meta.story({
   args: {
     state: {
       ...loaded,
-      picker: {
-        kind: "open",
-        query: "",
-        selectedId: null,
-        choices: { kind: "failed" },
-      },
+      query: "26",
+      suggestions: [
+        { kind: "semester", id: "ws26", label: "WS 2026/27" },
+        { kind: "semester", id: "ss26", label: "SS 2026" },
+        {
+          kind: "event",
+          id: "e-5",
+          label: "Fuxenstunde",
+          firstDay: "2026-12-03",
+        },
+      ],
     },
+  },
+  play: async ({ args, canvas }) => {
+    const [search] = canvas.getAllByRole("combobox", {
+      name: "Veranstaltung suchen",
+    });
+    await userEvent.click(search);
+    const body = within(search.ownerDocument.body);
+    const [option] = await body.findAllByRole("option", {
+      name: /Fuxenstunde/,
+    });
+    await userEvent.click(option);
+    await expect(args.onSuggestion).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "event", id: "e-5" }),
+    );
+  },
+});
+
+/** Filtered to a semester and an event chosen from the suggestions. */
+export const FilteredBySemesterAndEvent = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      list: { kind: "noMatch", canUpload: true },
+      filter: {
+        ...loaded.filter,
+        semester: { ...loaded.filter.semester, selectedIds: ["ws26"] },
+        events: [{ eventId: "e-5", title: "Fuxenstunde" }],
+      } as AlbumsState["filter"],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Veranstaltung: Fuxenstunde, Veranstaltung ändern",
+      }),
+    ).not.toHaveLength(0);
+    await expect(
+      canvas.getAllByRole("button", { name: "Filter (2)" }),
+    ).not.toHaveLength(0);
   },
 });

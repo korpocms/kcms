@@ -5,6 +5,7 @@ import {
   PhotosAlbumsScreen,
   type PhotosNavigation,
 } from "../../features/photos/presentation/entry/photos-screen";
+import { usePhotosSemesters } from "./use-photos-semesters";
 
 const ALBUMS_HREF = "/app/fotos";
 
@@ -23,7 +24,12 @@ function usePhotosNavigation(): PhotosNavigation {
  * The page "Fotos" at /app/fotos with every album the user may see.
  */
 export function PhotosRoute(): ReactElement {
-  return <PhotosAlbumsScreen navigation={usePhotosNavigation()} />;
+  return (
+    <PhotosAlbumsScreen
+      navigation={usePhotosNavigation()}
+      semesters={usePhotosSemesters()}
+    />
+  );
 }
 
 /**
@@ -33,6 +39,10 @@ export function PhotosRoute(): ReactElement {
 export function PhotosAlbumRoute(): ReactElement {
   const { eventId } = useParams({ from: "/shell/fotos/$eventId" });
   return (
-    <PhotosAlbumScreen eventId={eventId} navigation={usePhotosNavigation()} />
+    <PhotosAlbumScreen
+      eventId={eventId}
+      navigation={usePhotosNavigation()}
+      semesters={usePhotosSemesters()}
+    />
   );
 }

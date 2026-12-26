@@ -6,6 +6,7 @@ import {
   type PhotoRow,
   type Uploader,
 } from "./album-view";
+import { closedPanel } from "./upload-panel.stories-data";
 import { storyPicture } from "./picture.stories-data";
 
 const ME: Uploader = { kind: "me" };
@@ -43,6 +44,7 @@ const loaded: AlbumState = {
     title: "Weihnachtskneipe",
     firstDay: "2026-12-12",
     photoCount: 9,
+    shownCount: 9,
     groups: [
       {
         id: "internal",
@@ -109,6 +111,8 @@ const meta = preview.meta({
     onConfirmDelete: fn(),
     onCloseDialog: fn(),
     onAddFiles: fn(),
+    onUploadPanel: fn(),
+    uploadPanel: closedPanel(fn),
     onOpen: fn(),
     onPrevious: fn(),
     onNext: fn(),
@@ -129,6 +133,7 @@ export const Grouped = meta.story({
     await expect(canvas.getAllByText("öffentlich")).not.toHaveLength(0);
     await expect(canvas.getAllByText("von mir")).toHaveLength(6);
     await expect(canvas.queryAllByText("intern")).toEqual([]);
+    await expect(canvas.getAllByText("9 Fotos")).not.toHaveLength(0);
     const [open] = canvas.getAllByRole("button", {
       name: "IMG_2043.jpg groß ansehen",
     });
@@ -192,6 +197,7 @@ export const OnlyMine = meta.story({
       filter: { ...loaded.filter, selectedUploaders: ["me"] },
       album: {
         ...loaded.album,
+        shownCount: 3,
         groups: [
           {
             id: "internal",
@@ -206,6 +212,14 @@ export const OnlyMine = meta.story({
         ],
       } as AlbumState["album"],
     },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("3 von 9 Fotos")).not.toHaveLength(0);
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Hochgeladen von: Von mir, Hochgeladen von ändern",
+      }),
+    ).not.toHaveLength(0);
   },
 });
 
@@ -402,6 +416,7 @@ export const Empty = meta.story({
       album: {
         ...loaded.album,
         photoCount: 0,
+        shownCount: 0,
         groups: [
           {
             id: "internal",

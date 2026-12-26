@@ -4,20 +4,23 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
-import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
-import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
+import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
-import { MolSearchField } from "../../../../design-system/molecules/search-field/mol-search-field.tsx";
 import { OrgCoverGrid } from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { SearchFilterFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
+import {
+  type SemesterRow,
+  type UploadPanelProps,
+  UploadPanelView,
+} from "./upload-panel-view";
 
 /**
  * An album on the page "Fotos": the event's title and first day, in the
@@ -33,19 +36,38 @@ export type AlbumRow = {
   readonly coverUrl: string;
 };
 
-/** An event the upload dialog offers. */
-export type EventChoiceRow = {
-  readonly eventId: string;
-  readonly title: string;
-  readonly firstDay: string;
-  readonly photoCount: number;
+/** The albums of one semester, those before the first, or all. */
+export type AlbumGroupRow = {
+  readonly id: string;
+  readonly heading:
+    | { readonly kind: "semester"; readonly name: string }
+    | { readonly kind: "noSemester" }
+    | { readonly kind: "none" };
+  readonly albums: readonly AlbumRow[];
 };
 
+/** An event the albums are filtered to, chosen from the suggestions. */
+export type EventFilterRow = {
+  readonly eventId: string;
+  readonly title: string;
+};
+
+/** What the search suggests to filter by while the user types. */
+export type Suggestion =
+  | { readonly kind: "semester"; readonly id: string; readonly label: string }
+  | {
+      readonly kind: "event";
+      readonly id: string;
+      readonly label: string;
+      readonly firstDay: string;
+    };
+
 /**
- * What the page "Fotos" shows: the albums the search lets through, none
- * at all, or none matching the search; the search; and the dialog that
- * asks for the event before photos are chosen, with the latest events
- * or those its search finds.
+ * What the page "Fotos" shows: the albums the search and the filter let
+ * through, grouped by semester or not, none at all, or none matching;
+ * the search with its suggestions; and the filter: the semesters, unless
+ * semesters are unknown, the events chosen from the suggestions, and the
+ * grouping.
  */
 export type AlbumsState = {
   readonly list:
@@ -55,25 +77,22 @@ export type AlbumsState = {
     | { readonly kind: "noMatch"; readonly canUpload: boolean }
     | {
         readonly kind: "loaded";
-        readonly albums: readonly AlbumRow[];
+        readonly groups: readonly AlbumGroupRow[];
         readonly canUpload: boolean;
       };
   readonly query: string;
-  readonly picker:
-    | { readonly kind: "closed" }
-    | {
-        readonly kind: "open";
-        readonly query: string;
-        readonly choices:
-          | { readonly kind: "loading" }
-          | { readonly kind: "failed" }
-          | {
-              readonly kind: "loaded";
-              readonly events: readonly EventChoiceRow[];
-              readonly isSuggestion: boolean;
-            };
-        readonly selectedId: string | null;
-      };
+  readonly suggestions: readonly Suggestion[];
+  readonly filter: {
+    readonly semester:
+      | { readonly kind: "unknown" }
+      | {
+          readonly kind: "known";
+          readonly selectedIds: readonly string[];
+          readonly semesters: readonly SemesterRow[];
+        };
+    readonly events: readonly EventFilterRow[];
+    readonly grouping: "semester" | "none";
+  };
 };
 
 type Messages = (typeof photosMessages)["de-DE"];
@@ -81,16 +100,20 @@ type Messages = (typeof photosMessages)["de-DE"];
 type Props = {
   state: AlbumsState;
   onQueryChange: (query: string) => void;
+  onSuggestion: (suggestion: Suggestion) => void;
+  onSemesterFilter: (semesterIds: readonly string[]) => void;
+  onEventFilter: (eventIds: readonly string[]) => void;
+  onGrouping: (grouping: "semester" | "none") => void;
+  onFilterReset: () => void;
   onUpload: () => void;
-  onPickerQueryChange: (query: string) => void;
-  onPickerSelect: (eventId: string) => void;
-  onPickerFiles: (files: readonly File[]) => void;
-  onPickerClose: () => void;
+  uploadPanel: UploadPanelProps;
 };
 
 /**
- * The page "Fotos": every event with photos as a card, newest first, a
- * search by title, and "Fotos hochladen", which first asks for the event.
+ * The page "Fotos": every event with photos as a card, newest first,
+ * grouped by semester; a search by title that suggests semesters and
+ * events to filter by; and "Fotos hochladen", the upload panel, which
+ * opens with the same search and filters.
  */
 export function AlbumsView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -104,15 +127,26 @@ export function AlbumsView(props: Props): ReactElement {
           primaryAction={uploadAction(props, messages)}
         />
       }
-      toolbarSearch={
-        <MolSearchField
-          label={messages.albums.search}
-          value={props.state.query}
-          onChange={props.onQueryChange}
+      listToolbar={
+        <OrgListToolbar
+          search={{
+            label: messages.albums.search,
+            shortcutLabels: messages.filter.shortcut,
+            placeholder: messages.albums.searchExample,
+            query: props.state.query,
+            onQueryChange: props.onQueryChange,
+            suggestions: {
+              label: messages.filter.suggestions,
+              items: props.state.suggestions.map((suggestion) =>
+                suggestionItem(suggestion, props, messages, format),
+              ),
+            },
+          }}
+          filter={filter(props, messages)}
         />
       }
       content={content(props, messages, format)}
-      overlays={picker(props, messages, format)}
+      overlays={<UploadPanelView {...props.uploadPanel} />}
     />
   );
 }
@@ -145,7 +179,7 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
       return (
         <OrgCoverGrid
           label={messages.albums.label}
-          cards={[]}
+          groups={[]}
           loadingLabel={messages.loading}
         />
       );
@@ -162,25 +196,25 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
       );
     case "noMatch":
       return (
-        <AtomText
-          text={messages.albums.noMatch(props.state.query)}
-          font="body"
-          color="muted"
-        />
+        <AtomText text={messages.albums.noMatch} font="body" color="muted" />
       );
     case "loaded":
       return (
         <OrgCoverGrid
           label={messages.albums.label}
-          cards={list.albums.map((album) => ({
-            id: album.eventId,
-            title: album.title,
-            href: album.href,
-            coverUrl: album.coverUrl,
-            details: [
-              format.date(dayOf(album.firstDay), "long"),
-              messages.albums.count(album.photoCount),
-            ],
+          groups={list.groups.map((group) => ({
+            id: group.id,
+            title: groupTitle(group, messages),
+            cards: group.albums.map((album) => ({
+              id: album.eventId,
+              title: album.title,
+              href: album.href,
+              coverUrl: album.coverUrl,
+              details: [
+                format.date(dayOf(album.firstDay), "long"),
+                messages.albums.count(album.photoCount),
+              ],
+            })),
           }))}
         />
       );
@@ -196,108 +230,156 @@ function emptyMessage(canUpload: boolean, messages: Messages): string {
   }
 }
 
-function picker(props: Props, messages: Messages, format: Format): ReactNode {
-  const picker = props.state.picker;
-  switch (picker.kind) {
-    case "closed":
-      return null;
-    case "open":
-      return (
-        <AtomModal
-          isOpen
-          title={messages.picker.title}
-          description={messages.picker.description}
-          onClose={props.onPickerClose}
-          footer={
-            <>
-              <AtomButton
-                label={messages.picker.cancel}
-                appearance="secondary"
-                onPress={props.onPickerClose}
-              />
-              <AtomUploadButton
-                label={messages.picker.choose}
-                accept="images"
-                appearance="primary"
-                isMultiple
-                state={chooseState(picker.selectedId)}
-                onSelect={props.onPickerFiles}
-              />
-            </>
-          }
-        >
-          <MolSearchField
-            label={messages.picker.search}
-            value={picker.query}
-            onChange={props.onPickerQueryChange}
-          />
-          {choices(picker, props, messages, format)}
-        </AtomModal>
-      );
+function groupTitle(
+  group: AlbumGroupRow,
+  messages: Messages,
+): string | undefined {
+  const heading = group.heading;
+  switch (heading.kind) {
+    case "semester":
+      return heading.name;
+    case "noSemester":
+      return messages.albums.noSemester;
+    case "none":
+      return undefined;
   }
 }
 
-function chooseState(selectedId: string | null): "enabled" | "disabled" {
-  switch (selectedId === null) {
-    case true:
-      return "disabled";
-    case false:
-      return "enabled";
-  }
-}
-
-function choices(
-  picker: Extract<AlbumsState["picker"], { kind: "open" }>,
+function suggestionItem(
+  suggestion: Suggestion,
   props: Props,
   messages: Messages,
   format: Format,
-): ReactNode {
-  const choices = picker.choices;
-  switch (choices.kind) {
-    case "loading":
-      return <AtomSkeleton shape="block" label={messages.picker.loading} />;
-    case "failed":
-      return <MolNotice tone="danger" text={messages.picker.loadFailed} />;
-    case "loaded":
-      switch (choices.events.length === 0) {
-        case true:
-          return (
-            <AtomText
-              text={messages.picker.noMatch}
-              font="body"
-              color="muted"
-            />
-          );
-        case false:
-          return (
-            <MolRadioGroup
-              label={messages.picker.events}
-              hint={suggestionHint(choices.isSuggestion, messages)}
-              value={picker.selectedId}
-              onChange={props.onPickerSelect}
-              options={choices.events.map((event) => ({
-                value: event.eventId,
-                label: event.title,
-                description: messages.picker.detail(
-                  format.date(dayOf(event.firstDay), "long"),
-                  messages.picker.count(event.photoCount),
-                ),
-              }))}
-            />
-          );
-      }
+): {
+  readonly id: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly glyph: IconGlyph;
+  readonly onSelect: () => void;
+} {
+  const onSelect = () => props.onSuggestion(suggestion);
+  switch (suggestion.kind) {
+    case "semester":
+      return {
+        id: `semester:${suggestion.id}`,
+        label: suggestion.label,
+        detail: messages.filter.semester,
+        glyph: glyphs.calendar,
+        onSelect,
+      };
+    case "event":
+      return {
+        id: `event:${suggestion.id}`,
+        label: suggestion.label,
+        detail: messages.filter.eventDetail(
+          format.date(dayOf(suggestion.firstDay), "long"),
+        ),
+        glyph: glyphs.images,
+        onSelect,
+      };
   }
 }
 
-function suggestionHint(
-  isSuggestion: boolean,
+function filter(props: Props, messages: Messages): SearchFilterFilter {
+  return {
+    label: messages.filter.label,
+    selectAll: messages.filter.selectAll,
+    only: messages.filter.only,
+    sections: [
+      ...semesterSection(props, messages),
+      ...eventSection(props, messages),
+      ...groupingSection(props, messages),
+    ],
+    reset: { label: messages.filter.reset, onReset: props.onFilterReset },
+    tagLabels: {
+      edit: messages.filter.editTag,
+      remove: messages.filter.removeTag,
+    },
+  };
+}
+
+function semesterSection(
+  props: Props,
   messages: Messages,
-): string | undefined {
-  switch (isSuggestion) {
+): readonly FilterMenuSection[] {
+  const semester = props.state.filter.semester;
+  switch (semester.kind) {
+    case "unknown":
+      return [];
+    case "known":
+      return [
+        {
+          kind: "multi",
+          id: "semester",
+          title: messages.filter.semester,
+          selectedIds: semester.selectedIds,
+          defaultIds: semester.semesters.map((entry) => entry.id),
+          options: semester.semesters.map((entry) => ({
+            id: entry.id,
+            label: entry.name,
+          })),
+          onChange: props.onSemesterFilter,
+        },
+      ];
+  }
+}
+
+// Only events chosen from the suggestions are offered: unchecked, they
+// leave the filter, which keeps every event without any.
+function eventSection(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  const events = props.state.filter.events;
+  switch (events.length === 0) {
     case true:
-      return messages.picker.suggestions;
+      return [];
     case false:
-      return undefined;
+      return [
+        {
+          kind: "multi",
+          id: "event",
+          title: messages.filter.event,
+          selectedIds: events.map((event) => event.eventId),
+          defaultIds: [],
+          options: events.map((event) => ({
+            id: event.eventId,
+            label: event.title,
+          })),
+          onChange: props.onEventFilter,
+        },
+      ];
+  }
+}
+
+function groupingSection(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  switch (props.state.filter.semester.kind) {
+    case "unknown":
+      return [];
+    case "known":
+      return [
+        {
+          kind: "single",
+          id: "grouping",
+          title: messages.filter.grouping,
+          selectedId: props.state.filter.grouping,
+          options: [
+            {
+              id: "semester",
+              label: messages.filter.bySemester,
+              onSelect: () => props.onGrouping("semester"),
+            },
+            {
+              id: "none",
+              label: messages.filter.ungrouped,
+              onSelect: () => props.onGrouping("none"),
+            },
+          ],
+        },
+      ];
   }
 }
 

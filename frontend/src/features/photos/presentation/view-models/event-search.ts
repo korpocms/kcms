@@ -1,10 +1,13 @@
-/** How many events the upload dialog offers at once. */
+/** How many events the upload panel offers at once. */
 const SHOWN = 8;
 
 /**
- * The events the upload dialog offers: without a query the latest events
- * that have begun, newest first, as suggestions; with one, those whose
- * title or first day contains every word of it, such as "weihnacht 2021".
+ * The events the upload panel offers. inSemester, if given, keeps only
+ * the events of one semester. Without a query and without a semester the
+ * latest events that have begun, newest first, as suggestions; with a
+ * semester alone its events; with a query those whose title or first day
+ * contains every word of it, such as "weihnacht 2021". Without the
+ * suggestions, at most three times as many are offered.
  * events come newest first.
  */
 export function eventsFor<
@@ -13,8 +16,21 @@ export function eventsFor<
   events: readonly T[],
   query: string,
   today: string,
+  inSemester?: (day: string) => boolean,
 ): { readonly events: readonly T[]; readonly isSuggestion: boolean } {
   const words = wordsOf(query);
+  if (inSemester !== undefined) {
+    return {
+      events: events
+        .filter(
+          (event) =>
+            inSemester(event.firstDay) &&
+            matches(`${event.title} ${event.firstDay}`, words),
+        )
+        .slice(0, SHOWN * 3),
+      isSuggestion: false,
+    };
+  }
   if (words.length === 0) {
     const begun = events.filter((event) => event.firstDay <= today);
     return {

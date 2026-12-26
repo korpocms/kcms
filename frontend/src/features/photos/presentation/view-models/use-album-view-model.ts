@@ -17,8 +17,10 @@ import type {
   UploadRow,
   Visibility,
 } from "../views/album-view";
-import { takeUploads } from "./pending-uploads";
-import { PHOTOS_QUERY_KEY } from "./use-albums-view-model";
+import { handOverUploads, takeUploads } from "./pending-uploads";
+import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
+import type { PhotosNavigation } from "./use-albums-view-model";
+import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 
 const EVERY_VISIBILITY: readonly Visibility[] = ["internal", "public"];
 
@@ -29,7 +31,12 @@ type Toast = AlbumState["toast"];
  * what it allows, uploads one after the other, the photo looked at large,
  * and the changes of Sichtbarkeit and deletions.
  */
-export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
+export function useAlbumViewModel(
+  facade: PhotosFacade,
+  eventId: string,
+  navigation: PhotosNavigation,
+  semesters: PhotosSemesters | undefined,
+) {
   const queryClient = useQueryClient();
   const albumKey = [...PHOTOS_QUERY_KEY, "album", eventId];
   const album = useQuery({
@@ -113,6 +120,17 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
     ]);
     void run();
   };
+
+  // The same upload panel as on the page "Fotos"; photos for another
+  // event go to that album.
+  const panel = useUploadPanel(facade, semesters, (target, files) => {
+    if (target === eventId) {
+      addFiles(files);
+      return;
+    }
+    handOverUploads(target, files);
+    navigation.openAlbum(target);
+  });
 
   // Photos chosen on the page "Fotos" for this album start once it opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per album
@@ -233,6 +251,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       title: loaded.title,
       firstDay: loaded.firstDay,
       photoCount: loaded.photos.length,
+      shownCount: groups.reduce((sum, group) => sum + group.photos.length, 0),
       groups,
       canUpload: loaded.canUpload,
     };
@@ -333,6 +352,8 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
     onConfirmDelete: () => void confirmDelete(),
     onCloseDialog: () => setDialog("none"),
     onAddFiles: addFiles,
+    onUploadPanel: () => panel.open({ query: "", semesterIds: null, eventId }),
+    uploadPanel: panel.props,
     onOpen: setOpenId,
     onPrevious: () => setOpenId(ordered[openIndex - 1]?.id ?? openId),
     onNext: () => setOpenId(ordered[openIndex + 1]?.id ?? openId),

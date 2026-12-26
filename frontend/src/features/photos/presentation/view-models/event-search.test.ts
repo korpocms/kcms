@@ -27,6 +27,18 @@ describe("eventsFor", () => {
     ]);
   });
 
+  it("offers every event of a semester, narrowed by the query", () => {
+    const inWinter = (day: string) => day >= "2026-10-01" && day < "2027-04-01";
+    expect(
+      eventsFor(events, "", "2026-12-24", inWinter).events.map(
+        (event) => event.firstDay,
+      ),
+    ).toEqual(["2026-12-12", "2026-11-20"]);
+    const found = eventsFor(events, "stift", "2026-12-24", inWinter);
+    expect(found.isSuggestion).toBe(false);
+    expect(found.events.map((event) => event.title)).toEqual(["Stiftungsfest"]);
+  });
+
   it("names today in the local time zone", () => {
     expect(todayOf(new Date(2026, 0, 5, 23, 30))).toBe("2026-01-05");
   });

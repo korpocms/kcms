@@ -45,14 +45,28 @@ its photos.
 
 The page "Fotos" lists every event that has photos and that the user
 may see, newest first, as cards with a cover photo, the title, the
-date, and the number of photos. A search field finds an event by its
-title, so a photo from five years ago is two words away. Events without
-photos are not listed.
+date, and the number of photos, grouped by semester with the newest
+semester first; events before the first recorded semester come last,
+under "Vor dem ersten Semester". Events without photos are not listed.
+
+Below the header a bar stays in view while the page scrolls, the same
+search and filter bar as on every list (ADR 049). Its search finds an
+event by its title or date, so a photo from five years ago is two words
+away; Cmd+F, or Strg+F outside Apple systems, jumps to it, and on a
+computer with a mouse the field shows that shortcut while it waits.
+While the user types, it suggests matching semesters and events, also
+events without photos for those who may upload. A chosen suggestion becomes a filter, shown as a tag in
+the field, such as "Semester: WS 2026/27" or "Veranstaltung:
+Fuxenstunde": pressing the tag changes it, × removes it. The filter
+next to the search offers the semesters, the chosen events, and
+"Gruppieren" by semester or not at all.
 
 ### An album shows the photos of one event
 
 An album shows the event's title and date and its photos by the time
-they were taken. A filter, as everywhere in KCMS, shows Intern and
+they were taken. The bar below the header says how many photos the
+filter shows, such as "12 von 48 Fotos", and shows the filters that
+apply as tags. The filter, as everywhere in KCMS, shows Intern and
 Öffentlich, both checked by default. Once more than one person uploaded
 photos to the album, it also shows "Hochgeladen von" with each of them,
 "Von mir" first, all checked by default, and groups by person too. It
@@ -68,13 +82,18 @@ uploaded, and who uploaded it.
 
 ### Photos are uploaded into an album
 
-Whoever may upload drops photos anywhere on an album, or chooses them
-with "Hochladen", several at once, also from the photo library of a
-phone, as in the Dateiablage. The progress of each photo shows below
-the album, and the user can keep looking while it uploads. From the page
-"Fotos", "Fotos hochladen" first asks for the event, suggesting the
-latest past events and finding others by their title, and then opens
-its album with the file choice.
+Whoever may upload drops photos anywhere on an album. "Fotos hochladen"
+on the page "Fotos" and "Hochladen" in an album open the same side
+panel, so uploading works the same from everywhere: it asks for the
+event, suggesting the latest past events and finding others by their
+title, date, and semester, and for the photos, several at once, also
+from the photo library of a phone. Nothing is uploaded until
+"Hochladen" in the panel, which is enabled once an event and photos are
+chosen. The panel starts with what its page already knows: from an
+album, that album's event; from the page "Fotos", the same search and
+semesters, and the event when one event is chosen. "Hochladen" then
+opens the album, or stays in it, and the progress of each photo shows
+below the album while the user keeps looking.
 
 Photos are made smaller in the browser before they are sent, to at most
 3000 pixels on the longer side, so uploads are fast also on a phone. The
@@ -86,9 +105,9 @@ accepted. New photos are always internal.
 
 An album shows its photos without checkboxes, since most visitors come
 to look at them; pressing a photo opens it large. Its header offers, top
-right as on every page, the filter, "Auswählen", and "Hochladen" for
-those who may upload. Everyone who may see an album can select photos:
-"Auswählen" turns on selection mode, in which every photo has a
+right as on every page, "Auswählen", also disabled while the album is
+empty, and "Hochladen" for those who may upload. Everyone who may see
+an album can select photos: "Auswählen" turns on selection mode, in which every photo has a
 checkbox and pressing a photo selects or deselects it instead of
 opening it. In its place the header then offers "Alle auswählen", for
 every photo the filter shows, and "Fertig", which ends selection mode

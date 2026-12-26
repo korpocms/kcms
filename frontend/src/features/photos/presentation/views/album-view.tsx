@@ -8,7 +8,6 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
-import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -19,10 +18,7 @@ import {
 } from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import {
-  type FilterMenuSection,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   type ImageGridBadge,
   type ImageGridGroup,
@@ -33,9 +29,11 @@ import {
   type ImageViewerDetails,
   OrgImageViewer,
 } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
+import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 
 /** The Sichtbarkeit of a photo. */
 export type Visibility = "internal" | "public";
@@ -125,6 +123,8 @@ export type AlbumState = {
         readonly title: string;
         readonly firstDay: string;
         readonly photoCount: number;
+        /** How many photos the filter lets through. */
+        readonly shownCount: number;
         readonly groups: readonly PhotoGroup[];
         readonly canUpload: boolean;
       };
@@ -207,6 +207,8 @@ type Props = {
   onConfirmDelete: () => void;
   onCloseDialog: () => void;
   onAddFiles: (files: readonly File[]) => void;
+  onUploadPanel: () => void;
+  uploadPanel: UploadPanelProps;
   onOpen: (photoId: string) => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -215,8 +217,10 @@ type Props = {
 
 /**
  * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
- * default, with the public ones and the user's own marked. The header
- * offers the filter of every list, "Auswählen" for a selection mode
+ * default, with the public ones and the user's own marked. A bar above
+ * the photos, which stays in view while they scroll, says how many the
+ * filter shows and holds the filter, with the filters that apply as
+ * tags. The header offers "Auswählen" for a selection mode
  * with checkboxes and a floating bar of what the selected photos allow,
  * and "Hochladen" for those who may upload, who may also
  * drop photos anywhere on the album. Each photo opens large on its own.
@@ -227,12 +231,14 @@ export function AlbumView(props: Props): ReactElement {
   return (
     <TemplateCollection
       header={header(props, messages, format)}
+      listToolbar={listToolbar(props, messages)}
       actionBar={actionBar(props, messages)}
       content={content(props, messages)}
       overlays={
         <>
           {viewer(props, messages, format)}
           {confirm(props, messages)}
+          <UploadPanelView {...props.uploadPanel} />
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
@@ -262,7 +268,6 @@ function header(props: Props, messages: Messages, format: Format): ReactNode {
           breadcrumbs={breadcrumbs}
           controls={
             <>
-              {filterMenu(props, messages)}
               {selectionToggle(album.photoCount > 0, props, messages)}
               {uploadButton(album.canUpload, props, messages)}
             </>
@@ -272,19 +277,49 @@ function header(props: Props, messages: Messages, format: Format): ReactNode {
   }
 }
 
-function filterMenu(props: Props, messages: Messages): ReactNode {
-  return (
-    <OrgFilterMenu
-      label={messages.filter.label}
-      selectAll={messages.filter.selectAll}
-      only={messages.filter.only}
-      sections={filterSections(props, messages)}
-      reset={{
-        label: messages.filter.reset,
-        onReset: props.onFilterReset,
-      }}
-    />
-  );
+// An album without photos has nothing to filter.
+function listToolbar(props: Props, messages: Messages): ReactNode {
+  const album = props.state.album;
+  switch (album.kind) {
+    case "loading":
+    case "failed":
+    case "missing":
+      return undefined;
+    case "loaded":
+      switch (album.photoCount === 0) {
+        case true:
+          return undefined;
+        case false:
+          return (
+            <OrgListToolbar
+              summary={summary(album.shownCount, album.photoCount, messages)}
+              filter={{
+                label: messages.filter.label,
+                selectAll: messages.filter.selectAll,
+                only: messages.filter.only,
+                sections: filterSections(props, messages),
+                reset: {
+                  label: messages.filter.reset,
+                  onReset: props.onFilterReset,
+                },
+                tagLabels: {
+                  edit: messages.filter.editTag,
+                  remove: messages.filter.removeTag,
+                },
+              }}
+            />
+          );
+      }
+  }
+}
+
+function summary(shown: number, total: number, messages: Messages): string {
+  switch (shown === total) {
+    case true:
+      return messages.albums.count(total);
+    case false:
+      return messages.album.shownOf(shown, total);
+  }
 }
 
 function uploadButton(
@@ -297,13 +332,10 @@ function uploadButton(
       return null;
     case true:
       return (
-        <AtomUploadButton
+        <AtomButton
           label={messages.uploads.button}
-          onSelect={props.onAddFiles}
-          accept="images"
           appearance="primary"
-          isMultiple={true}
-          state="enabled"
+          onPress={props.onUploadPanel}
         />
       );
   }
@@ -899,6 +931,7 @@ function viewer(props: Props, messages: Messages, format: Format): ReactNode {
  */
 function viewerDetails(
   photo: PhotoRow,
+  props: Props,
   messages: Messages,
   format: Format,
 ): ImageViewerDetails {
@@ -972,7 +1005,6 @@ function confirm(props: Props, messages: Messages): ReactNode {
           title={messages.delete.title(dialog.count)}
           description={messages.delete.description}
           confirmLabel={messages.delete.confirm}
-  props: Props,
           cancelLabel={messages.delete.cancel}
           confirmState={dialog.state}
           onConfirm={props.onConfirmDelete}
