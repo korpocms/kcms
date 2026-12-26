@@ -95,8 +95,9 @@ Photos are uploaded only through "Fotos hochladen" on the page "Fotos"
 and "Hochladen" in an album; an album takes no dropped files. Both open
 the same side panel, so uploading works the same from everywhere: it shows the
 event as a card, which a press anywhere opens to change, and asks for
-the photos, several at once, also from the photo library of a phone.
-The chosen photos show as small previews, each with an × that removes
+the photos, several at once, also from the photo library of a phone:
+through "Fotos auswählen", or by dragging them anywhere onto the panel,
+which then shows that it takes them. The chosen photos show as small previews, each with an × that removes
 it, before anything is sent. A press on the card opens the choice of the
 event as a second panel on top: a search, with the cursor in it, that
 finds events by their title, date, and semester, and lists the latest

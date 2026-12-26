@@ -42,9 +42,10 @@ export const photosMessages = defineCatalog({
             ? "1 Foto"
             : `${count} Fotos`,
       detail: (day: string, count: string) => `${day} · ${count}`,
-      dropText: "Fotos hierher ziehen oder",
-      pick: "auswählen",
-      dropping: "Loslassen zum Hinzufügen",
+      photos: "Fotos",
+      dropHint: "Zieh Fotos in diese Leiste oder wähle sie aus.",
+      pickPhotos: "Fotos auswählen",
+      dropping: "Zum Hinzufügen loslassen",
       noFiles: "Noch keine Fotos ausgewählt.",
       files: (count: number) =>
         count === 1 ? "1 Foto ausgewählt" : `${count} Fotos ausgewählt`,

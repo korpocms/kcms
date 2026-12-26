@@ -7,7 +7,7 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
-import { MolDropZone } from "../../../../design-system/molecules/drop-zone/mol-drop-zone.tsx";
+import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -100,11 +100,13 @@ type Open = Extract<UploadPanelState, { kind: "open" }>;
 /**
  * The side panel that uploads photos: it shows the chosen event as a card,
  * collects the photos, and only "Hochladen" uploads them. "Ändern" opens
- * the choice of the event as a second panel on top: a search with the
- * events it finds, where a press chooses one; its × keeps the event
- * before, and a press outside closes both panels. The chosen photos show
- * as small previews, each with an × that removes it, before anything is
- * sent. The photo overview and an album open the same panel.
+ * the choice of the event as a second panel on top, and without an event
+ * both open at once: a search with the events it finds, where a press
+ * chooses one; its × keeps the event before, and a press outside closes
+ * both panels. The whole panel takes photos dropped on it, and a button
+ * chooses them; they show as small previews, each with an × that removes
+ * it, before anything is sent. The photo overview and an album open the
+ * same panel.
  */
 export function UploadPanelView(props: UploadPanelProps): ReactNode {
   const messages = useMessages(photosMessages);
@@ -125,15 +127,24 @@ export function UploadPanelView(props: UploadPanelProps): ReactNode {
           submitState={submitState(state.isReady)}
           onSubmit={props.onSubmit}
           onClose={props.onClose}
+          dropTarget={{
+            label: messages.picker.dropping,
+            onDrop: props.onFiles,
+          }}
           fields={
             <>
               {chosenEvent(state, props, messages, format)}
-              <MolDropZone
-                text={messages.picker.dropText}
-                pickLabel={messages.picker.pick}
-                dropText={messages.picker.dropping}
+              <AtomText text={messages.picker.photos} font="label" />
+              <AtomText
+                text={messages.picker.dropHint}
+                font="body-small"
+                color="muted"
+              />
+              <AtomUploadButton
+                label={messages.picker.pickPhotos}
                 accept="images"
-                onAdd={props.onFiles}
+                isMultiple
+                onSelect={props.onFiles}
               />
               {chosenFiles(state, props, messages)}
               {eventChoice(state, props, messages, format)}
