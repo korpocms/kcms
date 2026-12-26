@@ -6,11 +6,15 @@ import {
   useRef,
 } from "react";
 import {
+  cut,
   picture,
   pictureWidth,
   pictureX,
   pictureY,
+  rest,
+  shade,
   stage,
+  clear,
 } from "./atom-image-crop.css.ts";
 
 /**
@@ -30,8 +34,9 @@ export const MAX_ZOOM = 5;
 const STEP = 0.05;
 
 /**
- * A fixed square showing the cut of a picture of width by height pixels:
- * a drag moves the picture behind the square, a pinch or the mouse wheel
+ * A fixed square showing the cut of a picture of width by height pixels,
+ * with the rest of the picture faded around it: a drag moves the picture
+ * behind the square, a pinch or the mouse wheel
  * zooms; while it has focus, the arrow keys move and + and - zoom. label
  * names it for assistive technology and should say how to move it;
  * roleDescription says what it is instead of "button", such as
@@ -50,6 +55,7 @@ export function AtomImageCrop(props: {
 }): ReactElement {
   const { width, height, crop, onCropChange } = props;
   const stageRef = useRef<HTMLButtonElement>(null);
+  const cutRef = useRef<HTMLDivElement>(null);
   // Pointers down on the square, by ID, and the cut when they went down.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{
@@ -110,7 +116,7 @@ export function AtomImageCrop(props: {
     };
   };
   const move = (event: PointerEvent<HTMLElement>) => {
-    const box = stageRef.current;
+    const box = cutRef.current;
     const start = gesture.current;
     if (
       box === null ||
@@ -198,12 +204,18 @@ export function AtomImageCrop(props: {
         }
       }}
     >
-      <img
-        className={picture}
-        src={props.src}
-        alt={props.alt}
-        draggable={false}
-      />
+      <div ref={cutRef} className={cut}>
+        <img className={rest} src={props.src} alt="" draggable={false} />
+        <div className={shade} />
+        <div className={clear}>
+          <img
+            className={picture}
+            src={props.src}
+            alt={props.alt}
+            draggable={false}
+          />
+        </div>
+      </div>
     </button>
   );
 }

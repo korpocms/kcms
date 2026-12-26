@@ -330,9 +330,12 @@ bearbeiten" (members.own.manage), anyone else's "Mitglieder bearbeiten";
 administrators decide which statuses and positions hold them. Names and
 status stay with the Verwaltung.
 
-After choosing a photo, the member cuts a square from it: they drag a
-square over the photo, resize it at its corner or with "Kleiner" and
-"Größer", or move it with the arrow keys. "Speichern" uploads both: the
+After choosing a photo, the member cuts a square from it: a fixed square
+shows the cut, with the rest of the photo grey and shaded around it; they
+drag the photo under it, zoom with the slider, its buttons, two fingers,
+or the mouse wheel, or use the arrow keys and plus and minus. "Foto
+ändern" opens the current photo the same way, cut in the middle, so the
+member can change only the cut. "Speichern" uploads both: the
 original photo shrunk in the browser to at most 800 pixels on its longest
 side, and the square at most 400 pixels wide. Lists and small pictures,
 such as the Personen grid, the profile header, and the vCard, show the

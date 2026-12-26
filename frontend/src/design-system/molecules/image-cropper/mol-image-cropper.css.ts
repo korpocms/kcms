@@ -13,5 +13,5 @@ export const zoom = style({
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.compact,
-  inlineSize: `min(100%, ${vars.size.content.narrow})`,
+  inlineSize: "100%",
 });
