@@ -513,7 +513,7 @@ function withBadge(
     case "none":
       return person;
     case "own":
-      return { ...person, badge: { label: messages.own, tone: "primary" } };
+      return { ...person, badge: { label: messages.own, tone: "neutral" } };
     case "left":
       return {
         ...person,
