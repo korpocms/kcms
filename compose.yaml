@@ -64,6 +64,7 @@ services:
       context: docker/apache
     ports:
       - "5173:80"
+      - "5443:443"
     volumes:
       - ./public:/var/www/html/public:ro
     depends_on:
