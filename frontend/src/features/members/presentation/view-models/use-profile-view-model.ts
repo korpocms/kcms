@@ -18,7 +18,13 @@ import type {
 } from "../views/profile-view";
 import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
-import { centredCrop, cutPhoto, type PhotoCrop, photoSize } from "./photo-cuts";
+import {
+  blobOf,
+  centredCrop,
+  cutPhoto,
+  type PhotoCrop,
+  photoSize,
+} from "./photo-cuts";
 import { shareVcard, vcardOf } from "./vcard";
 
 /** A member has at most this many addresses. */
@@ -68,11 +74,11 @@ type Draft =
   | { readonly kind: "photo"; readonly pick: PhotoPick | null };
 
 /**
- * A chosen photo waiting to be cut: the file, an object URL showing it,
- * its size in pixels, and the square chosen so far.
+ * A photo waiting to be cut, chosen or the current one: the image, an
+ * object URL showing it, its size in pixels, and the square chosen so far.
  */
 type PhotoPick = {
-  readonly file: File;
+  readonly file: Blob;
   readonly url: string;
   readonly width: number;
   readonly height: number;
@@ -123,6 +129,40 @@ export function useProfileViewModel(
     },
     [pickUrl],
   );
+  // Shows file for cutting while the photo panel is open, replacing a
+  // photo picked before only if replace; false if it is unreadable.
+  const pickPhoto = async (file: Blob, replace: boolean) => {
+    const size = await photoSize(file);
+    if (size === null || Math.min(size.width, size.height) < MIN_SIDE) {
+      return false;
+    }
+    const url = URL.createObjectURL(file);
+    const pick: PhotoPick = {
+      file,
+      url,
+      ...size,
+      crop: centredCrop(size.width, size.height),
+    };
+    setDraft((current) => {
+      if (current.kind === "photo" && (replace || current.pick === null)) {
+        return { ...current, pick };
+      }
+      // The panel closed, or another photo was chosen, meanwhile.
+      URL.revokeObjectURL(url);
+      return current;
+    });
+    return true;
+  };
+  // ponytail: the cut starts in the middle; store the cut with the photo
+  // if members want to keep their last one.
+  const showCurrentPhoto = async (memberId: string) => {
+    const original = await queryClient
+      .fetchQuery(photoQuery(facade, memberId, "original"))
+      .catch(() => null);
+    if (original !== null) {
+      await pickPhoto(blobOf(original), false);
+    }
+  };
   const extras = useExtras(found?.id);
   const reload = () =>
     queryClient.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
@@ -225,7 +265,11 @@ export function useProfileViewModel(
             checked: false,
           });
         case "photo":
-          return open({ kind, pick: null });
+          open({ kind, pick: null });
+          if (found.hasPhoto) {
+            void showCurrentPhoto(found.id);
+          }
+          return;
       }
     },
     onDialogClose: close,
@@ -349,26 +393,9 @@ export function useProfileViewModel(
       ),
     onPhotoSelect: async (file: File) => {
       setNotice({ kind: "none" });
-      const size = await photoSize(file);
-      if (size === null || Math.min(size.width, size.height) < MIN_SIDE) {
+      if (!(await pickPhoto(file, true))) {
         setNotice({ kind: "photo-unsupported" });
-        return;
       }
-      const url = URL.createObjectURL(file);
-      const pick: PhotoPick = {
-        file,
-        url,
-        ...size,
-        crop: centredCrop(size.width, size.height),
-      };
-      setDraft((current) => {
-        if (current.kind === "photo") {
-          return { ...current, pick };
-        }
-        // The panel closed while the photo was read.
-        URL.revokeObjectURL(url);
-        return current;
-      });
     },
     onPhotoView: () => setViewingPhoto(true),
     onCropChange: (crop: PhotoCrop) =>

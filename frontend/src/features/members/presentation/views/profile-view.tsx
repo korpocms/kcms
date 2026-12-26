@@ -715,6 +715,7 @@ function photoDialog(
                 onCropChange={props.onCropChange}
               />
               {choose(messages.chooseOtherPhoto)}
+              {removePhoto(hasPhoto, props, messages)}
             </>
           }
         />

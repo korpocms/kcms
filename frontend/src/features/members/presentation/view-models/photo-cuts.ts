@@ -16,7 +16,7 @@ export type PhotoCrop = {
  * it, or null if the browser cannot read the image.
  */
 export async function photoSize(
-  file: File,
+  file: Blob,
 ): Promise<{ readonly width: number; readonly height: number } | null> {
   try {
     const bitmap = await createImageBitmap(file);
@@ -35,7 +35,7 @@ export async function photoSize(
  * from the phone is. Null if the browser cannot read the image.
  */
 export async function cutPhoto(
-  file: File,
+  file: Blob,
   crop: PhotoCrop,
 ): Promise<{ readonly original: string; readonly square: string } | null> {
   try {
@@ -96,4 +96,14 @@ function jpeg(
 export function centredCrop(width: number, height: number): PhotoCrop {
   const size = Math.min(width, height);
   return { x: (width - size) / 2, y: (height - size) / 2, size };
+}
+
+/** The image in a base64 data URL, such as a stored photo. */
+export function blobOf(dataUrl: string): Blob {
+  const comma = dataUrl.indexOf(",");
+  const type = dataUrl.slice("data:".length, dataUrl.indexOf(";"));
+  const bytes = Uint8Array.from(atob(dataUrl.slice(comma + 1)), (char) =>
+    char.charCodeAt(0),
+  );
+  return new Blob([bytes], { type });
 }
