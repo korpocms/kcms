@@ -74,3 +74,18 @@ export const Empty: Story = {
 export const Plain: Story = {
   args: { appearance: "plain" },
 };
+
+/** The entry open beside the agenda fills its date block. */
+export const Selected: Story = {
+  args: {
+    entries: meta.args.entries.map((entry) => ({
+      ...entry,
+      isSelected: entry.id === "b",
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelectorAll('[aria-current="true"]'),
+    ).toHaveLength(2);
+  },
+};

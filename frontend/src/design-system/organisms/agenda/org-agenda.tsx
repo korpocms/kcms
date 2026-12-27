@@ -16,12 +16,12 @@ import {
   mutedEntry,
   selectedEntry,
   plain,
-  titleLine,
 } from "./org-agenda.css.ts";
 
 /**
- * A dated entry of an agenda: its day, a title that links to its page,
- * lines such as time and place, and badges. isStruck crosses the title
+ * A dated entry of an agenda: its day with the weekday below it, a
+ * title that links to its page, lines such as time and place, and
+ * badges in a column at the end. isStruck crosses the title
  * out, such as when it is called off; isMuted sets it back, such as when
  * it is past; isSelected marks the entry open beside the agenda, such as
  * in a record panel. The whole entry opens it. With onOpen, a plain click
@@ -86,27 +86,20 @@ export function OrgAgenda(props: {
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>
-              <AtomText text={item.weekday} font="eyebrow" color="muted" />
-              <AtomText text={item.day} font="title" />
+              <AtomText text={item.day} font="title" color="inherit" />
+              <AtomText
+                text={item.weekday}
+                font="eyebrow"
+                color={item.isSelected === true ? "inherit" : "muted"}
+              />
             </div>
             <div className={details}>
-              <div className={titleLine}>
-                <AtomLink
-                  label={item.title}
-                  href={item.href}
-                  appearance="card"
-                  isStruck={item.isStruck}
-                />
-                <div className={badgeList}>
-                  {item.badges?.map((badge) => (
-                    <AtomBadge
-                      key={badge.label}
-                      label={badge.label}
-                      tone={badge.tone}
-                    />
-                  ))}
-                </div>
-              </div>
+              <AtomLink
+                label={item.title}
+                href={item.href}
+                appearance="card"
+                isStruck={item.isStruck}
+              />
               {item.lines.map((line) => (
                 <AtomText
                   key={line}
@@ -116,6 +109,17 @@ export function OrgAgenda(props: {
                 />
               ))}
             </div>
+            {item.badges !== undefined && item.badges.length > 0 && (
+              <div className={badgeList}>
+                {item.badges.map((badge) => (
+                  <AtomBadge
+                    key={badge.label}
+                    label={badge.label}
+                    tone={badge.tone}
+                  />
+                ))}
+              </div>
+            )}
           </li>
         </Fragment>
       ))}

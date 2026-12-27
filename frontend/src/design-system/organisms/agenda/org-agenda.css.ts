@@ -40,23 +40,30 @@ export const selectedEntry = style({
   },
 });
 
-// A small calendar leaf: weekday over day, in a rounded block.
+// A small calendar leaf: the day over its weekday, in a square block.
+// The open entry fills it with the primary colour, its texts taking the
+// block's colour.
 export const date = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
   flexShrink: 0,
-  minInlineSize: vars.size.interaction.touch,
-  paddingBlock: vars.space.stack.tight,
+  inlineSize: vars.size.interaction.touch,
+  minBlockSize: vars.size.interaction.touch,
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
+  color: vars.color.onSurface,
   selectors: {
     [`${mutedEntry} > &`]: {
       backgroundColor: "transparent",
       boxShadow: `inset 0 0 0 ${vars.border.width.regular} ${vars.color.outlineSubtle}`,
     },
-    [`${selectedEntry} > &`]: { backgroundColor: vars.color.surface },
+    [`${selectedEntry} > &`]: {
+      backgroundColor: vars.color.primary,
+      color: vars.color.onPrimary,
+      boxShadow: "none",
+    },
   },
 });
 
@@ -64,19 +71,17 @@ export const details = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
+  flex: 1,
   minWidth: 0,
 });
 
-export const titleLine = style({
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: vars.space.stack.tight,
-});
-
+// Badges line up in a column at the end of the entry, so titles start
+// at the same place in every row.
 export const badgeList = style({
-  display: "inline-flex",
-  flexWrap: "wrap",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-end",
+  flexShrink: 0,
   gap: vars.space.stack.tight,
 });
 
