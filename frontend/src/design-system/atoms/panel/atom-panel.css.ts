@@ -7,6 +7,8 @@ import { chromeFooter, chromeHeader } from "./panel-chrome.css.ts";
 export const card = style({
   display: "flex",
   flexDirection: "column",
+  flex: 1,
+  minInlineSize: 0,
   blockSize: "100%",
   minBlockSize: 0,
   backgroundColor: vars.color.background,
