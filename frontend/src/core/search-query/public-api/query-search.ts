@@ -19,7 +19,7 @@ import type {
 } from "../internal/model";
 import { withKeyword, withSort } from "../internal/serializer";
 import { hasKeyword } from "./search-query";
-import { writeValue } from "../internal/tokenizer";
+import { readValues, writeValue } from "../internal/tokenizer";
 import {
   type QueryMarkData,
   type QueryRange,
@@ -79,6 +79,20 @@ export type QuerySection = {
   }[];
   readonly onChange: (ids: readonly string[]) => void;
   readonly onUnset: () => void;
+  readonly text?: QuerySectionText;
+};
+
+/**
+ * A filter's values as its tag edits them (PRD 011, "A tag is edited in
+ * place"): value is the typed values joined by commas, such as
+ * "Fux,*bursch"; shown, when a value is no exact name, the tag's value
+ * with the names they mean, such as "Fux, *bursch (Fux, Bursch)".
+ * onChange writes edited text back; empty text removes the filter.
+ */
+export type QuerySectionText = {
+  readonly value: string;
+  readonly shown?: string;
+  readonly onChange: (text: string) => void;
 };
 
 /**
@@ -521,6 +535,27 @@ export function sectionOf<Glyph>(
       label: value.label,
       ...(value.count === undefined ? {} : { count: value.count }),
     }));
+  // A negated filter cannot be edited as values: choosing replaces it.
+  const typed = choice.kind === "custom" ? [] : typedValues(query, filter);
+  const labels = filter.values
+    .filter((value) => chosen.includes(value.id))
+    .map((value) => value.label);
+  const text: QuerySectionText = {
+    value: typed.join(","),
+    ...(typed.every((value) => isExact(filter, value))
+      ? {}
+      : { shown: `${typed.join(", ")} (${labels.join(", ")})` }),
+    onChange: (edited) => {
+      const values = readValues(edited);
+      write(
+        withKeyword(
+          query.text,
+          filter.keyword,
+          values.length === 0 ? null : values,
+        ),
+      );
+    },
+  };
   return {
     kind: "multi",
     id: filter.keyword,
@@ -545,12 +580,67 @@ export function sectionOf<Glyph>(
         withKeyword(
           query.text,
           filter.keyword,
-          all ? [] : picked.length === 0 ? null : valuesOf(filter, picked),
+          all ? [] : picked.length === 0 ? null : ticked(filter, typed, picked),
         ),
       );
     },
     onUnset: () => write(withKeyword(query.text, filter.keyword, null)),
+    ...(choice.kind === "custom" ? {} : { text }),
   };
+}
+
+/** The values typed for the filter's keyword, without negated ones. */
+function typedValues<Glyph>(
+  query: ParsedQuery,
+  filter: QueryFilter<Glyph>,
+): readonly string[] {
+  return query.tokens.flatMap((token) =>
+    token.type === "keyword" &&
+    token.keyword === filter.keyword &&
+    !token.negated
+      ? token.values
+      : [],
+  );
+}
+
+/** Whether a typed value is one value's name as written. */
+function isExact<Glyph>(filter: QueryFilter<Glyph>, typed: string): boolean {
+  return filter.values.some((value) =>
+    [value.value, ...(value.spellings ?? [])].some(
+      (spelling) => fold(spelling) === fold(typed),
+    ),
+  );
+}
+
+/**
+ * The typed values after the ticks changed to picked (PRD 011, "A tag is
+ * edited in place"): a value stays while every name it means is still
+ * ticked, else it becomes the names it still means; names newly ticked
+ * follow.
+ */
+function ticked<Glyph>(
+  filter: QueryFilter<Glyph>,
+  typed: readonly string[],
+  picked: readonly string[],
+): readonly string[] {
+  const meant = typed.map((value) => matching(filter, value));
+  const kept = typed.flatMap((value, at) => {
+    const names = meant[at] ?? [];
+    return names.every((name) => picked.includes(name.id))
+      ? [value]
+      : names
+          .filter((name) => picked.includes(name.id))
+          .map((name) => name.value);
+  });
+  const covered = meant.flat().map((name) => name.id);
+  const values = [
+    ...kept,
+    ...valuesOf(
+      filter,
+      picked.filter((id) => !covered.includes(id)),
+    ),
+  ];
+  return values.filter((value, at) => values.indexOf(value) === at);
 }
 
 /**

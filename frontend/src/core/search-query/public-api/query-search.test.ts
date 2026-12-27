@@ -82,6 +82,43 @@ describe("sectionOf", () => {
     expect(write).toHaveBeenCalledWith("Weber status:Bursch,keiner");
   });
 
+  it("edits the typed values as the tag's text", () => {
+    const write = vi.fn();
+    const section = sectionOf(parsed("Weber status:Fux,bur"), STATUS, write);
+    expect(section.text?.value).toBe("Fux,bur");
+    expect(section.text?.shown).toBe("Fux, bur (Fux, Bursch)");
+    section.text?.onChange("Fux, keiner");
+    expect(write).toHaveBeenLastCalledWith("Weber status:Fux,keiner");
+    section.text?.onChange("");
+    expect(write).toHaveBeenLastCalledWith("Weber");
+    expect(sectionOf(parsed("status:Fux"), STATUS, write).text?.shown).toBe(
+      undefined,
+    );
+  });
+
+  it("keeps a typed value while its names stay ticked", () => {
+    const write = vi.fn();
+    const section = sectionOf(
+      parsed("status:bur"),
+      {
+        ...STATUS,
+        values: [
+          ...STATUS.values,
+          {
+            id: "inactive",
+            value: "Inaktiver Bursch",
+            label: "Inaktiver Bursch",
+          },
+        ],
+      },
+      write,
+    );
+    section.onChange(["bursch", "inactive", "fux"]);
+    expect(write).toHaveBeenLastCalledWith("status:bur,Fux");
+    section.onChange(["bursch"]);
+    expect(write).toHaveBeenLastCalledWith("status:Bursch");
+  });
+
   it("offers a custom filter as one option that choosing replaces", () => {
     const write = vi.fn();
     const section = sectionOf(parsed("-status:Fux Weber"), STATUS, write);
@@ -345,11 +382,10 @@ describe("emptyFilters", () => {
   });
 });
 
-describe("a filter matched by words", () => {
+describe("a filter of names", () => {
   const PEOPLE: QueryFilter<never> = {
     keyword: "status",
     offers: "every",
-    byWords: true,
     values: [
       { id: "a", value: "Max Weber", label: "Max Weber" },
       { id: "b", value: "Anna Weber", label: "Anna Weber" },
