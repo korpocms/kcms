@@ -300,6 +300,10 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
     }
   };
 
+  // The included and the excluded tag of one filter need different names.
+  const named = (tag: OmniboxTag) =>
+    tag.isNegated ? `${tag.name} (${props.tagLabels?.not ?? ""})` : tag.name;
+
   const insert = (text: string) => {
     props.onInsert(text);
     setFocusRequest((count) => count + 1);
@@ -319,8 +323,8 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
                     ? `${props.tagLabels?.not ?? ""} ${tag.value}`
                     : tag.value
                 }
-                editLabel={props.tagLabels?.edit(tag.name) ?? tag.name}
-                removeLabel={props.tagLabels?.remove(tag.name) ?? tag.name}
+                editLabel={props.tagLabels?.edit(named(tag)) ?? tag.name}
+                removeLabel={props.tagLabels?.remove(named(tag)) ?? tag.name}
                 isOpen={openTag === tag.id}
                 onOpenChange={(isOpen) => setOpenTag(isOpen ? tag.id : null)}
                 onRemove={tag.onRemove}

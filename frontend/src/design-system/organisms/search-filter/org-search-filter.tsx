@@ -823,12 +823,17 @@ function FilterTag(props: {
 }): ReactElement {
   const section = props.tag.section;
   const filter = props.filter;
+  // The included and the excluded tag of one filter need different names.
+  const named =
+    section.kind === "multi" && section.negated === true
+      ? `${section.title} (${filter?.tagLabels.not ?? ""})`
+      : section.title;
   return (
     <AtomFilterTag
       name={section.title}
       value={props.tag.value}
-      editLabel={filter?.tagLabels.edit(section.title) ?? section.title}
-      removeLabel={filter?.tagLabels.remove(section.title) ?? section.title}
+      editLabel={filter?.tagLabels.edit(named) ?? named}
+      removeLabel={filter?.tagLabels.remove(named) ?? named}
       isOpen={props.isOpen}
       onOpenChange={props.onOpenChange}
       onRemove={props.tag.remove}

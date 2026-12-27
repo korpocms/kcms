@@ -443,7 +443,7 @@ export const WithTags: Story = {
     const inDialog = within(dialog);
     await expect(
       inDialog.getByRole("button", {
-        name: "status: nicht Fux, status ändern",
+        name: "status: nicht Fux, status (nicht) ändern",
       }),
     ).toBeVisible();
     await userEvent.click(
