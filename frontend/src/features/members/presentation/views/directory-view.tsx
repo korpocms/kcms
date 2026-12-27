@@ -5,7 +5,6 @@ import type { HighlightRange } from "../../../../design-system/atoms/highlighted
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   OrgPersonGrid,
   type PersonGridGroup,
@@ -13,6 +12,7 @@ import {
   type PersonGridMatch,
   type PersonGridPerson,
 } from "../../../../design-system/organisms/person-grid/org-person-grid.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
@@ -55,6 +55,21 @@ export type StatusSection = Omit<
   Extract<FilterMenuSection, { kind: "multi" }>,
   "title"
 >;
+
+/**
+ * The person whose profile is open beside the grid, if any: their ID,
+ * their name while the grid shows them, and the profile to show.
+ */
+export type DirectoryOpenPerson =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "person";
+      readonly memberId: string;
+      readonly name:
+        | { readonly kind: "listed"; readonly name: string }
+        | { readonly kind: "unlisted" };
+      readonly profile: ReactNode;
+    };
 
 /** What the search suggests: a status to filter by. */
 export type DirectorySuggestion = {
@@ -194,7 +209,12 @@ type Format = ReturnType<typeof useFormat>;
 
 type Props = {
   state: DirectoryState;
-  profileHref: (memberId: string) => string;
+  /** The address that opens a person's profile beside the grid. */
+  personHref: (memberId: string) => string;
+  open: DirectoryOpenPerson;
+  onClose: () => void;
+  /** Opens the profile as a page of its own. */
+  onExpand: (memberId: string) => void;
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
@@ -205,23 +225,21 @@ type Props = {
 /**
  * The people of the association as cards with their pictures, found by
  * the search field, and filtered, grouped, and sorted as the filter menu
- * says.
+ * says. A person's card opens their profile beside the grid.
  */
 export function DirectoryView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   const format = useFormat();
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.directory.title}
-          description={scopeDescription(
-            props.state.described,
-            props.state.former,
-            messages.directory,
-          )}
-        />
-      }
+      header={{
+        title: messages.directory.title,
+        description: scopeDescription(
+          props.state.described,
+          props.state.former,
+          messages.directory,
+        ),
+      }}
       listToolbar={
         <OrgListToolbar
           search={{
@@ -255,8 +273,47 @@ export function DirectoryView(props: Props): ReactElement {
         messages.common.loading,
         format,
       )}
+      overlays={profilePanel(props, messages.directory)}
     />
   );
+}
+
+function profilePanel(props: Props, messages: Messages): ReactNode {
+  const open = props.open;
+  switch (open.kind) {
+    case "none":
+      return null;
+    case "person":
+      return (
+        <OrgRecordPanel
+          isOpen
+          title={personTitle(open.name, messages)}
+          recordKey={open.memberId}
+          closeLabel={messages.close}
+          onClose={props.onClose}
+          expansion={{
+            kind: "page",
+            expandLabel: messages.expand,
+            onExpand: () => props.onExpand(open.memberId),
+          }}
+        >
+          {open.profile}
+        </OrgRecordPanel>
+      );
+  }
+}
+
+// A person opened by address whom the filter hides is not listed.
+function personTitle(
+  name: Extract<DirectoryOpenPerson, { kind: "person" }>["name"],
+  messages: Messages,
+): string {
+  switch (name.kind) {
+    case "listed":
+      return name.name;
+    case "unlisted":
+      return messages.title;
+  }
 }
 
 function content(
@@ -393,7 +450,7 @@ function gridGroup(
         name: person.name,
         nickname: maybe(person.nickname),
         pictureUrl: maybe(person.picture),
-        href: props.profileHref(person.id),
+        href: props.personHref(person.id),
         detail: detail(person, heading.kind, props.state.filter, messages),
         highlights: highlights(person, messages, format),
         match: gridMatch(person.match),

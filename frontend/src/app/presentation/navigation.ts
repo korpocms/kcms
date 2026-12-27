@@ -119,6 +119,15 @@ export function profileHref(memberId: string): string {
 }
 
 /**
+ * The address of a person opened on the people page, with the page's
+ * query.
+ */
+export function personHref(memberId: string, query: string): string {
+  const search = query === "" ? "" : `?q=${encodeURIComponent(query)}`;
+  return `/app/people/${encodeURIComponent(memberId)}${search}`;
+}
+
+/**
  * The address of every entry of a request in the technical log: all
  * levels, every stored time, every channel.
  */
@@ -318,7 +327,7 @@ export function appNavigation(
       label: labels.people,
       href: "/app/people",
       glyph: glyphs.people,
-      isCurrent: isCurrent("/people", false),
+      isCurrent: isCurrent("/people", true),
     },
     {
       label: labels.events,

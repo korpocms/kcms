@@ -238,6 +238,11 @@ export type ProfileState =
   | { readonly kind: "not-found" }
   | LoadedProfile;
 
+/** Whether a profile leads back to the people, and how. */
+export type ProfileBack =
+  | { readonly kind: "none" }
+  | { readonly kind: "people"; readonly onPress: () => void };
+
 type Messages = (typeof membersMessages)["de-DE"];
 
 type Format = ReturnType<typeof useFormat>;
@@ -245,8 +250,11 @@ type Format = ReturnType<typeof useFormat>;
 type Props = {
   state: ProfileState;
   sections: ReactNode;
-  /** Goes back to the people of the association. */
-  onBack: () => void;
+  /**
+   * The back button to the people of the association, or none, such as
+   * on the caller's own profile or in a panel.
+   */
+  back: ProfileBack;
   /** Shares the member as a contact card. */
   onShare: () => void;
   onEdit: (dialog: Exclude<ProfileDialog["kind"], "none">) => void;
@@ -290,6 +298,7 @@ export function ProfileView(props: Props): ReactElement {
     case "loading":
       return (
         <TemplateProfile
+          back={back(props, messages.profile)}
           header={null}
           sections={
             <AtomSkeleton shape="block" label={messages.common.loading} />
@@ -299,6 +308,7 @@ export function ProfileView(props: Props): ReactElement {
     case "failed":
       return (
         <TemplateProfile
+          back={back(props, messages.profile)}
           header={null}
           sections={
             <MolNotice tone="danger" text={messages.common.loadFailed} />
@@ -308,6 +318,7 @@ export function ProfileView(props: Props): ReactElement {
     case "no-own-member":
       return (
         <TemplateProfile
+          back={back(props, messages.profile)}
           header={null}
           sections={
             <OrgEmptyState
@@ -326,7 +337,7 @@ export function ProfileView(props: Props): ReactElement {
               glyph={glyphs.info}
               title={messages.profile.notFoundTitle}
               message={messages.profile.notFoundMessage}
-              action={{ label: messages.profile.back, onPress: props.onBack }}
+              action={back(props, messages.profile)}
             />
           }
         />
@@ -334,6 +345,7 @@ export function ProfileView(props: Props): ReactElement {
     case "loaded":
       return (
         <TemplateProfile
+          back={back(props, messages.profile)}
           header={header(state, props, messages.profile)}
           sections={
             <>
@@ -476,10 +488,21 @@ function header(
       pictureAction={photoAction(state.canEdit, messages, () =>
         props.onEdit("photo"),
       )}
-      backAction={{ label: messages.back, onPress: props.onBack }}
       shareAction={{ label: messages.share, onPress: props.onShare }}
     />
   );
+}
+
+function back(
+  props: Props,
+  messages: ProfileMessages,
+): { label: string; onPress: () => void } | undefined {
+  switch (props.back.kind) {
+    case "none":
+      return undefined;
+    case "people":
+      return { label: messages.back, onPress: props.back.onPress };
+  }
 }
 
 function photoAction(

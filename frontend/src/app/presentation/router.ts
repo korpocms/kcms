@@ -330,9 +330,20 @@ const photoAlbumRoute = createRoute({
   component: PhotosAlbumRoute,
 });
 
+/**
+ * The people of the association, and with /<id> one person's profile
+ * beside them, each with the page's query as ?q=….
+ */
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
+  validateSearch: validateQuerySearch,
+  component: DirectoryRoute,
+});
+
+const directoryPersonRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/people/$memberId",
   validateSearch: validateQuerySearch,
   component: DirectoryRoute,
 });
@@ -489,6 +500,7 @@ const routeTree = rootRoute.addChildren([
     profileRoute,
     memberProfileRoute,
     directoryRoute,
+    directoryPersonRoute,
     eventsRoute,
     eventRoute,
     semesterRoute,

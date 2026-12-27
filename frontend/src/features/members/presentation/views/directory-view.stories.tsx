@@ -172,7 +172,10 @@ const meta = preview.meta({
   },
   args: {
     state: byStatusState,
-    profileHref: (id: string) => `/app/profile/${id}`,
+    personHref: (id: string) => `/app/people/${id}`,
+    open: { kind: "none" },
+    onClose: fn(),
+    onExpand: fn(),
     onQueryChange: fn(),
     onQueryCommit: fn(),
     onFilterChange: fn(),
@@ -192,7 +195,7 @@ export const MembersByStatus = meta.story({
     ).toBeVisible();
     await expect(
       canvas.getAllByRole("link", { name: "Anna Berg" })[0],
-    ).toHaveAttribute("href", "/app/profile/1");
+    ).toHaveAttribute("href", "/app/people/1");
     await expect(canvas.getAllByText("„Bergziege“")[0]).toBeVisible();
     await expect(canvas.getAllByText("Senior")[0]).toBeVisible();
     await expect(canvas.getAllByText("Sa., 26.12.")[0]).toBeVisible();
@@ -248,6 +251,22 @@ export const EveryoneUngroupedByEntry = meta.story({
     await expect(
       canvas.getAllByText("Ausgetreten am 01.10.23")[0],
     ).toBeVisible();
+  },
+});
+
+export const PersonOpen = meta.story({
+  args: {
+    open: {
+      kind: "person",
+      memberId: "1",
+      name: { kind: "listed", name: "Anna Berg" },
+      profile: <p>Profil von Anna Berg</p>,
+    },
+  },
+  play: async ({ args }) => {
+    await expect(await screen.findByText("Profil von Anna Berg")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Erweitern" }));
+    await expect(args.onExpand).toHaveBeenCalledWith("1");
   },
 });
 

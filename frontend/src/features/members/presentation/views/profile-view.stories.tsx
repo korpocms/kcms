@@ -135,7 +135,7 @@ const meta = preview.meta({
         action={{ label: "Bearbeiten", onPress: () => {} }}
       />
     ),
-    onBack: fn(),
+    back: { kind: "people", onPress: fn() },
     onShare: fn(),
     onEdit: fn(),
     onDialogClose: fn(),
@@ -170,10 +170,12 @@ export const Loaded = meta.story({
     await expect(args.onShare).toHaveBeenCalledTimes(1);
     await userEvent.click(
       canvas.getAllByRole("button", {
-        name: "Zurück zu Personen",
+        name: "Personen",
       })[0] as HTMLElement,
     );
-    await expect(args.onBack).toHaveBeenCalledTimes(1);
+    await expect(
+      (args.back as { readonly onPress: () => void }).onPress,
+    ).toHaveBeenCalledTimes(1);
   },
 });
 

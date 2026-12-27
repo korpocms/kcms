@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
 import { useProfileViewModel } from "../view-models/use-profile-view-model";
-import { ProfileView } from "../views/profile-view";
+import { type ProfileBack, ProfileView } from "../views/profile-view";
 import { useMembersFacade } from "./members-facade-context";
 
 /**
@@ -11,13 +11,15 @@ import { useMembersFacade } from "./members-facade-context";
  * (ADR 036). useExtras is a hook that adds what other features know,
  * such as offices and Bierfamilie, to the header and the Werdegang; it is
  * called on every render with the member's ID once known. onBack leads
- * back to the people of the association.
+ * back to the people of the association; the caller's own profile, which
+ * the navigation opens, and one without onBack, such as in a panel, have
+ * no back button.
  */
 export function ProfileScreen(props: {
   memberId: string | undefined;
   sections: (memberId: string) => ReactNode;
   useExtras: (memberId: string | undefined) => ProfileExtras;
-  onBack: () => void;
+  onBack?: () => void;
 }): ReactElement {
   const { memberId, ...viewModel } = useProfileViewModel(
     useMembersFacade(),
@@ -28,7 +30,17 @@ export function ProfileScreen(props: {
     <ProfileView
       {...viewModel}
       sections={memberId === undefined ? null : props.sections(memberId)}
-      onBack={props.onBack}
+      back={profileBack(props.memberId, props.onBack)}
     />
   );
+}
+
+function profileBack(
+  memberId: string | undefined,
+  onBack: (() => void) | undefined,
+): ProfileBack {
+  if (memberId === undefined || onBack === undefined) {
+    return { kind: "none" };
+  }
+  return { kind: "people", onPress: onBack };
 }
