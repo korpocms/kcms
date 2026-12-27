@@ -151,6 +151,13 @@ its filter menu, and the component does the rest.
     narrower than the narrow content width, such as on a phone or in a
     side panel, they take a row of their own below, so they are never
     cut short. The component measures its own width, not the screen's.
+-   **Count and sheet:** "Filter (n)" counts the sections that filter;
+    a section that only says how the list shows (`showsOnly`, such as
+    the order or grouping) only enables the reset. A part that does not
+    apply shows a warning icon on the button. A negated section
+    (`negated`) reads "Status: nicht Fux" in its tag and menu. Where the
+    window is too narrow for the sidebar, the menu opens as a sheet from
+    the bottom, with the reset and "Fertig" in its footer.
 -   **Labels:** the page gives the labels of the tag's buttons, such as
     "Semester ändern" and "Filter Semester entfernen".
 -   **Result:** the page may give a result, such as "12 von 48 Fotos",
@@ -372,3 +379,7 @@ while the language stays in one module that the global search shares.
     wildcard, never by a guess; commas separate values
     and the menu writes them; a filter's tag is edited in place with its
     section open, and its ticks always show what the text means.
+-   2026-12-27: Version A of the search ideas: one wording for tags
+    ("…" after a prefix, "nicht" for exclusion), the button counts only
+    filters and warns about parts that do not apply, and phones open the
+    filter as a bottom sheet.

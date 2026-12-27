@@ -358,11 +358,33 @@ as text, such as `Fux,*bursch`, and opens the filter's list below it.
 - **Done:** Enter, Escape, or a press outside closes the tag. It then
   shows the values as typed, followed by the names they mean where a
   value is no exact name: "Status: Fux, *bursch (Fux, Bursch,
-  Inaktiver Bursch)", or "Status: *bursch (Bursch, Inaktiver Bursch)" for a wildcard.
+  Inaktiver Bursch)". A prefix ends in "…": "Status: bur… (Bursch,
+  Inaktiver Bursch)".
 - **Emptying** the text removes the tag, as × does.
 
 Users who know the syntax type commas and `*` in the tag; everyone else
 only ticks, and the tag writes itself.
+
+### One wording for every tag, one count for the button
+
+Every tag reads "Name: values as typed", with the names they mean in
+brackets where a value is no exact name, "…" after a prefix, and
+"nicht" for an excluded filter: "Status: nicht Fux". A date reads as
+typed, such as "Hochgeladen: nach 2025".
+
+"Filter (n)" counts the filters that apply, one per keyword, not per
+value. Sort, grouping, free words, and parts that do not apply do not
+count. While a part does not apply, the button shows a warning dot, so
+the problem stays visible when the line below the field is scrolled
+away or behind the keyboard.
+
+On a phone the filter opens as a sheet from the bottom of the screen,
+with the same sections as the menu on a desktop. Changes apply at
+once; "Fertig" closes the sheet and "Zurücksetzen" removes every
+filter.
+
+The global search shows the same tags in its dialog, without a filter
+button.
 
 The existing controls keep their meaning:
 
