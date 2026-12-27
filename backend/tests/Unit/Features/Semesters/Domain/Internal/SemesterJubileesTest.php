@@ -11,7 +11,7 @@ use Kcms\Features\Semesters\Domain\Model\Semester;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Members reach every tenth semester in the current or the next semester.
+ * Members reach the fifth or every tenth semester in the current or the next semester.
  *
  * @internal
  *
@@ -21,19 +21,22 @@ final class SemesterJubileesTest extends TestCase
 {
     private const string TODAY = '2026-12-27';
 
-    public function testEveryTenthSemesterCountsFromTheSemesterOfJoining(): void
+    public function testFifthAndEveryTenthSemesterCountFromTheSemesterOfJoining(): void
     {
         $jubilees = SemesterJubilees::of(self::semesters(), [
             new DirectoryMembership('m-a', 'Anton', '2022-04-01', null, null),
             new DirectoryMembership('m-b', 'Bert', '2022-12-01', null, null),
             new DirectoryMembership('m-c', 'Carl', '2017-04-15', null, null),
+            new DirectoryMembership('m-e', 'Emil', '2024-11-01', null, null),
+            new DirectoryMembership('m-o', 'Otto', '2019-10-15', null, null),
             new DirectoryMembership('m-h', 'Hans', '2027-04-01', null, null),
             new DirectoryMembership('m-n', 'Nils', null, null, null),
         ], self::TODAY);
 
         self::assertSame(['WS 2026/27', 'SS 2027'], array_map(static fn (array $entry): string => $entry[0]->displayName, $jubilees));
         // Carl joined in the SS 2017, six semesters before the records begin.
-        self::assertSame([['m-c', 20], ['m-a', 10]], self::counts($jubilees[0][1]));
+        // Emil reaches his fifth semester, Otto his fifteenth, which is no jubilee.
+        self::assertSame([['m-c', 20], ['m-a', 10], ['m-e', 5]], self::counts($jubilees[0][1]));
         // Bert joined in the middle of the WS 2022/23, which counts as his first.
         self::assertSame([['m-b', 10]], self::counts($jubilees[1][1]));
     }

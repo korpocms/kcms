@@ -272,7 +272,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the Semesterjubiläen.
-     * @description The members whose membership reaches a round number of semesters, every tenth, in the current semester and in the next one if it is recorded; the current semester first, its members by count, highest first. The count runs from the semester of the day the member joined up to and including that semester; before the first recorded semester, semesters are assumed to last six months. Members who left or died are left out. For every logged-in user.
+     * @description The members whose membership reaches a round number of semesters, the fifth and every tenth, in the current semester and in the next one if it is recorded; the current semester first, its members by count, highest first. The count runs from the semester of the day the member joined up to and including that semester; before the first recorded semester, semesters are assumed to last six months. Members who left or died are left out. For every logged-in user.
      */
     readonly post: operations["v1/semesters.jubilees"];
     readonly delete?: never;

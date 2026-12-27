@@ -95,9 +95,9 @@ years.
 ### Semesterjubiläen
 
 Every logged-in user sees on the start page the members who complete a
-round number of semesters, every tenth (10., 20., 30., …), in the
-current semester or in the next one, if it is already recorded; no
-other semesters. The count starts with the semester of the day the
+round number of semesters, the fifth and every tenth (5., 10., 20.,
+30., …), in the current semester or in the next one, if it is already
+recorded; no other semesters. The count starts with the semester of the day the
 member joined, the day of the first status change, which counts as the
 first semester even when the member joined in its middle, and includes
 the semester shown. Only recorded semesters count. Who joined before
@@ -412,7 +412,7 @@ of equal height:
   the lists, chooses between "Runde Geburtstage", the default, and
   "Alle Geburtstage", kept in the address as `?geburtstage=alle`.
 - **Semesterjubiläen:** members who reach a round number of semesters,
-  every 10th, in two sections: the current and the next semester.
+  the 5th and every 10th, in two sections: the current and the next semester.
 - **Neue Fotos:** the newest photos.
 
 Each card shows its first four entries. "Alle anzeigen" opens the

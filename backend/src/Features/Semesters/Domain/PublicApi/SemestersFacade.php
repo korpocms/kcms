@@ -608,7 +608,7 @@ final class SemestersFacade
     /**
      * The Semesterjubiläen of the current and the next semester, the next
      * only if recorded: members whose membership reaches a round number of
-     * semesters, every tenth (PRD 005). Like birthdays, every logged-in
+     * semesters, the fifth and every tenth (PRD 005). Like birthdays, every logged-in
      * user sees them, without those who left or died.
      *
      * @return JubileesFailure|list<SemesterJubileesView> the current semester first

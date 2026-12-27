@@ -11,8 +11,8 @@ use Kcms\Features\Semesters\Domain\Model\Semester;
 
 /**
  * The Semesterjubiläen (PRD 005): members whose membership reaches a
- * round number of semesters, every tenth (10, 20, 30, …), in the current
- * or the next recorded semester. The count runs from the semester the
+ * round number of semesters, the fifth and every tenth (5, 10, 20, 30, …),
+ * in the current or the next recorded semester. The count runs from the semester the
  * member joined in up to and including that semester, counting the
  * recorded semesters. Who joined before the first recorded semester also
  * gets the semesters before it, assumed to last six months each, counted
@@ -44,7 +44,7 @@ final class SemesterJubilees
                     continue;
                 }
                 $count = self::count($oldestFirst, $member->joinedOn, $index);
-                if ($count > 0 && 0 === $count % 10) {
+                if (5 === $count || ($count > 0 && 0 === $count % 10)) {
                     $jubilees[] = new Jubilee($member->id, $member->name, $count);
                 }
             }

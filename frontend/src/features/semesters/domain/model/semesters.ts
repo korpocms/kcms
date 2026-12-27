@@ -65,8 +65,8 @@ export type MemberPosition = {
 };
 
 /**
- * The members who complete a round number of semesters, every tenth, in
- * a semester that starts on a day YYYY-MM-DD; the highest count first.
+ * The members who complete a round number of semesters, the fifth and every tenth,
+ * in a semester that starts on a day YYYY-MM-DD; the highest count first.
  */
 export type SemesterJubilees = {
   readonly semester: {
