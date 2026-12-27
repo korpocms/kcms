@@ -388,7 +388,8 @@ function sourceLabels(messages: {
 }
 
 /** The day of the form YYYY-MM-DD in local time. */
-function isoDay(date: Date): string {
+/** The day of a date in the browser, YYYY-MM-DD. */
+export function isoDay(date: Date): string {
   return [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
@@ -396,7 +397,8 @@ function isoDay(date: Date): string {
   ].join("-");
 }
 
-function addDays(day: string, days: number): string {
+/** The day, YYYY-MM-DD, that many days after day. */
+export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00`);
   date.setDate(date.getDate() + days);
   return isoDay(date);

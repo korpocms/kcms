@@ -5,10 +5,14 @@ import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline
 import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
-import { useNavigate } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { AtomToggleGroup } from "../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
+import { glyphs } from "../../design-system/icons/glyphs.ts";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { HomeOverview } from "./home-overview";
 import { appMessages } from "./messages/app-messages";
+import { HOME_VIEWS, type HomeView, useHomeView } from "./use-home-overview";
 import {
   type HomeSection,
   useHomeTimeline,
@@ -17,22 +21,72 @@ import {
 } from "./use-home-timeline";
 
 const NOTHING_HIDDEN = [] as const;
+const shell = getRouteApi("/shell");
 
 /**
- * The start page at /app/, inside the app shell: what happens in the
+ * The start page at /app/, inside the app shell, in the view the address
+ * names: the timeline, the default, or the overview of what is next. The
+ * switch of the views stands in the header of both.
+ */
+export function HomeRoute(): ReactElement {
+  const { user } = shell.useRouteContext();
+  const home = useHomeView();
+  const controls = <ViewSwitch view={home.view} onChange={home.onViewChange} />;
+  switch (home.view) {
+    case "timeline":
+      return <HomeTimeline controls={controls} />;
+    case "overview":
+      return <HomeOverview user={user} controls={controls} />;
+  }
+}
+
+function ViewSwitch(props: {
+  view: HomeView;
+  onChange: (view: string) => void;
+}): ReactElement {
+  const messages = useMessages(appMessages).home;
+  return (
+    <AtomToggleGroup
+      label={messages.view}
+      options={[
+        {
+          id: HOME_VIEWS.overview,
+          label: messages.viewOverview,
+          glyph: glyphs.home,
+          showLabel: true,
+        },
+        {
+          id: HOME_VIEWS.timeline,
+          label: messages.viewTimeline,
+          glyph: glyphs.clock,
+          showLabel: true,
+        },
+      ]}
+      selectedId={props.view}
+      onChange={props.onChange}
+    />
+  );
+}
+
+/**
+ * The timeline of the start page: what happens in the
  * association, semester by semester, newest first, like the Werdegang of
  * a profile. The header stays in view and names the semester in view.
  * Each semester starts with its name and days, and has its details beside
  * it, which stay in view until the next semester's push them up. Older
  * semesters load as the page scrolls on.
  */
-export function HomeRoute(): ReactElement {
+function HomeTimeline(props: { controls: ReactNode }): ReactElement {
   const messages = useMessages(appMessages).home;
   const timeline = useHomeTimeline();
   return (
     <TemplateFeed
       isHeaderSticky={true}
-      header={{ title: messages.title, description: timeline.description }}
+      header={{
+        title: messages.title,
+        description: timeline.description,
+        controls: props.controls,
+      }}
       content={
         <OrgEndlessScroll
           sections={timeline.sections.map((section) => ({

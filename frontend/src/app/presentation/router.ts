@@ -19,6 +19,7 @@ import { FilesRoute } from "./files-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
+import { validateHomeSearch } from "./use-home-overview";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
@@ -230,6 +231,8 @@ const shellRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/",
+  // The view as ?ansicht=ueberblick, so it can be bookmarked.
+  validateSearch: validateHomeSearch,
   component: HomeRoute,
 });
 
