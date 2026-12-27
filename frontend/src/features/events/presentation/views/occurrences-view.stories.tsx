@@ -202,7 +202,7 @@ export const WithEventPanel = meta.story({
     },
   },
   play: async ({ canvasElement, args }) => {
-    const page = within(canvasElement.ownerDocument.body);
+    const page = topmost(canvasElement);
     const [open] = page.getAllByRole("button", { name: "Seite öffnen" });
     await userEvent.click(open);
     await expect(args.onOpenPage).toHaveBeenCalled();

@@ -63,8 +63,17 @@ export const InUse = meta.story({
         "Diese Verbindlichkeit wird noch von Terminen verwendet und lässt sich nicht löschen.",
       )[0],
     ).toBeVisible();
-    const [remove] = canvas.getAllByRole("button", { name: "Löschen" });
-    await userEvent.click(remove);
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für hochoffiziell",
+    });
+    await userEvent.click(actions);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      "menu",
+      { name: "Aktionen für hochoffiziell" },
+    );
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Löschen" }),
+    );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 });
