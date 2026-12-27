@@ -17,7 +17,6 @@ import { MolDateField } from "../../../../design-system/molecules/date-field/mol
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
@@ -32,7 +31,11 @@ import {
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+  type RecordPanelMenu,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
@@ -365,14 +368,15 @@ function recordPanel(
       isOpen={props.state.selectedId !== undefined}
       title={recordTitle(props.state.detail, messages)}
       description={recordDescription(props.state.detail, period)}
-      recordKey={props.state.selectedId}
+      recordKey={recordKey(props.state.selectedId)}
       closeLabel={messages.common.close}
       onClose={props.onDetailClose}
-      expansion={{
-        kind: "page",
-        expandLabel: messages.semesters.expand,
+      expand={{
+        label: messages.semesters.expand,
         onExpand: props.onOpenPage,
       }}
+      primaryAction={editAction(props, messages)}
+      menu={recordMenu(props, messages)}
     >
       {detail(props, messages, period)}
     </OrgRecordPanel>
@@ -567,6 +571,45 @@ function periodLabel(period: "upcoming" | "past", messages: Messages): string {
   }
 }
 
+/** A semester is changed once it is loaded. */
+function editAction(
+  props: Props,
+  messages: Messages,
+): RecordPanelAction | undefined {
+  switch (props.state.detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return undefined;
+    case "existing":
+      return { label: messages.common.edit, onPress: props.onEdit };
+  }
+}
+
+function recordMenu(
+  props: Props,
+  messages: Messages,
+): RecordPanelMenu | undefined {
+  const detail = props.state.detail;
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return undefined;
+    case "existing":
+      return {
+        label: messages.semesters.actions(detail.semester.displayName),
+        actions: [
+          {
+            label: messages.common.delete,
+            onPress: props.onDelete,
+            isDanger: true,
+          },
+        ],
+      };
+  }
+}
+
 function detail(
   props: Props,
   messages: Messages,
@@ -602,7 +645,6 @@ function detail(
                 value: period(semester),
               },
             ]}
-            action={{ label: messages.common.edit, onPress: props.onEdit }}
           />
           <OrgDataSection
             title={messages.semesters.assignments}
@@ -613,20 +655,6 @@ function detail(
             }}
           />
           {assignmentGroups(state.detail.assignments, props, messages)}
-          <OrgDangerZone
-            title={messages.common.dangerZone}
-            rows={[
-              {
-                title: messages.semesters.delete,
-                description: messages.semesters.deleteHint,
-                action: {
-                  label: messages.common.delete,
-                  onPress: props.onDelete,
-                  state: dangerState(state.busy),
-                },
-              },
-            ]}
-          />
         </>
       );
     }
@@ -934,20 +962,6 @@ function doneText(change: DoneChange, messages: Messages): string {
 }
 
 /**
- * The state of a danger zone button: pressable unless a change is
- * running, whose progress the confirm dialog shows.
- */
-export function dangerState(busy: BusyState): ButtonState {
-  switch (busy) {
-    case "enabled":
-      return "enabled";
-    case "disabled":
-    case "pending":
-      return "disabled";
-  }
-}
-
-/**
  * The error of a field, if it has a problem.
  */
 export function fieldError(
@@ -959,5 +973,21 @@ export function fieldError(
       return undefined;
     case "invalid":
       return message;
+  }
+}
+
+/** A closed record panel names no record. */
+const NO_RECORD = "";
+
+/**
+ * The record key of the record panel: the chosen record, or none while
+ * nothing is chosen and the panel is closed.
+ */
+export function recordKey(selectedId: string | undefined): string {
+  switch (typeof selectedId) {
+    case "string":
+      return selectedId;
+    case "undefined":
+      return NO_RECORD;
   }
 }

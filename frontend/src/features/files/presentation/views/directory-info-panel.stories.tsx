@@ -32,6 +32,7 @@ const loaded: Extract<DirectoryInfoState["content"], { kind: "loaded" }> = {
 };
 
 const reader: DirectoryInfoState = {
+  id: "directory-2026",
   name: "2026",
   location: { kind: "directory", parent: "Bierwart" },
   content: loaded,

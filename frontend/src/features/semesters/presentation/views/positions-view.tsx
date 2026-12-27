@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -9,20 +8,23 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+  type RecordPanelMenuAction,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
+  recordKey,
   type BusyState,
   type ChangeNotice,
   changeNotice,
   type DoneToast,
-  dangerState,
   type FieldProblem,
   fieldError,
   toastState,
@@ -273,22 +275,25 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
         <OrgRecordPanel
           isOpen={true}
           title={detail.displayName}
+          recordKey={recordKey(props.state.selectedId)}
           closeLabel={messages.common.close}
           onClose={props.onDetailClose}
-          footer={
-            <>
-              <AtomButton
-                label={messages.positions.duplicate}
-                appearance="secondary"
-                onPress={() => props.onDuplicate(copyName)}
-              />
-              <AtomButton
-                label={archiveLabel(detail.isArchived, messages)}
-                appearance="secondary"
-                onPress={props.onArchive}
-              />
-            </>
-          }
+          primaryAction={mainAction(detail.isArchived, props, messages)}
+          menu={{
+            label: messages.positions.actions(detail.displayName),
+            actions: [
+              {
+                label: messages.positions.duplicate,
+                onPress: () => props.onDuplicate(copyName),
+              },
+              ...archiveAction(detail.isArchived, props, messages),
+              {
+                label: messages.common.delete,
+                onPress: props.onDelete,
+                isDanger: true,
+              },
+            ],
+          }}
         >
           {pageNotice(props.state, messages)}
           {detailContent(detail, props, messages)}
@@ -361,23 +366,8 @@ function detailContent(
             value: kindLabel(detail.isCharge, messages),
           },
         ]}
-        action={editAction(detail.isArchived, props, messages)}
       />
       {props.permissionsSection(messages.positions.permissionsDescription)}
-      <OrgDangerZone
-        title={messages.common.dangerZone}
-        rows={[
-          {
-            title: messages.positions.delete,
-            description: messages.positions.deleteHint,
-            action: {
-              label: messages.common.delete,
-              onPress: props.onDelete,
-              state: dangerState(props.state.busy),
-            },
-          },
-        ]}
-      />
     </>
   );
 }
@@ -547,25 +537,32 @@ function archivedNotice(isArchived: boolean, messages: Messages): ReactNode {
   }
 }
 
-function archiveLabel(isArchived: boolean, messages: Messages): string {
-  switch (isArchived) {
-    case true:
-      return messages.positions.restore;
-    case false:
-      return messages.positions.archive;
-  }
-}
-
-/** An archived position is no longer changed, so it offers no edit. */
-function editAction(
+/**
+ * An archived position is no longer changed, so restoring it takes the
+ * place of editing.
+ */
+function mainAction(
   isArchived: boolean,
   props: Props,
   messages: Messages,
-): { label: string; onPress: () => void } | undefined {
+): RecordPanelAction {
   switch (isArchived) {
     case true:
-      return undefined;
+      return { label: messages.positions.restore, onPress: props.onArchive };
     case false:
       return { label: messages.common.edit, onPress: props.onRename };
+  }
+}
+
+function archiveAction(
+  isArchived: boolean,
+  props: Props,
+  messages: Messages,
+): readonly RecordPanelMenuAction[] {
+  switch (isArchived) {
+    case true:
+      return [];
+    case false:
+      return [{ label: messages.positions.archive, onPress: props.onArchive }];
   }
 }

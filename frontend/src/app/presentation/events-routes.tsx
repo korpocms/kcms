@@ -6,7 +6,14 @@ import { ProblemPage } from "./problem-page";
 
 /** The Verbindung's events at /app/events. */
 export function EventsRoute(): ReactElement {
-  return <OccurrencesScreen />;
+  const navigate = useNavigate();
+  return (
+    <OccurrencesScreen
+      onOpenEvent={(slug) => {
+        void navigate({ to: "/events/$slug", params: { slug } });
+      }}
+    />
+  );
 }
 
 /**

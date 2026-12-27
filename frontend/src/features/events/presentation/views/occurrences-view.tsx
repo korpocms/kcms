@@ -19,14 +19,16 @@ import { germanHolidays } from "./german-holidays.ts";
 import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
 import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
-import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+  type RecordPanelMenu,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
 import { EventPageDetails, type EventPageState } from "./event-page-view";
 import {
-  EventActionsMenu,
   type EventEditorState,
   EventEditor,
   type EventForm,
@@ -117,8 +119,6 @@ export type OccurrencesState = {
   readonly editor: EventEditorState;
   readonly currentYear: number;
   readonly currentMonth: number;
-  /** Whether the month in view is today's month. */
-  readonly isThisMonth: boolean;
   /** The months of the first and the last event, once they are known. */
   readonly firstMonth?: { readonly year: number; readonly month: number };
   readonly lastMonth?: { readonly year: number; readonly month: number };
@@ -153,6 +153,8 @@ type Props = {
   onToday: () => void;
   onMonthInView: (key: string) => void;
   onClosePanel: () => void;
+  /** Opens the page of the event in the side panel. */
+  onOpenPage: () => void;
   onCreate: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -311,7 +313,7 @@ function todayButton(props: Props, messages: Messages): ReactNode {
 }
 
 /**
- * The chosen event in a side panel, with a link to its own page; for
+ * The chosen event in a side panel, which grows into its own page; for
  * those who manage events also the actions that change it.
  */
 function eventPanel(props: Props, messages: Messages): ReactNode {
@@ -327,21 +329,12 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
           recordKey={panel.href}
           closeLabel={messages.events.closeDetail}
           onClose={props.onClosePanel}
-          actions={panelMenu(panel.management, props)}
-          expansion={{
-            kind: "in-place",
-            expandLabel: messages.events.expandDetail,
-            shrinkLabel: messages.events.shrinkDetail,
+          expand={{
+            label: messages.occurrences.openPage,
+            onExpand: props.onOpenPage,
           }}
-          footer={
-            <>
-              <AtomLink
-                label={messages.occurrences.openPage}
-                href={panel.href}
-              />
-              {editButton(panel.management, props, messages)}
-            </>
-          }
+          primaryAction={editAction(panel.management, props, messages)}
+          menu={panelMenu(panel.management, props, messages)}
         >
           {panelContent(panel.page, panel.management, props)}
         </OrgRecordPanel>
@@ -372,31 +365,39 @@ function panelContent(
   }
 }
 
-function editButton(
+function editAction(
   management: Management,
   props: Props,
   messages: Messages,
-): ReactNode {
+): RecordPanelAction | undefined {
   switch (management.kind) {
     case "none":
-      return null;
+      return undefined;
     case "manage":
-      return (
-        <AtomButton
-          label={messages.common.edit}
-          appearance="primary"
-          onPress={props.onEdit}
-        />
-      );
+      return { label: messages.common.edit, onPress: props.onEdit };
   }
 }
 
-function panelMenu(management: Management, props: Props): ReactNode {
+function panelMenu(
+  management: Management,
+  props: Props,
+  messages: Messages,
+): RecordPanelMenu | undefined {
   switch (management.kind) {
     case "none":
-      return null;
+      return undefined;
     case "manage":
-      return <EventActionsMenu {...managementProps(management.event, props)} />;
+      return {
+        label: messages.events.actions(management.event.title),
+        actions: [
+          { label: messages.events.duplicate, onPress: props.onDuplicate },
+          {
+            label: messages.common.delete,
+            onPress: props.onDelete,
+            isDanger: true,
+          },
+        ],
+      };
   }
 }
 

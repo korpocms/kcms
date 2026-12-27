@@ -265,7 +265,7 @@ export const PersonOpen = meta.story({
   },
   play: async ({ args }) => {
     await expect(await screen.findByText("Profil von Anna Berg")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Erweitern" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seite öffnen" }));
     await expect(args.onExpand).toHaveBeenCalledWith("1");
   },
 });

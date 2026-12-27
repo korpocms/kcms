@@ -10,7 +10,10 @@ import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolSearchField } from "../../../../design-system/molecules/search-field/mol-search-field.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import {
   type ItemListItem,
@@ -73,6 +76,7 @@ export type GrantsProblem =
  * found. Dates are UTC timestamps.
  */
 export type DirectoryInfoState = {
+  readonly id: string;
   readonly name: string;
   readonly location:
     | { readonly kind: "root" }
@@ -148,8 +152,10 @@ export function DirectoryInfoPanel(props: DirectoryInfoProps): ReactElement {
         isOpen={true}
         title={props.state.name}
         description={description}
+        recordKey={props.state.id}
         closeLabel={messages.close}
         onClose={props.onClose}
+        primaryAction={editAction(props.state.content, props, messages)}
       >
         {content(props, messages, sizes, format)}
       </OrgRecordPanel>
@@ -231,7 +237,6 @@ function content(
             description={note(props.state, messages)}
             items={content.grants.map((grant) => grantName(grant, messages))}
             emptyText={messages.access.empty}
-            action={editAction(content.edit, props, messages)}
           />
           <OrgDataSection
             title={messages.details.title}
@@ -266,16 +271,23 @@ function content(
   }
 }
 
+/** Changing the access is offered once it is known to be allowed. */
 function editAction(
-  edit: "allowed" | "denied",
+  content: DirectoryInfoState["content"],
   props: DirectoryInfoProps,
   messages: Messages,
-): { label: string; onPress: () => void } | undefined {
-  switch (edit) {
-    case "allowed":
-      return { label: messages.access.edit, onPress: props.onEdit };
-    case "denied":
+): RecordPanelAction | undefined {
+  switch (content.kind) {
+    case "loading":
+    case "failed":
       return undefined;
+    case "loaded":
+      switch (content.edit) {
+        case "allowed":
+          return { label: messages.access.edit, onPress: props.onEdit };
+        case "denied":
+          return undefined;
+      }
   }
 }
 

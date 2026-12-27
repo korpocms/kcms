@@ -27,7 +27,6 @@ export const semestersMessages = defineCatalog({
       edit: "Bearbeiten",
       delete: "Löschen",
       remove: "Entfernen",
-      dangerZone: "Gefahrenbereich",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       onlyFilter: "nur",
@@ -44,7 +43,7 @@ export const semestersMessages = defineCatalog({
     semesters: {
       title: "Semester",
       list: "Semester",
-      expand: "Erweitern",
+      expand: "Seite öffnen",
       record: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
@@ -63,9 +62,7 @@ export const semestersMessages = defineCatalog({
       periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
       open: "offen",
-      delete: "Semester löschen",
-      deleteHint:
-        "Lässt sich nur löschen, solange darin keine Funktion besetzt ist.",
+      actions: (name: string): string => `Aktionen für ${name}`,
       deleteTitle: "Semester löschen?",
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
@@ -159,9 +156,7 @@ export const semestersMessages = defineCatalog({
       restore: "Wiederherstellen",
       archivedNotice:
         "Diese Funktion ist archiviert: Sie lässt sich weder besetzen noch bearbeiten, auch ihre Rechte nicht. Wer sie innehatte, bleibt eingetragen und behält ihre Rechte.",
-      delete: "Funktion löschen",
-      deleteHint:
-        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist. Sonst archiviere sie.",
+      actions: (name: string): string => `Aktionen für ${name}`,
       deleteTitle: "Funktion löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,

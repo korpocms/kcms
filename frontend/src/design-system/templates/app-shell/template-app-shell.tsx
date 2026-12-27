@@ -15,10 +15,8 @@ import {
   actions,
   brand,
   content,
-  contentHidden,
   page,
   recordSlot,
-  recordSlotExpanded,
   hiddenSearch,
   search,
   shell,
@@ -43,7 +41,7 @@ import {
  * rendered but hidden, so its keyboard shortcut still works. The page
  * stands on the ground of the window as a card; a record panel opened
  * from it (OrgRecordPanel) stands beside it as a second card where the
- * window is wide enough, and takes the page's place while expanded.
+ * window is wide enough.
  */
 export function TemplateAppShell(props: {
   brand: ReactNode;
@@ -62,24 +60,16 @@ export function TemplateAppShell(props: {
   const isBesideTheSidebar = useMediaQuery(besideTheSidebar);
   const [recordElement, setRecordElement] = useState<HTMLElement | null>(null);
   const [owners, setOwners] = useState<readonly string[]>([]);
-  const [expandedOwner, setExpandedOwner] = useState<string | null>(null);
   const owner = owners.at(-1) ?? null;
-  const isRecordExpanded = owner !== null && expandedOwner === owner;
   const claim = useCallback((id: string) => {
     setOwners((current) => [...current.filter((entry) => entry !== id), id]);
     return () => {
       setOwners((current) => current.filter((entry) => entry !== id));
-      setExpandedOwner((current) => (current === id ? null : current));
     };
   }, []);
-  const setExpanded = useCallback((id: string, isExpanded: boolean) => {
-    setExpandedOwner((current) =>
-      isExpanded ? id : current === id ? null : current,
-    );
-  }, []);
   const recordHost = useMemo<RecordPanelHost>(
-    () => ({ element: recordElement, owner, claim, setExpanded }),
-    [recordElement, owner, claim, setExpanded],
+    () => ({ element: recordElement, owner, claim }),
+    [recordElement, owner, claim],
   );
   const isSearchInMenu = !isBesideTheSidebar && props.menu.isOpen;
   const searchSlot =
@@ -116,16 +106,9 @@ export function TemplateAppShell(props: {
       </div>
       <div className={page}>
         <RecordPanelHostContext.Provider value={recordHost}>
-          <div
-            className={`${content} ${isRecordExpanded ? contentHidden : ""}`}
-          >
-            {props.content}
-          </div>
+          <div className={content}>{props.content}</div>
         </RecordPanelHostContext.Provider>
-        <div
-          ref={setRecordElement}
-          className={`${recordSlot} ${isRecordExpanded ? recordSlotExpanded : ""}`}
-        />
+        <div ref={setRecordElement} className={recordSlot} />
       </div>
     </div>
   );

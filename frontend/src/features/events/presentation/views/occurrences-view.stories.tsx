@@ -96,7 +96,6 @@ const state: OccurrencesState = {
   },
   currentYear: 2026,
   currentMonth: 12,
-  isThisMonth: false,
   scrollTo: { key: "2026-12", count: 1 },
   panel: { kind: "closed" },
   semester: { kind: "known", name: "WS 2026/27" },
@@ -139,6 +138,7 @@ const meta = preview.meta({
     onToday: fn(),
     onMonthInView: fn(),
     onClosePanel: fn(),
+    onOpenPage: fn(),
     onCreate: fn(),
     onEdit: fn(),
     onDuplicate: fn(),
@@ -203,11 +203,9 @@ export const WithEventPanel = meta.story({
   },
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const [open] = page.getAllByRole("link", { name: "Seite öffnen" });
-    await expect(open).toHaveAttribute(
-      "href",
-      "/app/events/2026-12-25-vortrag",
-    );
+    const [open] = page.getAllByRole("button", { name: "Seite öffnen" });
+    await userEvent.click(open);
+    await expect(args.onOpenPage).toHaveBeenCalled();
     const [close] = page.getAllByRole("button", { name: "Schließen" });
     await userEvent.click(close);
     await expect(args.onClosePanel).toHaveBeenCalled();

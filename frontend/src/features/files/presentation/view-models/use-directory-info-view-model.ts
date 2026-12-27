@@ -84,6 +84,7 @@ export function useDirectoryInfoViewModel(facade: FilesFacade): {
   };
   const panel: DirectoryInfoProps = {
     state: {
+      id: target.id,
       name: target.name,
       location:
         target.parent === null

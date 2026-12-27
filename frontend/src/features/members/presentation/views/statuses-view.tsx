@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -15,6 +14,7 @@ import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
+  recordKey,
   type BusyState,
   type ChangeNotice,
   type ChangeToast,
@@ -199,15 +199,24 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
         <OrgRecordPanel
           isOpen={true}
           title={detail.displayName}
+          recordKey={recordKey(props.state.selectedId)}
           closeLabel={messages.common.close}
           onClose={props.onDetailClose}
-          footer={
-            <AtomButton
-              label={messages.statuses.duplicate}
-              appearance="secondary"
-              onPress={() => props.onDuplicate(copyName)}
-            />
-          }
+          primaryAction={{ label: messages.common.edit, onPress: props.onEdit }}
+          menu={{
+            label: messages.statuses.actions(detail.displayName),
+            actions: [
+              {
+                label: messages.statuses.duplicate,
+                onPress: () => props.onDuplicate(copyName),
+              },
+              {
+                label: messages.common.delete,
+                onPress: props.onDelete,
+                isDanger: true,
+              },
+            ],
+          }}
         >
           {pageNotice(props.state, messages)}
           {detailContent(detail.displayName, props, messages)}
@@ -232,14 +241,8 @@ function detailContent(
             value: displayName,
           },
         ]}
-        action={{ label: messages.common.edit, onPress: props.onEdit }}
       />
       {props.permissionsSection(messages.statuses.permissionsDescription)}
-      <AtomButton
-        label={messages.statuses.delete}
-        appearance="danger"
-        onPress={props.onDelete}
-      />
     </>
   );
 }

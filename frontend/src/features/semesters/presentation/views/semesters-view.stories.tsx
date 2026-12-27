@@ -418,9 +418,9 @@ export const Existing = meta.story({
   },
   play: async ({ args }) => {
     await expect(
-      await screen.findByRole("button", { name: "Erweitern" }),
+      await screen.findByRole("button", { name: "Seite öffnen" }),
     ).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Erweitern" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seite öffnen" }));
     await expect(args.onOpenPage).toHaveBeenCalledTimes(1);
     const [actions] = screen.getAllByRole("button", {
       name: "Aktionen für Senior: Max Muster",

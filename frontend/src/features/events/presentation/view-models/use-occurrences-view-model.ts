@@ -30,8 +30,12 @@ export const EVENT_PAGES = "/app/events/";
  * The state and actions of the page of the Verbindung's events: the
  * months around the current one, loaded in chunks as the user scrolls,
  * and for those who manage events the dialogs that change them.
+ * onOpenEvent opens the page of the event with the slug.
  */
-export function useOccurrencesViewModel(facade: EventsFacade) {
+export function useOccurrencesViewModel(
+  facade: EventsFacade,
+  onOpenEvent: (slug: string) => void,
+) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
   // The event shown in the side panel, by its slug.
   const [openSlug, setOpenSlug] = useState<string>();
@@ -140,7 +144,6 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     editor: editor.state,
     currentYear: current.year,
     currentMonth: current.month,
-    isThisMonth: shown === range.currentMonth,
     firstMonth: bounds === undefined ? undefined : yearMonth(bounds.first),
     lastMonth: bounds === undefined ? undefined : yearMonth(bounds.last),
     semester:
@@ -183,6 +186,11 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     onToday: () => range.jumpTo(range.currentMonth),
     onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
     onClosePanel: () => setOpenSlug(undefined),
+    onOpenPage: () => {
+      if (openSlug !== undefined) {
+        onOpenEvent(openSlug);
+      }
+    },
     onCreate: editor.create,
     onEdit: withPage(editor.edit),
     onDuplicate: withPage(editor.duplicate),

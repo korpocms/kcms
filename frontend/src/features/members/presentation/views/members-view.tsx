@@ -13,12 +13,14 @@ import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
-import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelMenu,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
@@ -429,9 +431,10 @@ export function MembersView(props: Props): ReactElement {
             isOpen={props.state.selectedId !== undefined}
             title={recordTitle(props.state.detail, messages)}
             description={recordDescription(props.state.detail, messages)}
-            recordKey={props.state.selectedId}
+            recordKey={recordKey(props.state.selectedId)}
             closeLabel={messages.common.close}
             onClose={props.onDetailClose}
+            menu={recordMenu(props, messages)}
           >
             {detail(props, messages)}
           </OrgRecordPanel>
@@ -444,6 +447,30 @@ export function MembersView(props: Props): ReactElement {
 }
 
 // The record's name and status once loaded.
+function recordMenu(
+  props: Props,
+  messages: Messages,
+): RecordPanelMenu | undefined {
+  const detail = props.state.detail;
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return undefined;
+    case "existing":
+      return {
+        label: messages.members.actions(detail.title),
+        actions: [
+          {
+            label: messages.common.delete,
+            onPress: props.onDelete,
+            isDanger: true,
+          },
+        ],
+      };
+  }
+}
+
 function recordTitle(
   detail: MembersState["detail"],
   messages: Messages,
@@ -732,20 +759,6 @@ function detail(props: Props, messages: Messages): ReactNode {
             }}
           />
           {fieldGroups(state.detail.fieldGroups, props, messages)}
-          <OrgDangerZone
-            title={messages.common.dangerZone}
-            rows={[
-              {
-                title: messages.members.delete,
-                description: messages.members.deleteHint,
-                action: {
-                  label: messages.common.delete,
-                  onPress: props.onDelete,
-                  state: state.busy,
-                },
-              },
-            ]}
-          />
         </>
       );
     }
@@ -1206,5 +1219,21 @@ export function toastState(toast: ChangeToast, messages: Messages): ToastState {
         key: String(toast.key),
         message: messages.common.deleted,
       };
+  }
+}
+
+/** A closed record panel names no record. */
+const NO_RECORD = "";
+
+/**
+ * The record key of the record panel: the chosen record, or none while
+ * nothing is chosen and the panel is closed.
+ */
+export function recordKey(selectedId: string | undefined): string {
+  switch (typeof selectedId) {
+    case "string":
+      return selectedId;
+    case "undefined":
+      return NO_RECORD;
   }
 }

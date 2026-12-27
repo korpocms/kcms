@@ -8,7 +8,6 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
@@ -184,6 +183,17 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
           recordKey={obligation.id}
           closeLabel={messages.events.closeDetail}
           onClose={props.onDetailClose}
+          primaryAction={{ label: messages.common.edit, onPress: props.onEdit }}
+          menu={{
+            label: messages.obligations.actions(obligation.displayName),
+            actions: [
+              {
+                label: messages.common.delete,
+                onPress: props.onDelete,
+                isDanger: true,
+              },
+            ],
+          }}
         >
           {pageNotice(state, messages)}
           <OrgDataSection
@@ -198,35 +208,10 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
                 value: obligation.abbreviation,
               },
             ]}
-            action={{ label: messages.common.edit, onPress: props.onEdit }}
-          />
-          <OrgDangerZone
-            title={messages.common.dangerZone}
-            rows={[
-              {
-                title: messages.obligations.delete,
-                description: messages.obligations.deleteHint,
-                action: {
-                  label: messages.common.delete,
-                  onPress: props.onDelete,
-                  state: dangerState(state.busy),
-                },
-              },
-            ]}
           />
         </OrgRecordPanel>
       );
     }
-  }
-}
-
-function dangerState(busy: ButtonState): ButtonState {
-  switch (busy) {
-    case "enabled":
-      return "enabled";
-    case "disabled":
-    case "pending":
-      return "disabled";
   }
 }
 

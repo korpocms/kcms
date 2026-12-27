@@ -278,6 +278,16 @@ export function DirectoryView(props: Props): ReactElement {
   );
 }
 
+/** The person open in the panel, or none. */
+function openId(open: Props["open"]): string | undefined {
+  switch (open.kind) {
+    case "none":
+      return undefined;
+    case "person":
+      return open.memberId;
+  }
+}
+
 function profilePanel(props: Props, messages: Messages): ReactNode {
   const open = props.open;
   switch (open.kind) {
@@ -291,9 +301,8 @@ function profilePanel(props: Props, messages: Messages): ReactNode {
           recordKey={open.memberId}
           closeLabel={messages.close}
           onClose={props.onClose}
-          expansion={{
-            kind: "page",
-            expandLabel: messages.expand,
+          expand={{
+            label: messages.expand,
             onExpand: () => props.onExpand(open.memberId),
           }}
         >
@@ -346,6 +355,7 @@ function content(
               gridGroup(group, props, messages, format),
             )}
             emptyText={emptyText(list.result, messages)}
+            selectedId={openId(props.open)}
           />
         </>
       );

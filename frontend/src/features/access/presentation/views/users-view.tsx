@@ -344,6 +344,7 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
         <OrgRecordPanel
           isOpen={true}
           title={selected.user.displayName}
+          recordKey={selected.user.id}
           closeLabel={messages.close}
           onClose={props.onDetailClose}
         >

@@ -8,7 +8,6 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -23,8 +22,11 @@ import {
 } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { registrationMessages } from "../messages/registration-messages";
 import {
@@ -210,8 +212,8 @@ type Props = {
 
 /**
  * The pending registration requests, and the chosen one beside them. A
- * popover in its footer decides on it: an account with a new or an
- * existing member, or archiving after a confirmation. The popover warns
+ * dialog opened from its footer decides on it: an account with a new or
+ * an existing member, or archiving after a confirmation. The dialog warns
  * when the new account's invitation cannot be mailed; an invitation that
  * was not mailed is shown in a dialog afterwards. An archived request
  * can be restored.
@@ -264,7 +266,7 @@ function recordPanel(
           recordKey={selected.request.id}
           closeLabel={messages.close}
           onClose={props.onDetailClose}
-          footer={decision(props, selected.request, messages)}
+          primaryAction={decision(props, selected.request, messages)}
         >
           <OrgDataSection
             title={messages.details}
@@ -282,6 +284,7 @@ function recordPanel(
             onConfirm={props.onArchiveConfirm}
             onClose={props.onArchiveCancel}
           />
+          {decisionDialog(props, messages)}
         </OrgRecordPanel>
       );
   }
@@ -364,64 +367,63 @@ function decision(
   props: Props,
   request: RequestEntry,
   messages: Messages,
-): ReactNode {
+): RecordPanelAction {
   switch (request.status.kind) {
     case "archived":
-      return (
-        <AtomButton
-          label={messages.restore}
-          appearance="secondary"
-          state={props.state.busy}
-          onPress={props.onRestore}
-        />
-      );
+      return {
+        label: messages.restore,
+        state: props.state.busy,
+        onPress: props.onRestore,
+      };
     case "open":
-      return (
-        <AtomPopover
-          label={messages.decide}
-          glyph={glyphs.check}
-          isOpen={isOpen(props.state.review)}
-          onOpenChange={props.onReviewOpenChange}
-        >
-          <OrgForm
-            title={messages.decisionTitle}
-            titleElement="h3"
-            notice={mailWarning(props.state, messages)}
-            fields={
-              <>
-                <MolRadioGroup
-                  label={messages.decision}
-                  value={props.state.decision}
-                  options={[
-                    {
-                      value: CREATE,
-                      label: messages.newMember,
-                      description: messages.newMemberDescription,
-                    },
-                    {
-                      value: LINK,
-                      label: messages.linkMember,
-                      description: messages.linkMemberDescription,
-                      isDisabled: props.state.members.length === 0,
-                    },
-                    {
-                      value: ARCHIVE,
-                      label: messages.archive,
-                      description: messages.archiveDescription,
-                    },
-                  ]}
-                  onChange={props.onDecisionChange}
-                />
-                {memberSelect(props, messages)}
-              </>
-            }
-            submitLabel={messages.submit}
-            submitState={props.state.busy}
-            onSubmit={props.onDecide}
-          />
-        </AtomPopover>
-      );
+      return {
+        label: messages.decide,
+        onPress: () => props.onReviewOpenChange(true),
+      };
   }
+}
+
+function decisionDialog(props: Props, messages: Messages): ReactNode {
+  return (
+    <OrgEditDialog
+      isOpen={isOpen(props.state.review)}
+      title={messages.decisionTitle}
+      notice={mailWarning(props.state, messages)}
+      fields={
+        <>
+          <MolRadioGroup
+            label={messages.decision}
+            value={props.state.decision}
+            options={[
+              {
+                value: CREATE,
+                label: messages.newMember,
+                description: messages.newMemberDescription,
+              },
+              {
+                value: LINK,
+                label: messages.linkMember,
+                description: messages.linkMemberDescription,
+                isDisabled: props.state.members.length === 0,
+              },
+              {
+                value: ARCHIVE,
+                label: messages.archive,
+                description: messages.archiveDescription,
+              },
+            ]}
+            onChange={props.onDecisionChange}
+          />
+          {memberSelect(props, messages)}
+        </>
+      }
+      submitLabel={messages.submit}
+      cancelLabel={messages.cancel}
+      submitState={props.state.busy}
+      onSubmit={props.onDecide}
+      onClose={() => props.onReviewOpenChange(false)}
+    />
+  );
 }
 
 function memberSelect(props: Props, messages: Messages): ReactNode {

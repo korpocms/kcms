@@ -40,7 +40,6 @@ export const eventsMessages = defineCatalog({
       cancel: "Abbrechen",
       edit: "Bearbeiten",
       delete: "Löschen",
-      dangerZone: "Gefahrenbereich",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -83,8 +82,6 @@ export const eventsMessages = defineCatalog({
     events: {
       title: "Termine",
       closeDetail: "Schließen",
-      expandDetail: "Erweitern",
-      shrinkDetail: "Verkleinern",
       description:
         "Das Semesterprogramm: Kneipen, Convente, Stammtische und alles andere.",
       create: "Neuer Termin",
@@ -165,8 +162,7 @@ export const eventsMessages = defineCatalog({
       abbreviation: "Kürzel",
       abbreviationHint: "Steht bei jedem Termin, etwa ho für hochoffiziell.",
       abbreviationMissing: "Bitte gib ein Kürzel an.",
-      delete: "Verbindlichkeit löschen",
-      deleteHint: "Lässt sich nur löschen, solange kein Termin sie verwendet.",
+      actions: (name: string): string => `Aktionen für ${name}`,
       deleteTitle: "Verbindlichkeit löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,

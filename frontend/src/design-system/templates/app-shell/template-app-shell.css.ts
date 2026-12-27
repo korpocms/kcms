@@ -142,12 +142,6 @@ export const content = style({
   },
 });
 
-// While a record panel takes the page's place, the page stays mounted,
-// so its scroll position, filters, and typed search survive.
-export const contentHidden = style({
-  display: "none",
-});
-
 // The slot of the record panel: empty, it takes no room; holding a panel,
 // it keeps the panel in view at the height of the window while the page
 // scrolls. Only windows wide enough draw a panel into it.
@@ -163,16 +157,6 @@ export const recordSlot = style({
           insetBlockStart: vars.space.screen.compact,
           blockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
         },
-      },
-    },
-  },
-});
-
-export const recordSlotExpanded = style({
-  "@media": {
-    [besideTheSideCard]: {
-      selectors: {
-        "&:not(:empty)": { flex: "1 1 auto", minInlineSize: 0 },
       },
     },
   },

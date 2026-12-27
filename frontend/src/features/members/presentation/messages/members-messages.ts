@@ -22,10 +22,10 @@ export const membersMessages = defineCatalog({
       edit: "Bearbeiten",
       delete: "Löschen",
       remove: "Entfernen",
-      dangerZone: "Gefahrenbereich",
       close: "Schließen",
     },
     profile: {
+      title: "Profil",
       birthdayToday: "Hat heute Geburtstag",
       noStatus: "Ohne Status",
       back: "Personen",
@@ -146,9 +146,7 @@ export const membersMessages = defineCatalog({
       editNames: "Stammdaten bearbeiten",
       editGroup: (group: string): string => `${group} bearbeiten`,
       emptyValue: "Nicht angegeben",
-      delete: "Mitglied löschen",
-      deleteHint:
-        "Löscht das Mitglied mit Statusverlauf und allen Angaben. Das lässt sich nicht rückgängig machen.",
+      actions: (name: string): string => `Aktionen für ${name}`,
       deleteTitle: "Mitglied löschen?",
       deleteConsequence: (name: string): string =>
         `${name} wird mit Statusverlauf und allen Angaben gelöscht. Das lässt sich nicht rückgängig machen.`,
@@ -211,7 +209,7 @@ export const membersMessages = defineCatalog({
       describeSome: "Die Personen, die der Filter zeigt.",
       grid: "Personen",
       close: "Schließen",
-      expand: "Erweitern",
+      expand: "Seite öffnen",
       empty: "Keine Personen für diesen Filter.",
       search: "Personen durchsuchen",
       searchExample: "Name oder Biername, z. B. Weber status:Fux",
@@ -259,7 +257,7 @@ export const membersMessages = defineCatalog({
       duplicate: "Duplizieren",
       duplicateTitle: "Status duplizieren",
       copyName: (name: string): string => `${name} (Kopie)`,
-      delete: "Status löschen",
+      actions: (name: string): string => `Aktionen für ${name}`,
       deleteTitle: "Status löschen?",
       deleteConsequence: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
