@@ -30,7 +30,7 @@ import {
   OrgImageViewer,
 } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import type { PageHeaderProps } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
@@ -167,7 +167,7 @@ type Messages = (typeof photosMessages)["de-DE"];
 
 type Props = {
   state: AlbumState;
-  albumsHref: string;
+  onBack: () => void;
   onFilterReset: () => void;
   onStartSelecting: () => void;
   onStopSelecting: () => void;
@@ -218,34 +218,33 @@ export function AlbumView(props: Props): ReactElement {
   );
 }
 
-function header(props: Props, messages: Messages, format: Format): ReactNode {
+function header(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): PageHeaderProps {
   const album = props.state.album;
-  const breadcrumbs = {
-    label: messages.album.breadcrumbs,
-    items: [{ label: messages.title, href: props.albumsHref }],
-  };
+  const back = { label: messages.title, onPress: props.onBack };
   switch (album.kind) {
     case "loading":
     case "failed":
     case "missing":
-      return <OrgPageHeader title={messages.title} breadcrumbs={breadcrumbs} />;
+      return { title: messages.title, back };
     case "loaded":
-      return (
-        <OrgPageHeader
-          title={album.title}
-          description={messages.album.description(
-            format.date(dayOf(album.firstDay), "long"),
-            messages.albums.count(album.photoCount),
-          )}
-          breadcrumbs={breadcrumbs}
-          controls={
-            <>
-              {selectionToggle(album.photoCount > 0, props, messages)}
-              {uploadButton(album.canUpload, props, messages)}
-            </>
-          }
-        />
-      );
+      return {
+        title: album.title,
+        description: messages.album.description(
+          format.date(dayOf(album.firstDay), "long"),
+          messages.albums.count(album.photoCount),
+        ),
+        back,
+        controls: (
+          <>
+            {selectionToggle(album.photoCount > 0, props, messages)}
+            {uploadButton(album.canUpload, props, messages)}
+          </>
+        ),
+      };
   }
 }
 

@@ -56,5 +56,5 @@ function Album(props: {
     props.eventId,
     props.semesters,
   );
-  return <AlbumView {...viewModel} albumsHref={props.navigation.albumsHref} />;
+  return <AlbumView {...viewModel} onBack={props.navigation.openAlbums} />;
 }

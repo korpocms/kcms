@@ -142,7 +142,7 @@ const meta = preview.meta({
   },
   args: {
     state: loaded,
-    albumsHref: "#fotos",
+    onBack: fn(),
     onFilterReset: fn(),
     onStartSelecting: fn(),
     onStopSelecting: fn(),

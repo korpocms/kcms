@@ -28,7 +28,6 @@ import type {
   SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
@@ -155,13 +154,11 @@ export function AlbumsView(props: Props): ReactElement {
   const format = useFormat();
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-          primaryAction={uploadAction(props, messages)}
-        />
-      }
+      header={{
+        title: messages.title,
+        description: messages.description,
+        primaryAction: uploadAction(props, messages),
+      }}
       listToolbar={
         <OrgListToolbar
           search={{

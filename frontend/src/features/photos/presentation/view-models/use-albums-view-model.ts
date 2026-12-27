@@ -28,11 +28,11 @@ import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
 
 /**
- * Where the photos lead: the address of the page "Fotos" and the address
- * of an album.
+ * Where the photos lead: back to the page "Fotos", and the address of an
+ * album.
  */
 export type PhotosNavigation = {
-  readonly albumsHref: string;
+  readonly openAlbums: () => void;
   readonly albumHref: (eventId: string) => string;
 };
 

@@ -72,7 +72,6 @@ export const photosMessages = defineCatalog({
       loadFailed: "Die Veranstaltungen konnten nicht geladen werden.",
     },
     album: {
-      breadcrumbs: "Pfad",
       description: (day: string, count: string) => `${day} · ${count}`,
       photos: "Fotos",
       shownOf: (shown: number, total: number) =>
