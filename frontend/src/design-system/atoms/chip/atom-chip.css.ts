@@ -122,4 +122,7 @@ export const selected = style({
   borderColor: vars.color.primary,
   backgroundColor: vars.color.primary,
   color: vars.color.onPrimary,
+  selectors: {
+    "&[data-hovered]": { borderColor: vars.color.primary },
+  },
 });

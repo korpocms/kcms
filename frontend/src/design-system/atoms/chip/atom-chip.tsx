@@ -37,6 +37,8 @@ export function AtomChip(props: {
 }): ReactElement {
   const tone = props.tone ?? "neutral";
   const isAllDay = props.isAllDay === true;
+  // Tells assistive technology which entry the record panel shows.
+  const current = props.isSelected === true ? "true" : undefined;
   const className = `${chip} ${isAllDay ? allDay[tone] : timed[tone]} ${props.isMuted === true ? muted : ""} ${props.isSelected === true ? selected : ""}`;
   const label = `${isAllDay ? oneLine : title} ${props.isStruck === true ? struck : ""}`;
   const content = (
@@ -49,10 +51,14 @@ export function AtomChip(props: {
     </>
   );
   if (props.href === undefined) {
-    return <span className={className}>{content}</span>;
+    return (
+      <span className={className} aria-current={current}>
+        {content}
+      </span>
+    );
   }
   return (
-    <Link className={className} href={props.href}>
+    <Link className={className} href={props.href} aria-current={current}>
       {content}
     </Link>
   );
