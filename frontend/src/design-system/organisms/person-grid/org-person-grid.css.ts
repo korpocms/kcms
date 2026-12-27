@@ -13,11 +13,11 @@ export const group = style({
   gap: vars.space.stack.regular,
 });
 
-// As many columns as fit cards with a large picture beside a text at
-// least as wide as a menu.
+// As many columns as fit cards at least as wide as a short menu, so a
+// name below the picture still has room.
 export const cards = style({
   display: "grid",
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, calc(${vars.size.avatarLarge} + ${vars.size.menu.minWidth})), 1fr))`,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${vars.size.menu.minWidth}), 1fr))`,
   gap: vars.space.stack.loose,
   margin: 0,
   padding: 0,
@@ -30,10 +30,11 @@ export const cards = style({
 export const card = style({
   position: "relative",
   display: "flex",
+  flexDirection: "column",
   minBlockSize: vars.size.avatarLarge,
   overflow: "hidden",
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.l,
+  borderRadius: vars.radius.m,
   backgroundColor: vars.color.surface,
   boxShadow: vars.shadow.s,
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, box-shadow ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
@@ -48,15 +49,15 @@ export const card = style({
   },
 });
 
-// The picture stays square at the card's top start corner; a card taller
-// than it, such as with a long name, leaves room below instead of
-// cropping the picture.
+// The picture fills the card's width as a square on top, so faces are
+// the first thing a card shows.
 export const picture = style({
   position: "relative",
   display: "flex",
   flex: "none",
-  inlineSize: vars.size.avatarLarge,
-  blockSize: vars.size.avatarLarge,
+  inlineSize: "100%",
+  aspectRatio: "1",
+  backgroundColor: vars.color.surfaceMuted,
 });
 
 export const pictureCorner = style({
@@ -71,12 +72,11 @@ export const cardText = style({
   flex: 1,
   display: "flex",
   flexDirection: "column",
-  justifyContent: "center",
+  justifyContent: "flex-start",
   alignItems: "flex-start",
   gap: vars.space.stack.tight,
   minWidth: 0,
-  paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
+  padding: vars.space.element.regular,
 });
 
 export const highlight = style({
@@ -100,10 +100,8 @@ export const row = style({
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.regular,
-  padding: vars.space.element.regular,
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  padding: vars.space.stack.regular,
   borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
     "&:hover": { backgroundColor: vars.color.surfaceHover },
