@@ -6,8 +6,6 @@ import {
 import {
   memberCriteriaOf,
   narrowsMembers,
-  statusChoiceOf,
-  withStatusChoice,
   withoutFilters,
 } from "./member-search";
 
@@ -18,23 +16,8 @@ const parsed = (text: string) =>
     today: "2026-12-23",
   });
 
-const STATUSES = [
-  { id: "s-1", displayName: "Fux" },
-  { id: "s-2", displayName: "Alter Herr" },
-  { id: "s-3", displayName: "Bursch" },
-];
-
 const ALL = { names: [], none: false, negated: false };
 const BY_NAME = { field: "name", direction: "asc" };
-
-const one = (name: string) =>
-  ({ kind: "some", names: [name], none: false }) as const;
-
-const SOME = {
-  kind: "some",
-  names: ["Bursch", "Alter Herr"],
-  none: true,
-} as const;
 
 describe("memberCriteriaOf", () => {
   it("asks for every member by name for an empty query", () => {
@@ -113,66 +96,6 @@ describe("memberCriteriaOf", () => {
     expect(memberCriteriaOf(parsed("Weber semester:WS24"))).toMatchObject({
       words: ["Weber"],
       statuses: ALL,
-    });
-  });
-});
-
-describe("statusChoiceOf", () => {
-  it("reads the menu's choice from the query", () => {
-    expect(statusChoiceOf(parsed("Weber"), STATUSES)).toEqual({
-      kind: "all",
-    });
-    expect(statusChoiceOf(parsed("status:keiner"), STATUSES)).toEqual({
-      kind: "some",
-      ids: ["none"],
-    });
-    expect(statusChoiceOf(parsed('status:"alter herr"'), STATUSES)).toEqual({
-      kind: "some",
-      ids: ["s-2"],
-    });
-  });
-
-  it("reads several statuses of one filter", () => {
-    expect(
-      statusChoiceOf(parsed("status:Fux status:Bursch"), STATUSES),
-    ).toEqual({ kind: "some", ids: ["s-1", "s-3"] });
-    expect(
-      statusChoiceOf(parsed(withStatusChoice("", SOME)), STATUSES),
-    ).toEqual({ kind: "some", ids: ["s-3", "s-2", "none"] });
-  });
-
-  it("shows custom for what the menu cannot show", () => {
-    for (const text of [
-      "-status:Fux",
-      "status:Fux -status:Bursch",
-      "status:Senior",
-    ]) {
-      expect(statusChoiceOf(parsed(text), STATUSES)).toEqual({
-        kind: "custom",
-      });
-    }
-  });
-});
-
-describe("withStatusChoice", () => {
-  it("writes the menu's choice into the query", () => {
-    expect(withStatusChoice("Weber", one("Fux"))).toBe("Weber status:Fux");
-    expect(withStatusChoice("Weber status:Fux", one("Alter Herr"))).toBe(
-      'Weber status:"Alter Herr"',
-    );
-    expect(
-      withStatusChoice("Weber", { kind: "some", names: [], none: true }),
-    ).toBe("Weber status:keiner");
-    expect(withStatusChoice("Weber -status:Fux", { kind: "all" })).toBe(
-      "Weber",
-    );
-  });
-
-  it("round-trips with statusChoiceOf", () => {
-    const text = withStatusChoice("", one("Bursch"));
-    expect(statusChoiceOf(parsed(text), STATUSES)).toEqual({
-      kind: "some",
-      ids: ["s-3"],
     });
   });
 });

@@ -11,20 +11,6 @@ import type { MemberSearch } from "../../domain/public-api/members-facade";
 /** A member search without its page. */
 export type MemberCriteria = Omit<MemberSearch, "offset" | "limit">;
 
-/**
- * What the status menu shows for a query: every status, some of them by
- * ID, where NO_STATUS stands for members without one, or custom for a
- * status filter the menu cannot show, such as -status:Fux (PRD 011,
- * "Filter controls write the query").
- */
-export type StatusChoice =
-  | { readonly kind: "all" }
-  | { readonly kind: "some"; readonly ids: readonly string[] }
-  | { readonly kind: "custom" };
-
-/** A status the menu offers: its ID and the name the query writes. */
-export type StatusName = { readonly id: string; readonly displayName: string };
-
 /** Criteria for a disabled search when no member can match. */
 export const NO_ONE: MemberCriteria = {
   words: [],
@@ -146,88 +132,6 @@ function folded(name: string): string {
     .replace(/\p{M}/gu, "")
     .replace(/ß/gu, "ss")
     .toLowerCase();
-}
-
-/**
- * What the status menu shows for a query: all without status:, and the
- * statuses one status: filter names, such as status:Fux,keiner; custom
- * for anything else, such as a negated or a second status: filter or a
- * name no status has.
- */
-export function statusChoiceOf(
-  query: ParsedQuery,
-  statuses: readonly StatusName[],
-): StatusChoice {
-  const criteria = criteriaFor(query, "member")[0] ?? EMPTY_CRITERIA;
-  const filters = criteria.filters.filter((filter) => filter.name === "status");
-  if (filters.length === 0) {
-    return { kind: "all" };
-  }
-  const [filter] = filters;
-  if (filters.length > 1 || filter === undefined || filter.negated) {
-    return { kind: "custom" };
-  }
-  const ids = filter.values.map((value) =>
-    value === NO_STATUS
-      ? NO_STATUS
-      : statuses.find(
-          (candidate) => folded(candidate.displayName) === folded(value),
-        )?.id,
-  );
-  return ids.every((id) => id !== undefined)
-    ? { kind: "some", ids }
-    : { kind: "custom" };
-}
-
-/**
- * The choice the status menu's checked IDs make: all when they hold
- * every status, and NO_STATUS too where the menu offers it, else the
- * names of the chosen statuses and whether NO_STATUS is among them.
- */
-export function chosenStatuses(
-  ids: readonly string[],
-  statuses: readonly StatusName[],
-  offersNone: boolean,
-): StatusWrite {
-  const every =
-    statuses.every((status) => ids.includes(status.id)) &&
-    (!offersNone || ids.includes(NO_STATUS));
-  if (every) {
-    return { kind: "all" };
-  }
-  return {
-    kind: "some",
-    names: statuses
-      .filter((status) => ids.includes(status.id))
-      .map((status) => status.displayName),
-    none: ids.includes(NO_STATUS),
-  };
-}
-
-/** What the status menu writes into the query. */
-export type StatusWrite =
-  | { readonly kind: "all" }
-  | {
-      readonly kind: "some";
-      readonly names: readonly string[];
-      readonly none: boolean;
-    };
-
-/**
- * The query with the statuses the menu chose: status: removed for all,
- * otherwise one status: filter with their names, where none adds
- * status:keiner. The rest of the query stays as typed.
- */
-export function withStatusChoice(text: string, choice: StatusWrite): string {
-  switch (choice.kind) {
-    case "all":
-      return withKeyword(text, "status", null);
-    case "some":
-      return withKeyword(text, "status", [
-        ...choice.names,
-        ...(choice.none ? [NO_STATUS] : []),
-      ]);
-  }
 }
 
 /** The query without the keywords of the filter menu, for its reset. */
