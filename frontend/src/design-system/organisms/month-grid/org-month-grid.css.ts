@@ -35,6 +35,7 @@ export const dayList = style({
   listStyle: "none",
 });
 
+// Only lines between the weeks: the days of a week read as one row.
 export const cell = style({
   display: "flex",
   flexDirection: "column",
@@ -49,7 +50,6 @@ export const blank = style([
   { backgroundColor: vars.color.surfaceMuted },
 ]);
 
-// Only lines between the weeks: the days of a week read as one row.
 export const openableCell = style({
   cursor: "pointer",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,

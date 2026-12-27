@@ -738,19 +738,13 @@ function ownBadge(
   }
 }
 
-// While selecting, pressing a photo selects it, so none is open.
 function currentId(state: AlbumState): string | undefined {
   const viewer = state.viewer;
   switch (viewer.kind) {
     case "closed":
       return undefined;
     case "open":
-      switch (state.selection.isActive) {
-        case true:
-          return undefined;
-        case false:
-          return viewer.photo.id;
-      }
+      return viewer.photo.id;
   }
 }
 
