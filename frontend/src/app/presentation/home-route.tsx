@@ -11,6 +11,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { HomeOverview } from "./home-overview";
+import { SEMESTER_ORIGINS } from "./semester-origin";
 import { appMessages } from "./messages/app-messages";
 import { HOME_VIEWS, type HomeView, useHomeView } from "./use-home-overview";
 import {
@@ -128,11 +129,12 @@ function SemesterSection(props: {
           title={messages.details}
           rows={[]}
           action={{
-            label: messages.showAll,
+            label: messages.seeAll,
             onPress: () =>
               void navigate({
                 to: "/semesters/$semesterId",
                 params: { semesterId: props.section.semester.id },
+                search: { von: SEMESTER_ORIGINS.home },
               }),
           }}
           content={

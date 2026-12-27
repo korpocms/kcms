@@ -1,4 +1,9 @@
-import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
@@ -13,6 +18,11 @@ import { appMessages } from "./messages/app-messages";
 import { profileHref, showsPage } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import {
+  SEMESTER_ORIGINS,
+  type SemesterOrigin,
+  semesterOriginOf,
+} from "./semester-origin";
+import {
   type SemesterNeighbour,
   useSemesterLookup,
   useSemesterPage,
@@ -23,12 +33,13 @@ const shell = getRouteApi("/shell");
 /**
  * The page of one semester at /app/semesters/<id>: its days, who held
  * its Chargen and Ämter, then the sections of other features about it.
- * Its back button leads to the semester list, or to the overview for
- * users without it. A missing semester and one the user may not see show
+ * Its back button leads to the page it was opened from, else to the
+ * semester list, or to the overview for users without it. A missing semester and one the user may not see show
  * "Seite nicht gefunden".
  */
 export function SemesterRoute(): ReactElement | null {
   const { semesterId } = useParams({ from: "/shell/semesters/$semesterId" });
+  const { von } = useSearch({ from: "/shell/semesters/$semesterId" });
   const navigate = useNavigate();
   const lookup = useSemesterLookup(semesterId);
   const { user } = shell.useRouteContext();
@@ -52,16 +63,15 @@ export function SemesterRoute(): ReactElement | null {
           nextStartsOn={lookup.nextStartsOn}
           neighbours={lookup.neighbours}
           back={semesterBack(
-            showsPage(user, "/manage/semesters"),
+            semesterOriginOf(von, showsPage(user, "/manage/semesters")),
             labels,
-            (to) => {
-              void navigate({ to });
-            },
+            navigate,
           )}
           onOpenSemester={(id) => {
             void navigate({
               to: "/semesters/$semesterId",
               params: { semesterId: id },
+              search: { von },
             });
           }}
           sections={(from, to) => (
@@ -84,22 +94,22 @@ export function SemesterRoute(): ReactElement | null {
   }
 }
 
-// The semester list for those who may use it, else the overview.
 function semesterBack(
-  seesSemesterList: boolean,
+  origin: SemesterOrigin,
   labels: (typeof appMessages)["de-DE"],
-  navigate: (to: "/manage/semesters" | "/") => void,
+  navigate: ReturnType<typeof useNavigate>,
 ): { label: string; onPress: () => void } {
-  switch (seesSemesterList) {
-    case true:
+  switch (origin) {
+    case SEMESTER_ORIGINS.semesters:
       return {
         label: labels.manage.semesters,
-        onPress: () => navigate("/manage/semesters"),
+        onPress: () => void navigate({ to: "/manage/semesters" }),
       };
-    case false:
+    case SEMESTER_ORIGINS.home:
       return {
         label: labels.navigation.home,
-        onPress: () => navigate("/"),
+        onPress: () =>
+          void navigate({ to: "/", search: { ansicht: "zeitstrahl" } }),
       };
   }
 }

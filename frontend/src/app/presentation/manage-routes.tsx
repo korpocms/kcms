@@ -31,6 +31,7 @@ import { useMailSettingsSection } from "../../features/system/presentation/entry
 import { appMessages } from "./messages/app-messages";
 import { profileHref, technicalLogHref } from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
+import { SEMESTER_ORIGINS } from "./semester-origin";
 
 const shell = getRouteApi("/shell");
 
@@ -147,6 +148,7 @@ export function ManageSemestersRoute(): ReactElement {
         void navigate({
           to: "/semesters/$semesterId",
           params: { semesterId: id },
+          search: { von: SEMESTER_ORIGINS.semesters },
         });
       }}
       onQueryChange={(changed, change) => {

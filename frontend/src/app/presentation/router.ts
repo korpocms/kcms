@@ -39,6 +39,7 @@ import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
+import { validateSemesterSearch } from "./semester-origin";
 import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
@@ -275,6 +276,7 @@ const eventRoute = createRoute({
 const semesterRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/semesters/$semesterId",
+  validateSearch: validateSemesterSearch,
   component: SemesterRoute,
 });
 
