@@ -6,6 +6,7 @@ import {
 } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import { besideTheSidebar } from "../../tokens/media.ts";
+import { chromeFooter, chromeHeader } from "../panel/panel-chrome.css.ts";
 import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
 
 const fadeIn = keyframes({ from: { opacity: 0 } });
@@ -134,8 +135,7 @@ export const header = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.regular,
-  padding: vars.space.element.spacious,
-  paddingBlockEnd: vars.space.element.relaxed,
+  ...chromeHeader,
 });
 
 export const titleRow = style({
@@ -152,6 +152,7 @@ export const title = style({
   fontSize: vars.font.size.title,
   fontWeight: vars.font.weight.title,
   lineHeight: vars.font.lineHeight.title,
+  letterSpacing: vars.font.letterSpacing.title,
 });
 
 export const description = style({
@@ -183,14 +184,7 @@ export const body = style({
   },
 });
 
-export const footer = style({
-  display: "flex",
-  flexWrap: "wrap",
-  justifyContent: "flex-end",
-  gap: vars.space.element.regular,
-  padding: vars.space.element.spacious,
-  paddingBlockStart: vars.space.element.relaxed,
-});
+export const footer = style(chromeFooter);
 
 // The whole modal takes dropped files.
 export const dropArea = style({
@@ -230,4 +224,5 @@ export const dropLabel = style({
   fontSize: vars.font.size.title,
   fontWeight: vars.font.weight.title,
   lineHeight: vars.font.lineHeight.title,
+  letterSpacing: vars.font.letterSpacing.title,
 });

@@ -1,7 +1,8 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { chromeFooter, chromeHeader } from "./panel-chrome.css.ts";
 
-// The card fills the slot the frame keeps beside the page; its body
+// The card fills the slot the app shell keeps beside the page; its body
 // scrolls on its own, so the title and the footer stay in view.
 export const card = style({
   display: "flex",
@@ -19,9 +20,7 @@ export const header = style({
   display: "flex",
   alignItems: "flex-start",
   gap: vars.space.element.compact,
-  paddingBlock: vars.space.element.relaxed,
-  paddingInline: vars.space.element.spacious,
-  paddingInlineEnd: vars.space.element.regular,
+  ...chromeHeader,
 });
 
 export const titles = style({
@@ -67,15 +66,7 @@ export const expandedBody = style({
   paddingInline: `calc(${vars.space.element.spacious} * 2)`,
 });
 
-export const footer = style({
-  display: "flex",
-  flexWrap: "wrap",
-  justifyContent: "flex-end",
-  gap: vars.space.element.regular,
-  paddingBlock: vars.space.element.relaxed,
-  paddingInline: vars.space.element.spacious,
-  borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-});
+export const footer = style(chromeFooter);
 
 export const description = style({
   margin: 0,
