@@ -1,5 +1,22 @@
 import { globalStyle, style } from "@vanilla-extract/css";
+import {
+  chevron,
+  labelSlot,
+  trigger,
+} from "../../atoms/popover/atom-popover.css.ts";
+import {
+  appearances,
+  end,
+} from "../../atoms/query-input/atom-query-input.css.ts";
 import { vars } from "../../tokens/contract.css.ts";
+import { themeIndependentValues } from "../../tokens/theme-values.ts";
+
+// Container queries accept neither CSS variables nor calc() in
+// vanilla-extract, so the width is computed from the value behind the
+// token: below it, a search beside the labelled filter would be too
+// narrow to read.
+const sidebarWidth = themeIndependentValues.size.content.sidebar;
+const compactRow = `(width < ${Number.parseFloat(sidebarWidth) * 1.25}${sidebarWidth.replace(/^[\d.]+/, "")})`;
 
 export const root = style({
   position: "relative",
@@ -47,18 +64,17 @@ globalStyle(`${inlineTags} > *`, {
 
 // The filter lines up with the search's input, not with a hint below it.
 export const row = style({
+  containerType: "inline-size",
   display: "flex",
-  flexWrap: "wrap",
   alignItems: "flex-start",
   gap: vars.space.element.regular,
 });
 
 // The search or the summary takes the room the filter leaves, so the
-// filter stays at the end of the row, also on a phone. Where even that
-// room would leave the search too narrow to read, the filter wraps below
-// it. A summary is centred on the filter button's line.
+// filter stays at the end of the row, also on a phone. A summary is
+// centred on the filter button's line.
 export const lead = style({
-  flex: `1 1 calc(${vars.size.content.sidebar} * 2 / 3)`,
+  flex: "1 1 0",
   minWidth: 0,
   display: "flex",
   flexDirection: "column",
@@ -68,6 +84,41 @@ export const lead = style({
 
 export const filterSlot = style({
   flex: "none",
+});
+
+// In a narrow row the filter shrinks to its icon, so the search keeps the
+// room; the label still names the button for assistive technology, and
+// the tint still shows that filters apply. The hint of the shortcut goes
+// too, as it would cover the search's text. The button turns square.
+globalStyle(`${filterSlot} ${trigger}`, {
+  "@container": {
+    [compactRow]: {
+      paddingInline: `calc((${vars.size.interaction.regular} - ${vars.size.icon.s}) / 2 - ${vars.border.width.regular})`,
+    },
+  },
+});
+
+globalStyle(`${filterSlot} ${labelSlot}`, {
+  "@container": {
+    [compactRow]: {
+      position: "absolute",
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      clipPath: "inset(50%)",
+      whiteSpace: "nowrap",
+    },
+  },
+});
+
+// The chevron shares its class with the icon, so it is told apart as the
+// last one.
+globalStyle(`${filterSlot} ${chevron}:last-child`, {
+  "@container": { [compactRow]: { display: "none" } },
+});
+
+globalStyle(`${row} ${appearances.field}:not(:focus-within) > ${end}`, {
+  "@container": { [compactRow]: { display: "none" } },
 });
 
 // The summary and the tags after it share the line and wrap below it.
