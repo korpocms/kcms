@@ -158,6 +158,23 @@ describe("sectionOf", () => {
 });
 
 describe("suggestionsOf", () => {
+  it("offers the semesters a spelling of their names means", () => {
+    const semesters: QueryFilter<never> = {
+      keyword: "semester",
+      offers: "every",
+      values: ["WS 2017/18", "SS 2018", "WS 2018/19", "WS 2019/20"].map(
+        (name) => ({ id: name, value: name, label: name }),
+      ),
+    };
+    const labels = (shown: string) =>
+      suggestionsOf(parsed(shown), shown, [semesters], vi.fn()).map(
+        (entry) => entry.label,
+      );
+    expect(labels("Winter 18")).toEqual(["WS 2017/18", "WS 2018/19"]);
+    expect(labels("WiSe 18/19")).toEqual(["WS 2018/19"]);
+    expect(labels("sommer")).toEqual(["SS 2018"]);
+  });
+
   it("offers the first values of each filter on an empty field", () => {
     const add = vi.fn();
     const found = suggestionsOf(parsed("status:Fux"), "", [STATUS], add);

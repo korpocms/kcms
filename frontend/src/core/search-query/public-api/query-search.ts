@@ -9,6 +9,7 @@ import {
 } from "../internal/catalogue";
 import { fold } from "../internal/fold";
 import { NAME_LEVELS, resolve, WORD_LEVELS } from "../internal/resolve";
+import { semesterSpellings } from "../internal/semester-spellings";
 import type {
   DateBasis,
   DateKeyword,
@@ -923,7 +924,9 @@ export function groupSectionOf(
  * What the search suggests for the field's text: on an empty field the
  * values of each filter, so the filters show without their keywords; after a keyword, such as "status:F", its values that contain
  * what follows; otherwise the values that contain every word, which
- * replace the text. Values already chosen are left out.
+ * replace the text. A semester also matches its other spellings, so
+ * "Winter 18" suggests WS 2017/18 and WS 2018/19. Values already chosen
+ * are left out.
  */
 export function suggestionsOf<Glyph>(
   query: ParsedQuery,
@@ -977,7 +980,9 @@ function valueSuggestions<Glyph>(
       (value) =>
         !chosen.includes(value.id) &&
         words.every((word) =>
-          fold(`${value.label} ${value.matches ?? ""}`).includes(word),
+          fold(
+            `${value.label} ${value.matches ?? ""} ${filter.keyword === "semester" ? semesterSpellings(value.label) : ""}`,
+          ).includes(word),
         ),
     )
     .map((value) => ({
