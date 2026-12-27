@@ -1,21 +1,33 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { besideTheSidebar } from "../../tokens/media.ts";
 import { sectionHeader } from "../section/org-section.css.ts";
 
-// As many columns as fit at one and a half sidebars each, one on a
-// phone; every row as tall as the tallest card, so all cards match.
+// Wrapping flex rows, not grid columns, so the cards of a short last row
+// grow over its whole width instead of leaving empty cells. A row is as
+// tall as its tallest card; one card alone in a row keeps its height.
+// Beside the sidebar the page card has the window's height, and the
+// rows share what the header leaves of it.
 export const grid = style({
-  display: "grid",
-  gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, calc(${vars.size.content.sidebar} * 1.5)), 1fr))`,
-  gridAutoRows: "1fr",
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "stretch",
   gap: vars.space.stack.regular,
+  "@media": {
+    [besideTheSidebar]: {
+      flexGrow: 1,
+      alignContent: "stretch",
+    },
+  },
 });
 
-// A card like a dashboard panel, around a flat section.
+// A card like a dashboard panel, around a flat section, at least one and
+// a half sidebars wide, so its entries keep their lines.
 export const card = style({
   display: "flex",
   flexDirection: "column",
-  minWidth: 0,
+  flex: `1 1 calc(${vars.size.content.sidebar} * 1.5)`,
+  minWidth: `min(100%, calc(${vars.size.content.sidebar} * 1.5))`,
   padding: vars.space.element.relaxed,
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   borderRadius: vars.radius.card,
