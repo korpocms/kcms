@@ -12,6 +12,7 @@ import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/o
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
+import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { entryChangesMessages } from "../messages/entry-changes-messages";
 
 /**
@@ -155,31 +156,34 @@ type Messages = (typeof entryChangesMessages)["de-DE"];
 const CHOICES = { replace: "replace", keepBoth: "keepBoth" } as const;
 
 /**
- * "Auswählen", which turns on the selection mode, in startState, or
- * "Fertig", which turns it off and clears the selection.
+ * The header action that turns the selection mode on, "Auswählen", or
+ * off, "Fertig", which clears the selection; "Auswählen" is disabled
+ * unless hasRows.
  */
-export function SelectionToggle(
-  props: ChangesProps & { readonly startState: "enabled" | "disabled" },
-): ReactNode {
+export function useSelectionAction(
+  props: ChangesProps,
+): (hasRows: boolean) => PageHeaderAction {
   const messages = useMessages(entryChangesMessages).selection;
-  switch (props.state.isSelecting) {
-    case false:
-      return (
-        <AtomButton
-          label={messages.start}
-          appearance="secondary"
-          state={props.startState}
-          onPress={props.onStartSelecting}
-        />
-      );
+  return (hasRows) => {
+    switch (props.state.isSelecting) {
+      case false:
+        return {
+          label: messages.start,
+          state: enabledIf(hasRows),
+          onPress: props.onStartSelecting,
+        };
+      case true:
+        return { label: messages.done, onPress: props.onStopSelecting };
+    }
+  };
+}
+
+function enabledIf(isEnabled: boolean): ButtonState {
+  switch (isEnabled) {
     case true:
-      return (
-        <AtomButton
-          label={messages.done}
-          appearance="secondary"
-          onPress={props.onStopSelecting}
-        />
-      );
+      return "enabled";
+    case false:
+      return "disabled";
   }
 }
 

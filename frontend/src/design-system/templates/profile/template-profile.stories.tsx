@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
-import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateProfile } from "./template-profile.tsx";
 
 const meta = {
@@ -12,8 +11,11 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    back: { label: "Personen", onPress: fn() },
-    header: <OrgPageHeader title="Bernd Bauer" description="Bursch" />,
+    header: {
+      title: "Bernd Bauer",
+      description: "Bursch",
+      back: { label: "Personen", onPress: fn() },
+    },
     sections: (
       <>
         <OrgDataSection

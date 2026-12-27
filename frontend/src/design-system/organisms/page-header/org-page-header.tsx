@@ -1,7 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
+import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomBackButton } from "../../atoms/back-button/atom-back-button.tsx";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import type { ButtonState } from "../../atoms/button/state/button-state.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.tsx";
+import type { UploadAcceptRole } from "../../atoms/upload-button/roles/upload-accept-role.ts";
 import {
   actions,
   back,
@@ -9,15 +14,29 @@ import {
   heading,
   headingBesideControls,
   row,
+  titleLine,
 } from "./org-page-header.css.ts";
 
 /**
- * An action of a page header: its label and what it does.
+ * An action of a page header: a press, the default, or an upload that
+ * opens the browser's picker and reports the chosen files, such as
+ * "Dateien hochladen". A disabled press stays visible, such as
+ * "Auswählen" in an empty folder.
  */
-export type PageHeaderAction = {
-  readonly label: string;
-  readonly onPress: () => void;
-};
+export type PageHeaderAction =
+  | {
+      readonly kind?: "press";
+      readonly label: string;
+      readonly onPress: () => void;
+      readonly state?: ButtonState;
+    }
+  | {
+      readonly kind: "upload";
+      readonly label: string;
+      readonly accept?: UploadAcceptRole;
+      readonly isMultiple?: boolean;
+      readonly onSelect: (files: readonly File[]) => void;
+    };
 
 /**
  * What the top of a page shows; templates take it as their header and
@@ -26,6 +45,11 @@ export type PageHeaderAction = {
 export type PageHeaderProps = {
   readonly title: string;
   readonly description?: string;
+  readonly badges?: readonly {
+    readonly label: string;
+    readonly tone: BadgeToneRole;
+  }[];
+  readonly isTitleStruck?: boolean;
   readonly back?: { readonly label: string; readonly onPress: () => void };
   readonly primaryAction?: PageHeaderAction;
   readonly secondaryActions?: readonly PageHeaderAction[];
@@ -36,13 +60,19 @@ export type PageHeaderProps = {
  * The top of a page: a back button to the page it was opened from, such
  * as "‹ Personen" above a profile, on every page reached from another one
  * and on none in the navigation, then its title as
- * the page's only first-level heading, a short description, and its
- * actions at the end of the row. The primary action is the one main
+ * the page's only first-level heading with its badges, such as a status,
+ * a short description, and its actions at the end of the row.
+ * isTitleStruck crosses the title out, such as for something called off.
+ * person, such as an OrgProfileHeader on the page of a person, takes the
+ * place of title, badges, and description and holds the page's
+ * first-level heading itself. The primary action is the one main
  * action of the page; secondary actions come before it. Labels must be
  * unique among the actions. controls, such as a view switch, sit at the
  * end of the row before the actions.
  */
-export function OrgPageHeader(props: PageHeaderProps): ReactElement {
+export function OrgPageHeader(
+  props: PageHeaderProps & { readonly person?: ReactNode },
+): ReactElement {
   const secondaryActions = props.secondaryActions ?? [];
   return (
     <div className={header}>
@@ -58,14 +88,32 @@ export function OrgPageHeader(props: PageHeaderProps): ReactElement {
         <div
           className={`${heading} ${props.controls === undefined ? "" : headingBesideControls}`}
         >
-          <AtomText text={props.title} font="heading" element="h1" />
-          {props.description !== undefined && (
-            <AtomText
-              text={props.description}
-              font="body"
-              color="muted"
-              element="p"
-            />
+          {props.person ?? (
+            <>
+              <div className={titleLine}>
+                <AtomText
+                  text={props.title}
+                  font="heading"
+                  element="h1"
+                  isStruck={props.isTitleStruck}
+                />
+                {props.badges?.map((badge) => (
+                  <AtomBadge
+                    key={badge.label}
+                    label={badge.label}
+                    tone={badge.tone}
+                  />
+                ))}
+              </div>
+              {props.description !== undefined && (
+                <AtomText
+                  text={props.description}
+                  font="body"
+                  color="muted"
+                  element="p"
+                />
+              )}
+            </>
           )}
         </div>
         {(props.primaryAction !== undefined ||
@@ -74,23 +122,47 @@ export function OrgPageHeader(props: PageHeaderProps): ReactElement {
           <div className={actions}>
             {props.controls}
             {secondaryActions.map((action) => (
-              <AtomButton
+              <HeaderAction
                 key={action.label}
-                label={action.label}
-                onPress={action.onPress}
+                action={action}
                 appearance="secondary"
               />
             ))}
             {props.primaryAction !== undefined && (
-              <AtomButton
-                label={props.primaryAction.label}
-                onPress={props.primaryAction.onPress}
-                appearance="primary"
-              />
+              <HeaderAction action={props.primaryAction} appearance="primary" />
             )}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function HeaderAction(props: {
+  action: PageHeaderAction;
+  appearance: "primary" | "secondary";
+}): ReactElement {
+  const action = props.action;
+  switch (action.kind) {
+    case undefined:
+    case "press":
+      return (
+        <AtomButton
+          label={action.label}
+          onPress={action.onPress}
+          state={action.state}
+          appearance={props.appearance}
+        />
+      );
+    case "upload":
+      return (
+        <AtomUploadButton
+          label={action.label}
+          accept={action.accept}
+          isMultiple={action.isMultiple}
+          onSelect={action.onSelect}
+          appearance={props.appearance}
+        />
+      );
+  }
 }

@@ -2,7 +2,6 @@ import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
-import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import type { PersonGridGroup } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { TemplateProfile } from "../../design-system/templates/profile/template-profile.tsx";
@@ -122,17 +121,15 @@ function SemesterPage(props: {
   const page = useSemesterPage(props.semester, props.nextStartsOn);
   return (
     <TemplateProfile
-      back={props.back}
-      header={
-        <OrgPageHeader
-          title={page.title}
-          description={page.description}
-          secondaryActions={props.neighbours.map((neighbour) => ({
-            label: neighbour.label,
-            onPress: () => props.onOpenSemester(neighbour.semesterId),
-          }))}
-        />
-      }
+      header={{
+        title: page.title,
+        description: page.description,
+        back: props.back,
+        secondaryActions: props.neighbours.map((neighbour) => ({
+          label: neighbour.label,
+          onPress: () => props.onOpenSemester(neighbour.semesterId),
+        })),
+      }}
       sections={
         <>
           <Offices

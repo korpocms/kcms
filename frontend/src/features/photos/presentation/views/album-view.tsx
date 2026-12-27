@@ -30,7 +30,10 @@ import {
   OrgImageViewer,
 } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
-import type { PageHeaderProps } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import type {
+  PageHeaderAction,
+  PageHeaderProps,
+} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
@@ -238,11 +241,11 @@ function header(
           messages.albums.count(album.photoCount),
         ),
         back,
-        controls: (
-          <>
-            {selectionToggle(album.photoCount > 0, props, messages)}
-            {uploadButton(album.canUpload, props, messages)}
-          </>
+        primaryAction: uploadAction(album.canUpload, props, messages),
+        secondaryActions: selectionActions(
+          album.photoCount > 0,
+          props,
+          messages,
         ),
       };
   }
@@ -290,22 +293,16 @@ function summary(shown: number, total: number, messages: Messages): string {
   }
 }
 
-function uploadButton(
+function uploadAction(
   canUpload: boolean,
   props: Props,
   messages: Messages,
-): ReactNode {
+): PageHeaderAction | undefined {
   switch (canUpload) {
     case false:
-      return null;
+      return undefined;
     case true:
-      return (
-        <AtomButton
-          label={messages.uploads.button}
-          appearance="primary"
-          onPress={props.onUploadPanel}
-        />
-      );
+      return { label: messages.uploads.button, onPress: props.onUploadPanel };
   }
 }
 
@@ -337,25 +334,19 @@ function filterSections(
   );
 }
 
-function selectionToggle(
+function selectionActions(
   hasPhotos: boolean,
   props: Props,
   messages: Messages,
-): ReactNode {
+): readonly PageHeaderAction[] {
   switch (props.state.selection.isActive) {
     case false:
-      return startSelecting(hasPhotos, props, messages);
+      return [startSelecting(hasPhotos, props, messages)];
     case true:
-      return (
-        <>
-          {selectAll(props, messages)}
-          <AtomButton
-            label={messages.selection.done}
-            appearance="secondary"
-            onPress={props.onStopSelecting}
-          />
-        </>
-      );
+      return [
+        ...selectAll(props, messages),
+        { label: messages.selection.done, onPress: props.onStopSelecting },
+      ];
   }
 }
 
@@ -377,17 +368,14 @@ function startSelecting(
   hasPhotos: boolean,
   props: Props,
   messages: Messages,
-): ReactNode {
+): PageHeaderAction {
   // Disabled rather than hidden, so an empty album shows where selecting
   // starts.
-  return (
-    <AtomButton
-      label={messages.selection.start}
-      appearance="secondary"
-      state={enabledIf(hasPhotos)}
-      onPress={props.onStartSelecting}
-    />
-  );
+  return {
+    label: messages.selection.start,
+    state: enabledIf(hasPhotos),
+    onPress: props.onStartSelecting,
+  };
 }
 
 function selectedActions(props: Props, messages: Messages): ReactNode {
@@ -487,18 +475,17 @@ function deleteAction(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function selectAll(props: Props, messages: Messages): ReactNode {
+function selectAll(
+  props: Props,
+  messages: Messages,
+): readonly PageHeaderAction[] {
   switch (props.state.selection.canSelectAll) {
     case false:
-      return null;
+      return [];
     case true:
-      return (
-        <AtomButton
-          label={messages.selection.selectAll}
-          appearance="secondary"
-          onPress={props.onSelectAll}
-        />
-      );
+      return [
+        { label: messages.selection.selectAll, onPress: props.onSelectAll },
+      ];
   }
 }
 

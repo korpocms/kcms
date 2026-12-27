@@ -3,7 +3,7 @@ import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
+import type { PageHeaderProps } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { eventsMessages } from "../messages/events-messages";
@@ -51,29 +51,32 @@ export function EventPageView(props: {
   const messages = useMessages(eventsMessages);
   return (
     <TemplateProfile
-      back={{ label: messages.occurrences.title, onPress: props.onBack }}
-      header={title(props.state, messages)}
+      header={header(props.state, props.onBack, messages)}
       sections={content(props.state, messages)}
     />
   );
 }
 
-function title(state: EventPageState, messages: Messages): ReactNode {
+// The page keeps its heading while the event loads or failed to load.
+function header(
+  state: EventPageState,
+  onBack: () => void,
+  messages: Messages,
+): PageHeaderProps {
+  const back = { label: messages.occurrences.title, onPress: onBack };
   switch (state.kind) {
     case "loading":
-      return <AtomSkeleton shape="line" label={messages.common.loading} />;
+      return { title: messages.common.loading, back };
     case "failed":
-      return null;
+      return { title: messages.occurrences.title, back };
     case "loaded":
-      return (
-        <MolTitleMessage
-          title={state.event.title}
-          titleElement="h1"
-          isTitleStruck={state.event.isCancelled}
-          message={whenText(state.event, messages.time)}
-          badges={badges(state.event, messages)}
-        />
-      );
+      return {
+        title: state.event.title,
+        description: whenText(state.event, messages.time),
+        badges: badges(state.event, messages),
+        isTitleStruck: state.event.isCancelled,
+        back,
+      };
   }
 }
 

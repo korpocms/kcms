@@ -298,8 +298,10 @@ export function ProfileView(props: Props): ReactElement {
     case "loading":
       return (
         <TemplateProfile
-          back={back(props, messages.profile)}
-          header={null}
+          header={{
+            title: messages.common.loading,
+            back: back(props, messages.profile),
+          }}
           sections={
             <AtomSkeleton shape="block" label={messages.common.loading} />
           }
@@ -308,8 +310,10 @@ export function ProfileView(props: Props): ReactElement {
     case "failed":
       return (
         <TemplateProfile
-          back={back(props, messages.profile)}
-          header={null}
+          header={{
+            title: messages.profile.title,
+            back: back(props, messages.profile),
+          }}
           sections={
             <MolNotice tone="danger" text={messages.common.loadFailed} />
           }
@@ -318,8 +322,10 @@ export function ProfileView(props: Props): ReactElement {
     case "no-own-member":
       return (
         <TemplateProfile
-          back={back(props, messages.profile)}
-          header={null}
+          header={{
+            title: messages.profile.title,
+            back: back(props, messages.profile),
+          }}
           sections={
             <OrgEmptyState
               glyph={glyphs.info}
@@ -345,8 +351,8 @@ export function ProfileView(props: Props): ReactElement {
     case "loaded":
       return (
         <TemplateProfile
-          back={back(props, messages.profile)}
-          header={header(state, props, messages.profile)}
+          header={{ title: state.name, back: back(props, messages.profile) }}
+          person={person(state, props, messages.profile)}
           sections={
             <>
               <OrgMarkdownSection
@@ -468,7 +474,7 @@ function werdegangFilter(
   };
 }
 
-function header(
+function person(
   state: LoadedProfile,
   props: Props,
   messages: ProfileMessages,

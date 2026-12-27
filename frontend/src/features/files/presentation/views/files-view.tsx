@@ -25,7 +25,6 @@ import type {
   TableRow,
 } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
-import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import {
@@ -47,6 +46,7 @@ import type {
   SearchFilterCompletion,
   SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { filesMessages } from "../messages/files-messages";
 import { BYTES_PER_MEGABYTE, fileSize, round } from "./file-size";
@@ -58,7 +58,7 @@ import {
   ChangeDialog,
   type ChangesProps,
   SelectionBar,
-  SelectionToggle,
+  useSelectionAction,
 } from "./entry-changes";
 
 /**
@@ -371,6 +371,7 @@ const CELLS = {
  */
 export function FilesView(props: Props): ReactElement {
   const messages = useMessages(filesMessages);
+  const selectionAction = useSelectionAction(props.changes);
   const format = useFormat();
   const page = props.state.page;
   switch (page.kind) {
@@ -436,26 +437,28 @@ export function FilesView(props: Props): ReactElement {
           header={{
             title: page.name,
             back: back(page.parent, props, messages),
-            controls: (
-              <>
-                <AtomButton
-                  label={messages.info}
-                  appearance="secondary"
-                  onPress={() =>
-                    props.onShowInfo({
-                      id: page.id,
-                      name: page.name,
-                      parent: parentName(page.parent),
-                    })
-                  }
-                />
-                {whileListing(
-                  props.state.results,
-                  () => writeControls(page, props, messages),
-                  () => null,
-                )}
-              </>
+            primaryAction: whileListing(
+              props.state.results,
+              () => uploadAction(page.access, props, messages),
+              () => undefined,
             ),
+            secondaryActions: [
+              {
+                label: messages.info,
+                onPress: () =>
+                  props.onShowInfo({
+                    id: page.id,
+                    name: page.name,
+                    parent: parentName(page.parent),
+                  }),
+              },
+              ...whileListing(
+                props.state.results,
+                () =>
+                  headerWriteActions(page, props, selectionAction, messages),
+                () => [],
+              ),
+            ],
           }}
           listToolbar={searchBar(props, messages)}
           actionBar={whileListing(
@@ -1075,49 +1078,46 @@ function selectionBar(
   }
 }
 
-/**
- * For writers: "Auswählen" once the directory has entries, "Neuer
- * Ordner", and "Hochladen".
- */
-function writeControls(
-  page: Extract<FilesState["page"], { kind: "directory" }>,
+/** For writers: "Hochladen". */
+function uploadAction(
+  access: "write" | "read",
   props: Props,
   messages: Messages,
-): ReactNode {
-  switch (page.access) {
+): PageHeaderAction | undefined {
+  switch (access) {
     case "read":
-      return null;
+      return undefined;
     case "write":
-      return (
-        <>
-          {selectionToggle(page.rows.length > 0, props.changes)}
-          <AtomButton
-            label={messages.directory.create}
-            appearance="secondary"
-            onPress={props.onCreate}
-          />
-          <AtomUploadButton
-            label={messages.upload.button}
-            onSelect={props.onUpload}
-            accept="any"
-            appearance="primary"
-            isMultiple={true}
-            state="enabled"
-          />
-        </>
-      );
+      return {
+        kind: "upload",
+        label: messages.upload.button,
+        accept: "any",
+        isMultiple: true,
+        onSelect: props.onUpload,
+      };
   }
 }
 
-// "Auswählen" is disabled rather than hidden in an empty folder, so it
-// shows where selecting starts. "Fertig" stays, also once the last rows
-// are deleted or moved away, so the selection mode can always be left.
-function selectionToggle(hasRows: boolean, changes: ChangesProps): ReactNode {
-  switch (hasRows) {
-    case true:
-      return <SelectionToggle {...changes} startState="enabled" />;
-    case false:
-      return <SelectionToggle {...changes} startState="disabled" />;
+/**
+ * For writers: "Auswählen" and "Neuer Ordner". "Auswählen" is disabled
+ * rather than hidden in an empty folder, so it shows where selecting
+ * starts. "Fertig" stays, also once the last rows are deleted or moved
+ * away, so the selection mode can always be left.
+ */
+function headerWriteActions(
+  page: Extract<FilesState["page"], { kind: "directory" }>,
+  props: Props,
+  selectionAction: (hasRows: boolean) => PageHeaderAction,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (page.access) {
+    case "read":
+      return [];
+    case "write":
+      return [
+        selectionAction(page.rows.length > 0),
+        { label: messages.directory.create, onPress: props.onCreate },
+      ];
   }
 }
 

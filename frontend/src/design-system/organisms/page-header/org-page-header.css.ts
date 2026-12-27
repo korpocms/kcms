@@ -49,3 +49,11 @@ export const headingBesideControls = style({
 export const back = style({
   display: "flex",
 });
+
+// Badges follow the title and wrap below it once the row is full.
+export const titleLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+});

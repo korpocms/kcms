@@ -5,13 +5,15 @@ import { AtomToggleGroup } from "../../atoms/toggle-group/atom-toggle-group.tsx"
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgPageHeader } from "./org-page-header.tsx";
 
+const onCreate = fn();
+
 const meta = {
   title: "Organisms/PageHeader",
   component: OrgPageHeader,
   args: {
     title: "Mitglieder",
     description: "Alle Mitglieder des Bundes mit Status und Semester.",
-    primaryAction: { label: "Mitglied anlegen", onPress: fn() },
+    primaryAction: { label: "Mitglied anlegen", onPress: onCreate },
   },
 } satisfies Meta<typeof OrgPageHeader>;
 
@@ -20,7 +22,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WithPrimaryAction: Story = {
-  play: async ({ args, canvas }) => {
+  play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("heading", { level: 1, name: "Mitglieder" }),
     ).toHaveLength(2);
@@ -28,7 +30,7 @@ export const WithPrimaryAction: Story = {
       name: "Mitglied anlegen",
     });
     await userEvent.click(action);
-    await expect(args.primaryAction?.onPress).toHaveBeenCalledTimes(1);
+    await expect(onCreate).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -39,6 +41,40 @@ export const Full: Story = {
     back: { label: "Mitglieder", onPress: fn() },
     primaryAction: { label: "Bearbeiten", onPress: fn() },
     secondaryActions: [{ label: "Exportieren", onPress: fn() }],
+  },
+};
+
+/** An upload action opens the browser's picker instead of pressing. */
+export const WithUploadAction: Story = {
+  args: {
+    title: "2026",
+    back: { label: "Bierwart", onPress: fn() },
+    primaryAction: {
+      kind: "upload",
+      label: "Hochladen",
+      accept: "any",
+      isMultiple: true,
+      onSelect: fn(),
+    },
+    secondaryActions: [
+      { label: "Ordnerinfo", onPress: fn() },
+      { label: "Auswählen", onPress: fn(), state: "disabled" },
+    ],
+  },
+};
+
+/** Badges follow the title; a called-off event is crossed out. */
+export const WithBadges: Story = {
+  args: {
+    title: "Weihnachtskneipe",
+    description: "Sa, 16.01.2027, 20 Uhr c.t.",
+    isTitleStruck: true,
+    badges: [
+      { label: "abgesagt", tone: "danger" },
+      { label: "öffentlich", tone: "primary" },
+    ],
+    back: { label: "Veranstaltungen", onPress: fn() },
+    primaryAction: undefined,
   },
 };
 
