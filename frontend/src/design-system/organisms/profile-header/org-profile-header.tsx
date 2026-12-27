@@ -8,12 +8,12 @@ import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   badges,
-  card,
   frame,
   identity,
   large,
   picture,
   share,
+  summary,
 } from "./org-profile-header.css.ts";
 
 /**
@@ -44,7 +44,7 @@ export function OrgProfileHeader(props: {
   const viewer = props.pictureViewer;
   return (
     <div className={frame}>
-      <div className={card}>
+      <div className={summary}>
         <div className={picture}>
           <AtomAvatar
             name={props.name}

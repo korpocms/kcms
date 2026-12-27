@@ -14,7 +14,7 @@ export const share = style({
 });
 
 // Flat on the page card, as the sections below it are.
-export const card = style({
+export const summary = style({
   alignSelf: "stretch",
   display: "flex",
   flexWrap: "wrap",
