@@ -353,8 +353,8 @@ Files are kebab-case, components PascalCase.
 -   Screens are built from a fixed set of patterns. A pattern is a
     template together with the organisms that fill it. The templates are:
     -   `TemplateAppShell`: the frame with the navigation around every
-        logged-in screen. From twice the sidebar width on, the sidebar
-        stands beside the content. Below that, on a phone, a sticky top
+        logged-in screen. From the width of the sidebar and a narrow
+        column of content on, the sidebar stands beside the content. Below that, on a phone, a sticky top
         bar shows the brand and a menu button that opens the navigation
         and the account over the whole screen.
     -   `TemplateCenteredContent`: one task on its own, such as login or
@@ -666,6 +666,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Show the sidebar only   Project stakeholders
+                          where a narrow column
+                          fits beside it
   2026-12-26              Let the root connect    Project stakeholders
                           links to the app's
                           navigation (ADR 050)

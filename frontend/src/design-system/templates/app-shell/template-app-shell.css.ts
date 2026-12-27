@@ -4,8 +4,8 @@ import { besideTheSidebar } from "../../tokens/media.ts";
 import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
 
 // On a phone the top bar stands above the content, and together they fill
-// the window. From twice the sidebar width on, the sidebar and the content
-// share a row.
+// the window. From the width of the sidebar and a narrow column on, the
+// sidebar and the content share a row.
 // On a phone what sticks in the content stops below the top bar: the menu
 // button, the paddings around it, and the edge below.
 export const shell = style({
