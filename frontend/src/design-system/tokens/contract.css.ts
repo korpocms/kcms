@@ -89,7 +89,7 @@ export const vars = createThemeContract({
     stack: { tight: null, regular: null, loose: null },
     section: null,
   },
-  radius: { s: null, m: null, l: null, full: null },
+  radius: { s: null, m: null, card: null, l: null, full: null },
   border: { width: { regular: null, strong: null } },
   focus: { width: null, offset: null },
   size: {
@@ -105,6 +105,8 @@ export const vars = createThemeContract({
     menu: { minWidth: null, width: null },
     avatar: null,
     avatarLarge: null,
+    tile: null,
+    brandMark: null,
     plot: null,
     plotRow: null,
     plotAxis: null,

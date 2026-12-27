@@ -142,6 +142,8 @@ export type ThemeValues = {
   readonly radius: {
     readonly s: string;
     readonly m: string;
+    /** Cards in a grid, such as a person's card or an album's cover. */
+    readonly card: string;
     readonly l: string;
     readonly full: string;
   };
@@ -181,6 +183,10 @@ export type ThemeValues = {
     readonly avatar: string;
     /** The picture of the person a page is about, such as a profile. */
     readonly avatarLarge: string;
+    /** The tinted square behind the icon of a row, such as a folder's. */
+    readonly tile: string;
+    /** The mark of the association beside its name in the navigation. */
+    readonly brandMark: string;
     /** The height of the drawing area of a chart. */
     readonly plot: string;
     /**
@@ -241,11 +247,11 @@ export const themeIndependentValues: Omit<
     family: { text: fontStacks.inter, mono: fontStacks.mono },
     size: {
       display: fontSizes[30],
-      heading: fontSizes[24],
+      heading: fontSizes[26],
       title: fontSizes[20],
-      body: fontSizes[14],
+      body: fontSizes[15],
       bodySmall: fontSizes[13],
-      label: fontSizes[14],
+      label: fontSizes[15],
       eyebrow: fontSizes[12],
     },
     weight: {
@@ -261,9 +267,9 @@ export const themeIndependentValues: Omit<
       display: lineHeights.tight,
       heading: lineHeights.tight,
       title: lineHeights.snug,
-      body: lineHeights.regular,
+      body: lineHeights.relaxed,
       bodySmall: lineHeights.regular,
-      label: lineHeights.regular,
+      label: lineHeights.relaxed,
       eyebrow: lineHeights.snug,
     },
     letterSpacing: {
@@ -287,9 +293,15 @@ export const themeIndependentValues: Omit<
     stack: { tight: space[4], regular: space[8], loose: space[16] },
     section: space[24],
   },
-  // A soft radius for controls, cards, and notices (m); s for small inner
-  // parts, l for the cards of the page and for overlays.
-  radius: { s: radius[6], m: radius[10], l: radius[16], full: radius.full },
+  // A soft radius for controls and notices (m); s for small inner parts,
+  // card for cards in a grid, l for the cards of the page and for overlays.
+  radius: {
+    s: radius[6],
+    m: radius[10],
+    card: radius[14],
+    l: radius[18],
+    full: radius.full,
+  },
   border: { width: { regular: borderWidth[1], strong: borderWidth[2] } },
   focus: { width: borderWidth[2], offset: borderWidth[2] },
   size: {
@@ -305,6 +317,8 @@ export const themeIndependentValues: Omit<
     menu: { minWidth: size[160], width: size[320] },
     avatar: size[64],
     avatarLarge: size[128],
+    tile: size[36],
+    brandMark: size[32],
     plot: size[240],
     plotRow: size[32],
     plotAxis: size[96],

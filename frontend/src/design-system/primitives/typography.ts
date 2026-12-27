@@ -21,9 +21,11 @@ export const fontSizes = {
   12: "0.75rem",
   13: "0.8125rem",
   14: "0.875rem",
+  15: "0.9375rem",
   16: "1rem",
   20: "1.25rem",
   24: "1.5rem",
+  26: "1.625rem",
   30: "1.875rem",
 } as const;
 
@@ -49,4 +51,6 @@ export const lineHeights = {
   snug: "1.35",
   /** 20 pixels on 14-pixel text: dense, but still easy to read. */
   regular: "1.43",
+  /** 22 pixels on 15-pixel text: running text that older eyes read too. */
+  relaxed: "1.47",
 } as const;
