@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomMarkdown } from "../../atoms/markdown/atom-markdown.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { header, section } from "./org-markdown-section.css.ts";
 
@@ -15,10 +16,15 @@ export function OrgMarkdownSection(props: {
   emptyText: string;
   action?: { label: string; onPress: () => void };
 }): ReactElement {
+  const level = useSectionLevel();
   return (
     <section className={section}>
       <div className={header}>
-        <AtomText text={props.title} font="label" element="h2" />
+        <AtomText
+          text={props.title}
+          font="label"
+          element={`h${level}` as const}
+        />
         {props.action !== undefined && (
           <AtomButton
             label={props.action.label}

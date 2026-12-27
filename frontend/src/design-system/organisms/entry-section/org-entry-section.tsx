@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   detail,
@@ -46,10 +47,15 @@ export function OrgEntrySection(props: {
   emptyText: string;
   action?: { label: string; onPress: () => void };
 }): ReactElement {
+  const level = useSectionLevel();
   return (
     <section className={section}>
       <div className={header}>
-        <AtomText text={props.title} font="label" element="h2" />
+        <AtomText
+          text={props.title}
+          font="label"
+          element={`h${level}` as const}
+        />
         {props.action !== undefined && (
           <AtomButton
             label={props.action.label}
@@ -66,7 +72,11 @@ export function OrgEntrySection(props: {
         <ul className={entryList}>
           {props.entries.map((item) => (
             <li key={item.id} className={entry}>
-              <AtomText text={item.title} font="label" element="h3" />
+              <AtomText
+                text={item.title}
+                font="label"
+                element={level === 3 ? "h4" : "h3"}
+              />
               {item.details.length > 0 && (
                 <dl className={detailList}>
                   {item.details.map((entryDetail) => (

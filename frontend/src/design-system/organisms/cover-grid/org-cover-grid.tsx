@@ -8,6 +8,7 @@ import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
@@ -115,6 +116,7 @@ export function OrgCoverGrid(props: {
 }
 
 function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
+  const level = useSectionLevel();
   const title = props.group.title;
   return (
     <div className={group}>
@@ -122,7 +124,7 @@ function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
         <AtomText
           text={`${title} (${props.group.cards.filter((entry) => !("onPress" in entry)).length})`}
           font="title"
-          element="h2"
+          element={`h${level}` as const}
         />
       )}
       {props.group.cards.length === 0 ? (

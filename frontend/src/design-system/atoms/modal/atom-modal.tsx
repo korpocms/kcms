@@ -76,7 +76,7 @@ export function AtomModal(props: {
       <div className={header}>
         <div className={titleRow}>
           {props.leading}
-          <Heading slot="title" className={title}>
+          <Heading slot="title" level={2} className={title}>
             {props.title}
           </Heading>
           {props.actions}

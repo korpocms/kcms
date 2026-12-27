@@ -118,6 +118,15 @@ export const TitleElementHeading3: Story = {
   },
 };
 
+export const TitleElementHeading4: Story = {
+  args: { titleElement: "h4" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 4, name: "Kontaktdaten" }),
+    ).toHaveLength(2);
+  },
+};
+
 export const TitleElementParagraph: Story = {
   args: { titleElement: "p" },
   play: async ({ canvas }) => {

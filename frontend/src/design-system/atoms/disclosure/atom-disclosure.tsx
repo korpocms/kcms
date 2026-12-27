@@ -5,6 +5,7 @@ import {
   DisclosurePanel,
   Heading,
 } from "react-aria-components";
+import { useSectionLevel } from "../panel/panel-context.ts";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
@@ -20,10 +21,11 @@ import type { DisclosureAppearanceRole } from "./roles/disclosure-appearance-rol
 
 /**
  * A label that shows or hides what is below it: as navigation, an entry
- * over the pages of an area; as section, a second-level heading over a
- * part of a page. It starts open with defaultExpanded. glyph, such as
- * the icon of an area, is drawn before the label as decoration; the
- * entries below then line up with the label.
+ * over the pages of an area; as section, a section heading over a
+ * part of a page, of level 2, or 3 inside a record panel. It starts open
+ * with defaultExpanded. glyph, such as the icon of an area, is drawn
+ * before the label as decoration; the entries below then line up with
+ * the label.
  * accessibleLabel replaces the name assistive technology reads; it must
  * contain the visible label. trailing, such as a badge, sits after the
  * label.
@@ -37,6 +39,7 @@ export function AtomDisclosure(props: {
   trailing?: ReactNode;
   children: ReactNode;
 }): ReactElement {
+  const level = useSectionLevel();
   const appearance = props.appearance ?? "navigation";
   const button = (
     <Button
@@ -59,7 +62,7 @@ export function AtomDisclosure(props: {
   return (
     <Disclosure defaultExpanded={props.defaultExpanded}>
       {appearance === "section" ? (
-        <Heading level={2} className={heading}>
+        <Heading level={level} className={heading}>
           {button}
         </Heading>
       ) : (

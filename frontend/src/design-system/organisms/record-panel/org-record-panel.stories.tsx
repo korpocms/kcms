@@ -40,6 +40,14 @@ export const OverThePage: Story = {
     // Each theme opens a panel; the dark one lies on top.
     const dialog = body.getAllByRole("dialog").at(-1);
     await expect(dialog).toBeVisible();
+    // The sections of the record nest below the panel's title.
+    const inPanel = within(dialog ?? document.body);
+    await expect(
+      inPanel.getByRole("heading", { level: 2, name: "Weihnachtskneipe" }),
+    ).toBeVisible();
+    await expect(
+      inPanel.getByRole("heading", { level: 3, name: "Details" }),
+    ).toBeVisible();
     await userEvent.click(
       within(dialog ?? document.body).getByRole("button", {
         name: "Bearbeiten",

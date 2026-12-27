@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   content,
@@ -44,11 +45,16 @@ export function OrgDataSection(props: {
   action?: { label: string; onPress: () => void };
   content?: ReactNode;
 }): ReactElement {
+  const level = useSectionLevel();
   const links = props.links ?? [];
   return (
     <section className={section}>
       <div className={header}>
-        <AtomText text={props.title} font="label" element="h2" />
+        <AtomText
+          text={props.title}
+          font="label"
+          element={`h${level}` as const}
+        />
         {props.action !== undefined && (
           <AtomButton
             label={props.action.label}

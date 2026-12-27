@@ -11,6 +11,7 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomCheckbox } from "../../atoms/checkbox/atom-checkbox.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
@@ -199,6 +200,7 @@ function Group(props: {
   activeId: string | undefined;
   currentId: string | undefined;
 }): ReactElement {
+  const level = useSectionLevel();
   const title = props.group.title;
   const selection = props.selection;
   return (
@@ -207,7 +209,7 @@ function Group(props: {
         <AtomText
           text={`${title} (${props.group.images.length})`}
           font="title"
-          element="h2"
+          element={`h${level}` as const}
         />
       )}
       <ul className={tiles} aria-label={title ?? props.label}>

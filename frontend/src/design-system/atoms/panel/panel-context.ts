@@ -21,3 +21,13 @@ export function useIsInPanel(): boolean {
 export function useIsNamedByPanel(text: string): boolean {
   return useContext(InPanelContext) === text;
 }
+
+/**
+ * The heading level of a section: 2 on a page, whose title is the only
+ * heading of level 1, and 3 inside a record panel, whose title is of
+ * level 2, so the headings of a record nest the same on a page and in a
+ * panel.
+ */
+export function useSectionLevel(): 2 | 3 {
+  return useIsInPanel() ? 3 : 2;
+}

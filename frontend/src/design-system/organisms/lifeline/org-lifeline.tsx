@@ -3,6 +3,7 @@ import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
@@ -67,13 +68,18 @@ export function OrgLifeline(props: {
   now?: { readonly label: string; readonly position: number };
   appearance?: "card" | "plain";
 }): ReactElement {
+  const level = useSectionLevel();
   const now = props.now;
   const isPlain = props.appearance === "plain";
   return (
     <section className={isPlain ? plain : section}>
       {!isPlain && (
         <div className={header}>
-          <AtomText text={props.title} font="label" element="h2" />
+          <AtomText
+            text={props.title}
+            font="label"
+            element={`h${level}` as const}
+          />
           {props.filter}
         </div>
       )}

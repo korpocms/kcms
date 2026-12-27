@@ -156,6 +156,15 @@ export const ElementHeading3: Story = {
   },
 };
 
+export const ElementHeading4: Story = {
+  args: { element: "h4", font: "label", text: "Anschrift" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 4, name: "Anschrift" }),
+    ).toHaveLength(2);
+  },
+};
+
 export const Struck: Story = {
   args: { isStruck: true },
   play: async ({ canvas }) => {
