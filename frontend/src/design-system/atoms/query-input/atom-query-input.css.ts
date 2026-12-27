@@ -24,13 +24,13 @@ export const appearances = styleVariants<
     ...row,
     minHeight: vars.size.interaction.regular,
     paddingInline: vars.space.element.compact,
-    border: `${vars.border.width.regular} solid ${vars.color.outline}`,
+    // Filled like the search input, so both searches look alike.
+    border: `${vars.border.width.regular} solid transparent`,
     borderRadius: vars.radius.m,
-    boxShadow: vars.shadow.s,
-    backgroundColor: vars.color.surface,
-    transition: `border-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+    backgroundColor: vars.color.surfaceMuted,
+    transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
     selectors: {
-      "&:hover": { borderColor: vars.color.onSurfaceMuted },
+      "&:hover": { backgroundColor: vars.color.surfaceHover },
       "&:focus-within": {
         outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
         outlineOffset: vars.focus.offset,

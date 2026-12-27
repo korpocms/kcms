@@ -8,7 +8,7 @@ export const tag = style({
   alignItems: "center",
   maxWidth: "100%",
   minWidth: 0,
-  borderRadius: vars.radius.s,
+  borderRadius: vars.radius.full,
   backgroundColor: vars.color.selected,
   color: vars.color.onSelected,
   fontFamily: vars.font.family.text,
@@ -50,7 +50,7 @@ const button = {
   margin: 0,
   // A transparent border keeps the edge visible in forced colours modes.
   border: `${vars.border.width.regular} solid transparent`,
-  borderRadius: vars.radius.s,
+  borderRadius: vars.radius.full,
   backgroundColor: "transparent",
   color: "inherit",
   font: "inherit",

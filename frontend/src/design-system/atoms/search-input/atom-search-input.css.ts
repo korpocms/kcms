@@ -8,14 +8,16 @@ export const group = style({
   width: "100%",
   minHeight: vars.size.interaction.regular,
   paddingInline: vars.space.element.regular,
-  border: `${vars.border.width.regular} solid ${vars.color.outline}`,
+  // Filled instead of outlined, so a search reads as part of the page
+  // rather than a form; the magnifier says what it is. The transparent
+  // border keeps its edge in forced colours modes.
+  border: `${vars.border.width.regular} solid transparent`,
   borderRadius: vars.radius.m,
-  boxShadow: vars.shadow.s,
-  backgroundColor: vars.color.surface,
+  backgroundColor: vars.color.surfaceMuted,
   color: vars.color.onSurface,
-  transition: `border-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:hover": { borderColor: vars.color.onSurfaceMuted },
+    "&:hover": { backgroundColor: vars.color.surfaceHover },
     "&:focus-within": {
       outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
       outlineOffset: vars.focus.offset,
