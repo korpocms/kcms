@@ -5,6 +5,7 @@ import type { ButtonState } from "../../atoms/button/state/button-state.ts";
 import { AtomMenu } from "../../atoms/menu/atom-menu.tsx";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomPanel } from "../../atoms/panel/atom-panel.tsx";
+import { InPanelContext } from "../../atoms/panel/panel-context.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import { besideTheSideCard, useMediaQuery } from "../../tokens/media.ts";
 import { useRecordPanelHost } from "./record-panel-host.ts";
@@ -119,7 +120,9 @@ export function OrgRecordPanel(props: {
         actions={glyphActions}
         footer={footer}
       >
-        {props.children}
+        <InPanelContext.Provider value={true}>
+          {props.children}
+        </InPanelContext.Provider>
       </AtomModal>
     );
   }
@@ -138,7 +141,9 @@ export function OrgRecordPanel(props: {
       glyphs={glyphActions}
       footer={footer}
     >
-      {props.children}
+      <InPanelContext.Provider value={true}>
+        {props.children}
+      </InPanelContext.Provider>
     </AtomPanel>,
     host.element,
   );
