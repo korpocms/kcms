@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { AtomText } from "./atom-text.tsx";
-import { narrow } from "./atom-text.stories.css.ts";
+import { narrow, onPrimary } from "./atom-text.stories.css.ts";
 
 const meta = {
   title: "Atoms/Text",
@@ -101,6 +101,18 @@ export const ColorDanger: Story = {
   args: { color: "danger", text: "Der Beitrag ist überfällig." },
   play: async ({ canvas }) =>
     expectInBothThemes(canvas, "Der Beitrag ist überfällig."),
+};
+
+/** The text takes the colour its surroundings set. */
+export const ColorInherit: Story = {
+  args: { color: "inherit" },
+  decorators: [
+    (Story) => (
+      <div className={onPrimary}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 export const ElementParagraph: Story = {

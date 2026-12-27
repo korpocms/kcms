@@ -39,6 +39,7 @@ const colorStyles: Record<TextColorRole, StyleRule> = {
   faint: { color: vars.color.onSurfaceMuted },
   primary: { color: vars.color.primary },
   danger: { color: vars.color.danger },
+  inherit: { color: "inherit" },
 };
 
 export const colors = styleVariants(colorStyles);
