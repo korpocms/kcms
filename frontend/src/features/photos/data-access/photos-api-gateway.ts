@@ -35,8 +35,8 @@ const CONTENT_PATH = "/content/photos";
  */
 export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
   return {
-    async albums(): Promise<AlbumList> {
-      const body: Body<"v1/photos.albums.list"> = {};
+    async albums(range): Promise<AlbumList> {
+      const body: Body<"v1/photos.albums.list"> = range;
       return await rpc.call<Schemas["PhotosAlbumList"]>(
         "v1/photos.albums.list",
         body,

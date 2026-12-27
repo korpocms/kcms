@@ -13,12 +13,13 @@ use Kcms\Features\Photos\Domain\PublicApi\AlbumsDenied;
 use Kcms\Features\Photos\Domain\PublicApi\AlbumsFailure;
 use Kcms\Features\Photos\Domain\PublicApi\AlbumsRefused;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
-use Kcms\Features\Photos\Presentation\Api\Models\AlbumsListRequestHydrator;
-use Kcms\Features\Photos\Presentation\Api\Models\HydrateAlbumsListRequestFailure;
+use Kcms\Features\Photos\Presentation\Api\Models\HydratePhotosAlbumRangeFailure;
 use Kcms\Features\Photos\Presentation\Api\Models\PhotosAlbumList;
+use Kcms\Features\Photos\Presentation\Api\Models\PhotosAlbumRangeHydrator;
 
 /**
- * v1/photos.albums.list: the events with photos.
+ * v1/photos.albums.list: the events with photos whose first day lies in
+ * the range.
  */
 final readonly class AlbumsListController implements OperationHandler
 {
@@ -30,12 +31,12 @@ final readonly class AlbumsListController implements OperationHandler
         if ($body instanceof JsonObjectFailure) {
             return Problem::fromJsonObjectFailure($body)->toResponse();
         }
-        $input = AlbumsListRequestHydrator::hydrate($body);
-        if ($input instanceof HydrateAlbumsListRequestFailure) {
+        $input = PhotosAlbumRangeHydrator::hydrate($body);
+        if ($input instanceof HydratePhotosAlbumRangeFailure) {
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $result = $this->photos->albums();
+        $result = $this->photos->albums($input->from, $input->to);
         if ($result instanceof AlbumsFailure) {
             $problem = match (true) {
                 $result instanceof AlbumsDenied => Problem::permissionDenied($result->principalIsAnonymous),
@@ -47,6 +48,6 @@ final readonly class AlbumsListController implements OperationHandler
             return $problem->toResponse();
         }
 
-        return Response::model(new PhotosAlbumList(array_map(PhotosModel::card(...), $result->albums), $result->canUpload));
+        return Response::model(new PhotosAlbumList(array_map(PhotosModel::card(...), $result->albums), array_map(PhotosModel::choice(...), $result->eventsWithoutPhotos), $result->canUpload));
     }
 }

@@ -7,8 +7,14 @@ import {
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { OrgCoverGrid } from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
+import {
+  type CoverGridAddCard,
+  type CoverGridCard,
+  OrgCoverGrid,
+} from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
+import { OrgEndlessScroll } from "../../../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
   type FilterMenuSection,
@@ -28,29 +34,37 @@ import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 
 /**
- * An album on the page "Fotos": the event's title and first day, in the
- * form YYYY-MM-DD, the number of its photos, its address, and the address
- * of its cover.
+ * A card on the page "Fotos", for an event: its title, first day in the
+ * form YYYY-MM-DD, and the parts of the title that matched the search.
+ * An album has the number of its photos, its address, and the address of
+ * its cover; an event without photos opens the upload panel with it.
  */
-export type AlbumRow = {
+export type AlbumCardRow = {
   readonly eventId: string;
   readonly title: string;
   readonly firstDay: string;
-  readonly photoCount: number;
-  /** The parts of the title that matched the search. */
   readonly highlights: readonly HighlightRange[];
-  readonly href: string;
-  readonly coverUrl: string;
-};
+} & (
+  | {
+      readonly kind: "album";
+      readonly photoCount: number;
+      readonly href: string;
+      readonly coverUrl: string;
+    }
+  | { readonly kind: "add"; readonly onAdd: () => void }
+);
 
-/** The albums of one semester, those before the first, or all. */
+/**
+ * The cards of one semester, which may have none, those before the
+ * first, or all.
+ */
 export type AlbumGroupRow = {
   readonly id: string;
   readonly heading:
     | { readonly kind: "semester"; readonly name: string }
     | { readonly kind: "noSemester" }
     | { readonly kind: "none" };
-  readonly albums: readonly AlbumRow[];
+  readonly cards: readonly AlbumCardRow[];
 };
 
 /** What the search suggests: a semester to filter by as a tag. */
@@ -71,7 +85,8 @@ export type QuerySection = Omit<
 
 /**
  * What the page "Fotos" shows: the albums the search and the filter let
- * through, grouped by semester or not, none at all, or none matching;
+ * through, grouped by semester or not, as far as they have loaded, none
+ * at all, or none matching;
  * the search's text without its tags, its marks, the parts that do not
  * apply, its completions, and its suggestions;
  * and the filter: the semester and event sections, which read and write
@@ -86,6 +101,10 @@ export type AlbumsState = {
     | {
         readonly kind: "loaded";
         readonly groups: readonly AlbumGroupRow[];
+        /** The number of albums loaded, shown once no more are to come. */
+        readonly count: number;
+        /** Whether further semesters are on their way or failed to load. */
+        readonly more: "none" | "loading" | "failed";
         readonly canUpload: boolean;
       };
   readonly query: string;
@@ -109,13 +128,17 @@ type Props = {
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
   onFilterReset: () => void;
+  /** Loads the next semester, when the end of the page comes near. */
+  onLoadMore: () => void;
   onUpload: () => void;
   uploadPanel: UploadPanelProps;
 };
 
 /**
  * The page "Fotos": every event with photos as a card, newest first,
- * grouped by semester; a search by title that suggests semesters and
+ * grouped by semester, loading further semesters as the page scrolls;
+ * for a user who may upload, a card to add photos to each event that has
+ * none; a search by title that suggests semesters and
  * events to filter by; and "Fotos hochladen", the upload panel, which
  * opens with the same search and filters.
  */
@@ -208,24 +231,119 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
       return undefined;
     case "loaded":
       return (
+        <>
+          <OrgEndlessScroll
+            sections={list.groups.map((group) => ({
+              key: group.id,
+              content: (
+                <OrgCoverGrid
+                  label={messages.albums.label}
+                  groups={[
+                    {
+                      id: group.id,
+                      title: groupTitle(group, messages),
+                      cards: group.cards.map((card) =>
+                        coverCard(card, messages, format),
+                      ),
+                      emptyText: emptyText(group, messages),
+                    },
+                  ]}
+                />
+              ),
+            }))}
+            onReachEnd={reachEnd(list.more, props.onLoadMore)}
+          />
+          {more(list.more, props.onLoadMore, messages)}
+        </>
+      );
+  }
+}
+
+// A semester says that it has no albums; the other groups never stand
+// empty.
+function emptyText(
+  group: AlbumGroupRow,
+  messages: Messages,
+): string | undefined {
+  switch (group.heading.kind) {
+    case "semester":
+      return messages.albums.emptySemester;
+    case "noSemester":
+    case "none":
+      return undefined;
+  }
+}
+
+// The next semester is asked for only while one is still to load.
+function reachEnd(
+  more: "none" | "loading" | "failed",
+  onLoadMore: () => void,
+): (() => void) | undefined {
+  switch (more) {
+    case "loading":
+      return onLoadMore;
+    case "none":
+    case "failed":
+      return undefined;
+  }
+}
+
+function coverCard(
+  card: AlbumCardRow,
+  messages: Messages,
+  format: Format,
+): CoverGridCard | CoverGridAddCard {
+  const day = format.date(dayOf(card.firstDay), "long");
+  switch (card.kind) {
+    case "album":
+      return {
+        id: card.eventId,
+        title: card.title,
+        highlights: card.highlights,
+        href: card.href,
+        coverUrl: card.coverUrl,
+        details: [day, messages.albums.count(card.photoCount)],
+      };
+    case "add":
+      return {
+        id: card.eventId,
+        title: card.title,
+        highlights: card.highlights,
+        addLabel: messages.albums.add,
+        onPress: card.onAdd,
+        details: [day],
+      };
+  }
+}
+
+// Placeholder cards while the next semester loads; after a failure, the
+// notice with a button that tries again.
+function more(
+  state: "none" | "loading" | "failed",
+  onLoadMore: () => void,
+  messages: Messages,
+): ReactNode {
+  switch (state) {
+    case "none":
+      return undefined;
+    case "loading":
+      return (
         <OrgCoverGrid
           label={messages.albums.label}
-          groups={list.groups.map((group) => ({
-            id: group.id,
-            title: groupTitle(group, messages),
-            cards: group.albums.map((album) => ({
-              id: album.eventId,
-              title: album.title,
-              highlights: album.highlights,
-              href: album.href,
-              coverUrl: album.coverUrl,
-              details: [
-                format.date(dayOf(album.firstDay), "long"),
-                messages.albums.count(album.photoCount),
-              ],
-            })),
-          }))}
+          groups={[]}
+          loadingLabel={messages.loading}
         />
+      );
+    case "failed":
+      return (
+        <>
+          <MolNotice tone="danger" text={messages.loadFailed} />
+          <AtomButton
+            label={messages.albums.retry}
+            appearance="secondary"
+            onPress={onLoadMore}
+          />
+        </>
       );
   }
 }
@@ -244,11 +362,22 @@ function result(
     case "noMatch":
       return { text: messages.albums.noMatch, isEmpty: true };
     case "loaded":
-      return {
-        text: messages.albums.eventCount(
-          list.groups.reduce((sum, group) => sum + group.albums.length, 0),
-        ),
-      };
+      return count(list.more, list.count, messages);
+  }
+}
+
+// The count shows once every semester has loaded.
+function count(
+  more: "none" | "loading" | "failed",
+  albums: number,
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (more) {
+    case "none":
+      return { text: messages.albums.eventCount(albums) };
+    case "loading":
+    case "failed":
+      return undefined;
   }
 }
 

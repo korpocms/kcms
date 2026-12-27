@@ -1,5 +1,6 @@
 import type {
   AlbumList,
+  AlbumRange,
   AlbumOutcome,
   ChangeOutcome,
   EventChoice,
@@ -12,7 +13,7 @@ import type {
  * implements.
  */
 export type PhotosGateway = {
-  albums(): Promise<AlbumList>;
+  albums(range: AlbumRange): Promise<AlbumList>;
   album(eventId: string): Promise<AlbumOutcome>;
   eventChoices(): Promise<readonly EventChoice[]>;
   /**

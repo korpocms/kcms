@@ -10,11 +10,15 @@ import type { UploadTarget } from "./photo-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 
 /**
- * The semesters the photos filter by, newest first, and the ID of the
- * semester a day, YYYY-MM-DD, belongs to.
+ * The semesters the photos filter by, newest first, each with the day it
+ * starts, YYYY-MM-DD, and the ID of the semester a day belongs to.
  */
 export type PhotosSemesters = {
-  readonly list: readonly { readonly id: string; readonly name: string }[];
+  readonly list: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly startsOn: string;
+  }[];
   readonly semesterOf: (day: string) => string | undefined;
 };
 

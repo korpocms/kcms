@@ -1,7 +1,7 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
-  type AlbumRow,
+  type AlbumCardRow,
   type AlbumsState,
   AlbumsView,
   type QuerySection,
@@ -26,8 +26,9 @@ function singleSection(
   };
 }
 
-const ALBUMS: readonly AlbumRow[] = [
+const ALBUMS: readonly AlbumCardRow[] = [
   {
+    kind: "album",
     eventId: "e-1",
     title: "Weihnachtskneipe",
     firstDay: "2026-12-12",
@@ -37,6 +38,7 @@ const ALBUMS: readonly AlbumRow[] = [
     coverUrl: storyPicture(0),
   },
   {
+    kind: "album",
     eventId: "e-2",
     title: "Stiftungsfest",
     firstDay: "2026-11-20",
@@ -46,6 +48,7 @@ const ALBUMS: readonly AlbumRow[] = [
     coverUrl: storyPicture(1),
   },
   {
+    kind: "album",
     eventId: "e-3",
     title: "Antrittskneipe",
     firstDay: "2026-10-24",
@@ -55,6 +58,7 @@ const ALBUMS: readonly AlbumRow[] = [
     coverUrl: storyPicture(2),
   },
   {
+    kind: "album",
     eventId: "e-4",
     title: "Weihnachtskneipe",
     firstDay: "2021-12-11",
@@ -64,6 +68,16 @@ const ALBUMS: readonly AlbumRow[] = [
     coverUrl: storyPicture(3),
   },
 ];
+
+/** An event without photos, which a user who may upload can add to. */
+const ADD: AlbumCardRow = {
+  kind: "add",
+  eventId: "e-5",
+  title: "Stammtisch",
+  firstDay: "2026-12-17",
+  highlights: [],
+  onAdd: fn(),
+};
 
 const SEMESTER_IDS = STORY_SEMESTERS.map((semester) => semester.id);
 
@@ -90,14 +104,21 @@ const loaded: AlbumsState = {
       {
         id: "ws26",
         heading: { kind: "semester", name: "WS 2026/27" },
-        albums: ALBUMS.slice(0, 3),
+        cards: [ADD, ...ALBUMS.slice(0, 3)],
+      },
+      {
+        id: "ss26",
+        heading: { kind: "semester", name: "SS 2026" },
+        cards: [],
       },
       {
         id: "ws21",
         heading: { kind: "semester", name: "WS 2021/22" },
-        albums: ALBUMS.slice(3),
+        cards: ALBUMS.slice(3),
       },
     ],
+    count: 4,
+    more: "none",
   },
   query: "",
   marks: [],
@@ -123,17 +144,29 @@ const meta = preview.meta({
     onQueryChange: fn(),
     onQueryCommit: fn(),
     onFilterReset: fn(),
+    onLoadMore: fn(),
     onUpload: fn(),
     uploadPanel: closedPanel(fn),
   },
 });
 
-/** Grouped by semester, newest first. */
+/**
+ * Grouped by semester, newest first: an event without photos as a card
+ * to add them, and a semester without albums that says so.
+ */
 export const Loaded = meta.story({
   play: async ({ args, canvas }) => {
     await expect(
       canvas.getAllByRole("heading", { name: "WS 2026/27 (3)" }),
     ).toHaveLength(2);
+    await expect(
+      canvas.getAllByText("Keine Fotos in diesem Semester."),
+    ).toHaveLength(2);
+    const [add] = canvas.getAllByRole("button", {
+      name: "Stammtisch: Fotos hinzufügen",
+    });
+    await userEvent.click(add);
+    await expect(ADD.kind === "add" && ADD.onAdd).toHaveBeenCalled();
     await expect(
       canvas.getAllByRole("link", { name: "Stiftungsfest" }),
     ).toHaveLength(2);
@@ -195,17 +228,64 @@ export const Searched = meta.story({
           {
             id: "all",
             heading: { kind: "none" },
-            albums: [
-              { ...(ALBUMS[0] as AlbumRow), highlights: [[10, 16]] },
-              { ...(ALBUMS[2] as AlbumRow), highlights: [[8, 14]] },
+            cards: [
+              { ...(ALBUMS[0] as AlbumCardRow), highlights: [[10, 16]] },
+              { ...(ALBUMS[2] as AlbumCardRow), highlights: [[8, 14]] },
             ],
           },
         ],
+        count: 2,
+        more: "none",
       },
     },
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("2 Veranstaltungen")).not.toHaveLength(0);
+  },
+});
+
+/**
+ * While older semesters are still to load: placeholders below, and no
+ * count yet.
+ */
+export const LoadingMore = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      list: {
+        kind: "loaded",
+        canUpload: true,
+        groups:
+          loaded.list.kind === "loaded" ? loaded.list.groups.slice(0, 1) : [],
+        count: 3,
+        more: "loading",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByText(/Veranstaltungen$/)).toEqual([]);
+  },
+});
+
+/** An older semester failed to load: a notice and a button to try again. */
+export const MoreFailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      list: {
+        kind: "loaded",
+        canUpload: true,
+        groups:
+          loaded.list.kind === "loaded" ? loaded.list.groups.slice(0, 1) : [],
+        count: 3,
+        more: "failed",
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [retry] = canvas.getAllByRole("button", { name: "Erneut versuchen" });
+    await userEvent.click(retry);
+    await expect(args.onLoadMore).toHaveBeenCalled();
   },
 });
 
@@ -225,7 +305,9 @@ export const Ungrouped = meta.story({
       list: {
         kind: "loaded",
         canUpload: true,
-        groups: [{ id: "all", heading: { kind: "none" }, albums: ALBUMS }],
+        groups: [{ id: "all", heading: { kind: "none" }, cards: ALBUMS }],
+        count: 4,
+        more: "none",
       },
       filter: {
         ...loaded.filter,

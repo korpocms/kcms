@@ -47,7 +47,17 @@ The page "Fotos" lists every event that has photos and that the user
 may see, newest first, as cards with a cover photo, the title, the
 date, and the number of photos, grouped by semester with the newest
 semester first; events before the first recorded semester come last,
-under "Vor dem ersten Semester". Events without photos are not listed.
+under "Vor dem ersten Semester". A semester without albums still shows
+its heading, with "Keine Fotos in diesem Semester." The albums load one
+semester at a time as the page scrolls, so the newest show at once even
+in a library of many years; the line with the number of events appears
+once every semester has loaded.
+
+Events without photos are not listed for viewers. A user who may upload
+sees each event that has begun and has no photos as a card of the same
+shape, with a plus and "Fotos hinzufügen" where the cover would be;
+pressing it opens the upload panel with that event chosen, the same
+panel as "Fotos hochladen".
 
 Below the header a bar stays in view while the page scrolls, the same
 search and filter bar as on every list (ADR 049). Its search finds an
@@ -62,7 +72,7 @@ suggestion, or a filter typed out such as `semester:"WS 2026/27"`,
 becomes a tag in the field, such as "Semester: WS 2026/27": pressing
 the tag changes it, × removes it. Events are not a filter: each has
 one album, so typing its title finds it, and every event of that
-title. The filter next to the search offers the semesters and
+title. A search by words looks through every semester at once. The filter next to the search offers the semesters and
 "Gruppieren" by semester or not at all. Below the bar a line says how
 many events match; when none does while a filter applies, it offers to
 reset the filter. The address keeps the search and the filters, so Back

@@ -4,6 +4,7 @@ import type {
   Album,
   AlbumCard,
   AlbumList,
+  AlbumRange,
   AlbumOutcome,
   ChangeOutcome,
   EventChoice,
@@ -16,6 +17,7 @@ export type {
   Album,
   AlbumCard,
   AlbumList,
+  AlbumRange,
   AlbumOutcome,
   ChangeOutcome,
   EventChoice,
@@ -30,7 +32,7 @@ export type {
  * passes it to the screens through PhotosFacadeProvider.
  */
 export type PhotosFacade = {
-  albums(): Promise<AlbumList>;
+  albums(range: AlbumRange): Promise<AlbumList>;
   album(eventId: string): Promise<AlbumOutcome>;
   eventChoices(): Promise<readonly EventChoice[]>;
   /**
@@ -76,7 +78,7 @@ export const MAX_ARCHIVE = 150;
 export function createPhotosFacade(rpc: RpcClient): PhotosFacade {
   const assembly = createPhotosAssembly(rpc);
   return {
-    albums: () => assembly.gateway().albums(),
+    albums: (range) => assembly.gateway().albums(range),
     album: (eventId) => assembly.gateway().album(eventId),
     eventChoices: () => assembly.gateway().eventChoices(),
     upload: (eventId, file, onProgress) =>

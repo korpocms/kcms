@@ -12,10 +12,12 @@ namespace Kcms\Features\Photos\Presentation\Api\Models;
 final readonly class PhotosAlbumList implements \JsonSerializable
 {
     /**
-     * @param list<PhotosAlbumCard> $albums
+     * @param list<PhotosAlbumCard>   $albums
+     * @param list<PhotosEventChoice> $eventsWithoutPhotos
      */
     public function __construct(
         public array $albums,
+        public array $eventsWithoutPhotos,
         public bool $canUpload,
     ) {}
 
@@ -23,6 +25,7 @@ final readonly class PhotosAlbumList implements \JsonSerializable
     {
         $data = new \stdClass();
         $data->albums = $this->albums;
+        $data->eventsWithoutPhotos = $this->eventsWithoutPhotos;
         $data->canUpload = $this->canUpload;
 
         return $data;

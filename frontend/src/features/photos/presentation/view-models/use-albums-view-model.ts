@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   type QueryChange,
   useQuerySearch,
@@ -6,15 +10,18 @@ import {
 import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
 import type {
   AlbumCard,
+  AlbumList,
+  AlbumRange,
+  EventChoice,
   PhotosFacade,
 } from "../../domain/public-api/photos-facade";
 import type {
+  AlbumCardRow,
   AlbumGroupRow,
-  AlbumRow,
   AlbumsState,
   Suggestion,
 } from "../views/albums-view";
-import { matches, rangesOf } from "./event-search";
+import { matches, rangesOf, todayOf } from "./event-search";
 import { startPhotoUploads } from "./photo-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
@@ -42,18 +49,21 @@ export type PhotosAddress = {
  * whose semester: filters show as tags (ADR 049),
  * grouped by semester or not; and the upload panel, which opens with the
  * same search and filters; its uploads show in the corner of every page.
+ *
+ * The albums load one semester at a time, newest first, as the page
+ * scrolls, and grouped, a semester without albums still shows. A search
+ * by words loads them all at once, since it looks through every title.
+ * For a user who may upload, an event without photos that has begun is
+ * a card that opens the upload panel with it chosen.
+ * semestersPending says that the semesters are still loading.
  */
 export function useAlbumsViewModel(
   facade: PhotosFacade,
   navigation: PhotosNavigation,
   semesters: PhotosSemesters | undefined,
+  semestersPending: boolean,
   address: PhotosAddress,
 ) {
-  const albums = useQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "albums"],
-    queryFn: () => facade.albums(),
-  });
-  const canUpload = albums.data?.canUpload === true;
   const queryClient = useQueryClient();
   // The upload runs on while the user stays here or moves on; each photo
   // that arrives shows in the albums.
@@ -86,8 +96,34 @@ export function useAlbumsViewModel(
   const semesterName = (day: string) =>
     semesters?.list.find((semester) => semester.id === semesterOf(day))?.name;
   const settled = searchOf(query.settled);
+  const grouped = query.groupSection.selectedId !== "none";
+  const paged = semesters !== undefined && settled.words.length === 0;
+  const pages = semesters === undefined ? [] : pagesOf(semesters, settled);
 
-  const row = (album: AlbumCard): AlbumRow => ({
+  const pageKey = pages.map((page) => page.id);
+  const semesterPages = useInfiniteQuery({
+    queryKey: [...PHOTOS_QUERY_KEY, "albums", "pages", pageKey],
+    queryFn: ({ pageParam }) => facade.albums(pages[pageParam].range),
+    initialPageParam: 0,
+    getNextPageParam: (_last: AlbumList, loaded: readonly AlbumList[]) =>
+      loaded.length < pages.length ? loaded.length : undefined,
+    enabled: paged && pages.length > 0,
+  });
+  const everything = useQuery({
+    queryKey: [...PHOTOS_QUERY_KEY, "albums", "all"],
+    queryFn: () => facade.albums({ from: null, to: null }),
+    enabled: !paged && !semestersPending,
+  });
+  const loaded = paged
+    ? (semesterPages.data?.pages ?? [])
+    : everything.data === undefined
+      ? []
+      : [everything.data];
+  const canUpload = loaded[0]?.canUpload === true;
+  const today = todayOf(new Date());
+
+  const albumRow = (album: AlbumCard): AlbumCardRow => ({
+    kind: "album",
     eventId: album.eventId,
     title: album.title,
     firstDay: album.firstDay,
@@ -96,46 +132,116 @@ export function useAlbumsViewModel(
     coverUrl: facade.photoUrl(album.coverPhotoId, "thumb", album.title, false),
     highlights: rangesOf(album.title, settled.words),
   });
+  const addRow = (event: EventChoice): AlbumCardRow => ({
+    kind: "add",
+    eventId: event.eventId,
+    title: event.title,
+    firstDay: event.firstDay,
+    highlights: rangesOf(event.title, settled.words),
+    onAdd: () =>
+      panel.open({ query: "", semesterIds: null, eventId: event.eventId }),
+  });
+  // Albums and events without photos together, newest first; an event
+  // that has not begun takes no photos yet.
+  const cardsOf = (list: AlbumList): readonly AlbumCardRow[] =>
+    [
+      ...list.albums
+        .filter((album) => settled.matches(album, semesterName(album.firstDay)))
+        .map(albumRow),
+      ...list.eventsWithoutPhotos
+        .filter(
+          (event) =>
+            event.firstDay <= today &&
+            settled.matches(event, semesterName(event.firstDay)),
+        )
+        .map(addRow),
+    ].sort((a, b) => b.firstDay.localeCompare(a.firstDay));
 
-  const groupsOf = (shown: readonly AlbumCard[]): readonly AlbumGroupRow[] => {
-    if (query.groupSection.selectedId === "none" || semesters === undefined) {
-      return [{ id: "all", heading: { kind: "none" }, albums: shown.map(row) }];
+  const searchedGroups = (
+    cards: readonly AlbumCardRow[],
+  ): readonly AlbumGroupRow[] => {
+    if (!grouped || semesters === undefined) {
+      return [{ id: "all", heading: { kind: "none" }, cards }];
     }
-    const bySemester = semesters.list.map(
-      (semester): AlbumGroupRow => ({
-        id: semester.id,
-        heading: { kind: "semester", name: semester.name },
-        albums: shown
-          .filter((album) => semesterOf(album.firstDay) === semester.id)
-          .map(row),
-      }),
-    );
-    const before: AlbumGroupRow = {
-      id: "before",
-      heading: { kind: "noSemester" },
-      albums: shown
-        .filter((album) => semesterOf(album.firstDay) === undefined)
-        .map(row),
-    };
-    return [...bySemester, before].filter((group) => group.albums.length > 0);
+    return [
+      ...semesters.list.map(
+        (semester): AlbumGroupRow => ({
+          id: semester.id,
+          heading: { kind: "semester", name: semester.name },
+          cards: cards.filter(
+            (card) => semesterOf(card.firstDay) === semester.id,
+          ),
+        }),
+      ),
+      {
+        id: "before",
+        heading: { kind: "noSemester" } as const,
+        cards: cards.filter((card) => semesterOf(card.firstDay) === undefined),
+      },
+    ].filter((group) => group.cards.length > 0);
   };
 
+  // One group per semester loaded, also an empty one; ungrouped, one
+  // group whose ID changes with every page, so the scroll asks for the
+  // next page while its end stays in view.
+  const pagedGroups = (): readonly AlbumGroupRow[] =>
+    grouped
+      ? loaded
+          .map(
+            (list, index): AlbumGroupRow => ({
+              id: pages[index].id,
+              heading: pages[index].heading,
+              cards: cardsOf(list),
+            }),
+          )
+          .filter(
+            (group) =>
+              group.heading.kind === "semester" || group.cards.length > 0,
+          )
+      : [
+          {
+            id: `all-${loaded.length}`,
+            heading: { kind: "none" },
+            cards: loaded.flatMap(cardsOf),
+          },
+        ];
+
   const list = ((): AlbumsState["list"] => {
-    if (albums.isPending) {
+    const source = paged ? semesterPages : everything;
+    if (semestersPending) {
       return { kind: "loading" };
     }
-    if (albums.isError) {
+    // The semester filters leave no semester.
+    if (paged && pages.length === 0) {
+      return { kind: "noMatch", canUpload };
+    }
+    if (source.isPending) {
+      return { kind: "loading" };
+    }
+    if (source.isError && loaded.length === 0) {
       return { kind: "failed" };
     }
-    if (albums.data.albums.length === 0) {
-      return { kind: "empty", canUpload };
+    const complete = !paged || !semesterPages.hasNextPage;
+    const cards = loaded.flatMap(cardsOf);
+    const albumCount = cards.filter((card) => card.kind === "album").length;
+    if (complete && cards.length === 0) {
+      return settled.isEmpty
+        ? { kind: "empty", canUpload }
+        : { kind: "noMatch", canUpload };
     }
-    const shown = albums.data.albums.filter((album) =>
-      settled.matches(album, semesterName(album.firstDay)),
-    );
-    return shown.length === 0
-      ? { kind: "noMatch", canUpload }
-      : { kind: "loaded", groups: groupsOf(shown), canUpload };
+    return {
+      kind: "loaded",
+      groups: paged ? pagedGroups() : searchedGroups(cards),
+      count: albumCount,
+      more: !paged
+        ? "none"
+        : semesterPages.isFetchNextPageError
+          ? "failed"
+          : semesterPages.hasNextPage
+            ? "loading"
+            : "none",
+      canUpload,
+    };
   })();
 
   const suggestions = query.search.suggestions.map(
@@ -161,6 +267,11 @@ export function useAlbumsViewModel(
         groupSection: query.groupSection,
       },
     } satisfies AlbumsState,
+    onLoadMore: () => {
+      if (!semesterPages.isFetchingNextPage) {
+        void semesterPages.fetchNextPage();
+      }
+    },
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
     onFilterReset: query.reset,
@@ -175,13 +286,58 @@ export function useAlbumsViewModel(
 }
 
 /**
- * The words of a settled query for the emphasis, and whether an album
- * matches it: every word and phrase in its title or first day, none of
- * the excluded ones, and each semester: filter, whose values mean OR, by
- * its semester's name. A query with problems matches nothing.
+ * A semester to load, or the days before the first semester: the
+ * heading of its albums and the range of their first days.
  */
-function searchOf(query: ParsedQuery): {
+type Page = {
+  readonly id: string;
+  readonly heading: AlbumGroupRow["heading"];
+  readonly range: AlbumRange;
+};
+
+/**
+ * The semesters the semester: filters let through, newest first, each
+ * up to the start of the next, then the days before the first semester.
+ */
+export function pagesOf(
+  semesters: PhotosSemesters,
+  search: { readonly semesterPasses: (name: string | undefined) => boolean },
+): readonly Page[] {
+  const list = semesters.list;
+  return [
+    ...list.map(
+      (semester, index): Page => ({
+        id: semester.id,
+        heading: { kind: "semester", name: semester.name },
+        range: {
+          from: semester.startsOn,
+          to: list[index - 1]?.startsOn ?? null,
+        },
+      }),
+    ),
+    {
+      id: "before",
+      heading: { kind: "noSemester" },
+      range: { from: null, to: list.at(-1)?.startsOn ?? null },
+    } satisfies Page,
+  ].filter((page: Page) =>
+    search.semesterPasses(
+      page.heading.kind === "semester" ? page.heading.name : undefined,
+    ),
+  );
+}
+
+/**
+ * The words of a settled query for the emphasis; whether it asks for
+ * nothing; whether a semester, by its name, passes its semester: filters,
+ * whose values mean OR; and whether an album matches it: every word and
+ * phrase in its title or first day, none of the excluded ones, and its
+ * semester passing. A query with problems matches nothing.
+ */
+export function searchOf(query: ParsedQuery): {
   readonly words: readonly string[];
+  readonly isEmpty: boolean;
+  readonly semesterPasses: (semester: string | undefined) => boolean;
   readonly matches: (
     album: { readonly title: string; readonly firstDay: string },
     semester: string | undefined,
@@ -194,22 +350,28 @@ function searchOf(query: ParsedQuery): {
   const excluded = (group?.excluded ?? []).map((word) =>
     word.toLocaleLowerCase("de-DE"),
   );
+  const filters = group?.filters ?? [];
   const same = (a: string, b: string) =>
     a.localeCompare(b, "de-DE", { sensitivity: "base" }) === 0;
+  const semesterPasses = (semester: string | undefined) =>
+    query.problems.length === 0 &&
+    filters.every((filter) => {
+      const hit = filter.values.some(
+        (value) => semester !== undefined && same(semester, value),
+      );
+      return hit !== filter.negated;
+    });
   return {
     words,
+    isEmpty:
+      words.length === 0 && excluded.length === 0 && filters.length === 0,
+    semesterPasses,
     matches: (album, semester) => {
       const text = `${album.title} ${album.firstDay}`;
       return (
-        query.problems.length === 0 &&
         matches(text, words) &&
         !excluded.some((word) => matches(text, [word])) &&
-        (group?.filters ?? []).every((filter) => {
-          const hit = filter.values.some(
-            (value) => semester !== undefined && same(semester, value),
-          );
-          return hit !== filter.negated;
-        })
+        semesterPasses(semester)
       );
     },
   };

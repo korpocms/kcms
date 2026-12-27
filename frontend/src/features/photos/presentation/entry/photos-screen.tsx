@@ -13,18 +13,22 @@ import { usePhotosFacade } from "./photos-facade-context";
 export type { PhotosNavigation, PhotosSemesters };
 
 /**
- * The page "Fotos" with every album the user may see (PRD 013). Without
- * semesters the upload panel has no semester filter.
+ * The page "Fotos" with every album the user may see (PRD 013), loaded
+ * semester by semester. Without semesters the albums load at once and the
+ * upload panel has no semester filter; semestersPending says that they
+ * are still loading.
  */
 export function PhotosAlbumsScreen(props: {
   navigation: PhotosNavigation;
   semesters?: PhotosSemesters;
+  semestersPending?: boolean;
   address: PhotosAddress;
 }): ReactNode {
   const viewModel = useAlbumsViewModel(
     usePhotosFacade(),
     props.navigation,
     props.semesters,
+    props.semestersPending === true,
     props.address,
   );
   return <AlbumsView {...viewModel} />;

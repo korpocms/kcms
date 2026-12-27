@@ -10,10 +10,10 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Result\PublicApi\Failure;
 
 /**
- * Request data that does not match #/paths/~1v1~1photos.albums.list/post/requestBody/content/application~1json/schema,
- * with every violation (ADR 032). Returned by AlbumsListRequestHydrator::hydrate().
+ * Request data that does not match #/components/schemas/PhotosAlbumRange,
+ * with every violation (ADR 032). Returned by PhotosAlbumRangeHydrator::hydrate().
  */
-final readonly class HydrateAlbumsListRequestFailure implements Failure
+final readonly class HydratePhotosAlbumRangeFailure implements Failure
 {
     /**
      * @param list<RequestViolation> $violations

@@ -120,12 +120,24 @@ final class PhotosApiTest extends DatabaseTestCase
         $second = self::body($this->upload($kneipe, 'a.png', self::png(600, 800), '2189-01-16T20:00:00Z'));
         self::body($this->upload($kneipe, 'c.png', self::png(10, 10), null));
 
-        $list = self::body($this->call('v1/photos.albums.list', [], $this->token));
+        $list = self::body($this->call('v1/photos.albums.list', ['from' => null, 'to' => null], $this->token));
         self::assertTrue($list['canUpload']);
         $albums = $list['albums'];
         self::assertIsArray($albums);
         $mine = array_values(array_filter($albums, fn (mixed $album): bool => is_array($album) && in_array($album['eventId'] ?? null, $this->events, true)));
         self::assertSame([[$kneipe, 'Weihnachtskneipe', '2189-01-16', 3, $second['id']]], array_map(static fn (array $album): array => [$album['eventId'], $album['title'], $album['firstDay'], $album['photoCount'], $album['coverPhotoId']], $mine));
+        $withoutPhotos = $list['eventsWithoutPhotos'];
+        self::assertIsArray($withoutPhotos);
+        self::assertSame([true, false], [in_array($empty, array_column($withoutPhotos, 'eventId'), true), in_array($kneipe, array_column($withoutPhotos, 'eventId'), true)], 'An uploader sees the events without photos.');
+
+        $inRange = function (?string $from, ?string $to) use ($kneipe): bool {
+            $albums = self::body($this->call('v1/photos.albums.list', ['from' => $from, 'to' => $to], $this->token))['albums'];
+            self::assertIsArray($albums);
+
+            return in_array($kneipe, array_column($albums, 'eventId'), true);
+        };
+        self::assertSame([true, false, true], [$inRange('2189-01-16', '2189-01-17'), $inRange('2189-01-17', null), $inRange(null, '2189-01-17')], 'From the first day on, before the day after.');
+        self::assertSame(400, $this->call('v1/photos.albums.list', ['from' => '2189-13-01', 'to' => null], $this->token)->status);
 
         $album = self::body($this->call('v1/photos.album.get', ['eventId' => $kneipe], $this->token));
         $photos = $album['photos'];
@@ -222,7 +234,7 @@ final class PhotosApiTest extends DatabaseTestCase
         $photo = $this->call('v1/photos.delete', ['eventId' => $event, 'photoIds' => ['00000000-0000-4000-8000-0000000f0f0f']], $this->token);
         self::assertSame([422, 2], [$photo->status, self::body($photo)['code'] ?? null]);
 
-        self::assertSame(401, $this->call('v1/photos.albums.list', [])->status);
+        self::assertSame(401, $this->call('v1/photos.albums.list', ['from' => null, 'to' => null])->status);
         self::assertSame(401, $this->upload($event, 'a.png', self::png(10, 10), null, token: null)->status);
         self::assertSame(404, $this->content('/content/photos/00000000-0000-4000-8000-0000000f0f0f/thumb/a.jpg', '', $this->token)->status);
         self::assertSame(404, $this->content('/content/photos/x/huge/a.jpg', '', $this->token)->status);

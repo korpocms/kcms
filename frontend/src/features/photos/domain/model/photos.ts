@@ -10,10 +10,23 @@ export type AlbumCard = {
   readonly coverPhotoId: string;
 };
 
-/** The albums the user may see, newest first, and whether they may upload. */
+/**
+ * The albums the user may see, newest first; the events without photos,
+ * newest first, only for a user who may upload; and whether they may.
+ */
 export type AlbumList = {
   readonly albums: readonly AlbumCard[];
+  readonly eventsWithoutPhotos: readonly EventChoice[];
   readonly canUpload: boolean;
+};
+
+/**
+ * The first days of the events to list, YYYY-MM-DD: from from on and
+ * before to; null leaves that side open.
+ */
+export type AlbumRange = {
+  readonly from: string | null;
+  readonly to: string | null;
 };
 
 /**

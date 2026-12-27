@@ -11,3 +11,9 @@ export function useSemesters(): readonly SemesterEntry[] | undefined {
   return useQuery({ ...semestersQuery(useSemestersFacade()), retry: false })
     .data;
 }
+
+/** Whether the semesters are still loading. */
+export function useSemestersPending(): boolean {
+  return useQuery({ ...semestersQuery(useSemestersFacade()), retry: false })
+    .isPending;
+}

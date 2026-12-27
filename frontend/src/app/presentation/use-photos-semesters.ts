@@ -16,6 +16,7 @@ export function usePhotosSemesters(): PhotosSemesters | undefined {
     list: semesters.map((semester) => ({
       id: semester.id,
       name: semester.displayName,
+      startsOn: semester.startsOn,
     })),
     semesterOf: (day) => semesterOn(semesters, day)?.id,
   };

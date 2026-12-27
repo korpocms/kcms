@@ -6,6 +6,7 @@ import {
   type PhotosNavigation,
 } from "../../features/photos/presentation/entry/photos-screen";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
+import { useSemestersPending } from "../../features/semesters/presentation/entry/use-semesters";
 import { usePhotosSemesters } from "./use-photos-semesters";
 
 const ALBUMS_HREF = "/app/fotos";
@@ -31,6 +32,7 @@ export function PhotosRoute(): ReactElement {
     <PhotosAlbumsScreen
       navigation={PHOTOS_NAVIGATION}
       semesters={usePhotosSemesters()}
+      semestersPending={useSemestersPending()}
       address={{
         query,
         onQueryChange: (changed, change) => {

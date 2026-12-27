@@ -18,6 +18,9 @@ export const photosMessages = defineCatalog({
       searchExample: "Veranstaltung suchen, z. B. Weihnachten 2021",
       noMatch: "Keine Veranstaltung mit Fotos passt zu Suche und Filter.",
       noSemester: "Vor dem ersten Semester",
+      emptySemester: "Keine Fotos in diesem Semester.",
+      add: "Fotos hinzufügen",
+      retry: "Erneut versuchen",
       count: (count: number) => (count === 1 ? "1 Foto" : `${count} Fotos`),
       eventCount: (count: number) =>
         count === 1 ? "1 Veranstaltung" : `${count} Veranstaltungen`,

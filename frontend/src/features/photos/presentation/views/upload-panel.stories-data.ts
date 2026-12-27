@@ -23,7 +23,7 @@ export function closedPanel(spy: () => () => void): UploadPanelProps {
 
 /** The semesters of the photo stories, newest first. */
 export const STORY_SEMESTERS = [
-  { id: "ws26", name: "WS 2026/27" },
-  { id: "ss26", name: "SS 2026" },
-  { id: "ws25", name: "WS 2025/26" },
+  { id: "ws26", name: "WS 2026/27", startsOn: "2026-10-01" },
+  { id: "ss26", name: "SS 2026", startsOn: "2026-04-01" },
+  { id: "ws25", name: "WS 2025/26", startsOn: "2025-10-01" },
 ];

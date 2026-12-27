@@ -55,11 +55,13 @@ final class PhotosFacade
     ) {}
 
     /**
-     * Every event that has photos and that the caller may see, newest
-     * first.
+     * Every event that has photos, that the caller may see, and whose
+     * first day, YYYY-MM-DD, is from $from on and before $to, newest
+     * first; null leaves that side open. A caller who may upload also
+     * gets the events in the range without photos.
      */
     #[\NoDiscard]
-    public function albums(): AlbumListView|AlbumsFailure
+    public function albums(?string $from, ?string $to): AlbumListView|AlbumsFailure
     {
         $denied = $this->security->require(PhotosPermission::View);
         if (null !== $denied) {
@@ -74,14 +76,22 @@ final class PhotosFacade
         if ($counts instanceof CountAlbumsFailure) {
             return AlbumsRefused::DatabaseFailed;
         }
+        $canUpload = $this->security->principal()->holds(PhotosPermission::OwnManage);
         $albums = [];
+        $withoutPhotos = [];
+        // ponytail: reads every event and album to answer one range; narrow the queries to the range if the library grows slow.
         foreach ($events as $event) {
+            if ((null !== $from && $event->firstDay < $from) || (null !== $to && $event->firstDay >= $to)) {
+                continue;
+            }
             if (isset($counts[$event->id])) {
                 $albums[] = new AlbumCardView($event->id, $event->title, $event->firstDay, $counts[$event->id]->photoCount, $counts[$event->id]->coverPhotoId);
+            } elseif ($canUpload) {
+                $withoutPhotos[] = new EventChoiceView($event->id, $event->title, $event->firstDay, 0);
             }
         }
 
-        return new AlbumListView($albums, $this->security->principal()->holds(PhotosPermission::OwnManage));
+        return new AlbumListView($albums, $withoutPhotos, $canUpload);
     }
 
     /**

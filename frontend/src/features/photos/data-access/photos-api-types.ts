@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the albums.
-     * @description Every event that has photos and that the caller may see, newest first, with the number of its photos and the photo that stands for it. Needs photos.view.
+     * @description Every event that has photos and that the caller may see and whose first day lies in the range, newest first, with the number of its photos and the photo that stands for it; for a caller who may upload, also the events in the range without photos. The app asks for one semester at a time. Needs photos.view.
      */
     readonly post: operations["v1/photos.albums.list"];
     readonly delete?: never;
@@ -156,8 +156,23 @@ export interface components {
     /** @description The albums, newest event first. */
     readonly PhotosAlbumList: {
       readonly albums: readonly components["schemas"]["PhotosAlbumCard"][];
+      /** @description The events in the range without photos, newest first, to upload into; empty unless the caller may upload. */
+      readonly eventsWithoutPhotos: readonly components["schemas"]["PhotosEventChoice"][];
       /** @description Whether the caller may upload photos. */
       readonly canUpload: boolean;
+    };
+    /** @description The first days of the events to list, in the instance time zone. */
+    readonly PhotosAlbumRange: {
+      /**
+       * Format: date
+       * @description The earliest first day, or null for no limit.
+       */
+      readonly from: string | null;
+      /**
+       * Format: date
+       * @description The day after the latest first day, or null for no limit.
+       */
+      readonly to: string | null;
     };
     /** @description Names the event whose album to load. */
     readonly PhotosAlbumReference: {
@@ -279,7 +294,7 @@ export interface operations {
     };
     readonly requestBody: {
       readonly content: {
-        readonly "application/json": Record<string, never>;
+        readonly "application/json": components["schemas"]["PhotosAlbumRange"];
       };
     };
     readonly responses: {

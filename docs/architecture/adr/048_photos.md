@@ -203,6 +203,12 @@ is stored.
 -   Upload is a JSON-free multipart request with the parts `meta` and
     `file` (ADR 032).
 -   Storage path: `<storage>/core/photos`, passed in by `App/Composition`.
+-   `v1/photos.albums.list` takes a range of first days, `from` and
+    `to`, each nullable. The app asks for one semester at a time while
+    the page scrolls, and for everything while a search by words looks
+    through every title. The Photos feature does not know semesters;
+    the app passes their start days in. For a caller who may upload,
+    the list also holds the events in the range without photos.
 
 ## Security Considerations
 
@@ -226,6 +232,10 @@ is stored.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Load the album list     Project stakeholders
+                          by semester; list
+                          events without photos
+                          for uploaders
   2026-12-24              Download selected       Project stakeholders
                           photos as one ZIP
                           archive

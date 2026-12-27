@@ -6,14 +6,13 @@ paths:
       operationId: v1/photos.albums.list
       summary: List the albums.
       description: >-
-        Every event that has photos and that the caller may see, newest first, with the number of its photos and the photo that stands for it. Needs photos.view.
+        Every event that has photos and that the caller may see and whose first day lies in the range, newest first, with the number of its photos and the photo that stands for it; for a caller who may upload, also the events in the range without photos. The app asks for one semester at a time. Needs photos.view.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
+              $ref: "#/components/schemas/PhotosAlbumRange"
       responses:
         "200":
           description: The albums.
@@ -316,6 +315,26 @@ components:
         - eventId
         - photoIds
       additionalProperties: false
+    PhotosAlbumRange:
+      type: object
+      description: The first days of the events to list, in the instance time zone.
+      properties:
+        from:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The earliest first day, or null for no limit.
+        to:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day after the latest first day, or null for no limit.
+      required:
+        - from
+        - to
+      additionalProperties: false
     PhotosAlbumList:
       type: object
       description: The albums, newest event first.
@@ -324,11 +343,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PhotosAlbumCard"
+        eventsWithoutPhotos:
+          type: array
+          description: The events in the range without photos, newest first, to upload into; empty unless the caller may upload.
+          items:
+            $ref: "#/components/schemas/PhotosEventChoice"
         canUpload:
           type: boolean
           description: Whether the caller may upload photos.
       required:
         - albums
+        - eventsWithoutPhotos
         - canUpload
       additionalProperties: false
     PhotosAlbumCard:
