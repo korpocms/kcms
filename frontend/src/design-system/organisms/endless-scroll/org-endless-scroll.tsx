@@ -74,7 +74,10 @@ export function OrgEndlessScroll(props: {
       (candidate) => candidate.dataset.section === last?.key,
     );
     if (last !== null && element !== undefined) {
-      window.scrollBy(0, element.getBoundingClientRect().top - last.top);
+      scrollerOf(element).scrollBy(
+        0,
+        element.getBoundingClientRect().top - last.top,
+      );
     }
     keepAnchor(tracker.current);
   });
@@ -92,12 +95,17 @@ export function OrgEndlessScroll(props: {
       "keydown",
       "pointerdown",
     ] as const;
-    window.addEventListener("scroll", remember, { passive: true });
+    // Scroll events do not bubble; capturing them on the document hears
+    // the window and any box the page scrolls in, such as the page card.
+    document.addEventListener("scroll", remember, {
+      passive: true,
+      capture: true,
+    });
     for (const name of userScrolls) {
       window.addEventListener(name, release, { passive: true });
     }
     return () => {
-      window.removeEventListener("scroll", remember);
+      document.removeEventListener("scroll", remember, { capture: true });
       for (const name of userScrolls) {
         window.removeEventListener(name, release);
       }
@@ -203,4 +211,22 @@ function anchorOf(
   return top === undefined
     ? null
     : { key: top.dataset.section ?? "", top: top.getBoundingClientRect().top };
+}
+
+/**
+ * The box that scrolls element: its nearest ancestor that scrolls its
+ * content, or the window.
+ */
+function scrollerOf(element: HTMLElement): HTMLElement | Window {
+  for (
+    let parent = element.parentElement;
+    parent !== null;
+    parent = parent.parentElement
+  ) {
+    const overflow = getComputedStyle(parent).overflowY;
+    if (overflow === "auto" || overflow === "scroll") {
+      return parent;
+    }
+  }
+  return window;
 }

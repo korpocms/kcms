@@ -1,6 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { stickyTop } from "../../tokens/sticky-top.css.ts";
+import { pageViewHeight, stickyTop } from "../../tokens/sticky-top.css.ts";
 
 // The header stands apart from the list; toolbar, table, and pages below
 // it read as one block. The page stops growing at a width where a table
@@ -69,11 +69,10 @@ export const besideSearch = style({
   marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });
 
-// With an action bar the page fills the screen below what the frame
-// keeps at the top, less the frame's padding and edge, so the bar sits at
-// the bottom of the screen also below a short list.
+// With an action bar the page fills what the frame shows of it, so the
+// bar sits at the bottom of the screen also below a short list.
 export const pageWithActionBar = style({
-  minBlockSize: `calc(${vars.size.page.minHeight} - ${stickyTop} - 2 * ${vars.space.screen.regular} - ${vars.border.width.regular})`,
+  minBlockSize: pageViewHeight,
 });
 
 // Keeps the action bar at the bottom of the screen, also while the

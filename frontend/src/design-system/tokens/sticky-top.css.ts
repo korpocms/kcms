@@ -6,9 +6,10 @@ import { vars } from "./contract.css.ts";
 const zero = `calc(${vars.border.width.regular} * 0)`;
 
 /**
- * How far below the top of the window the page's content begins, such as
- * below the top bar of the app on a phone that stays in view. Set by the
- * frame of the page around it.
+ * Where a sticking part of the content stops, measured from the top of
+ * the box the page scrolls in: below the top bar of the app on a phone
+ * that stays in view, or, in the page card, at the card's top edge above
+ * its padding. Set by the frame of the page around it.
  */
 export const pageTopVar = createVar();
 
@@ -21,3 +22,15 @@ export const noPageTop = zero;
  * the window.
  */
 export const stickyTop = fallbackVar(pageTopVar, zero);
+
+/**
+ * How tall the page's content is in view: the height its box shows, less
+ * what stays at its top and the box's padding. Set by the frame of the
+ * page around it; unset, the full window.
+ */
+export const pageViewHeightVar = createVar();
+
+export const pageViewHeight = fallbackVar(
+  pageViewHeightVar,
+  vars.size.page.minHeight,
+);

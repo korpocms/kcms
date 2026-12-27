@@ -42,7 +42,9 @@ export const aside = style({
   gap: vars.space.section,
   flex: `1 1 ${vars.size.content.sidebar}`,
   position: "sticky",
-  insetBlockStart: `calc(${stickyTop} + var(${stickyTopProperty}, ${vars.space.element.relaxed}))`,
+  // Never above the padding of the box the page scrolls in, where it
+  // would be cut, also where the sticking parts stop above the padding.
+  insetBlockStart: `max(calc(${stickyTop} + var(${stickyTopProperty}, ${vars.space.element.relaxed})), ${vars.space.element.relaxed})`,
   // Above the content, such as on a phone, it scrolls away with the page;
   // sticking there, it would cover the content scrolling beneath it.
   "@container": {

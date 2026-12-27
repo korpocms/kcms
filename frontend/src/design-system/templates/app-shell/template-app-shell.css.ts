@@ -1,7 +1,11 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import { besideTheSideCard, besideTheSidebar } from "../../tokens/media.ts";
-import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
+import {
+  noPageTop,
+  pageTopVar,
+  pageViewHeightVar,
+} from "../../tokens/sticky-top.css.ts";
 
 // On a phone the top bar stands above the content, and together they fill
 // the window. From the width of the sidebar and a narrow column on, the
@@ -18,6 +22,7 @@ export const shell = style({
   backgroundColor: vars.color.ground,
   vars: {
     [pageTopVar]: `calc(${vars.size.interaction.touch} + ${vars.space.stack.regular} * 2 + ${vars.border.width.regular})`,
+    [pageViewHeightVar]: `calc(${vars.size.page.minHeight} - ${vars.size.interaction.touch} - ${vars.space.stack.regular} * 2 - ${vars.border.width.regular} * 2 - 2 * ${vars.space.screen.regular})`,
   },
   "@media": {
     [besideTheSidebar]: {
@@ -137,8 +142,20 @@ export const content = style({
   paddingInline: vars.space.screen.regular,
   backgroundColor: vars.color.background,
   "@media": {
+    // The card stays in place at the height of the window and scrolls its
+    // content itself, so its rounded top stays in view and a sticky header
+    // keeps its place at the top of the card while the content passes
+    // beneath it.
     [besideTheSidebar]: {
-      minBlockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
+      blockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
+      overflowY: "auto",
+      overscrollBehavior: "contain",
+      // A sticking part stops at the card's top edge, not below its
+      // padding, so nothing shows above it while the content scrolls.
+      vars: {
+        [pageTopVar]: `calc(-1 * ${vars.space.screen.regular})`,
+        [pageViewHeightVar]: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact} - 2 * ${vars.space.screen.regular})`,
+      },
       borderRadius: vars.radius.l,
       boxShadow: `0 0 0 ${vars.border.width.regular} ${vars.color.outlineSubtle}, ${vars.shadow.s}`,
     },
@@ -146,8 +163,8 @@ export const content = style({
 });
 
 // The slot of the record panel: empty, it takes no room; holding a panel,
-// it keeps the panel in view at the height of the window while the page
-// scrolls. Only windows wide enough draw a panel into it.
+// it stands beside the card at the same height. Only windows wide enough
+// draw a panel into it.
 export const recordSlot = style({
   display: "none",
   "@media": {
@@ -156,8 +173,6 @@ export const recordSlot = style({
         "&:not(:empty)": {
           display: "flex",
           flex: `0 0 ${vars.size.content.sideCard}`,
-          position: "sticky",
-          insetBlockStart: vars.space.screen.compact,
           blockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
         },
       },
