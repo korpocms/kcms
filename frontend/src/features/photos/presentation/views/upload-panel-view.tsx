@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
   type Format,
@@ -15,6 +15,7 @@ import { AtomChoiceCard } from "../../../../design-system/atoms/choice-card/atom
 import { MolPreviewGrid } from "../../../../design-system/molecules/preview-grid/mol-preview-grid.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
+import { TemplateEmbedded } from "../../../../design-system/templates/embedded/template-embedded.tsx";
 import {
   OrgSearchFilter,
   type SearchFilterProps,
@@ -107,6 +108,20 @@ export type UploadPanelProps = {
 type Messages = (typeof photosMessages)["de-DE"];
 
 type Open = Extract<UploadPanelState, { kind: "open" }>;
+
+/**
+ * The upload panel on the screen of another feature, such as the start
+ * page, which places it over itself.
+ */
+export function EmbeddedUploadPanelView(props: UploadPanelProps): ReactElement {
+  return (
+    <TemplateEmbedded
+      content={null}
+      overlay={<UploadPanelView {...props} />}
+      toast={null}
+    />
+  );
+}
 
 /**
  * The side panel that uploads photos: it shows the chosen event as a card,

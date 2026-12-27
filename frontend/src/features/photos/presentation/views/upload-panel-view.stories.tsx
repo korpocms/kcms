@@ -2,6 +2,7 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type EventChoiceRow,
+  EmbeddedUploadPanelView,
   type UploadPanelState,
   UploadPanelView,
 } from "./upload-panel-view";
@@ -231,3 +232,12 @@ export const ChoosingAnEventFailed = meta.story({
 
 /** Closed, the panel shows nothing. */
 export const Closed = meta.story({ args: { state: { kind: "closed" } } });
+
+/** On another feature's screen, such as the start page, the same panel. */
+export const Embedded = meta.story({
+  render: (args) => <EmbeddedUploadPanelView {...args} />,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(body.getAllByText("Weihnachtskneipe")).not.toHaveLength(0);
+  },
+});
