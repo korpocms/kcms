@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
@@ -11,7 +11,7 @@ import { SemesterEventsSection } from "../../features/events/presentation/entry/
 import { SemesterStatusSection } from "../../features/members/presentation/entry/semester-status-section";
 import type { SemesterOffices } from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { appMessages } from "./messages/app-messages";
-import { profileHref } from "./navigation";
+import { profileHref, showsPage } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import {
   type SemesterNeighbour,
@@ -19,16 +19,21 @@ import {
   useSemesterPage,
 } from "./use-home-timeline";
 
+const shell = getRouteApi("/shell");
+
 /**
  * The page of one semester at /app/semesters/<id>: its days, who held
  * its Chargen and Ämter, then the sections of other features about it.
- * A missing semester and one the user may not see show "Seite nicht
- * gefunden".
+ * Its back button leads to the semester list, or to the overview for
+ * users without it. A missing semester and one the user may not see show
+ * "Seite nicht gefunden".
  */
 export function SemesterRoute(): ReactElement | null {
   const { semesterId } = useParams({ from: "/shell/semesters/$semesterId" });
   const navigate = useNavigate();
   const lookup = useSemesterLookup(semesterId);
+  const { user } = shell.useRouteContext();
+  const labels = useMessages(appMessages);
   switch (lookup.kind) {
     case "missing":
       return (
@@ -47,6 +52,13 @@ export function SemesterRoute(): ReactElement | null {
           semester={lookup.semester}
           nextStartsOn={lookup.nextStartsOn}
           neighbours={lookup.neighbours}
+          back={semesterBack(
+            showsPage(user, "/manage/semesters"),
+            labels,
+            (to) => {
+              void navigate({ to });
+            },
+          )}
           onOpenSemester={(id) => {
             void navigate({
               to: "/semesters/$semesterId",
@@ -73,12 +85,33 @@ export function SemesterRoute(): ReactElement | null {
   }
 }
 
+// The semester list for those who may use it, else the overview.
+function semesterBack(
+  seesSemesterList: boolean,
+  labels: (typeof appMessages)["de-DE"],
+  navigate: (to: "/manage/semesters" | "/") => void,
+): { label: string; onPress: () => void } {
+  switch (seesSemesterList) {
+    case true:
+      return {
+        label: labels.manage.semesters,
+        onPress: () => navigate("/manage/semesters"),
+      };
+    case false:
+      return {
+        label: labels.navigation.home,
+        onPress: () => navigate("/"),
+      };
+  }
+}
+
 /**
  * A semester's page. sections renders what other features add, for the
  * days from from to before to, each YYYY-MM-DD. The header leads to the
  * older and the newer semester.
  */
 function SemesterPage(props: {
+  back: { readonly label: string; readonly onPress: () => void };
   semester: SemesterOffices;
   nextStartsOn: string | undefined;
   neighbours: readonly SemesterNeighbour[];
@@ -89,6 +122,7 @@ function SemesterPage(props: {
   const page = useSemesterPage(props.semester, props.nextStartsOn);
   return (
     <TemplateProfile
+      back={props.back}
       header={
         <OrgPageHeader
           title={page.title}
