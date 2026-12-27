@@ -2,19 +2,20 @@ import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import type { ImageFitRole } from "./roles/image-fit-role.ts";
 
-// Fills the box its parent gives it; while the picture loads, the box
-// shows a muted surface instead of jumping.
+// Fills the box its parent gives it.
 export const image = style({
   display: "block",
   inlineSize: "100%",
   blockSize: "100%",
-  backgroundColor: vars.color.surfaceMuted,
 });
 
+// While a cropped picture loads, its box shows a muted surface instead of
+// jumping; a whole picture leaves its box clear, or the surface would
+// show beside a picture of another shape.
 export const fits = styleVariants<
-  Record<ImageFitRole, { objectFit: ImageFitRole }>
+  Record<ImageFitRole, { objectFit: ImageFitRole; backgroundColor?: string }>
 >({
-  cover: { objectFit: "cover" },
+  cover: { objectFit: "cover", backgroundColor: vars.color.surfaceMuted },
   contain: { objectFit: "contain" },
 });
 
