@@ -16,8 +16,9 @@ use Kcms\Features\Semesters\Domain\Model\Semester;
  * member joined in up to and including that semester, counting the
  * recorded semesters. Who joined before the first recorded semester also
  * gets the semesters before it, assumed to last six months each, counted
- * back from its start. Members who left or died on or before today are
- * left out, as are those without a day of joining.
+ * back from its start. Members who left or died on or before today, or
+ * for the next semester on or before its start, are left out, as are
+ * those without a day of joining.
  */
 final class SemesterJubilees
 {
@@ -39,7 +40,7 @@ final class SemesterJubilees
         foreach (array_slice($oldestFirst, $current, 2, true) as $index => $semester) {
             $jubilees = [];
             foreach ($members as $member) {
-                if (null === $member->joinedOn || self::isFormerOn($member, $today)) {
+                if (null === $member->joinedOn || self::isFormerOn($member, max($today, $semester->startsOn))) {
                     continue;
                 }
                 $count = self::count($oldestFirst, $member->joinedOn, $index);
@@ -69,13 +70,12 @@ final class SemesterJubilees
             return max(0, $target - $joined + 1);
         }
         // ponytail: six-month steps assume two semesters a year before the records begin.
-        $unrecorded = 0;
-        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $oldestFirst[0]->startsOn, new \DateTimeZone('UTC'));
-        if (false === $start) {
+        $first = \DateTimeImmutable::createFromFormat('!Y-m-d', $oldestFirst[0]->startsOn, new \DateTimeZone('UTC'));
+        if (false === $first) {
             throw new Unrecoverable('a semester starts on a date in the form YYYY-MM-DD: the API checks it and the column is a DATE');
         }
-        while ($start->format('Y-m-d') > $joinedOn) {
-            $start = $start->modify('-6 months');
+        $unrecorded = 0;
+        while (self::monthsBefore($first, 6 * $unrecorded) > $joinedOn) {
             ++$unrecorded;
         }
 
@@ -98,6 +98,19 @@ final class SemesterJubilees
         }
 
         return $found;
+    }
+
+    /**
+     * The day the given number of months before start, YYYY-MM-DD, on the
+     * same day of the month or the month's last day if it is shorter, so
+     * a start on the 31st does not drift into the next month.
+     */
+    private static function monthsBefore(\DateTimeImmutable $start, int $months): string
+    {
+        $index = 12 * (int) $start->format('Y') + (int) $start->format('n') - 1 - $months;
+        $month = $start->setDate(intdiv($index, 12), $index % 12 + 1, 1);
+
+        return $month->format('Y-m-').sprintf('%02d', min((int) $start->format('j'), (int) $month->format('t')));
     }
 
     private static function isFormerOn(DirectoryMembership $member, string $day): bool

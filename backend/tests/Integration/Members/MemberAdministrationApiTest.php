@@ -441,11 +441,27 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             'v1/semesters.members.list' => [],
             'v1/semesters.settings.get' => [],
             'v1/semesters.settings.save' => ['handoverDays' => 28],
+            'v1/semesters.jubilees' => [],
         ];
 
         foreach ($calls as $operation => $body) {
             self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
         }
+    }
+
+    public function testEveryLoggedInUserSeesTheJubilees(): void
+    {
+        $email = 'jubilees@verein.example';
+        $this->persistence->connection()->executeStatement(
+            'INSERT INTO access_user (id, email, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
+            ['test-user-'.bin2hex(random_bytes(8)), $email, 'Jubilees', password_hash(self::PASSWORD, PASSWORD_ARGON2ID), gmdate('Y-m-d H:i:s')],
+        );
+        $login = $this->call('v1/access.login', ['email' => $email, 'password' => self::PASSWORD]);
+        preg_match('/^__Host-kcms-session=([^;]+);/', $login->header('Set-Cookie') ?? '', $match);
+        $token = $match[1] ?? '';
+
+        self::assertSame(403, $this->call('v1/semesters.list', [], $token)->status, 'The account has no permission.');
+        self::assertSame(200, $this->call('v1/semesters.jubilees', [], $token)->status);
     }
 
     public function testTheHandoverPeriodIsSavedBetween0And90Days(): void

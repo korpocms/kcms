@@ -49,6 +49,64 @@ final class SemesterJubileesTest extends TestCase
         self::assertSame([['m-f', 10]], self::counts($jubilees[0][1]));
     }
 
+    public function testWhoLeftOnTodayIsLeftOut(): void
+    {
+        $jubilees = SemesterJubilees::of(self::semesters(), [
+            new DirectoryMembership('m-l', 'Ludwig', '2022-04-01', self::TODAY, null),
+        ], self::TODAY);
+
+        self::assertSame([], $jubilees[0][1]);
+    }
+
+    public function testWhoLeavesByTheStartOfTheNextSemesterIsLeftOutOfIt(): void
+    {
+        // Each joined in the WS 2022/23, so the SS 2027 starting 2027-04-01 is the tenth.
+        $jubilees = SemesterJubilees::of(self::semesters(), [
+            new DirectoryMembership('m-a', 'Anton', '2022-12-01', '2027-03-31', null),
+            new DirectoryMembership('m-b', 'Bert', '2022-12-01', '2027-04-01', null),
+            new DirectoryMembership('m-c', 'Carl', '2022-12-01', null, '2027-04-01'),
+            new DirectoryMembership('m-d', 'Dieter', '2022-12-01', '2027-04-02', null),
+        ], self::TODAY);
+
+        self::assertSame([['m-d', 10]], self::counts($jubilees[1][1]));
+    }
+
+    public function testTheStartDayBelongsToTheSemesterThatStarts(): void
+    {
+        $jubilees = SemesterJubilees::of(self::semesters(), [
+            new DirectoryMembership('m-a', 'Anton', '2022-09-30', null, null),
+            new DirectoryMembership('m-b', 'Bert', '2022-10-01', null, null),
+        ], self::TODAY);
+
+        self::assertSame([['m-a', 10]], self::counts($jubilees[0][1]));
+        self::assertSame([['m-b', 10]], self::counts($jubilees[1][1]));
+    }
+
+    public function testTheFirstRecordedStartDayIsRecorded(): void
+    {
+        // Recorded from the SS 2022, which makes the WS 2026/27 its tenth.
+        $jubilees = SemesterJubilees::of(array_slice(self::semesters(), 0, 11), [
+            new DirectoryMembership('m-a', 'Anton', '2022-04-01', null, null),
+            new DirectoryMembership('m-b', 'Bert', '2022-03-31', null, null),
+            new DirectoryMembership('m-c', 'Carl', '2017-04-01', null, null),
+            new DirectoryMembership('m-d', 'Dieter', '2017-03-31', null, null),
+        ], self::TODAY);
+
+        self::assertSame([['m-c', 20], ['m-a', 10]], self::counts($jubilees[0][1]));
+    }
+
+    public function testUnrecordedSemestersKeepTheDayOfAStartOnTheThirtyFirst(): void
+    {
+        // Counted back: 2020-02-29, 2019-08-31, 2019-02-28, …, 2016-02-29 is the ninth.
+        $jubilees = SemesterJubilees::of([new Semester('ws-2020', 'WS 2020/21', '2020-08-31')], [
+            new DirectoryMembership('m-a', 'Anton', '2016-02-29', null, null),
+            new DirectoryMembership('m-b', 'Bert', '2016-03-01', null, null),
+            new DirectoryMembership('m-c', 'Carl', '2016-02-28', null, null),
+        ], '2020-09-15');
+
+        self::assertSame([['m-a', 10], ['m-b', 10]], self::counts($jubilees[0][1]));
+    }
+
     public function testTheNextSemesterOnlyIfRecorded(): void
     {
         $semesters = array_slice(self::semesters(), 1);

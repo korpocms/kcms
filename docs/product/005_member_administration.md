@@ -103,7 +103,8 @@ first semester even when the member joined in its middle, and includes
 the semester shown. Only recorded semesters count. Who joined before
 the first recorded semester also gets the semesters before it, assumed
 to last six months each, counted back from its start. Members who left
-or died are left out, like for birthdays.
+or died are left out, like for birthdays; for the next semester, so is
+a member who leaves or dies by its first day.
 
 ### Semesters are entered by hand and follow each other
 
