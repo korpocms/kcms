@@ -12,6 +12,7 @@ import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolFieldGroup } from "../../../../design-system/molecules/field-group/mol-field-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolSearchSelect } from "../../../../design-system/molecules/search-select/mol-search-select.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
@@ -801,9 +802,9 @@ function addressFields(
         value={address.region}
         onChange={change("region")}
       />
-      <MolTextField
+      <MolSearchSelect
         label={messages.country}
-        suggestions={messages.countries}
+        options={messages.countries}
         value={address.country}
         isRequired={true}
         onChange={change("country")}
