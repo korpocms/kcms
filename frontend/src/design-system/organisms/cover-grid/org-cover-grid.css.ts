@@ -53,6 +53,18 @@ export const addCover = style({
   color: vars.color.onSurfaceMuted,
 });
 
+// Where the cards of an empty group would be: a dashed frame of a
+// cover's size, so the group keeps its place in the grid.
+export const emptyCover = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingInline: vars.space.element.relaxed,
+  border: `${vars.border.width.regular} dashed ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.l,
+  textAlign: "center",
+});
+
 export const text = style({
   display: "flex",
   flexDirection: "column",

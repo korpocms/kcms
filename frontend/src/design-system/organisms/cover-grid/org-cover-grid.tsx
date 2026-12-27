@@ -15,6 +15,7 @@ import {
   card,
   cards,
   cover,
+  emptyCover,
   group,
   groups,
   text,
@@ -59,7 +60,10 @@ export type CoverGridGroup = {
   readonly id: string;
   readonly title?: string;
   readonly cards: readonly (CoverGridCard | CoverGridAddCard)[];
-  /** Says that the group has no cards, such as a semester without events. */
+  /**
+   * Says that the group has no cards, such as a semester without events,
+   * in a frame of a cover's size.
+   */
   readonly emptyText?: string;
 };
 
@@ -115,12 +119,16 @@ function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
       )}
       {props.group.cards.length === 0 ? (
         props.group.emptyText !== undefined && (
-          <AtomText
-            text={props.group.emptyText}
-            font="body"
-            color="muted"
-            element="p"
-          />
+          <div className={cards}>
+            <div className={`${cover} ${emptyCover}`}>
+              <AtomText
+                text={props.group.emptyText}
+                font="body"
+                color="muted"
+                element="p"
+              />
+            </div>
+          </div>
         )
       ) : (
         <ul className={cards} aria-label={title ?? props.label}>
