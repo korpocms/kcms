@@ -257,6 +257,27 @@ export type MemberStatus = {
 export type ChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
+ * One open task of the caller's own profile; addressIndex counts the
+ * addresses of the profile from 0.
+ */
+export type ProfileTask =
+  | { readonly kind: "address-missing" }
+  | { readonly kind: "photo-missing" }
+  | { readonly kind: "contact-missing" }
+  | {
+      readonly kind: "confirm-address";
+      readonly addressIndex: number;
+      readonly addressLabel: string;
+    }
+  | { readonly kind: "confirm-email" };
+
+/** The caller's own member, null without one, and its open tasks. */
+export type ProfileTasks = {
+  readonly memberId: string | null;
+  readonly tasks: readonly ProfileTask[];
+};
+
+/**
  * How saving ended: done with the ID of the saved one, or refused.
  */
 export type SaveOutcome =

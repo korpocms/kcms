@@ -284,6 +284,32 @@ export type MemberFieldGroupView = {
 export type MembersChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
+ * One open task of the caller's own profile (PRD 005): something it lacks,
+ * or an address or the e-mail address to confirm a year after it was last
+ * confirmed or changed. addressIndex counts the addresses of the profile
+ * from 0.
+ */
+export type MemberProfileTask =
+  | { readonly kind: "address-missing" }
+  | { readonly kind: "photo-missing" }
+  | { readonly kind: "contact-missing" }
+  | {
+      readonly kind: "confirm-address";
+      readonly addressIndex: number;
+      readonly addressLabel: string;
+    }
+  | { readonly kind: "confirm-email" };
+
+/**
+ * The caller's own member, null without one, and its open tasks; empty
+ * for callers who may not change their own profile.
+ */
+export type MemberProfileTasks = {
+  readonly memberId: string | null;
+  readonly tasks: readonly MemberProfileTask[];
+};
+
+/**
  * How saving ended: done with the ID of the saved one, or refused.
  */
 export type MembersSaveOutcome =
@@ -381,6 +407,18 @@ export type MembersFacade = {
     squareBase64: string,
   ): Promise<SaveMemberPhotoOutcome>;
   removePhoto(memberId: string): Promise<MembersChangeOutcome>;
+  /** The open tasks of the caller's own profile. */
+  tasks(): Promise<MemberProfileTasks>;
+  /**
+   * Confirms that the address at the index, counted from 0, is still
+   * right, as of today.
+   */
+  confirmAddress(
+    memberId: string,
+    index: number,
+  ): Promise<MembersChangeOutcome>;
+  /** Confirms that the e-mail address is still right, as of today. */
+  confirmEmail(memberId: string): Promise<MembersChangeOutcome>;
   /** The fields other features keep about the member, one group each. */
   memberFields(memberId: string): Promise<readonly MemberFieldGroupView[]>;
   /** Saves the values of one group by field key; null clears a field. */
@@ -427,6 +465,10 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     savePhoto: (memberId, base64, squareBase64) =>
       gateway().savePhoto(memberId, base64, squareBase64),
     removePhoto: (memberId) => gateway().removePhoto(memberId),
+    tasks: () => gateway().tasks(),
+    confirmAddress: (memberId, index) =>
+      gateway().confirmAddress(memberId, index),
+    confirmEmail: (memberId) => gateway().confirmEmail(memberId),
     memberFields: (memberId) => gateway().memberFields(memberId),
     saveMemberFields: (memberId, groupKey, values) =>
       gateway().saveMemberFields(memberId, groupKey, values),

@@ -12,6 +12,7 @@ import type {
   PhotoVariant,
   ProfileInput,
   ProfileOutcome,
+  ProfileTasks,
   SavePhotoOutcome,
   SaveProfileOutcome,
   SaveOutcome,
@@ -49,6 +50,12 @@ export type MembersGateway = {
     squareBase64: string,
   ): Promise<SavePhotoOutcome>;
   removePhoto(memberId: string): Promise<ChangeOutcome>;
+  /** The open tasks of the caller's own profile. */
+  tasks(): Promise<ProfileTasks>;
+  /** Confirms the address at the index, counted from 0, as of today. */
+  confirmAddress(memberId: string, index: number): Promise<ChangeOutcome>;
+  /** Confirms the e-mail address as of today. */
+  confirmEmail(memberId: string): Promise<ChangeOutcome>;
   saveMember(
     id: string | null,
     firstName: string,

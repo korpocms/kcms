@@ -11,6 +11,8 @@ import type {
   MemberPage,
   MemberSearch,
   ProfileOutcome,
+  ProfileTask,
+  ProfileTasks,
   SavePhotoOutcome,
   SaveProfileOutcome,
   SaveOutcome,
@@ -174,6 +176,32 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     },
     removePhoto(memberId) {
       return change("v1/members.photo.remove", { id: memberId });
+    },
+    async tasks(): Promise<ProfileTasks> {
+      const body: Body<"v1/members.tasks.list"> = {};
+      const result = await rpc.call<Schemas["MemberTaskList"]>(
+        "v1/members.tasks.list",
+        body,
+      );
+      return {
+        memberId: result.memberId,
+        tasks: result.tasks.map(
+          (task): ProfileTask =>
+            task.kind === "confirm-address"
+              ? {
+                  kind: task.kind,
+                  addressIndex: task.addressIndex ?? 0,
+                  addressLabel: task.addressLabel ?? "",
+                }
+              : { kind: task.kind },
+        ),
+      };
+    },
+    confirmAddress(memberId, index) {
+      return change("v1/members.address.confirm", { id: memberId, index });
+    },
+    confirmEmail(memberId) {
+      return change("v1/members.email.confirm", { id: memberId });
     },
     async profile(id): Promise<ProfileOutcome> {
       const body: Body<"v1/members.profile.get"> = { id };
