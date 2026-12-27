@@ -48,15 +48,17 @@ globalStyle(`${inlineTags} > *`, {
 // The filter lines up with the search's input, not with a hint below it.
 export const row = style({
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "flex-start",
   gap: vars.space.element.regular,
 });
 
 // The search or the summary takes the room the filter leaves, so the
-// filter stays at the end of the row, also on a phone. A summary is
-// centred on the filter button's line.
+// filter stays at the end of the row, also on a phone. Where even that
+// room would leave the search too narrow to read, the filter wraps below
+// it. A summary is centred on the filter button's line.
 export const lead = style({
-  flex: "1 1 0",
+  flex: `1 1 calc(${vars.size.content.sidebar} * 2 / 3)`,
   minWidth: 0,
   display: "flex",
   flexDirection: "column",
