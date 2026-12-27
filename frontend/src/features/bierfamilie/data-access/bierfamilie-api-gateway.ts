@@ -2,6 +2,7 @@ import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   BierfamilieProfileOutcome,
+  BierfamilieTask,
   LeibburschChoice,
   LeibLink,
   LeibburschSaveOutcome,
@@ -104,6 +105,14 @@ export function createBierfamilieApiGateway(
         }
         throw error;
       }
+    },
+    async tasks(): Promise<readonly BierfamilieTask[]> {
+      const body: Body<"v1/bierfamilie.tasks.list"> = {};
+      const list = await rpc.call<Schemas["BierfamilieTaskList"]>(
+        "v1/bierfamilie.tasks.list",
+        body,
+      );
+      return list.tasks;
     },
   };
 }

@@ -1,5 +1,6 @@
 import type {
   BierfamilieProfileOutcome,
+  BierfamilieTask,
   LeibburschChoice,
   LeibLink,
   LeibburschSaveOutcome,
@@ -19,4 +20,6 @@ export type BierfamilieGateway = {
   choices(): Promise<readonly LeibburschChoice[]>;
   /** The links that began from from to before to; none without bierfamilie.all.view. */
   links(from: string, to: string): Promise<readonly LeibLink[]>;
+  /** The open tasks of the caller's own Bierfamilie. */
+  tasks(): Promise<readonly BierfamilieTask[]>;
 };

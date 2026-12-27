@@ -61,6 +61,12 @@ export type LeibLinkView = {
 };
 
 /**
+ * Something the caller's own Bierfamilie lacks: no Leibbursch is
+ * recorded. Only callers who may set their own Leibbursch get it.
+ */
+export type BierfamilieTaskView = { readonly kind: "leibbursch-missing" };
+
+/**
  * The Bierfamilie feature for the rest of the frontend: the section and
  * the Werdegang entries of the profile page (ADR 036). A plain object;
  * app/composition creates it and passes it on through
@@ -80,6 +86,8 @@ export type BierfamilieFacade = {
    * oldest first; none if the caller may not see Bierfamilien.
    */
   links(from: string, to: string): Promise<readonly LeibLinkView[]>;
+  /** The open tasks of the caller's own Bierfamilie. */
+  tasks(): Promise<readonly BierfamilieTaskView[]>;
 };
 
 /**
@@ -93,5 +101,6 @@ export function createBierfamilieFacade(rpc: RpcClient): BierfamilieFacade {
       assembly.gateway().setLeibbursch(memberId, leibburschId, since),
     choices: () => assembly.gateway().choices(),
     links: (from, to) => assembly.gateway().links(from, to),
+    tasks: () => assembly.gateway().tasks(),
   };
 }

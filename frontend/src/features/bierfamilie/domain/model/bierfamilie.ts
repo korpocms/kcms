@@ -56,3 +56,6 @@ export type LeibburschChoice = {
   readonly memberId: string;
   readonly name: string;
 };
+
+/** Something the caller's own Bierfamilie lacks. */
+export type BierfamilieTask = { readonly kind: "leibbursch-missing" };
