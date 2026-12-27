@@ -321,8 +321,8 @@ stays usable, so the next person is one press away; on a narrow screen
 the panel lies over the grid. Its expand button opens the full profile
 page, which has a "‹ Personen" back button. A profile the user may not
 see answers like a missing one, so nobody learns whether the person
-exists (ADR 021): logged in, "Seite nicht gefunden" with "Zurück zu
-Personen"; not logged in, the same page with the note that it may be
+exists (ADR 021): logged in, "Seite nicht gefunden" with a "Personen"
+button back to the grid; not logged in, the same page with the note that it may be
 visible only to members and an "Anmelden" button that returns to the
 profile after the login.
 
@@ -399,24 +399,32 @@ sees the photo.
 
 The Kartellverband section lets a member enter their optional KV number.
 
-### The start page lists what a member's profile lacks
+### The start page shows what is coming and what is left to do
 
-The start page opens on its overview ("Überblick"); the timeline is
-the other view, at `?ansicht=zeitstrahl`. The overview shows cards of
-equal height: the next events, what is left to do, the birthdays, the
-semester jubilees and the newest photos. Each card shows its first four
-entries; "Alle anzeigen" opens the events or photos page, or a panel
-with all entries of the other cards when they have more. The birthday
-card has the same filter button as the lists, kept in the address as
-`?geburtstage=alle`.
+The start page opens on its overview, "Überblick". A switch "Überblick
+/ Zeitstrahl" in the header changes to the timeline of the semester,
+kept in the address as `?ansicht=zeitstrahl`. The overview shows cards
+of equal height:
 
-Every task has an icon that tells what it is, and a count, such as the
-open registrations, stands in a circle at the end of its row. The task
-"Veranstaltungen ohne Fotos" shows only to those who may manage all
-photos.
+- **Nächste Termine:** the coming events.
+- **Zu erledigen:** the open tasks of the signed-in member.
+- **Geburtstage:** the coming birthdays. A filter button, the same as on
+  the lists, chooses between "Runde Geburtstage", the default, and
+  "Alle Geburtstage", kept in the address as `?geburtstage=alle`.
+- **Semesterjubiläen:** members who reach a round number of semesters,
+  every 10th, in two sections: the current and the next semester.
+- **Neue Fotos:** the newest photos.
 
-The card "Zu erledigen" shows the signed-in member the open tasks of
-their own data, each derived from the data alone:
+Each card shows its first four entries. "Alle anzeigen" opens the
+Veranstaltungen or Fotos page; the other cards, which have no page of
+their own, show it only when they have more entries, and open a panel
+with the full list. A card with nothing to show is left out, except
+"Nächste Termine" and "Geburtstage", which say so.
+
+"Zu erledigen" lists only what is still open; each task disappears once
+it is done. Every task has an icon that tells what it is, and a count,
+such as the open registrations, stands in a circle at the end of its
+row. The member's own tasks, each derived from the data alone:
 
 - **Adresse im Profil eintragen:** the profile has no address.
 - **Foto im Profil hochladen:** the profile has no photo.
@@ -424,8 +432,20 @@ their own data, each derived from the data alone:
   number.
 - **Leibbursch im Profil eintragen:** no Leibbursch is recorded
   (Bierfamilie feature).
-- **Bestätige deine Adresse / deine E-Mail-Adresse:** an address or the
+- **Adresse bestätigen / E-Mail-Adresse bestätigen:** an address or the
   e-mail address was last confirmed a year ago or longer.
+
+Tasks by permission, each only for those who may act on it:
+
+- **Registrierungen freigeben:** open registration requests, for those
+  who decide on them.
+- **Chargen eintragen:** the current or the next semester has no
+  Chargen, for those who manage semesters.
+- **Chargen dechargieren:** Chargen of the previous semester are not yet
+  discharged, for those who manage semesters.
+- **Veranstaltungen ohne Fotos:** events that have begun and have no
+  photos, for those who manage all photos; it opens the upload panel.
+  Uploaders see the card on the Fotos page instead (PRD 013).
 
 Each address and the e-mail address keep the day they were last
 confirmed. Changing one counts as confirming it; an unchanged one keeps

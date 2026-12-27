@@ -64,7 +64,9 @@ haben Fotos", so no semester seems to lack it. Pressing it opens the
 upload panel with that semester, the search, and "Ohne Fotos" chosen,
 the same panel as "Fotos hochladen". Many events, such as a Convent, never get photos, so
 one card per semester invites uploads without burying the albums.
-"Alle Fotos verwalten" includes uploading.
+"Alle Fotos verwalten" includes uploading. The start page's task
+"Veranstaltungen ohne Fotos" is only for those who manage all photos,
+unlike this card, which every uploader sees.
 
 Below the header a bar stays in view while the page scrolls, the same
 search and filter bar as on every list (ADR 049). Its search finds an
