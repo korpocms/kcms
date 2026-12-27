@@ -1,18 +1,7 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { besideTheSidebar } from "../../tokens/media.ts";
 import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
-
-// Media queries accept neither CSS variables nor calc() in vanilla-extract,
-// so the width from which the content sits beside the sidebar is computed
-// here: there the content keeps at least the width of the sidebar.
-const sidebarWidth = themeIndependentValues.size.content.sidebar;
-const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
-/**
- * The media query of the windows wide enough for the sidebar beside the
- * content; the template places its search slot by it.
- */
-export const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
 
 // On a phone the top bar stands above the content, and together they fill
 // the window. From twice the sidebar width on, the sidebar and the content

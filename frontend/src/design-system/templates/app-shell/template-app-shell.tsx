@@ -1,9 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { AtomFullScreenPanel } from "../../atoms/full-screen-panel/atom-full-screen-panel.tsx";
-import { useMediaQuery } from "../../tokens/media.ts";
+import { besideTheSidebar, useMediaQuery } from "../../tokens/media.ts";
 import {
   actions,
-  besideTheSidebar,
   brand,
   content,
   search,
