@@ -1,25 +1,11 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { sectionHeader, sectionFrame } from "../section/org-section.css.ts";
 
-// Flat: a heading row with the title and its action, then the values
-// divided by hairlines. No frame of its own, since it sits on the page
-// card or in the record panel, where a frame would read as a card in a
-// card.
-export const section = style({
-  display: "flex",
-  flexDirection: "column",
-});
+// Below the heading row, the values are divided by hairlines.
+export const section = sectionFrame;
 
-export const header = style({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: vars.space.element.compact,
-  minHeight: vars.size.interaction.regular,
-  paddingBlockEnd: vars.space.stack.tight,
-  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-});
+export const header = sectionHeader;
 
 export const rowList = style({
   display: "flex",

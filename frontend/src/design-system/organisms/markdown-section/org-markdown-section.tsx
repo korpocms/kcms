@@ -5,7 +5,7 @@ import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { header, section } from "./org-markdown-section.css.ts";
 
 /**
- * A titled card with a text written in Markdown, such as a member's
+ * A titled section with a text written in Markdown, such as a member's
  * Vita, or emptyText while the text is empty. With action, a quiet
  * button at the end of the title row starts editing.
  */

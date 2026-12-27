@@ -1,23 +1,12 @@
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { sectionHeader, sectionFrame } from "../section/org-section.css.ts";
 
 // Flat like the data section: a heading row with the title and its
 // action, then one block per entry, divided by hairlines.
-export const section = style({
-  display: "flex",
-  flexDirection: "column",
-});
+export const section = sectionFrame;
 
-export const header = style({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: vars.space.element.compact,
-  minHeight: vars.size.interaction.regular,
-  paddingBlockEnd: vars.space.stack.tight,
-  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-});
+export const header = sectionHeader;
 
 export const entryList = style({
   display: "flex",

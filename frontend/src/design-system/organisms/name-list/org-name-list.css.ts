@@ -1,24 +1,13 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { sectionHeader, sectionFrame } from "../section/org-section.css.ts";
 
 // Flat like a data section: a heading row, then the names.
-export const section = style({
-  display: "flex",
-  flexDirection: "column",
-});
+export const section = sectionFrame;
 
 // The title, with its description below it, and the action at the end of
 // the row, which wraps below the title once both no longer fit.
-export const header = style({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: vars.space.element.compact,
-  minHeight: vars.size.interaction.regular,
-  paddingBlockEnd: vars.space.stack.tight,
-  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-});
+export const header = sectionHeader;
 
 // The action wraps below the title only once the title would be
 // narrower than a narrow column, as in a page header.

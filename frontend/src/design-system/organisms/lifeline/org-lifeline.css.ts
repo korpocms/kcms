@@ -1,20 +1,11 @@
 import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { sectionWithBlock, sectionHeader } from "../section/org-section.css.ts";
 
-// Flat like the data sections beside it; the markers keep their colours.
-export const section = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: vars.space.stack.regular,
-});
+// The markers keep their colours on the flat section.
+export const section = sectionWithBlock;
 
-export const header = style({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: vars.space.element.compact,
-});
+export const header = sectionHeader;
 
 export const list = style({
   display: "flex",
