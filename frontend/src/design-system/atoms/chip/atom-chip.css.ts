@@ -8,9 +8,10 @@ export const chip = style({
   minWidth: 0,
   paddingBlock: vars.space.stack.tight,
   paddingInline: vars.space.element.compact,
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  // A transparent border keeps the shape in forced colours modes; the
+  // tone's tint draws the chip.
+  border: `${vars.border.width.regular} solid transparent`,
   borderRadius: vars.radius.s,
-  backgroundColor: vars.color.surface,
   color: vars.color.onSurface,
   fontFamily: vars.font.family.text,
   fontSize: vars.font.size.eyebrow,
@@ -26,13 +27,14 @@ export const chip = style({
   },
 });
 
-// Time and place: one quiet line that shortens with an ellipsis.
+// Time and place: one line that shortens with an ellipsis. It keeps the
+// tint's text colour, which is the pair that meets contrast on the tint;
+// the lighter weight than the title sets it back.
 export const meta = style({
   minWidth: 0,
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  color: vars.color.onSurfaceMuted,
 });
 
 // The title of a timed entry may take two lines before it shortens.
@@ -60,20 +62,7 @@ export const icon = style({
   height: vars.size.icon.s,
 });
 
-// A timed entry marks its tone with a stripe at the start.
-const stripes: Record<ChipToneRole, string> = {
-  primary: vars.color.primary,
-  neutral: vars.color.onSurfaceMuted,
-  danger: vars.color.danger,
-};
-
-export const timed = styleVariants(stripes, (stripe) => ({
-  borderInlineStartWidth: vars.border.width.strong,
-  borderInlineStartColor: stripe,
-}));
-
-// An all-day entry is a tinted bar across the day: quieter than a timed
-// entry, told apart by its glyph.
+// Every entry is tinted by its tone, a soft block on the day.
 const tints: Record<ChipToneRole, StyleRule> = {
   primary: {
     backgroundColor: vars.color.selected,
@@ -89,13 +78,29 @@ const tints: Record<ChipToneRole, StyleRule> = {
   },
 };
 
+// A timed entry also marks its tone with a stripe at the start, so it
+// stands out from the quieter all-day bars.
+const stripes: Record<ChipToneRole, string> = {
+  primary: vars.color.primary,
+  neutral: vars.color.onSurfaceMuted,
+  danger: vars.color.danger,
+};
+
+export const timed = styleVariants(tints, (tint, tone) => [
+  tint,
+  {
+    borderInlineStartWidth: vars.border.width.strong,
+    borderInlineStartColor: stripes[tone],
+  },
+]);
+
+// An all-day entry is a bar across the day, told apart by its glyph.
 export const allDay = styleVariants(tints, (tint) => [
   tint,
   {
     flexDirection: "row",
     alignItems: "center",
     gap: vars.space.stack.tight,
-    borderColor: "transparent",
     borderRadius: vars.radius.m,
   },
 ]);
