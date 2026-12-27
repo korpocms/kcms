@@ -26,7 +26,7 @@ export const light: ThemeValues = {
     surfaceHover: neutral[150],
     onSurface: neutral[950],
     onSurfaceMuted: neutral[600],
-    outline: neutral[450],
+    outline: neutral[500],
     outlineSubtle: neutral[200],
     primary: purple[700],
     primaryHover: purple[800],
