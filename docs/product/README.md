@@ -34,6 +34,10 @@ technical choices and their consequences.
   album, every place opens the same flow with what it already knows
   filled in, such as the album's event. Describe that flow once and
   refer to it, rather than designing a variant per place.
+- Show no explaining text by default: no subtitle, hint, or example
+  under a title, field, or list. Add one only where something cannot be
+  understood or used without it. A search that finds what people type,
+  however they write it, needs no hint on how to write it.
 
 ## PRD index
 
