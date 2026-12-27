@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class BirthdayRangeHydrator
 {
-    private const array PROPERTIES = ['from', 'to'];
+    private const array PROPERTIES = ['from', 'to', 'kind'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -87,6 +87,20 @@ final class BirthdayRangeHydrator
             $valid = false;
         }
 
+        $kindValue = null;
+        if (array_key_exists('kind', $input)) {
+            if (is_string($input['kind'])) {
+                $kindValue = $input['kind'];
+                if (!in_array($kindValue, ['milestones', 'all'], true)) {
+                    $violations[] = new RequestViolation($pointer.'/kind', 'must be one of: milestones, all');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/kind', 'must be a string');
+                $valid = false;
+            }
+        }
+
         if (!$valid) {
             return null;
         }
@@ -94,6 +108,7 @@ final class BirthdayRangeHydrator
         return new BirthdayRange(
             from: $fromValue,
             to: $toValue,
+            kind: $kindValue,
         );
     }
 }

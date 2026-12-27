@@ -13,8 +13,8 @@ type Schemas = components["schemas"];
  */
 export function createBirthdaysApiGateway(rpc: RpcClient): BirthdaysGateway {
   return {
-    async birthdays(from, to): Promise<readonly Birthday[]> {
-      const body: Body<"v1/birthdays.list"> = { from, to };
+    async birthdays(from, to, kind): Promise<readonly Birthday[]> {
+      const body: Body<"v1/birthdays.list"> = { from, to, kind };
       const list = await rpc.call<Schemas["BirthdayList"]>(
         "v1/birthdays.list",
         body,

@@ -24,15 +24,15 @@ final class Milestones
     }
 
     /**
-     * The milestone birthdays from from to before to, each YYYY-MM-DD,
-     * oldest first. Who was born on 29 February has the birthday on 28
-     * February in other years.
+     * The birthdays from from to before to, each YYYY-MM-DD, oldest
+     * first: only the milestones, or all. Who was born on 29 February has
+     * the birthday on 28 February in other years.
      *
      * @param list<BirthDateEntry> $members
      *
      * @return list<Birthday>
      */
-    public static function between(array $members, string $from, string $to): array
+    public static function between(array $members, string $from, string $to, bool $milestonesOnly = true): array
     {
         $birthdays = [];
         foreach ($members as $member) {
@@ -40,7 +40,7 @@ final class Milestones
             for ($current = (int) substr($from, 0, 4); $current <= (int) substr($to, 0, 4); ++$current) {
                 $date = sprintf('%04d-%02d-%02d', $current, $month, checkdate($month, $day, $current) ? $day : $day - 1);
                 $age = $current - $year;
-                if ($date >= $from && $date < $to && self::isMilestone($age)) {
+                if ($date >= $from && $date < $to && $age > 0 && (!$milestonesOnly || self::isMilestone($age))) {
                     $birthdays[] = new Birthday($member->memberId, $member->name, $date, $age);
                 }
             }

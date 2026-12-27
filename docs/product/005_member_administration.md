@@ -83,6 +83,15 @@ that recorded "Ausgetreten" and "Verstorben" as statuses are migrated:
 the day of the first such change becomes the day left or died, and those
 changes and statuses are removed.
 
+### Birthdays
+
+Every logged-in user sees the birthdays of the members on the start page,
+with the age they turn. A filter shows only the round birthdays ("Runde
+Geburtstage", the default: every tenth from 30 to 50, every fifth from
+50 to 80, every one from 80 on) or every birthday ("Alle Geburtstage").
+Who was born on 29 February has the birthday on 28 February in other
+years.
+
 ### Semesters are entered by hand and follow each other
 
 A semester has a display name, a sort order, and a start date. It

@@ -14,6 +14,7 @@ final readonly class BirthdayRange implements \JsonSerializable
     public function __construct(
         public string $from,
         public string $to,
+        public ?string $kind = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +22,9 @@ final readonly class BirthdayRange implements \JsonSerializable
         $data = new \stdClass();
         $data->from = $this->from;
         $data->to = $this->to;
+        if (null !== $this->kind) {
+            $data->kind = $this->kind;
+        }
 
         return $data;
     }

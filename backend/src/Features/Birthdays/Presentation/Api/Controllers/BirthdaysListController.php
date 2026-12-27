@@ -20,7 +20,7 @@ use Kcms\Features\Birthdays\Presentation\Api\Models\BirthdayRangeHydrator;
 use Kcms\Features\Birthdays\Presentation\Api\Models\HydrateBirthdayRangeFailure;
 
 /**
- * v1/birthdays.list: the milestone birthdays of a range.
+ * v1/birthdays.list: the birthdays of a range, all or the milestones.
  */
 final readonly class BirthdaysListController implements OperationHandler
 {
@@ -37,7 +37,7 @@ final readonly class BirthdaysListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $birthdays = $this->birthdays->birthdaysBetween($input->from, $input->to);
+        $birthdays = $this->birthdays->birthdaysBetween($input->from, $input->to, 'all' !== $input->kind);
         if ($birthdays instanceof BirthdaysBetweenFailure) {
             $problem = match (true) {
                 $birthdays instanceof BirthdaysBetweenDenied => Problem::permissionDenied($birthdays->principalIsAnonymous),

@@ -1,12 +1,12 @@
-# Operations of the Birthdays feature: the milestone birthdays of the
-# members, such as for the timeline of the start page.
+# Operations of the Birthdays feature: the birthdays of the members,
+# such as for the timeline of the start page.
 paths:
   /v1/birthdays.list:
     post:
       operationId: v1/birthdays.list
-      summary: List the milestone birthdays of a range.
+      summary: List the birthdays of a range.
       description: >-
-        The birthdays from from to before to, oldest first, of those that count: every tenth from 30 to 50, every fifth from 50 to 80, and every one from 80 on. Members who left or died are left out. For every logged-in user, who can read the day of birth on the profile too.
+        The birthdays from from to before to, oldest first. With kind milestones, the default, only those that count: every tenth from 30 to 50, every fifth from 50 to 80, and every one from 80 on; with kind all, every birthday. Who was born on 29 February has the birthday on 28 February in other years. Members who left or died are left out. For every logged-in user, who can read the day of birth on the profile too.
       requestBody:
         required: true
         content:
@@ -57,6 +57,12 @@ components:
         to:
           type: string
           format: date
+        kind:
+          type: string
+          description: Only the milestone birthdays, the default, or all.
+          enum:
+            - milestones
+            - all
       required:
         - from
         - to

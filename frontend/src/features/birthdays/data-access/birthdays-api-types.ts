@@ -11,8 +11,8 @@ export interface paths {
     readonly get?: never;
     readonly put?: never;
     /**
-     * List the milestone birthdays of a range.
-     * @description The birthdays from from to before to, oldest first, of those that count: every tenth from 30 to 50, every fifth from 50 to 80, and every one from 80 on. Members who left or died are left out. For every logged-in user, who can read the day of birth on the profile too.
+     * List the birthdays of a range.
+     * @description The birthdays from from to before to, oldest first. With kind milestones, the default, only those that count: every tenth from 30 to 50, every fifth from 50 to 80, and every one from 80 on; with kind all, every birthday. Who was born on 29 February has the birthday on 28 February in other years. Members who left or died are left out. For every logged-in user, who can read the day of birth on the profile too.
      */
     readonly post: operations["v1/birthdays.list"];
     readonly delete?: never;
@@ -41,6 +41,11 @@ export interface components {
       readonly from: string;
       /** Format: date */
       readonly to: string;
+      /**
+       * @description Only the milestone birthdays, the default, or all.
+       * @enum {string}
+       */
+      readonly kind?: "milestones" | "all";
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {

@@ -13,23 +13,24 @@ use Kcms\Features\Birthdays\Domain\Internal\Milestones;
 use Kcms\Features\Birthdays\Domain\Model\Birthday;
 
 /**
- * The milestone birthdays of the members: every tenth from 30 to 50,
- * every fifth from 50 to 80, and every one from 80 on. The days of birth
- * come from the birth date directory, which decides who may read them.
+ * The birthdays of the members, all or only the milestones: every tenth
+ * from 30 to 50, every fifth from 50 to 80, and every one from 80 on.
+ * The days of birth come from the birth date directory, which decides
+ * who may read them.
  */
 final readonly class BirthdaysFacade
 {
     public function __construct(private BirthDateDirectory $members) {}
 
     /**
-     * The milestone birthdays from from to before to, each YYYY-MM-DD,
-     * oldest first.
+     * The birthdays from from to before to, each YYYY-MM-DD, oldest
+     * first: only the milestones, or all.
      *
      * @return BirthdaysBetweenFailure|list<BirthdayView>
      */
     #[Unprotected]
     #[\NoDiscard]
-    public function birthdaysBetween(string $from, string $to): array|BirthdaysBetweenFailure
+    public function birthdaysBetween(string $from, string $to, bool $milestonesOnly = true): array|BirthdaysBetweenFailure
     {
         $members = $this->members->birthDates();
         if ($members instanceof BirthDatesFailure) {
@@ -41,7 +42,7 @@ final readonly class BirthdaysFacade
 
         return array_map(
             static fn (Birthday $birthday): BirthdayView => new BirthdayView($birthday->memberId, $birthday->name, $birthday->date, $birthday->age),
-            Milestones::between($members, $from, $to),
+            Milestones::between($members, $from, $to, $milestonesOnly),
         );
     }
 }
