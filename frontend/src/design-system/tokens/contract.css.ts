@@ -86,6 +86,7 @@ export const vars = createThemeContract({
     screen: { compact: null, regular: null, expanded: null },
     element: { compact: null, regular: null, relaxed: null, spacious: null },
     stack: { tight: null, regular: null, loose: null },
+    section: null,
   },
   radius: { s: null, m: null, l: null, full: null },
   border: { width: { regular: null, strong: null } },

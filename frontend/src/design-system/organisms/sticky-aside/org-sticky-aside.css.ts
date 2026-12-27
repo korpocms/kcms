@@ -17,7 +17,7 @@ export const stickyTopProperty = "--sticky-aside-top";
 export const stack = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.loose,
+  gap: vars.space.section,
 });
 
 export const layout = style({
@@ -39,7 +39,7 @@ export const main = style({
 export const aside = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.loose,
+  gap: vars.space.section,
   flex: `1 1 ${vars.size.content.sidebar}`,
   position: "sticky",
   insetBlockStart: `calc(${stickyTop} + var(${stickyTopProperty}, ${vars.space.element.relaxed}))`,

@@ -168,7 +168,7 @@ export const description = style({
 export const body = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.loose,
+  gap: vars.space.section,
   flex: 1,
   minHeight: 0,
   overflowY: "auto",

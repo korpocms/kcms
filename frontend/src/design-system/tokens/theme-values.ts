@@ -127,6 +127,11 @@ export type ThemeValues = {
       readonly regular: string;
       readonly loose: string;
     };
+    /**
+     * Between the sections of a page or a record, wider than the rows
+     * within them, so flat sections read as groups, not one long list.
+     */
+    readonly section: string;
   };
   readonly radius: {
     readonly s: string;
@@ -274,6 +279,7 @@ export const themeIndependentValues: Omit<
       spacious: space[24],
     },
     stack: { tight: space[4], regular: space[8], loose: space[16] },
+    section: space[24],
   },
   // A soft radius for controls, cards, and notices (m); s for small inner
   // parts, l for the cards of the page and for overlays.
