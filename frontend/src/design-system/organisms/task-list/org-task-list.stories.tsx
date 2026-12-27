@@ -1,0 +1,51 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, userEvent } from "storybook/test";
+import { OrgTaskList } from "./org-task-list.tsx";
+
+const meta = {
+  title: "Organisms/TaskList",
+  component: OrgTaskList,
+  parameters: { layout: "padded" },
+  args: {
+    label: "Zu erledigen",
+    items: [
+      {
+        id: "requests",
+        count: "2",
+        label: "Registrierungen freigeben",
+        action: { href: "#registrierungen" },
+      },
+      {
+        id: "photos",
+        count: "5",
+        label: "Veranstaltungen ohne Fotos",
+        action: { onPress: fn() },
+      },
+      {
+        id: "chargen",
+        label: "Chargen eintragen",
+        detail: "SS 2027",
+        action: { href: "#semester" },
+      },
+    ],
+  },
+} satisfies Meta<typeof OrgTaskList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const LinksAndButtons: Story = {
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Registrierungen freigeben" }),
+    ).toHaveAttribute("href", "#registrierungen");
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Veranstaltungen ohne Fotos" }),
+    );
+    const photos = args.items[1]?.action;
+    if (photos !== undefined && "onPress" in photos) {
+      await expect(photos.onPress).toHaveBeenCalled();
+    }
+  },
+};
