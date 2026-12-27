@@ -57,7 +57,9 @@ Events without photos are not listed for viewers. For a user who may
 upload, each semester with events that have begun and have no photos
 starts with one card of the same shape: a plus and "Fotos hinzufügen"
 where the cover would be, and below it how many events have no photos
-yet, such as "4 Veranstaltungen ohne Fotos". Pressing it opens the
+yet, such as "4 Veranstaltungen ohne Fotos". A semester with albums
+whose events all have photos keeps the card with "Alle Veranstaltungen
+haben Fotos", so no semester seems to lack it. Pressing it opens the
 upload panel with that semester and the search chosen, the same panel as
 "Fotos hochladen". Many events, such as a Convent, never get photos, so
 one card per semester invites uploads without burying the albums.

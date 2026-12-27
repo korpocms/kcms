@@ -150,7 +150,8 @@ export function useAlbumsViewModel(
     );
   // The albums of a group, led by one card with the number of its events
   // without photos, which opens the upload panel with the group's
-  // semesters and the search.
+  // semesters and the search. An uploader keeps the card when every
+  // event has photos, so no group seems to lack it.
   const groupOf = (
     id: string,
     heading: AlbumGroupRow["heading"],
@@ -161,7 +162,7 @@ export function useAlbumsViewModel(
     id,
     heading,
     cards:
-      withoutPhotos === 0
+      withoutPhotos === 0 && !(canUpload && albums.length > 0)
         ? albums
         : [
             {
