@@ -58,13 +58,8 @@ export const entry = style({
   gridColumn: "1 / -1",
   gridTemplateColumns: "subgrid",
   alignItems: "baseline",
-  paddingBlock: vars.space.element.compact,
+  paddingBlock: vars.space.stack.regular,
   paddingInline: vars.space.element.relaxed,
-  selectors: {
-    "&:not(:last-child)": {
-      borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-  },
 });
 
 export const empty = style({

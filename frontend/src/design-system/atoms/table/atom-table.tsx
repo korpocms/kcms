@@ -32,7 +32,6 @@ import {
   dropIndicator,
   hiddenLabel,
   empty,
-  header,
   row,
   selectionCell,
   sortGlyph,
@@ -187,7 +186,7 @@ export function AtomTable(props: AtomTableProps): ReactElement {
           props.onExpandedChange?.([...keys].map(String))
         }
       >
-        <TableHeader className={header}>
+        <TableHeader>
           {onMove !== undefined && (
             <Column className={`${column} ${dragCell}`}>
               <span className={hiddenLabel}>{props.moveLabel}</span>

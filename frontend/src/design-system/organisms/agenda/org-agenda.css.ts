@@ -1,26 +1,23 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
+// Entries stand apart by space, not by lines or a frame: the page card
+// around them is frame enough.
 export const agenda = style({
   display: "flex",
   flexDirection: "column",
+  gap: vars.space.stack.tight,
   margin: 0,
   padding: 0,
   listStyle: "none",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
 });
 
 export const entry = style({
   display: "flex",
+  alignItems: "center",
   gap: vars.space.element.regular,
-  padding: vars.space.element.regular,
-  selectors: {
-    "& + &": {
-      borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-  },
+  padding: vars.space.stack.regular,
+  borderRadius: vars.radius.m,
 });
 
 // Past entries stay readable; the tint only sets them back.
@@ -39,12 +36,21 @@ export const openableEntry = style({
   },
 });
 
+// A small calendar leaf: weekday over day, in a rounded block.
 export const date = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
+  justifyContent: "center",
   flexShrink: 0,
-  minInlineSize: vars.size.interaction.regular,
+  minInlineSize: vars.size.interaction.touch,
+  paddingBlock: vars.space.stack.tight,
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surfaceMuted,
+  selectors: {
+    // A past entry is tinted itself; its leaf turns light to stay apart.
+    [`${mutedEntry} > &`]: { backgroundColor: vars.color.surface },
+  },
 });
 
 export const details = style({
@@ -86,8 +92,8 @@ export const empty = style({
   textAlign: "center",
 });
 
-// Inside another card, such as a data section, the agenda drops its own
-// frame, so cards do not nest.
+// Inside another card, such as a data section, the empty agenda drops
+// its dashed frame, so frames do not nest.
 export const plain = style({
   border: "none",
   borderRadius: 0,

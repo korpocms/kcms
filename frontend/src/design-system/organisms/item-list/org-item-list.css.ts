@@ -16,14 +16,13 @@ export const selectableList = style({
   gap: vars.space.stack.tight,
 });
 
-// Entries that only show values sit in a frame, divided by thin lines.
+// Entries that only show values are rows like the selectable ones,
+// without lines between them, but quiet under the pointer.
 export const staticList = style({
   ...reset,
   display: "flex",
   flexDirection: "column",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
+  gap: vars.space.stack.tight,
 });
 
 export const item = style({
@@ -38,10 +37,6 @@ export const item = style({
       paddingBlock: vars.space.stack.regular,
       paddingInlineStart: vars.space.element.regular,
       paddingInlineEnd: vars.space.stack.regular,
-      borderRadius: 0,
-    },
-    [`${staticList} > &:not(:last-child)`]: {
-      borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
     },
   },
 });

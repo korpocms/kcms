@@ -9,28 +9,23 @@ const insetFocusRing: StyleRule = {
   outlineOffset: `calc(${vars.focus.width} * -1)`,
 };
 
-// The table scrolls sideways inside its frame on narrow screens instead
-// of widening the page.
+// The table scrolls sideways on narrow screens instead of widening the
+// page. It draws no frame: the page card around it is frame enough.
 export const container = style({
   width: "100%",
   overflowX: "auto",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
 });
 
 export const table = style({
   width: "100%",
-  borderCollapse: "collapse",
+  // Separate cells can round their corners, which a hovered row needs.
+  borderCollapse: "separate",
+  borderSpacing: 0,
   fontFamily: vars.font.family.text,
   outline: "none",
   selectors: {
     "&[data-focus-visible]": insetFocusRing,
   },
-});
-
-export const header = style({
-  backgroundColor: vars.color.surfaceMuted,
 });
 
 export const column = style({
@@ -72,23 +67,10 @@ export const sortGlyph = style({
 export const row = style({
   color: vars.color.onSurface,
   outline: "none",
-  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:not(:last-child):not([data-expanded])": {
-      borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-    // Every row lights up under the pointer, so the eye can follow a
-    // row across wide tables; only rows that react show the hand.
-    "&:hover": { backgroundColor: vars.color.surfaceHover },
+    // Only rows that react show the hand; their cells light up (cell).
     "&[data-hovered]": { cursor: "pointer" },
-    // A selected row is only tinted: its checkbox carries the selection,
-    // and the text keeps its colour.
-    "&[data-selected]": { backgroundColor: vars.color.surfaceMuted },
-    "&[data-selected]:hover": { backgroundColor: vars.color.surfaceHover },
     "&[data-focus-visible]": insetFocusRing,
-  },
-  "@media": {
-    "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
 });
 
@@ -99,13 +81,36 @@ export const cell = style({
   fontWeight: vars.font.weight.body,
   lineHeight: vars.font.lineHeight.body,
   verticalAlign: "middle",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  // Rows have no lines between them: every row lights up under the
+  // pointer, rounded like a list entry, so the eye can follow it across
+  // a wide table. A selected row is only tinted: its checkbox carries the
+  // selection, and the text keeps its colour.
+  selectors: {
+    [`${row}:hover > &`]: { backgroundColor: vars.color.surfaceHover },
+    [`${row}[data-selected] > &`]: {
+      backgroundColor: vars.color.surfaceMuted,
+    },
+    [`${row}[data-selected]:hover > &`]: {
+      backgroundColor: vars.color.surfaceHover,
+    },
+    "&:first-child": {
+      borderStartStartRadius: vars.radius.m,
+      borderEndStartRadius: vars.radius.m,
+    },
+    "&:last-child": {
+      borderStartEndRadius: vars.radius.m,
+      borderEndEndRadius: vars.radius.m,
+    },
+    "&[data-focus-visible]": insetFocusRing,
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
   // Cells keep their content on one line, so amounts and dates never
   // break; a wide table scrolls inside its frame instead.
   whiteSpace: "nowrap",
   outline: "none",
-  selectors: {
-    "&[data-focus-visible]": insetFocusRing,
-  },
 });
 
 const alignStyles: Record<TableAlignRole, StyleRule> = {
@@ -216,9 +221,6 @@ export const detailRow = style({
   color: vars.color.onSurface,
   outline: "none",
   selectors: {
-    "&:not(:last-child)": {
-      borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
     "&[data-focus-visible]": insetFocusRing,
   },
 });
