@@ -15,6 +15,16 @@ export const base = style({
   },
 });
 
+// The glyph before the label does not shrink in a narrow row.
+export const leading = style({
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  flexShrink: 0,
+  selectors: {
+    '[aria-current="page"] > &': { color: vars.color.primary },
+  },
+});
+
 const roleStyles: Record<LinkRole, StyleRule> = {
   button: {
     display: "inline-flex",
@@ -82,12 +92,14 @@ const roleStyles: Record<LinkRole, StyleRule> = {
         backgroundColor: vars.color.surfaceHover,
         color: vars.color.onSurface,
       },
+      // The current page is lifted off the tinted ground like the page
+      // card itself; its glyph (leading) carries the primary colour.
       '&[aria-current="page"]': {
-        backgroundColor: vars.color.selected,
-        color: vars.color.onSelected,
+        backgroundColor: vars.color.surfaceRaised,
+        boxShadow: `0 0 0 ${vars.border.width.regular} ${vars.color.outlineSubtle}, ${vars.shadow.s}`,
+        color: vars.color.onSurface,
+        fontWeight: vars.font.weight.title,
       },
-      '&[aria-current="page"][data-hovered], &[aria-current="page"][data-pressed]':
-        { backgroundColor: vars.color.selectedHover },
     },
     "@media": {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
@@ -149,12 +161,5 @@ const roleStyles: Record<LinkRole, StyleRule> = {
 };
 
 export const roles = styleVariants(roleStyles);
-
-// The glyph before the label does not shrink in a narrow row.
-export const leading = style({
-  width: vars.size.icon.s,
-  height: vars.size.icon.s,
-  flexShrink: 0,
-});
 
 export const struck = style({ textDecorationLine: "line-through" });
