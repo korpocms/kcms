@@ -10,9 +10,11 @@ const insetFocusRing: StyleRule = {
 };
 
 // The table scrolls sideways on narrow screens instead of widening the
-// page. It draws no frame: the page card around it is frame enough.
+// page. It reaches out by the cells' padding, so the text of its first
+// column lines up with the headings above it, and a lit row stands out
+// around the text like a list entry.
 export const container = style({
-  width: "100%",
+  marginInline: `calc(${vars.space.element.regular} * -1)`,
   overflowX: "auto",
 });
 
@@ -81,17 +83,24 @@ export const cell = style({
   fontWeight: vars.font.weight.body,
   lineHeight: vars.font.lineHeight.body,
   verticalAlign: "middle",
+  // A hairline above every row but the first keeps a wide table
+  // scannable. A row that reacts lights up under the pointer, rounded
+  // like a list entry, and a selected row is only tinted: its checkbox
+  // carries the selection. Both hide the hairlines at their edges, which
+  // would cut through the rounded corners.
+  borderBlockStart: `${vars.border.width.regular} solid transparent`,
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
-  // Rows have no lines between them: every row lights up under the
-  // pointer, rounded like a list entry, so the eye can follow it across
-  // a wide table. A selected row is only tinted: its checkbox carries the
-  // selection, and the text keeps its colour.
   selectors: {
-    [`${row}:hover > &`]: { backgroundColor: vars.color.surfaceHover },
+    [`${row}:not(:first-child) > &`]: {
+      borderBlockStartColor: vars.color.outlineSubtle,
+    },
+    [`${row}[data-hovered] > &, ${row}[data-selected] > &, ${row}[data-hovered] + ${row} > &, ${row}[data-selected] + ${row} > &`]:
+      { borderBlockStartColor: "transparent" },
+    [`${row}[data-hovered] > &`]: { backgroundColor: vars.color.surfaceHover },
     [`${row}[data-selected] > &`]: {
       backgroundColor: vars.color.surfaceMuted,
     },
-    [`${row}[data-selected]:hover > &`]: {
+    [`${row}[data-selected][data-hovered] > &`]: {
       backgroundColor: vars.color.surfaceHover,
     },
     "&:first-child": {
@@ -108,7 +117,7 @@ export const cell = style({
     "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
   // Cells keep their content on one line, so amounts and dates never
-  // break; a wide table scrolls inside its frame instead.
+  // break; a wide table scrolls sideways instead.
   whiteSpace: "nowrap",
   outline: "none",
 });

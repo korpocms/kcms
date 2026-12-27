@@ -8,16 +8,18 @@ const reset = {
 } as const;
 
 // Entries that can be chosen are dense rows that light up under the
-// pointer, as the list of a master-detail page.
+// pointer. The list reaches out by their padding, as a table does, so
+// their text lines up with the headings above it.
 export const selectableList = style({
   ...reset,
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
+  marginInline: `calc(${vars.space.element.regular} * -1)`,
 });
 
-// Entries that only show values are rows like the selectable ones,
-// without lines between them, but quiet under the pointer.
+// Entries that only show values are quiet under the pointer, so nothing
+// lights up around their text: it starts at the edge of the content.
 export const staticList = style({
   ...reset,
   display: "flex",
@@ -35,8 +37,6 @@ export const item = style({
       gap: vars.space.element.compact,
       minHeight: vars.size.interaction.regular,
       paddingBlock: vars.space.stack.regular,
-      paddingInlineStart: vars.space.element.regular,
-      paddingInlineEnd: vars.space.stack.regular,
     },
   },
 });
@@ -55,8 +55,7 @@ export const firstLine = style({
   gap: vars.space.element.compact,
 });
 
-// Badges of a selectable entry sit beside its option, level with the
-// option's first line, at their own width.
+// The entry a dragged entry would take the place of.
 export const dropTarget = style({
   outline: `${vars.border.width.strong} solid ${vars.color.focusRing}`,
   outlineOffset: `calc(${vars.border.width.strong} * -1)`,
