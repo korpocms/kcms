@@ -51,10 +51,7 @@ export type AlbumRow = {
 
 /**
  * A card on the page "Fotos": an album; the one that leads a group with
- * the number of its events without photos and opens the upload panel; or,
- * filtered by fotos:nein, an event without photos, with its first day,
- * YYYY-MM-DD, and the parts of its title that matched the search, which
- * opens the upload panel with the event chosen.
+ * the number of its events without photos and opens the upload panel.
  */
 export type AlbumCardRow =
   | AlbumRow
@@ -62,14 +59,6 @@ export type AlbumCardRow =
       readonly kind: "add";
       readonly id: string;
       readonly count: number;
-      readonly onAdd: () => void;
-    }
-  | {
-      readonly kind: "missing";
-      readonly eventId: string;
-      readonly title: string;
-      readonly firstDay: string;
-      readonly highlights: readonly HighlightRange[];
       readonly onAdd: () => void;
     };
 
@@ -86,21 +75,16 @@ export type AlbumGroupRow = {
   readonly cards: readonly AlbumCardRow[];
 };
 
-/**
- * What the search suggests to filter by as a tag: a semester, by its
- * name, or events with photos, yes, or without, no.
- */
+/** What the search suggests to filter by as a tag: a semester, by its name. */
 export type Suggestion = {
   readonly id: string;
+  readonly label: string;
   readonly onSelect: () => void;
-} & (
-  | { readonly keyword: "semester"; readonly label: string }
-  | { readonly keyword: "photos"; readonly answer: "yes" | "no" }
-);
+};
 
 /**
  * A filter section that reads and writes the query, without its title;
- * id is its keyword, semester or photos.
+ * id is its keyword, semester.
  */
 export type QuerySection = Omit<
   Extract<FilterMenuSection, { kind: "multi" }>,
@@ -114,8 +98,7 @@ export type QuerySection = Omit<
  * the search's text without its tags, its marks, the parts that do not
  * apply, its completions, and its suggestions;
  * and the filter: the semester section, unless semesters are unknown,
- * and, for a user who may upload, the photos section, which read and
- * write the query, and the grouping.
+ * which reads and writes the query, and the grouping.
  */
 export type AlbumsState = {
   readonly list:
@@ -137,7 +120,7 @@ export type AlbumsState = {
   readonly problems: readonly SearchFilterProblem[];
   readonly completions: readonly SearchFilterCompletion[];
   readonly suggestions: readonly Suggestion[];
-  /** The semester and photos sections, as far as they apply. */
+  /** The semester section, as far as it applies. */
   readonly filter: {
     readonly sections: readonly QuerySection[];
     /** The grouping menu, as the query search builds it from gruppe:. */
@@ -339,15 +322,6 @@ function coverCard(
         onPress: card.onAdd,
         details: [],
       };
-    case "missing":
-      return {
-        id: card.eventId,
-        title: card.title,
-        highlights: card.highlights,
-        addLabel: messages.albums.add,
-        onPress: card.onAdd,
-        details: [format.date(dayOf(card.firstDay), "long")],
-      };
   }
 }
 
@@ -441,33 +415,13 @@ function groupTitle(
 }
 
 function suggestionItem(suggestion: Suggestion, messages: Messages) {
-  switch (suggestion.keyword) {
-    case "semester":
-      return {
-        id: suggestion.id,
-        label: suggestion.label,
-        onSelect: suggestion.onSelect,
-        glyph: glyphs.calendar,
-        group: messages.search.filterBy(messages.filter.semester),
-      };
-    case "photos":
-      return {
-        id: suggestion.id,
-        label: answerLabel(suggestion.answer, messages),
-        onSelect: suggestion.onSelect,
-        glyph: glyphs.images,
-        group: messages.search.filterBy(messages.filter.photos),
-      };
-  }
-}
-
-function answerLabel(answer: "yes" | "no", messages: Messages): string {
-  switch (answer) {
-    case "yes":
-      return messages.filter.withPhotos;
-    case "no":
-      return messages.filter.withoutPhotos;
-  }
+  return {
+    id: suggestion.id,
+    label: suggestion.label,
+    onSelect: suggestion.onSelect,
+    glyph: glyphs.calendar,
+    group: messages.search.filterBy(messages.filter.semester),
+  };
 }
 
 function filter(props: Props, messages: Messages): SearchFilterFilter {
@@ -477,11 +431,8 @@ function filter(props: Props, messages: Messages): SearchFilterFilter {
     sections: [
       ...labelledSections(
         sections.filter((section) => section.options.length > 0),
-        { semester: messages.filter.semester, photos: messages.filter.photos },
-        {
-          yes: messages.filter.withPhotos,
-          no: messages.filter.withoutPhotos,
-        },
+        { semester: messages.filter.semester },
+        {},
       ),
       ...groupingSection(
         sections.some((section) => section.id === "semester"),

@@ -78,13 +78,9 @@ suggestion, or a filter typed out such as `semester:"WS 2026/27"`,
 becomes a tag in the field, such as "Semester: WS 2026/27": pressing
 the tag changes it, × removes it. Events are not a filter: each has
 one album, so typing its title finds it, and every event of that
-title. A search by words looks through every semester at once. The filter next to the search offers the semesters,
-for a user who may upload "Fotos" with "Mit Fotos" and "Ohne Fotos",
-and "Gruppieren" by semester or not at all. "Mit Fotos", `fotos:ja`,
-shows only the albums, without the cards that count the events without
-photos. "Ohne Fotos", `fotos:nein`, shows each event that has begun and
-has no photos as a card of its own, with its date and the plus; a press
-opens the upload panel with that event chosen. Below the bar a line says how
+title. A search by words looks through every semester at once. The filter next to the search offers the semesters and
+"Gruppieren" by semester or not at all; whether an event has photos is
+chosen only in the upload panel. Below the bar a line says how
 many events match; when none does while a filter applies, it offers to
 reset the filter. The address keeps the search and the filters, so Back
 and a shared link show the same albums.
@@ -130,9 +126,8 @@ event, such as from the page "Fotos", the panel opens with that choice
 already on top. Nothing is uploaded until
 "Hochladen" in the panel, which is enabled once an event and photos are
 chosen. The panel starts with what its page already knows: from an
-album, that album's event; from the page "Fotos", the same search,
-semesters, and photos filter, and from a card of events without photos,
-"Ohne Fotos". "Hochladen" closes
+album, that album's event; from the page "Fotos", the same search and
+semesters, and from a card of events without photos, "Ohne Fotos". "Hochladen" closes
 the panel at once, and the upload runs on while the user keeps looking
 or moves to another page. A small card in the corner of every page says
 how it stands, such as "Lädt hoch: 2 von 6"; a press on it opens a side

@@ -57,8 +57,7 @@ export type PhotosAddress = {
  * For a user who may upload, every group with albums or with events that
  * have begun but have no photos starts with one card that counts them
  * and opens the upload panel with the group's semester, the search, and
- * the events without photos chosen. fotos:ja shows only albums,
- * fotos:nein each event without photos as a card of its own.
+ * the events without photos chosen.
  * semestersPending says that the semesters are still loading.
  */
 export function useAlbumsViewModel(
@@ -94,14 +93,6 @@ export function useAlbumsViewModel(
               })),
             },
           ]),
-      {
-        keyword: "photos",
-        offers: "every",
-        values: [
-          { id: "yes", value: "yes", spellings: ["ja"], label: "ja" },
-          { id: "no", value: "no", spellings: ["nein"], label: "nein" },
-        ],
-      },
     ],
   });
   const semesterOf = (day: string) => semesters?.semesterOf(day);
@@ -137,11 +128,6 @@ export function useAlbumsViewModel(
   const semesterChoice = query.choice("semester");
   const chosenSemesters =
     semesterChoice.kind === "some" ? semesterChoice.ids : null;
-  const photosChoice = query.choice("photos");
-  const chosenPhotos =
-    photosChoice.kind === "some" ? photosChoice.ids.filter(isAnswer) : null;
-  const showsAlbums = settled.photosPass(true);
-  const showsMissing = settled.photosPass(false);
 
   const albumRow = (album: AlbumCard): AlbumRow => ({
     kind: "album",
@@ -154,22 +140,16 @@ export function useAlbumsViewModel(
     highlights: rangesOf(album.title, settled.words),
   });
   const albumsOf = (list: AlbumList): readonly AlbumRow[] =>
-    showsAlbums
-      ? list.albums
-          .filter((album) =>
-            settled.matches(album, semesterName(album.firstDay)),
-          )
-          .map(albumRow)
-      : [];
+    list.albums
+      .filter((album) => settled.matches(album, semesterName(album.firstDay)))
+      .map(albumRow);
   // An event that has not begun takes no photos yet.
   const withoutPhotosOf = (list: AlbumList): readonly EventChoice[] =>
-    showsMissing
-      ? list.eventsWithoutPhotos.filter(
-          (event) =>
-            event.firstDay <= today &&
-            settled.matches(event, semesterName(event.firstDay)),
-        )
-      : [];
+    list.eventsWithoutPhotos.filter(
+      (event) =>
+        event.firstDay <= today &&
+        settled.matches(event, semesterName(event.firstDay)),
+    );
   // The upload panel with the search, the semesters, and the events
   // without photos chosen.
   const openForMissing = (
@@ -182,31 +162,17 @@ export function useAlbumsViewModel(
       photos: ["no"],
       eventId,
     });
-  // The cards of a group: fotos:nein shows each event without photos;
-  // otherwise its albums, led by one card with the number of its events
-  // without photos, which opens the upload panel with the group's
-  // semesters. An uploader keeps the card when every event has photos,
-  // so no group seems to lack it, unless fotos:ja leaves those out.
+  // The cards of a group: its albums, led by one card with the number of
+  // its events without photos, which opens the upload panel with the
+  // group's semesters. An uploader keeps the card when every event has
+  // photos, so no group seems to lack it.
   const cardsOf = (
     id: string,
     albums: readonly AlbumRow[],
     withoutPhotos: readonly EventChoice[],
     semesterIds: readonly string[] | null,
   ): readonly AlbumCardRow[] => {
-    if (!showsAlbums) {
-      return withoutPhotos.map((event) => ({
-        kind: "missing",
-        eventId: event.eventId,
-        title: event.title,
-        firstDay: event.firstDay,
-        highlights: rangesOf(event.title, settled.words),
-        onAdd: () => openForMissing(semesterIds, event.eventId),
-      }));
-    }
-    if (
-      !showsMissing ||
-      (withoutPhotos.length === 0 && !(canUpload && albums.length > 0))
-    ) {
+    if (withoutPhotos.length === 0 && !(canUpload && albums.length > 0)) {
       return albums;
     }
     return [
@@ -290,8 +256,7 @@ export function useAlbumsViewModel(
           )
           .filter(
             (group) =>
-              (showsAlbums && group.heading.kind === "semester") ||
-              group.cards.length > 0,
+              group.heading.kind === "semester" || group.cards.length > 0,
           )
       : [
           groupOf(
@@ -331,8 +296,7 @@ export function useAlbumsViewModel(
       groups: paged
         ? pagedGroups()
         : searchedGroups(everything.data ?? emptyList),
-      // Without albums, the events without photos are the cards.
-      count: showsAlbums ? albumCount : missingCount,
+      count: albumCount,
       more: !paged
         ? "none"
         : semesterPages.isFetchNextPageError
@@ -344,22 +308,13 @@ export function useAlbumsViewModel(
     };
   })();
 
-  const suggestions = query.search.suggestions.map((suggestion): Suggestion => {
-    const answer = suggestion.valueId;
-    return suggestion.keyword === "photos" && isAnswer(answer)
-      ? {
-          id: suggestion.id,
-          keyword: "photos",
-          answer,
-          onSelect: suggestion.onSelect,
-        }
-      : {
-          id: suggestion.id,
-          keyword: "semester",
-          label: suggestion.label,
-          onSelect: suggestion.onSelect,
-        };
-  });
+  const suggestions = query.search.suggestions.map(
+    (suggestion): Suggestion => ({
+      id: suggestion.id,
+      label: suggestion.label,
+      onSelect: suggestion.onSelect,
+    }),
+  );
 
   return {
     state: {
@@ -370,11 +325,7 @@ export function useAlbumsViewModel(
       completions: query.search.completions,
       suggestions,
       filter: {
-        // Only a user who may upload sees events without photos, so only
-        // they filter by them.
-        sections: query.sections.filter(
-          (section) => section.id !== "photos" || canUpload,
-        ),
+        sections: query.sections,
         groupSection: query.groupSection,
       },
     } satisfies AlbumsState,
@@ -390,15 +341,10 @@ export function useAlbumsViewModel(
       panel.open({
         query: query.search.query.trim(),
         semesterIds: chosenSemesters,
-        photos: chosenPhotos,
         eventId: null,
       }),
     uploadPanel: panel.props,
   };
-}
-
-function isAnswer(id: string): id is "yes" | "no" {
-  return id === "yes" || id === "no";
 }
 
 const emptyList: AlbumList = {
@@ -452,8 +398,7 @@ export function pagesOf(
 /**
  * The words of a settled query for the emphasis; whether it asks for
  * nothing; whether a semester, by its name, passes its semester: filters,
- * whose values mean OR; whether an event with or without photos passes
- * its fotos: filters; and whether an album matches it: every word and
+ * whose values mean OR; and whether an album matches it: every word and
  * phrase in its title or first day, none of the excluded ones, and its
  * semester passing. A query with problems matches nothing.
  */
@@ -461,7 +406,6 @@ export function searchOf(query: ParsedQuery): {
   readonly words: readonly string[];
   readonly isEmpty: boolean;
   readonly semesterPasses: (semester: string | undefined) => boolean;
-  readonly photosPass: (hasPhotos: boolean) => boolean;
   readonly matches: (
     album: { readonly title: string; readonly firstDay: string },
     semester: string | undefined,
@@ -487,19 +431,11 @@ export function searchOf(query: ParsedQuery): {
         );
         return hit !== filter.negated;
       });
-  const photosPass = (hasPhotos: boolean) =>
-    filters
-      .filter((filter) => filter.keyword === "photos")
-      .every(
-        (filter) =>
-          filter.values.includes(hasPhotos ? "yes" : "no") !== filter.negated,
-      );
   return {
     words,
     isEmpty:
       words.length === 0 && excluded.length === 0 && filters.length === 0,
     semesterPasses,
-    photosPass,
     matches: (album, semester) => {
       const text = `${album.title} ${album.firstDay}`;
       return (

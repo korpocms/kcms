@@ -339,13 +339,11 @@ export const WithSuggestions = meta.story({
       suggestions: [
         {
           id: "semester-ws26",
-          keyword: "semester",
           label: "WS 2026/27",
           onSelect: fn(),
         },
         {
           id: "semester-ss26",
-          keyword: "semester",
           label: "SS 2026",
           onSelect: fn(),
         },
@@ -384,56 +382,5 @@ export const FilteredBySemester = meta.story({
     await expect(
       canvas.getAllByRole("button", { name: "Filter (1)" }),
     ).not.toHaveLength(0);
-  },
-});
-
-/** An event without photos, as fotos:nein shows it. */
-const MISSING = {
-  kind: "missing",
-  eventId: "e-5",
-  title: "Fuxenstunde",
-  firstDay: "2026-12-03",
-  highlights: [],
-  onAdd: fn(),
-} satisfies AlbumCardRow;
-
-/**
- * Filtered by fotos:nein: each event without photos is a card of its
- * own, which opens the upload panel with the event chosen.
- */
-export const WithoutPhotos = meta.story({
-  args: {
-    state: {
-      ...loaded,
-      query: "fotos:nein",
-      list: {
-        kind: "loaded",
-        canUpload: true,
-        groups: [
-          {
-            id: "ws26",
-            heading: { kind: "semester", name: "WS 2026/27" },
-            cards: [
-              MISSING,
-              {
-                kind: "missing",
-                eventId: "e-6",
-                title: "Convent",
-                firstDay: "2026-11-05",
-                highlights: [],
-                onAdd: fn(),
-              },
-            ],
-          },
-        ],
-        count: 2,
-        more: "none",
-      },
-    },
-  },
-  play: async ({ canvas }) => {
-    const [add] = canvas.getAllByRole("button", { name: /Fuxenstunde/ });
-    await userEvent.click(add as HTMLElement);
-    await expect(MISSING.onAdd).toHaveBeenCalled();
   },
 });

@@ -119,13 +119,6 @@ export const KEYWORDS: readonly KeywordSpec[] = [
     kinds: ["charge"],
   },
   {
-    name: "photos",
-    en: "photos",
-    de: "fotos",
-    value: "yesNo",
-    kinds: ["album"],
-  },
-  {
     name: "folder",
     en: "folder",
     de: "ordner",
@@ -570,7 +563,7 @@ export const VIEWS: Readonly<
   },
   photos: {
     types: ["album"],
-    allowed: ["semester", "photos", "group"],
+    allowed: ["semester", "group"],
     groups: ["semester", "none"],
   },
   files: {
