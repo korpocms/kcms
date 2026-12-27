@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
@@ -137,14 +137,24 @@ export const Existing = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
-    const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
-    await userEvent.click(duplicate);
+    const body = within(canvasElement.ownerDocument.body);
+    const choose = async (name: string) => {
+      await userEvent.click(
+        canvas.getByRole("button", { name: "Aktionen für Senior" }),
+      );
+      const menu = await body.findByRole("menu", {
+        name: "Aktionen für Senior",
+      });
+      await userEvent.click(within(menu).getByRole("menuitem", { name }));
+      await waitFor(() =>
+        expect(body.queryByRole("menu")).not.toBeInTheDocument(),
+      );
+    };
+    await choose("Duplizieren");
     await expect(args.onDuplicate).toHaveBeenCalledWith("Senior (Kopie)");
-    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
-    await userEvent.click(deleteButton);
+    await choose("Löschen");
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
-    const [archive] = canvas.getAllByRole("button", { name: "Archivieren" });
-    await userEvent.click(archive);
+    await choose("Archivieren");
     await expect(args.onArchive).toHaveBeenCalledTimes(1);
   },
 });
@@ -285,9 +295,15 @@ export const ConfirmDelete = meta.story({
     },
   },
   play: async ({ canvasElement }) => {
-    const canvas = topmost(canvasElement);
-    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
-    await expect(deleteButton).toBeDisabled();
+    // The confirmation is an alert dialog over the record panel.
+    const body = within(canvasElement.ownerDocument.body);
+    const confirm = within(
+      body.getAllByRole("alertdialog").at(-1) ?? document.body,
+    );
+    // Pending, it stays focusable but cannot be pressed again.
+    await expect(
+      confirm.getByRole("button", { name: "Löschen" }),
+    ).toHaveAttribute("aria-disabled", "true");
   },
 });
 

@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type SemesterItem,
@@ -417,27 +417,32 @@ export const Existing = meta.story({
     state: { ...existing, toast: { kind: "shown", key: 1, change: "saved" } },
   },
   play: async ({ args }) => {
-    await expect(
-      await screen.findByRole("button", { name: "Seite öffnen" }),
-    ).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Seite öffnen" }));
+    // Each theme opens the semester; the dark copy lies on top.
+    const panel = within(
+      (await screen.findAllByRole("dialog")).at(-1) ?? document.body,
+    );
+    await userEvent.click(panel.getByRole("button", { name: "Seite öffnen" }));
     await expect(args.onOpenPage).toHaveBeenCalledTimes(1);
-    const [actions] = screen.getAllByRole("button", {
-      name: "Aktionen für Senior: Max Muster",
-    });
-    await userEvent.click(actions);
-    const menu = await screen.findByRole("menu", {
+    await userEvent.click(
+      panel.getByRole("button", { name: "Aktionen für Senior: Max Muster" }),
+    );
+    let menu = await screen.findByRole("menu", {
       name: "Aktionen für Senior: Max Muster",
     });
     await userEvent.click(
       within(menu).getByRole("menuitem", { name: "Dechargieren" }),
     );
     await expect(args.onDischarge).toHaveBeenCalledWith("p-1|m-1", true);
-    await expect(
-      screen.getAllByRole("heading", { name: "Gefahrenbereich" })[0],
-    ).toBeVisible();
-    const [deleteButton] = screen.getAllByRole("button", { name: "Löschen" });
-    await userEvent.click(deleteButton);
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+    await userEvent.click(
+      panel.getByRole("button", { name: "Aktionen für WS 2026/27" }),
+    );
+    menu = await screen.findByRole("menu", { name: "Aktionen für WS 2026/27" });
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Löschen" }),
+    );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 });
