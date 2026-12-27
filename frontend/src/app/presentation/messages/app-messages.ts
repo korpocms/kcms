@@ -83,7 +83,6 @@ export const appMessages = defineCatalog({
       details: "Semesterdetails",
       period: (from: string, to: string): string => `${from} – ${to}`,
       since: (from: string): string => `Seit ${from}`,
-      showAll: "Öffnen",
       chargen: "Chargen",
       noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
       timeline: "Zeitstrahl",
@@ -123,13 +122,15 @@ export const appMessages = defineCatalog({
       photoMissing: "Foto im Profil hochladen",
       contactMissing: "Telefonnummer im Profil eintragen",
       leibburschMissing: "Leibbursch im Profil eintragen",
-      confirmAddress: "Bestätige deine Adresse",
-      confirmEmail: "Bestätige deine E-Mail-Adresse",
+      confirmAddress: "Adresse bestätigen",
+      confirmEmail: "E-Mail-Adresse bestätigen",
+      taskWithDetail: (label: string, detail: string): string =>
+        `${label}: ${detail}`,
       confirm: "Bestätigen",
       confirmFailed:
         "Die Bestätigung hat nicht geklappt. Bitte versuche es erneut.",
       birthdays: "Geburtstage",
-      birthdayFilter: "Zeigen",
+      birthdayFilter: "Geburtstage",
       filter: "Filter",
       onlyFilter: "nur",
       selectAll: "Alle auswählen",
@@ -139,13 +140,13 @@ export const appMessages = defineCatalog({
       noBirthdays: "In nächster Zeit hat niemand Geburtstag.",
       turns: (age: number): string => `wird ${age}`,
       jubilees: "Semesterjubiläen",
-      noJubilees:
-        "In diesem und im nächsten Semester hat niemand ein Jubiläum.",
+      noJubilees: "Keine Jubiläen",
+      jubileesFailed:
+        "Die Semesterjubiläen konnten nicht geladen werden. Bitte versuche es später erneut.",
       semesters: "Sem.",
-      jubilee: (count: string, semester: string): string =>
-        `${count}. Semester im ${semester}`,
       newPhotos: "Neue Fotos",
       seeAll: "Alle anzeigen",
+      seeAllOf: (title: string): string => `Alle anzeigen: ${title}`,
       close: "Schließen",
       photoCount: (count: number): string =>
         count === 1 ? "1 Foto" : `${count} Fotos`,

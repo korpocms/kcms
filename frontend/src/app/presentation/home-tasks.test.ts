@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { type TaskSources, taskItemsOf } from "./home-tasks";
+import { appMessages } from "./messages/app-messages";
+
+const NOTHING: TaskSources = {
+  requests: 0,
+  semesters: { withoutChargen: [], undischarged: undefined },
+  missingPhotos: 0,
+  profile: [],
+  bierfamilie: [],
+};
+
+const ACTIONS = { openUploadForMissing: () => {}, confirm: () => {} };
+
+const items = (sources: Partial<TaskSources>) =>
+  taskItemsOf(
+    { ...NOTHING, ...sources },
+    ACTIONS,
+    appMessages["de-DE"].home,
+    String,
+  );
+
+const SS_2026 = { id: "s1", displayName: "SS 2026" };
+
+describe("taskItemsOf", () => {
+  it("shows nothing when nothing is left to do", () => {
+    expect(items({})).toEqual([]);
+    expect(
+      items({ semesters: { withoutChargen: [], undischarged: undefined } }),
+    ).toEqual([]);
+  });
+
+  it("leaves out a counted task once its count is 0", () => {
+    expect(
+      items({
+        requests: 0,
+        missingPhotos: 0,
+        semesters: {
+          withoutChargen: [],
+          undischarged: { semester: SS_2026, count: 0 },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("shows each counted task with its count in its name", () => {
+    const shown = items({
+      requests: 2,
+      missingPhotos: 7,
+      semesters: {
+        withoutChargen: [],
+        undischarged: { semester: SS_2026, count: 3 },
+      },
+    });
+    expect(
+      shown.map((item) => [item.id, item.count, item.accessibleLabel]),
+    ).toEqual([
+      ["requests", 2, "Registrierungen freigeben: 2 offen"],
+      ["discharge", 3, "Chargen dechargieren: 3 offen"],
+      ["photos", 7, "Veranstaltungen ohne Fotos: 7"],
+    ]);
+  });
+
+  it("names each semester without Chargen apart", () => {
+    const shown = items({
+      semesters: {
+        withoutChargen: [SS_2026, { id: "s2", displayName: "WS 2026/27" }],
+        undischarged: undefined,
+      },
+    });
+    expect(shown.map((item) => item.accessibleLabel)).toEqual([
+      "Chargen eintragen: SS 2026",
+      "Chargen eintragen: WS 2026/27",
+    ]);
+  });
+
+  it("confirms an address right there, named with its label", () => {
+    const [address] = items({
+      profile: [
+        { kind: "confirm-address", addressIndex: 0, addressLabel: "Heimat" },
+      ],
+    });
+    expect(address?.label).toBe("Adresse bestätigen");
+    expect(address?.accessibleLabel).toBe("Adresse bestätigen: Heimat");
+    expect(address?.action).toMatchObject({ label: "Bestätigen" });
+  });
+});

@@ -9,16 +9,20 @@ import {
 } from "../../design-system/organisms/section-grid/org-section-grid.tsx";
 import { OrgTaskList } from "../../design-system/organisms/task-list/org-task-list.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
+import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
 import {
   BIRTHDAY_FILTERS,
   CARD_ENTRIES,
+  type JubileeSection,
   type OverviewCard,
   type OverviewPanel,
   type PanelCard,
   type OverviewUser,
+  sectionLimit,
+  titleOf,
   useHomeOverview,
 } from "./use-home-overview";
 
@@ -34,22 +38,38 @@ export function HomeOverview(props: {
   user: OverviewUser;
   controls: ReactNode;
 }): ReactElement {
-  const messages = useHomeMessages();
   const overview = useHomeOverview(props.user);
+  return <HomeOverviewPage {...overview} controls={props.controls} />;
+}
+
+/**
+ * The overview as it shows: the greeting with the semester, the cards,
+ * the panel with all entries of a card if one is open, and uploadPanel,
+ * the upload panel of the photos.
+ */
+export function HomeOverviewPage(props: {
+  greeting: string;
+  semesterName: string | undefined;
+  cards: readonly OverviewCard[];
+  panel: OverviewPanel;
+  uploadPanel?: ReactNode;
+  controls: ReactNode;
+}): ReactElement {
+  const messages = useHomeMessages();
   return (
     <TemplateFeed
       header={{
-        title: overview.greeting,
-        description: overview.semesterName,
+        title: props.greeting,
+        description: props.semesterName,
         controls: props.controls,
       }}
       content={
         <>
           <OrgSectionGrid
-            cards={overview.cards.map((card) => cardOf(card, messages))}
+            cards={props.cards.map((card) => cardOf(card, messages))}
           />
-          <Panel panel={overview.panel} messages={messages} />
-          {overview.uploadPanel}
+          <Panel panel={props.panel} messages={messages} />
+          {props.uploadPanel}
         </>
       }
     />
@@ -128,21 +148,6 @@ function cardOf(card: OverviewCard, messages: Messages): SectionGridCard {
   }
 }
 
-function titleOf(card: OverviewCard, messages: Messages): string {
-  switch (card.kind) {
-    case "events":
-      return messages.nextEvents;
-    case "tasks":
-      return messages.tasks;
-    case "birthdays":
-      return messages.birthdays;
-    case "jubilees":
-      return messages.jubilees;
-    case "photos":
-      return messages.newPhotos;
-  }
-}
-
 /** The entries of a card, the first limit of them, or all in its panel. */
 function Entries(props: {
   card: PanelCard;
@@ -172,14 +177,40 @@ function Entries(props: {
       );
     case "jubilees":
       return (
-        <OrgAgenda
-          label={title}
-          entries={card.entries.slice(0, props.limit)}
-          emptyText={messages.noJubilees}
-          appearance="plain"
-        />
+        <>
+          {card.notices.map((notice) => (
+            <MolNotice key={notice} tone="danger" text={notice} />
+          ))}
+          {card.sections.map((section) => (
+            <Jubilees
+              key={section.id}
+              section={section}
+              messages={messages}
+              limit={sectionLimit(props.limit, card.sections.length)}
+            />
+          ))}
+        </>
       );
   }
+}
+
+function Jubilees(props: {
+  section: JubileeSection;
+  messages: Messages;
+  limit: number | undefined;
+}): ReactElement {
+  const { section } = props;
+  return (
+    <>
+      <AtomText text={section.title} font="label" element="h3" />
+      <OrgAgenda
+        label={section.title}
+        entries={section.entries.slice(0, props.limit)}
+        emptyText={props.messages.noJubilees}
+        appearance="plain"
+      />
+    </>
+  );
 }
 
 function BirthdayFilter(props: {

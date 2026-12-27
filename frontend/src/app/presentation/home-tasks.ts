@@ -1,0 +1,165 @@
+import { glyphs } from "../../design-system/icons/glyphs.ts";
+import type { TaskListItem } from "../../design-system/organisms/task-list/org-task-list.tsx";
+import type { BierfamilieTaskView } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-tasks";
+import type {
+  ConfirmTask,
+  MemberProfileTask,
+} from "../../features/members/presentation/entry/use-profile-tasks";
+import type { SemesterTasks } from "../../features/semesters/presentation/entry/use-semester-tasks";
+import type { appMessages } from "./messages/app-messages";
+
+const OWN_PROFILE = "/app/profile";
+
+type Messages = (typeof appMessages)["de-DE"]["home"];
+
+/**
+ * What the start page knows is left to do, each source with only what
+ * the user may act on: the server counts or refuses the rest. requests
+ * and missingPhotos are 0 for users who may not act on them.
+ */
+export type TaskSources = {
+  readonly requests: number;
+  readonly semesters: SemesterTasks;
+  readonly missingPhotos: number;
+  readonly profile: readonly MemberProfileTask[];
+  readonly bierfamilie: readonly BierfamilieTaskView[];
+};
+
+/**
+ * The rows of "Zu erledigen": only what is still to do, never a row
+ * with nothing left, such as 0 open requests. Each row's name for
+ * assistive technology includes its count or detail, so rows with the
+ * same label stay apart.
+ */
+export function taskItemsOf(
+  sources: TaskSources,
+  actions: {
+    readonly openUploadForMissing: () => void;
+    readonly confirm: (task: ConfirmTask) => void;
+  },
+  messages: Messages,
+  formatNumber: (value: number) => string,
+): readonly TaskListItem[] {
+  const semesterHref = (name: string) =>
+    `/app/manage/semesters?q=${encodeURIComponent(name)}`;
+  const { undischarged } = sources.semesters;
+  const groups: readonly (readonly TaskListItem[])[] = [
+    sources.requests > 0
+      ? [
+          {
+            id: "requests",
+            glyph: glyphs.userPlus,
+            label: messages.requests,
+            accessibleLabel: messages.requestCount(
+              formatNumber(sources.requests),
+            ),
+            count: sources.requests,
+            action: { href: "/app/manage/registrations" },
+          },
+        ]
+      : [],
+    sources.semesters.withoutChargen.map((semester) => ({
+      id: `chargen-${semester.id}`,
+      glyph: glyphs.briefcase,
+      label: messages.enterChargen,
+      accessibleLabel: messages.taskWithDetail(
+        messages.enterChargen,
+        semester.displayName,
+      ),
+      detail: semester.displayName,
+      action: { href: semesterHref(semester.displayName) },
+    })),
+    undischarged === undefined || undischarged.count === 0
+      ? []
+      : [
+          {
+            id: "discharge",
+            glyph: glyphs.shieldCheck,
+            label: messages.discharge,
+            accessibleLabel: messages.dischargeCount(
+              formatNumber(undischarged.count),
+            ),
+            count: undischarged.count,
+            detail: undischarged.semester.displayName,
+            action: { href: semesterHref(undischarged.semester.displayName) },
+          },
+        ],
+    sources.missingPhotos > 0
+      ? [
+          {
+            id: "photos",
+            glyph: glyphs.images,
+            label: messages.eventsWithoutPhotos,
+            accessibleLabel: messages.photosCount(
+              formatNumber(sources.missingPhotos),
+            ),
+            count: sources.missingPhotos,
+            action: { onPress: actions.openUploadForMissing },
+          },
+        ]
+      : [],
+    sources.profile.map((task) => profileTask(task, actions.confirm, messages)),
+    sources.bierfamilie.map((task) =>
+      missing(task.kind, glyphs.people, messages.leibburschMissing),
+    ),
+  ];
+  return groups.flat();
+}
+
+/**
+ * A task of the own profile: what it lacks leads to the profile, an
+ * address or the e-mail address to confirm is confirmed right here.
+ */
+function profileTask(
+  task: MemberProfileTask,
+  confirm: (task: ConfirmTask) => void,
+  messages: Messages,
+): TaskListItem {
+  switch (task.kind) {
+    case "address-missing":
+      return missing(task.kind, glyphs.mapPin, messages.addressMissing);
+    case "photo-missing":
+      return missing(task.kind, glyphs.camera, messages.photoMissing);
+    case "contact-missing":
+      return missing(task.kind, glyphs.phone, messages.contactMissing);
+    case "confirm-address":
+      return {
+        id: `${task.kind}-${task.addressIndex}`,
+        glyph: glyphs.mapPinHouse,
+        label: messages.confirmAddress,
+        accessibleLabel:
+          task.addressLabel === ""
+            ? messages.confirmAddress
+            : messages.taskWithDetail(
+                messages.confirmAddress,
+                task.addressLabel,
+              ),
+        detail: task.addressLabel || undefined,
+        action: { label: messages.confirm, onPress: () => confirm(task) },
+      };
+    case "confirm-email":
+      return {
+        id: task.kind,
+        glyph: glyphs.mailCheck,
+        label: messages.confirmEmail,
+        accessibleLabel: messages.confirmEmail,
+        action: { label: messages.confirm, onPress: () => confirm(task) },
+      };
+  }
+}
+
+// ponytail: leads to the own profile, not into the section's editing;
+// a deep link needs the profile page to open a section from its address.
+function missing(
+  id: string,
+  glyph: TaskListItem["glyph"],
+  label: string,
+): TaskListItem {
+  return {
+    id,
+    glyph,
+    label,
+    accessibleLabel: label,
+    action: { href: OWN_PROFILE },
+  };
+}
