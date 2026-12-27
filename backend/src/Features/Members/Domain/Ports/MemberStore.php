@@ -203,6 +203,20 @@ interface MemberStore
     public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure;
 
     /**
+     * Records the day the member confirmed the address at the index,
+     * counted from 0; nothing happens without an address there.
+     */
+    #[\NoDiscard]
+    public function confirmAddress(string $memberId, int $index, string $day): ?ConfirmAddressFailure;
+
+    /**
+     * Records the day the member confirmed the e-mail address; nothing
+     * happens without one.
+     */
+    #[\NoDiscard]
+    public function confirmEmail(string $memberId, string $day): ?ConfirmEmailFailure;
+
+    /**
      * Records the media type of the member's stored photo, or null without one.
      */
     #[\NoDiscard]

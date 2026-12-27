@@ -19,6 +19,8 @@ use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\ConfirmAddressFailure;
+use Kcms\Features\Members\Domain\Ports\ConfirmEmailFailure;
 use Kcms\Features\Members\Domain\Ports\ContactsOnFailure;
 use Kcms\Features\Members\Domain\Ports\CountMembersFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
@@ -83,7 +85,7 @@ final readonly class SqlMemberStore implements MemberStore
     private const int ADDRESS_SLOTS = 4;
 
     /** The columns of one address slot, after the prefix address<slot>_. */
-    private const array ADDRESS_PARTS = ['label', 'supplement', 'street', 'house_number', 'postcode', 'city', 'region', 'country', 'latitude', 'longitude'];
+    private const array ADDRESS_PARTS = ['label', 'supplement', 'street', 'house_number', 'postcode', 'city', 'region', 'country', 'latitude', 'longitude', 'confirmed_at'];
 
     public function __construct(
         private Persistence $persistence,
@@ -289,7 +291,7 @@ final readonly class SqlMemberStore implements MemberStore
     #[\NoDiscard]
     public function profileData(string $memberId): ProfileData|ProfileDataFailure
     {
-        $rows = $this->fetchAll('Profile data not read', 'SELECT nickname, birth_date, birth_place, vita, email, mobile, phone, photo_type, '.self::addressColumns().' FROM members_member WHERE id = ?', [$memberId]);
+        $rows = $this->fetchAll('Profile data not read', 'SELECT nickname, birth_date, birth_place, vita, email, mobile, phone, photo_type, email_confirmed_at, DATE(created_at) AS created_on, '.self::addressColumns().' FROM members_member WHERE id = ?', [$memberId]);
         if (null === $rows) {
             return ProfileDataFailure::DatabaseFailed;
         }
@@ -305,14 +307,16 @@ final readonly class SqlMemberStore implements MemberStore
             self::optional($row, 'phone'),
             self::addressesOf($row),
             self::optional($row, 'photo_type'),
+            self::optional($row, 'email_confirmed_at'),
+            self::optional($row, 'created_on'),
         );
     }
 
     #[\NoDiscard]
     public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure
     {
-        $assignments = ['nickname = ?', 'birth_date = ?', 'birth_place = ?', 'vita = ?', 'email = ?', 'mobile = ?', 'phone = ?'];
-        $parameters = [$data->nickname, $data->birthDate, $data->birthPlace, $data->vita, $data->email, $data->mobile, $data->phone];
+        $assignments = ['nickname = ?', 'birth_date = ?', 'birth_place = ?', 'vita = ?', 'email = ?', 'email_confirmed_at = ?', 'mobile = ?', 'phone = ?'];
+        $parameters = [$data->nickname, $data->birthDate, $data->birthPlace, $data->vita, $data->email, $data->emailConfirmedOn, $data->mobile, $data->phone];
         for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
             $address = $data->addresses[$slot - 1] ?? null;
             foreach (self::ADDRESS_PARTS as $part) {
@@ -330,6 +334,7 @@ final readonly class SqlMemberStore implements MemberStore
                 $address?->country,
                 null === $address?->latitude ? null : (string) $address->latitude,
                 null === $address?->longitude ? null : (string) $address->longitude,
+                $address?->confirmedOn,
             );
         }
         $parameters[] = $memberId;
@@ -337,6 +342,27 @@ final readonly class SqlMemberStore implements MemberStore
         return $this->execute('Profile data not saved', 'UPDATE members_member SET '.implode(', ', $assignments).' WHERE id = ?', $parameters)
             ? null
             : SaveProfileDataFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function confirmAddress(string $memberId, int $index, string $day): ?ConfirmAddressFailure
+    {
+        if ($index < 0 || $index >= self::ADDRESS_SLOTS) {
+            return null;
+        }
+        $slot = $index + 1;
+
+        return $this->execute('Address not confirmed', "UPDATE members_member SET address{$slot}_confirmed_at = ? WHERE id = ? AND address{$slot}_label IS NOT NULL", [$day, $memberId])
+            ? null
+            : ConfirmAddressFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function confirmEmail(string $memberId, string $day): ?ConfirmEmailFailure
+    {
+        return $this->execute('E-mail address not confirmed', 'UPDATE members_member SET email_confirmed_at = ? WHERE id = ? AND email IS NOT NULL', [$day, $memberId])
+            ? null
+            : ConfirmEmailFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]
@@ -685,6 +711,7 @@ final readonly class SqlMemberStore implements MemberStore
                     self::optional($row, "address{$slot}_country") ?? '',
                     null === $latitude ? null : (float) $latitude,
                     null === $longitude ? null : (float) $longitude,
+                    self::optional($row, "address{$slot}_confirmed_at"),
                 );
             }
         }

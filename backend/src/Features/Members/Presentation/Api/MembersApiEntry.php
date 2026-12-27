@@ -11,8 +11,10 @@ use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\PhotoVariant;
 use Kcms\Features\Members\Presentation\Api\Controllers\AccountSetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\AccountsListController;
+use Kcms\Features\Members\Presentation\Api\Controllers\AddressConfirmController;
 use Kcms\Features\Members\Presentation\Api\Controllers\DatesSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\DirectoryController;
+use Kcms\Features\Members\Presentation\Api\Controllers\EmailConfirmController;
 use Kcms\Features\Members\Presentation\Api\Controllers\FieldsGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\FieldsSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersDeleteController;
@@ -33,6 +35,7 @@ use Kcms\Features\Members\Presentation\Api\Controllers\StatusesDeleteController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusesListController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusesReorderController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusesSaveController;
+use Kcms\Features\Members\Presentation\Api\Controllers\TasksListController;
 
 /**
  * The API operations of the Members feature (Presentation/Api/openapi.yaml).
@@ -54,6 +57,9 @@ final readonly class MembersApiEntry implements ApiRoutes
         $operations->register('v1/members.photo.save', fn (): OperationHandler => new PhotoSaveController($this->members));
         $operations->register('v1/members.photo.remove', fn (): OperationHandler => new PhotoRemoveController($this->members));
         $operations->register('v1/members.profile.save', fn (): OperationHandler => new ProfileSaveController($this->members));
+        $operations->register('v1/members.tasks.list', fn (): OperationHandler => new TasksListController($this->members));
+        $operations->register('v1/members.address.confirm', fn (): OperationHandler => new AddressConfirmController($this->members));
+        $operations->register('v1/members.email.confirm', fn (): OperationHandler => new EmailConfirmController($this->members));
         $operations->register('v1/members.save', fn (): OperationHandler => new MembersSaveController($this->members));
         $operations->register('v1/members.delete', fn (): OperationHandler => new MembersDeleteController($this->members));
         $operations->register('v1/members.statusChanges.add', fn (): OperationHandler => new StatusChangesAddController($this->members));

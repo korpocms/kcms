@@ -221,6 +221,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.tasks.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the open tasks of the caller's own profile.
+     * @description What the caller's own profile lacks: an address, a photo, a mobile or landline number; and the addresses and the e-mail address last confirmed or changed a year ago or longer. Lists tasks only to callers with members.own.manage; for others, and without an own member, the list is empty.
+     */
+    readonly post: operations["v1/members.tasks.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/members.address.confirm": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Confirm that an address of a member is still right.
+     * @description Records today as the day the address was last confirmed; nothing happens without an address at the index. The own member needs members.own.manage, any other members.all.manage.
+     */
+    readonly post: operations["v1/members.address.confirm"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/members.email.confirm": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Confirm that the e-mail address of a member is still right.
+     * @description Records today as the day the e-mail address was last confirmed; nothing happens without one. The own member needs members.own.manage, any other members.all.manage.
+     */
+    readonly post: operations["v1/members.email.confirm"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.save": {
     readonly parameters: {
       readonly query?: never;
@@ -535,6 +595,11 @@ export interface components {
       readonly latitude: number | null;
       readonly longitude: number | null;
     };
+    /** @description Names one address of a member by its position in the profile, counted from 0. */
+    readonly AddressReference: {
+      readonly id: string;
+      readonly index: number;
+    };
     /** @description The people of the association with the statuses they refer to. */
     readonly Directory: {
       readonly people: readonly components["schemas"]["DirectoryPerson"][];
@@ -728,6 +793,25 @@ export interface components {
       readonly statusId: string | null;
       readonly leftAt: components["schemas"]["OptionalDate"];
       readonly diedAt: components["schemas"]["OptionalDate"];
+    };
+    /** @description One open task of the caller's own profile. addressIndex and addressLabel name the address of confirm-address, and are null for the other kinds. */
+    readonly MemberTask: {
+      /** @enum {string} */
+      readonly kind:
+        | "address-missing"
+        | "photo-missing"
+        | "contact-missing"
+        | "confirm-address"
+        | "confirm-email";
+      /** @description The position of the address in the profile, counted from 0. */
+      readonly addressIndex: number | null;
+      readonly addressLabel: string | null;
+    };
+    /** @description The caller's own member and the open tasks of their profile. */
+    readonly MemberTaskList: {
+      /** @description The caller's own member, or null without one. */
+      readonly memberId: string | null;
+      readonly tasks: readonly components["schemas"]["MemberTask"][];
     };
     /** @description The operation succeeded. */
     readonly MembersDone: Record<string, never>;
@@ -1234,6 +1318,105 @@ export interface operations {
     };
     readonly responses: {
       /** @description The photo is gone. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MembersDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.tasks.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The tasks. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MemberTaskList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/members.address.confirm": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AddressReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The address is confirmed. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MembersDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.email.confirm": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The e-mail address is confirmed. */
       readonly 200: {
         headers: {
           readonly [name: string]: unknown;

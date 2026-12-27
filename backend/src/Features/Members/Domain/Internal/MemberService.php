@@ -17,6 +17,8 @@ use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusC
 use Kcms\Features\Members\Domain\Ports\BeginTransactionFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\CommitTransactionFailure;
+use Kcms\Features\Members\Domain\Ports\ConfirmAddressFailure as StoreConfirmAddressFailure;
+use Kcms\Features\Members\Domain\Ports\ConfirmEmailFailure as StoreConfirmEmailFailure;
 use Kcms\Features\Members\Domain\Ports\ContactsOnFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
@@ -279,7 +281,8 @@ final readonly class MemberService
 
     /**
      * Saves the profile data after trimming it; empty texts become null.
-     * The photo type stays as it is.
+     * The photo type stays as it is. A new or changed e-mail address or
+     * address counts as confirmed today.
      */
     #[\NoDiscard]
     public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure
@@ -295,8 +298,48 @@ final readonly class MemberService
         if ($clean instanceof SaveProfileDataFailure) {
             return $clean;
         }
+        $stored = $this->store->profileData($memberId);
+        if ($stored instanceof StoreProfileDataFailure) {
+            return SaveProfileDataFailure::DatabaseFailed;
+        }
 
-        return $this->store->saveProfileData($memberId, $clean) instanceof StoreSaveProfileDataFailure ? SaveProfileDataFailure::DatabaseFailed : null;
+        return $this->store->saveProfileData($memberId, ProfileTasks::confirmed($clean, $stored, $this->today())) instanceof StoreSaveProfileDataFailure ? SaveProfileDataFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Records that the member confirmed the address at the index, counted
+     * from 0, today; nothing happens without an address there.
+     */
+    #[\NoDiscard]
+    public function confirmAddress(string $memberId, int $index): ?ConfirmAddressFailure
+    {
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => ConfirmAddressFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => ConfirmAddressFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->confirmAddress($memberId, $index, $this->today()) instanceof StoreConfirmAddressFailure ? ConfirmAddressFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Records that the member confirmed the e-mail address today; nothing
+     * happens without one.
+     */
+    #[\NoDiscard]
+    public function confirmEmail(string $memberId): ?ConfirmEmailFailure
+    {
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => ConfirmEmailFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => ConfirmEmailFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->confirmEmail($memberId, $this->today()) instanceof StoreConfirmEmailFailure ? ConfirmEmailFailure::DatabaseFailed : null;
     }
 
     /**

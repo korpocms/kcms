@@ -32,6 +32,8 @@ use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
+use Kcms\Features\Members\Domain\Internal\ConfirmAddressFailure as ServiceConfirmAddressFailure;
+use Kcms\Features\Members\Domain\Internal\ConfirmEmailFailure as ServiceConfirmEmailFailure;
 use Kcms\Features\Members\Domain\Internal\ContactsFailure as ServiceContactsFailure;
 use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMemberFailure;
 use Kcms\Features\Members\Domain\Internal\CurrentMembersFailure as ServiceCurrentMembersFailure;
@@ -45,6 +47,7 @@ use Kcms\Features\Members\Domain\Internal\MembersByNameFailure;
 use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
 use Kcms\Features\Members\Domain\Internal\PhotoFailure as ServicePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\ProfileDataFailure as ServiceProfileDataFailure;
+use Kcms\Features\Members\Domain\Internal\ProfileTasks;
 use Kcms\Features\Members\Domain\Internal\RemovePhotoFailure as ServiceRemovePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\RemoveStatusChangeFailure as ServiceRemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\ReorderStatusesFailure as ServiceReorderStatusesFailure;
@@ -66,6 +69,8 @@ use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\PhotoCut;
 use Kcms\Features\Members\Domain\Model\ProfileData;
+use Kcms\Features\Members\Domain\Model\ProfileTask;
+use Kcms\Features\Members\Domain\Model\ProfileTaskKind;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Psr\Log\LoggerInterface;
 
@@ -666,12 +671,7 @@ final class MembersFacade
     public function profile(?string $id): MemberProfile|ProfileFailure
     {
         $principal = $this->security->principal();
-        $own = null;
-        foreach ($principal->groupReferences as $reference) {
-            if (str_starts_with($reference, self::OWN_MEMBER_GROUP)) {
-                $own = substr($reference, strlen(self::OWN_MEMBER_GROUP));
-            }
-        }
+        $own = $this->ownMemberId();
         $id ??= $own;
         if (null === $id) {
             return ProfileRefused::NoOwnMember;
@@ -787,6 +787,92 @@ final class MembersFacade
         }
 
         return $profile;
+    }
+
+    /**
+     * The open tasks of the caller's own profile data (PRD 005): what it
+     * lacks, and the e-mail address and addresses to confirm a year after
+     * they were last confirmed or changed. It reveals only the caller's
+     * own member and lists tasks only to those who may change it
+     * (members.own.manage); for others, and without an own member, the
+     * list is empty.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function tasks(): MemberTasks|TasksFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::OwnManage);
+            if (null !== $denied) {
+                return new TasksDenied($denied->principalIsAnonymous);
+            }
+        }
+        $own = $this->ownMemberId();
+        if (null === $own || !$principal->holds(MembersPermission::OwnManage)) {
+            return new MemberTasks($own, []);
+        }
+        $data = $this->assembly()->members()->profileData($own);
+        if ($data instanceof ServiceProfileDataFailure) {
+            return TasksUnavailable::DatabaseFailed;
+        }
+
+        return new MemberTasks($own, array_map(
+            static fn (ProfileTask $task): MemberTask => new MemberTask(
+                match ($task->kind) {
+                    ProfileTaskKind::AddressMissing => MemberTaskKind::AddressMissing,
+                    ProfileTaskKind::PhotoMissing => MemberTaskKind::PhotoMissing,
+                    ProfileTaskKind::ContactMissing => MemberTaskKind::ContactMissing,
+                    ProfileTaskKind::ConfirmAddress => MemberTaskKind::ConfirmAddress,
+                    ProfileTaskKind::ConfirmEmail => MemberTaskKind::ConfirmEmail,
+                },
+                $task->addressIndex,
+                $task->addressLabel,
+            ),
+            ProfileTasks::due($data, $this->clock->now()->format('Y-m-d')),
+        ));
+    }
+
+    /**
+     * Records that the member's address at the index, counted from 0, is
+     * still right, as of today; nothing happens without an address there.
+     * The own member needs members.own.manage, any other
+     * members.all.manage, as for changing it.
+     */
+    #[\NoDiscard]
+    public function confirmAddress(string $memberId, int $index): ?ConfirmAddressFailure
+    {
+        $denied = $this->security->require($this->ownOrAny($memberId));
+        if (null !== $denied) {
+            return new ConfirmAddressDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->members()->confirmAddress($memberId, $index)) {
+            null => null,
+            ServiceConfirmAddressFailure::UnknownMember => ConfirmAddressRefused::UnknownMember,
+            ServiceConfirmAddressFailure::DatabaseFailed => ConfirmAddressRefused::DatabaseFailed,
+        };
+    }
+
+    /**
+     * Records that the member's e-mail address is still right, as of
+     * today; nothing happens without one. The own member needs
+     * members.own.manage, any other members.all.manage, as for changing it.
+     */
+    #[\NoDiscard]
+    public function confirmEmail(string $memberId): ?ConfirmEmailFailure
+    {
+        $denied = $this->security->require($this->ownOrAny($memberId));
+        if (null !== $denied) {
+            return new ConfirmEmailDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->members()->confirmEmail($memberId)) {
+            null => null,
+            ServiceConfirmEmailFailure::UnknownMember => ConfirmEmailRefused::UnknownMember,
+            ServiceConfirmEmailFailure::DatabaseFailed => ConfirmEmailRefused::DatabaseFailed,
+        };
     }
 
     /**
@@ -1295,6 +1381,21 @@ final class MembersFacade
         $needs = $this->accounts->needsMember($accountId);
 
         return $needs instanceof NeedsMemberFailure ? $needs : !$needs;
+    }
+
+    /**
+     * The member linked to the caller's account, from the group it adds to
+     * the principal (ADR 036), or null without one.
+     */
+    private function ownMemberId(): ?string
+    {
+        foreach ($this->security->principal()->groupReferences as $reference) {
+            if (str_starts_with($reference, self::OWN_MEMBER_GROUP)) {
+                return substr($reference, strlen(self::OWN_MEMBER_GROUP));
+            }
+        }
+
+        return null;
     }
 
     private function ownOrAny(string $memberId): MembersPermission

@@ -334,6 +334,96 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.tasks.list:
+    post:
+      operationId: v1/members.tasks.list
+      summary: List the open tasks of the caller's own profile.
+      description: >-
+        What the caller's own profile lacks: an address, a photo, a mobile or landline number; and the addresses and the e-mail address last confirmed or changed a year ago or longer. Lists tasks only to callers with members.own.manage; for others, and without an own member, the list is empty.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberTaskList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.address.confirm:
+    post:
+      operationId: v1/members.address.confirm
+      summary: Confirm that an address of a member is still right.
+      description: >-
+        Records today as the day the address was last confirmed; nothing happens without an address at the index. The own member needs members.own.manage, any other members.all.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressReference"
+      responses:
+        "200":
+          description: The address is confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.email.confirm:
+    post:
+      operationId: v1/members.email.confirm
+      summary: Confirm that the e-mail address of a member is still right.
+      description: >-
+        Records today as the day the e-mail address was last confirmed; nothing happens without one. The own member needs members.own.manage, any other members.all.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The e-mail address is confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.save:
     post:
       operationId: v1/members.save
@@ -897,6 +987,66 @@ components:
           maxLength: 36
       required:
         - id
+      additionalProperties: false
+    MemberTaskList:
+      type: object
+      description: The caller's own member and the open tasks of their profile.
+      properties:
+        memberId:
+          type:
+            - string
+            - "null"
+          description: The caller's own member, or null without one.
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberTask"
+      required:
+        - memberId
+        - tasks
+      additionalProperties: false
+    MemberTask:
+      type: object
+      description: >-
+        One open task of the caller's own profile. addressIndex and addressLabel name the address of confirm-address, and are null for the other kinds.
+      properties:
+        kind:
+          type: string
+          enum:
+            - address-missing
+            - photo-missing
+            - contact-missing
+            - confirm-address
+            - confirm-email
+        addressIndex:
+          type:
+            - integer
+            - "null"
+          description: The position of the address in the profile, counted from 0.
+        addressLabel:
+          type:
+            - string
+            - "null"
+      required:
+        - kind
+        - addressIndex
+        - addressLabel
+      additionalProperties: false
+    AddressReference:
+      type: object
+      description: Names one address of a member by its position in the profile, counted from 0.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        index:
+          type: integer
+          minimum: 0
+          maximum: 3
+      required:
+        - id
+        - index
       additionalProperties: false
     ProfileReference:
       type: object

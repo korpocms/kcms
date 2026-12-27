@@ -15,6 +15,8 @@ use Kcms\Features\Members\Domain\PublicApi\AccountChoicesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\AccountMemberFailure;
 use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeRefused;
+use Kcms\Features\Members\Domain\PublicApi\ConfirmAddressDenied;
+use Kcms\Features\Members\Domain\PublicApi\ConfirmEmailDenied;
 use Kcms\Features\Members\Domain\PublicApi\ContactsDenied;
 use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied;
@@ -132,6 +134,10 @@ final class MembersFacadeTest extends TestCase
         yield 'linkAccount' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->linkAccount('m-1', 'u-1')) instanceof LinkAccountDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveProfile' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveProfile('m-1', null, null, null, null, null, null, null, [])) instanceof SaveProfileDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'confirmAddress' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->confirmAddress('m-1', 0)) instanceof ConfirmAddressDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'confirmEmail' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->confirmEmail('m-1')) instanceof ConfirmEmailDenied ? $denied->principalIsAnonymous : null];
 
         yield 'savePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->savePhoto('m-1', '', '')) instanceof SavePhotoDenied ? $denied->principalIsAnonymous : null];
 
