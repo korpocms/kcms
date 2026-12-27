@@ -20,7 +20,7 @@ export const card = style({
   display: "flex",
   flexDirection: "column",
   padding: vars.space.stack.tight,
-  borderRadius: vars.radius.l,
+  borderRadius: vars.radius.card,
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
     "&:hover": { backgroundColor: vars.color.surfaceHover },
@@ -34,7 +34,7 @@ export const card = style({
 export const cover = style({
   aspectRatio: "4 / 3",
   overflow: "hidden",
-  borderRadius: vars.radius.m,
+  borderRadius: vars.radius.card,
   backgroundColor: vars.color.surfaceMuted,
 });
 
@@ -53,7 +53,7 @@ export const tile = style({
   minWidth: 0,
   minHeight: 0,
   overflow: "hidden",
-  borderRadius: vars.radius.m,
+  borderRadius: vars.radius.s,
   backgroundColor: vars.color.surfaceMuted,
 });
 
