@@ -436,7 +436,9 @@ row. The member's own tasks, each derived from the data alone:
 - **Leibbursch im Profil eintragen:** no Leibbursch is recorded
   (Bierfamilie feature).
 - **Adresse bestätigen / E-Mail-Adresse bestätigen:** an address or the
-  e-mail address was last confirmed a year ago or longer.
+  e-mail address was last confirmed a year ago or longer. The task
+  shows the address itself, street, postcode and city, so it is never
+  confirmed unseen.
 
 Tasks by permission, each only for those who may act on it:
 

@@ -192,6 +192,7 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
                   kind: task.kind,
                   addressIndex: task.addressIndex ?? 0,
                   addressLabel: task.addressLabel ?? "",
+                  addressText: task.addressText ?? "",
                 }
               : { kind: task.kind },
         ),

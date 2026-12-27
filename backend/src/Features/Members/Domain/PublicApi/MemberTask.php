@@ -6,7 +6,8 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 /**
  * One open task of the caller's own profile data. addressIndex counts the
- * addresses of the profile from 0; it and addressLabel name the address to
+ * addresses of the profile from 0; it, addressLabel and addressText, as
+ * street and house number, postcode and city, name the address to
  * confirm, and are null for other kinds.
  */
 final readonly class MemberTask
@@ -15,5 +16,6 @@ final readonly class MemberTask
         public MemberTaskKind $kind,
         public ?int $addressIndex = null,
         public ?string $addressLabel = null,
+        public ?string $addressText = null,
     ) {}
 }

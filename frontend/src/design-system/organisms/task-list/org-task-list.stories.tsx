@@ -38,8 +38,9 @@ const meta = {
         id: "address",
         glyph: glyphs.mapPinHouse,
         label: "Adresse bestätigen",
-        accessibleLabel: "Adresse bestätigen: Heimatanschrift",
-        detail: "Heimatanschrift",
+        accessibleLabel:
+          "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
+        detail: "Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
         action: { label: "Bestätigen", onPress: fn() },
       },
     ],
@@ -70,7 +71,7 @@ export const LinksAndButtons: Story = {
       canvas.queryAllByRole("button", { name: "Adresse bestätigen" }),
     ).toEqual([]);
     const [row] = canvas.getAllByRole("group", {
-      name: "Adresse bestätigen: Heimatanschrift",
+      name: "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
     });
     await expect(row).toBeDefined();
     const [confirm] = canvas.getAllByRole("button", { name: "Bestätigen" });

@@ -122,21 +122,24 @@ function profileTask(
       return missing(task.kind, glyphs.camera, messages.photoMissing);
     case "contact-missing":
       return missing(task.kind, glyphs.phone, messages.contactMissing);
-    case "confirm-address":
+    case "confirm-address": {
+      // The address itself shows, so nobody confirms one they have not seen.
+      const detail =
+        task.addressLabel === ""
+          ? task.addressText
+          : messages.addressWithLabel(task.addressText, task.addressLabel);
       return {
         id: `${task.kind}-${task.addressIndex}`,
         glyph: glyphs.mapPinHouse,
         label: messages.confirmAddress,
-        accessibleLabel:
-          task.addressLabel === ""
-            ? messages.confirmAddress
-            : messages.taskWithDetail(
-                messages.confirmAddress,
-                task.addressLabel,
-              ),
-        detail: task.addressLabel || undefined,
+        accessibleLabel: messages.taskWithDetail(
+          messages.confirmAddress,
+          detail,
+        ),
+        detail,
         action: { label: messages.confirm, onPress: () => confirm(task) },
       };
+    }
     case "confirm-email":
       return {
         id: task.kind,

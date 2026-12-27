@@ -126,6 +126,8 @@ export const appMessages = defineCatalog({
       confirmEmail: "E-Mail-Adresse bestätigen",
       taskWithDetail: (label: string, detail: string): string =>
         `${label}: ${detail}`,
+      addressWithLabel: (address: string, label: string): string =>
+        `${address} (${label})`,
       confirm: "Bestätigen",
       confirmFailed:
         "Die Bestätigung hat nicht geklappt. Bitte versuche es erneut.",

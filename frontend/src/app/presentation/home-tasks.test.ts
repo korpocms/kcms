@@ -74,14 +74,22 @@ describe("taskItemsOf", () => {
     ]);
   });
 
-  it("confirms an address right there, named with its label", () => {
+  it("confirms an address right there, showing the address", () => {
     const [address] = items({
       profile: [
-        { kind: "confirm-address", addressIndex: 0, addressLabel: "Heimat" },
+        {
+          kind: "confirm-address",
+          addressIndex: 0,
+          addressLabel: "Heimat",
+          addressText: "Hauptstraße 1, 12345 Musterstadt",
+        },
       ],
     });
     expect(address?.label).toBe("Adresse bestätigen");
-    expect(address?.accessibleLabel).toBe("Adresse bestätigen: Heimat");
+    expect(address?.detail).toBe("Hauptstraße 1, 12345 Musterstadt (Heimat)");
+    expect(address?.accessibleLabel).toBe(
+      "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimat)",
+    );
     expect(address?.action).toMatchObject({ label: "Bestätigen" });
   });
 });

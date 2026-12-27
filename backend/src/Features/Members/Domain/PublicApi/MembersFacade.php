@@ -829,6 +829,7 @@ final class MembersFacade
                 },
                 $task->addressIndex,
                 $task->addressLabel,
+                $task->addressText,
             ),
             ProfileTasks::due($data, $this->clock->now()->format('Y-m-d')),
         ));

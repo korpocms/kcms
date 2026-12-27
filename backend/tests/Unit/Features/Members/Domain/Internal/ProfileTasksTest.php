@@ -49,7 +49,7 @@ final class ProfileTasksTest extends TestCase
             ProfileTasks::due(new ProfileData(null, null, null, null, null, null, null, []), '2026-12-27'),
         );
         self::assertEquals(
-            [new ProfileTask(ProfileTaskKind::ConfirmAddress, 0, 'Heimat'), new ProfileTask(ProfileTaskKind::ConfirmEmail)],
+            [new ProfileTask(ProfileTaskKind::ConfirmAddress, 0, 'Heimat', 'Hauptstraße 1, 12345 Musterstadt'), new ProfileTask(ProfileTaskKind::ConfirmEmail)],
             ProfileTasks::due(new ProfileData(null, null, null, null, 'a@example.org', '+49 170 1234567', null, [self::address('Heimat', '2025-01-01')], 'image/jpeg', '2025-01-01'), '2026-12-27'),
         );
     }

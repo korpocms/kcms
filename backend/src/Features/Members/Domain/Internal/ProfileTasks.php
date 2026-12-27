@@ -61,7 +61,7 @@ final class ProfileTasks
         }
         foreach ($data->addresses as $index => $address) {
             if (self::isDue($address->confirmedOn, $data->createdOn, $today)) {
-                $tasks[] = new ProfileTask(ProfileTaskKind::ConfirmAddress, $index, $address->label);
+                $tasks[] = new ProfileTask(ProfileTaskKind::ConfirmAddress, $index, $address->label, self::text($address));
             }
         }
         if (null !== $data->email && self::isDue($data->emailConfirmedOn, $data->createdOn, $today)) {
@@ -83,5 +83,10 @@ final class ProfileTasks
         $yearAgo = ((int) substr($today, 0, 4) - 1).substr($today, 4);
 
         return null === $since || $since <= $yearAgo;
+    }
+
+    private static function text(Address $address): string
+    {
+        return trim($address->street.' '.($address->houseNumber ?? '')).', '.$address->postcode.' '.$address->city;
     }
 }

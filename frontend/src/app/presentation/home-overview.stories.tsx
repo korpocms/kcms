@@ -80,8 +80,9 @@ const CARDS: readonly OverviewCard[] = [
         id: "confirm-address-0",
         glyph: glyphs.mapPinHouse,
         label: "Adresse bestätigen",
-        accessibleLabel: "Adresse bestätigen: Heimatanschrift",
-        detail: "Heimatanschrift",
+        accessibleLabel:
+          "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
+        detail: "Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
         action: { label: "Bestätigen", onPress: fn() },
       },
       {
@@ -145,6 +146,14 @@ const CARDS: readonly OverviewCard[] = [
             day: "10.",
             title: "Lea Fischer",
             href: "#fischer",
+            lines: [],
+          },
+          {
+            id: "becker",
+            weekday: "Sem.",
+            day: "5.",
+            title: "Tim Becker",
+            href: "#becker",
             lines: [],
           },
         ],

@@ -268,6 +268,7 @@ export type ProfileTask =
       readonly kind: "confirm-address";
       readonly addressIndex: number;
       readonly addressLabel: string;
+      readonly addressText: string;
     }
   | { readonly kind: "confirm-email" };
 
