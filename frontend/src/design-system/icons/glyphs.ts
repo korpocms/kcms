@@ -27,7 +27,6 @@ import {
   Mail,
   Maximize2,
   Menu,
-  Minimize2,
   Minus,
   Phone,
   Plus,
@@ -97,7 +96,6 @@ export const glyphs: {
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
   readonly expand: IconGlyph;
-  readonly shrink: IconGlyph;
   readonly clock: IconGlyph;
   readonly folder: IconGlyph;
   readonly document: IconGlyph;
@@ -140,7 +138,6 @@ export const glyphs: {
   menu: glyph("menu", Menu),
   close: glyph("close", X),
   expand: glyph("expand", Maximize2),
-  shrink: glyph("shrink", Minimize2),
   clock: glyph("clock", Clock),
   folder: glyph("folder", Folder),
   document: glyph("document", File),

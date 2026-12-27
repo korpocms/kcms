@@ -10,7 +10,6 @@ import {
   body,
   card,
   description,
-  expandedBody,
   footer,
   glyphs as glyphsClass,
   header,
@@ -24,13 +23,11 @@ import {
  * title's row, a body that scrolls on its own, and a footer with actions.
  * It takes the focus when it mounts, so a screen reader announces it, and
  * gives it back to where it was when it unmounts with the focus inside;
- * Escape in it calls onClose. isExpanded gives
- * the body the wider margins of a page, for a panel as wide as one.
+ * Escape in it calls onClose.
  */
 export function AtomPanel(props: {
   title: string;
   description?: string;
-  isExpanded?: boolean;
   onClose: () => void;
   glyphs?: ReactNode;
   footer?: ReactNode;
@@ -83,11 +80,7 @@ export function AtomPanel(props: {
         </div>
         <div className={glyphsClass}>{props.glyphs}</div>
       </div>
-      <div
-        className={`${body} ${props.isExpanded === true ? expandedBody : ""}`}
-      >
-        {props.children}
-      </div>
+      <div className={body}>{props.children}</div>
       {props.footer !== undefined && props.footer !== null && (
         <div className={footer}>{props.footer}</div>
       )}

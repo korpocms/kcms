@@ -60,12 +60,6 @@ export const body = style({
   paddingBlockEnd: vars.space.element.spacious,
 });
 
-// Expanded, the record takes the width of the page, and its body the
-// readable width of a page.
-export const expandedBody = style({
-  paddingInline: `calc(${vars.space.element.spacious} * 2)`,
-});
-
 export const footer = style(chromeFooter);
 
 export const description = style({

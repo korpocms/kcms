@@ -27,7 +27,3 @@ export const Default: Story = {
     await expect(args.onClose).toHaveBeenCalled();
   },
 };
-
-export const Expanded: Story = {
-  args: { isExpanded: true },
-};
