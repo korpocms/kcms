@@ -23,3 +23,11 @@ export const SingleDigit: Story = {
 export const ManyDigits: Story = {
   args: { count: 128 },
 };
+
+export const Neutral: Story = {
+  args: { tone: "neutral" },
+};
+
+export const Primary: Story = {
+  args: { tone: "primary" },
+};
