@@ -24,8 +24,8 @@ export const appearances = styleVariants<
     ...row,
     minHeight: vars.size.interaction.regular,
     paddingInline: vars.space.element.compact,
-    // Filled like the search input, so both searches look alike.
-    border: `${vars.border.width.regular} solid transparent`,
+    // Like the search input, so both searches look alike.
+    border: `${vars.border.width.regular} solid ${vars.color.outline}`,
     borderRadius: vars.radius.m,
     backgroundColor: vars.color.surfaceMuted,
     transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,

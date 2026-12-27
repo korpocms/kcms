@@ -8,10 +8,9 @@ export const group = style({
   width: "100%",
   minHeight: vars.size.interaction.regular,
   paddingInline: vars.space.element.regular,
-  // Filled instead of outlined, so a search reads as part of the page
-  // rather than a form; the magnifier says what it is. The transparent
-  // border keeps its edge in forced colours modes.
-  border: `${vars.border.width.regular} solid transparent`,
+  // Lightly filled to read as part of the page, with the edge every
+  // field has, so its boundary keeps the 3:1 contrast of WCAG 1.4.11.
+  border: `${vars.border.width.regular} solid ${vars.color.outline}`,
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
   color: vars.color.onSurface,
