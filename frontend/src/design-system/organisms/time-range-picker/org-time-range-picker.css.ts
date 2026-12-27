@@ -1,13 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
-
-// Media queries accept neither CSS variables nor calc() in vanilla-extract,
-// so the width from which the app shell leaves its phone layout is
-// computed here, as in the app shell: twice the width of the sidebar.
-const sidebarWidth = themeIndependentValues.size.content.sidebar;
-const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
-const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
+import { besideTheSidebar } from "../../tokens/media.ts";
 
 // On a phone one column, the quick ranges first; beside the sidebar the
 // exact range on the left and the quick ranges on the right. Only one of

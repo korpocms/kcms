@@ -1,13 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
-
-// Media queries accept neither CSS variables nor calc() in vanilla-extract,
-// so the width from which the app shows its sidebar is computed here, as
-// in the app shell: below it, on a phone, the omnibox fills the screen.
-const sidebarWidth = themeIndependentValues.size.content.sidebar;
-const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
-const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
+import { besideTheSidebar } from "../../tokens/media.ts";
 
 export const panel = style({
   display: "flex",

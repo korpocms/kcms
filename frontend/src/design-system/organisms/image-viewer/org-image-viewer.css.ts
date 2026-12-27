@@ -1,13 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
-
-// Media queries accept no CSS variables, so the width from which the
-// details stand beside the picture is computed here, as in the app shell:
-// twice the width of the sidebar.
-const sidebarWidth = themeIndependentValues.size.content.sidebar;
-const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
-const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
+import { besideTheSidebar } from "../../tokens/media.ts";
 
 // The picture and, when shown, its details: below each other on a phone,
 // side by side on a wider screen.
