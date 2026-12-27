@@ -42,12 +42,13 @@ birthday, and when the request was sent.
 
 ### Creating makes an account with a new or an existing member
 
-"Entscheiden" at the top right of a request opens a panel, like the
-review panel of a pull request on GitHub. It offers "Neues Mitglied
-anlegen", the default, "Mit Mitglied verknüpfen" with a choice of an
-existing member without an account, for people who are already in the
-member list, and "Archivieren". A new member also needs its first
-status and the day it takes effect, chosen in the panel. Confirming
+Pressing a request opens it in a panel beside the list. "Entscheiden",
+the primary button in the panel's footer, opens a dialog that offers
+"Neues Mitglied anlegen", the default, "Mit Mitglied verknüpfen" with a
+choice of an existing member without an account, for people who are
+already in the member list, and "Archivieren". A new member also needs
+its first status and the day it takes effect, chosen in the dialog.
+Confirming
 either of the first two
 creates an account without a password, named "first name last name". The account is linked to that
 member. Everything happens or nothing does: if a step is refused,
@@ -66,7 +67,7 @@ creation is complete: if it fails, the account and the member stay
 created, and the request stays accepted.
 
 - **Before confirming:** if no mail can be sent, because the main
-  address or the mail server is not set up, the decision panel warns:
+  address or the mail server is not set up, the decision dialog warns:
   "Es wird keine E-Mail verschickt: Die Hauptadresse der Seite fehlt."
   or "… Der E-Mail-Versand ist nicht eingerichtet." Creating is still
   possible. Archiving sends no mail and shows no warning.
