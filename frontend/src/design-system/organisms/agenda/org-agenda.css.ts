@@ -12,27 +12,31 @@ export const agenda = style({
   listStyle: "none",
 });
 
+// The title's link stretches over the whole entry, so the entry answers
+// to the pointer as one large target, which older users hit more easily.
 export const entry = style({
+  position: "relative",
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.regular,
   padding: vars.space.stack.regular,
   borderRadius: vars.radius.m,
-});
-
-// Past entries stay readable; the tint only sets them back.
-export const mutedEntry = style({ backgroundColor: vars.color.surfaceMuted });
-
-// An entry that opens in place answers to the pointer as a whole, like
-// one large button around its link.
-export const openableEntry = style({
-  cursor: "pointer",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
     "&:hover": { backgroundColor: vars.color.surfaceHover },
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+// Past entries stay readable; only their leaf steps back to an outline.
+export const mutedEntry = style({});
+
+export const selectedEntry = style({
+  backgroundColor: vars.color.selected,
+  selectors: {
+    "&:hover": { backgroundColor: vars.color.selectedHover },
   },
 });
 
@@ -48,8 +52,11 @@ export const date = style({
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
   selectors: {
-    // A past entry is tinted itself; its leaf turns light to stay apart.
-    [`${mutedEntry} > &`]: { backgroundColor: vars.color.surface },
+    [`${mutedEntry} > &`]: {
+      backgroundColor: "transparent",
+      boxShadow: `inset 0 0 0 ${vars.border.width.regular} ${vars.color.outlineSubtle}`,
+    },
+    [`${selectedEntry} > &`]: { backgroundColor: vars.color.surface },
   },
 });
 

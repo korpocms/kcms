@@ -474,7 +474,12 @@ function listContent(
           emptyText={messages.occurrences.empty}
           entries={content.days.flatMap((day) =>
             day.occurrences.map((occurrence) =>
-              agendaEntry(occurrence, state.canSeeInternal, messages),
+              agendaEntry(
+                occurrence,
+                state.canSeeInternal,
+                openHref(state.panel),
+                messages,
+              ),
             ),
           )}
           marker={todayMarker(content.marker, state, messages)}
@@ -505,9 +510,20 @@ function todayMarker(
   }
 }
 
+/** The address of the event open in the panel, or none. */
+function openHref(panel: OccurrencesState["panel"]): string | undefined {
+  switch (panel.kind) {
+    case "closed":
+      return undefined;
+    case "open":
+      return panel.href;
+  }
+}
+
 function agendaEntry(
   occurrence: OccurrenceItem,
   canSeeInternal: boolean,
+  selectedHref: string | undefined,
   messages: Messages,
 ): AgendaEntry {
   const start = wallClock(occurrence.startsAt, occurrence.timeZone);
@@ -527,6 +543,7 @@ function agendaEntry(
     badges: badges(occurrence, canSeeInternal, messages),
     isStruck: occurrence.isCancelled,
     isMuted: occurrence.isPast,
+    isSelected: occurrence.href === selectedHref,
   };
 }
 

@@ -14,7 +14,7 @@ import {
   marker,
   markerLine,
   mutedEntry,
-  openableEntry,
+  selectedEntry,
   plain,
   titleLine,
 } from "./org-agenda.css.ts";
@@ -22,9 +22,11 @@ import {
 /**
  * A dated entry of an agenda: its day, a title that links to its page,
  * lines such as time and place, and badges. isStruck crosses the title
- * out, such as when it is called off; isMuted fades it, such as when it
- * is past. With onOpen, a plain click opens the entry in place, such as
- * in a panel, instead of following the link.
+ * out, such as when it is called off; isMuted sets it back, such as when
+ * it is past; isSelected marks the entry open beside the agenda, such as
+ * in a record panel. The whole entry opens it. With onOpen, a plain click
+ * opens the entry in place, such as in a panel, instead of following the
+ * link.
  */
 export type AgendaEntry = {
   readonly id: string;
@@ -39,6 +41,7 @@ export type AgendaEntry = {
   }[];
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
+  readonly isSelected?: boolean;
   readonly onOpen?: () => void;
 };
 
@@ -78,7 +81,7 @@ export function OrgAgenda(props: {
         <Fragment key={item.id}>
           {markerRow(index)}
           <li
-            className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.onOpen === undefined ? "" : openableEntry}`}
+            className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.isSelected === true ? selectedEntry : ""}`}
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>
@@ -90,6 +93,7 @@ export function OrgAgenda(props: {
                 <AtomLink
                   label={item.title}
                   href={item.href}
+                  appearance="card"
                   isStruck={item.isStruck}
                 />
                 <div className={badgeList}>
