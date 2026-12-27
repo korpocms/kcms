@@ -120,7 +120,7 @@ export function OrgRecordPanel(props: {
         actions={glyphActions}
         footer={footer}
       >
-        <InPanelContext.Provider value={true}>
+        <InPanelContext.Provider value={props.title}>
           {props.children}
         </InPanelContext.Provider>
       </AtomModal>
@@ -141,7 +141,7 @@ export function OrgRecordPanel(props: {
       glyphs={glyphActions}
       footer={footer}
     >
-      <InPanelContext.Provider value={true}>
+      <InPanelContext.Provider value={props.title}>
         {props.children}
       </InPanelContext.Provider>
     </AtomPanel>,

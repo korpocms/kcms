@@ -3,7 +3,7 @@ import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
-import { useIsInPanel } from "../../atoms/panel/panel-context.ts";
+import { useIsNamedByPanel } from "../../atoms/panel/panel-context.ts";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
@@ -42,8 +42,8 @@ export function OrgProfileHeader(props: {
   shareAction?: { label: string; onPress: () => void };
 }): ReactElement {
   const [isViewing, setViewing] = useState(false);
-  // In a record panel the panel's title already names the person.
-  const isInPanel = useIsInPanel();
+  // A record panel titled with the name already names the person.
+  const isNamedByPanel = useIsNamedByPanel(props.name);
   const viewer = props.pictureViewer;
   return (
     <div className={frame}>
@@ -74,7 +74,7 @@ export function OrgProfileHeader(props: {
           )}
         </div>
         <div className={identity}>
-          {!isInPanel && (
+          {!isNamedByPanel && (
             <AtomText text={props.name} font="display" element="h1" />
           )}
           {props.nickname !== undefined && (
