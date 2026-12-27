@@ -194,6 +194,7 @@ export const sheetTitle = style({
   fontSize: vars.font.size.title,
   lineHeight: vars.font.lineHeight.title,
   fontWeight: vars.font.weight.title,
+  letterSpacing: vars.font.letterSpacing.title,
 });
 
 export const sheetBody = style({

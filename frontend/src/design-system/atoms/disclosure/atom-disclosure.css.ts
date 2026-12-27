@@ -48,6 +48,7 @@ const sectionTrigger: StyleRule = {
   fontSize: vars.font.size.title,
   fontWeight: vars.font.weight.title,
   lineHeight: vars.font.lineHeight.title,
+  letterSpacing: vars.font.letterSpacing.title,
 };
 
 export const triggers = styleVariants({

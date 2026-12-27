@@ -20,6 +20,7 @@ export const heading = style({
   fontSize: vars.font.size.title,
   fontWeight: vars.font.weight.title,
   lineHeight: vars.font.lineHeight.title,
+  letterSpacing: vars.font.letterSpacing.title,
 });
 
 export const list = style({
