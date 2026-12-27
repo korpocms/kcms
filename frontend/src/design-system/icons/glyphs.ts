@@ -1,6 +1,7 @@
 import {
   Cake,
   BriefcaseBusiness,
+  Camera,
   Calendar,
   ChartLine,
   Check,
@@ -25,6 +26,9 @@ import {
   ListFilter,
   Lock,
   Mail,
+  MailCheck,
+  MapPin,
+  MapPinHouse,
   Maximize2,
   Menu,
   Minus,
@@ -103,6 +107,10 @@ export const glyphs: {
   readonly lock: IconGlyph;
   readonly chart: IconGlyph;
   readonly table: IconGlyph;
+  readonly camera: IconGlyph;
+  readonly mailCheck: IconGlyph;
+  readonly mapPin: IconGlyph;
+  readonly mapPinHouse: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -145,6 +153,10 @@ export const glyphs: {
   lock: glyph("lock", Lock),
   chart: glyph("chart", ChartLine),
   table: glyph("table", Table),
+  camera: glyph("camera", Camera),
+  mailCheck: glyph("mail-check", MailCheck),
+  mapPin: glyph("map-pin", MapPin),
+  mapPinHouse: glyph("map-pin-house", MapPinHouse),
 };
 
 /**
