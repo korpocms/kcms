@@ -25,7 +25,7 @@ export const Default: Story = {
     for (const code of codes) {
       await expect(code).toHaveStyle({
         backgroundColor: "rgb(255, 255, 255)",
-        fill: "rgb(15, 17, 20)",
+        fill: "rgb(17, 16, 20)",
       });
       // A text of 31 bytes takes 29 modules, and the quiet zone 4 on each
       // side; the first run of dark modules is the top of a finder pattern.

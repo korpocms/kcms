@@ -20,9 +20,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  parameters: {
+    // The preview renders the story once per theme, so two panels share
+    // the title; in the app only one panel shows at a time.
+    a11y: {
+      config: { rules: [{ id: "landmark-unique", enabled: false }] },
+    },
+  },
   play: async ({ canvas, args }) => {
-    const heading = canvas.getByRole("heading", { name: "Weihnachtskneipe" });
-    await expect(heading).toHaveFocus();
+    // Each theme renders a panel; the one mounted last takes the focus.
+    const headings = canvas.getAllByRole("heading", {
+      name: "Weihnachtskneipe",
+    });
+    await expect(headings.at(-1)).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await expect(args.onClose).toHaveBeenCalled();
   },

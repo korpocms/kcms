@@ -36,8 +36,14 @@ type Story = StoryObj<typeof meta>;
 export const OverThePage: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.getByRole("dialog")).toBeVisible();
-    await userEvent.click(body.getByRole("button", { name: "Bearbeiten" }));
+    // Each theme opens a panel; the dark one lies on top.
+    const dialog = body.getAllByRole("dialog").at(-1);
+    await expect(dialog).toBeVisible();
+    await userEvent.click(
+      within(dialog ?? document.body).getByRole("button", {
+        name: "Bearbeiten",
+      }),
+    );
     await expect(onEdit).toHaveBeenCalled();
   },
 };
@@ -56,9 +62,10 @@ export const WithMenu: Story = {
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      body.getByRole("button", { name: "Aktionen für Weihnachtskneipe" }),
-    );
+    const menu = body
+      .getAllByRole("button", { name: "Aktionen für Weihnachtskneipe" })
+      .at(-1);
+    await userEvent.click(menu ?? document.body);
     await expect(body.getByRole("menuitem", { name: "Löschen" })).toBeVisible();
   },
 };
@@ -70,7 +77,8 @@ export const ExpandsToPage: Story = {
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(body.getByRole("button", { name: "Seite öffnen" }));
+    const open = body.getAllByRole("button", { name: "Seite öffnen" }).at(-1);
+    await userEvent.click(open ?? document.body);
     await expect(onExpand).toHaveBeenCalled();
   },
 };
