@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
-import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
@@ -120,11 +119,6 @@ export type ManagedEvent = {
 
 type Messages = (typeof eventsMessages)["de-DE"];
 
-const ACTIONS = {
-  duplicate: "duplicate",
-  delete: "delete",
-} as const;
-
 const VISIBILITIES = ["internal", "public"] as const;
 
 type Props = {
@@ -154,35 +148,6 @@ export function EventEditor(props: Props): ReactElement {
       {dialog(props, messages)}
       <AtomToast state={toastState(props.state.toast, messages)} />
     </>
-  );
-}
-
-/**
- * The menu with the actions on an event besides changing it.
- */
-export function EventActionsMenu(props: ManagementProps): ReactElement {
-  const messages = useMessages(eventsMessages);
-  return (
-    <AtomMenu
-      label={messages.events.actions(props.event.title)}
-      groups={[
-        [
-          {
-            id: ACTIONS.duplicate,
-            label: messages.events.duplicate,
-            onAction: props.onDuplicate,
-          },
-        ],
-        [
-          {
-            id: ACTIONS.delete,
-            label: messages.common.delete,
-            onAction: props.onDelete,
-            appearance: "danger",
-          },
-        ],
-      ]}
-    />
   );
 }
 

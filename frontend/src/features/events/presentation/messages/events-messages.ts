@@ -123,7 +123,6 @@ export const eventsMessages = defineCatalog({
         "Der Termin bleibt sichtbar und in abonnierten Kalendern steht „Abgesagt:“ vor dem Titel. Zum Entfernen den Termin löschen.",
       details: "Termin",
       when: "Wann",
-      openPage: "In neuem Tab öffnen",
       actions: (title: string): string => `Aktionen für ${title}`,
       duplicate: "Duplizieren",
       deleteTitle: "Termin löschen?",
