@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomPopover } from "../../atoms/popover/atom-popover.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
@@ -20,6 +20,9 @@ import {
  * place of the filter icon, such as while a part of a search does not
  * apply. On a phone the sections open as a sheet whose footer holds the
  * reset and, with done, a button that closes it; changes apply at once.
+ * The caller may control whether it is open with isOpen and onOpenChange;
+ * focusedId then names a section, by its data-section attribute, to
+ * scroll into view when it opens.
  */
 export function MolFilterMenu(props: {
   label: string;
@@ -29,9 +32,27 @@ export function MolFilterMenu(props: {
   hasWarning?: boolean;
   reset: { label: string; onReset: () => void };
   done?: string;
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  focusedId?: string;
   children: ReactNode;
 }): ReactElement {
-  const [isOpen, setOpen] = useState(false);
+  const [isOpenHere, setOpenHere] = useState(false);
+  const isOpen = props.isOpen ?? isOpenHere;
+  const setOpen = props.onOpenChange ?? setOpenHere;
+  const focusedId = props.focusedId;
+  // The panel mounts after it opens, so the section is found a frame later.
+  useEffect(() => {
+    if (!isOpen || focusedId === undefined) {
+      return;
+    }
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector(`[data-section="${CSS.escape(focusedId)}"]`)
+        ?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, focusedId]);
   const isFiltered = props.changed > 0;
   const reset = (
     <AtomButton

@@ -16,6 +16,7 @@ import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSuggestionOption } from "../../atoms/suggestion-option/atom-suggestion-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
+import { besideTheSidebar, useMediaQuery } from "../../tokens/media.ts";
 import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-filter-single-select.tsx";
 import { MolQueryField } from "../../molecules/query-field/mol-query-field.tsx";
 import {
@@ -232,6 +233,12 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   // The tag whose section is open stays while the section returns to its
   // default, such as after "select all", so the open section stays too.
   const [openId, setOpenId] = useState<string | null>(null);
+  // On a phone a tag opens the filter's sheet at its section instead of
+  // a panel below it, which the keyboard would leave no room for.
+  const isWide = useMediaQuery(besideTheSidebar);
+  const [sheet, setSheet] = useState<{ isOpen: boolean; id?: string }>({
+    isOpen: false,
+  });
   const tagList = filter === undefined ? [] : tagsOf(filter, openId);
   const problems = props.search?.problems ?? [];
   const labels = props.search?.queryLabels;
@@ -250,7 +257,11 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
         tag={tag}
         filter={filter}
         isOpen={openId === tag.section.id}
-        onOpenChange={(isOpen) => setOpenId(isOpen ? tag.section.id : null)}
+        onOpenChange={(isOpen) =>
+          isWide || !isOpen
+            ? setOpenId(isOpen ? tag.section.id : null)
+            : setSheet({ isOpen: true, id: tag.section.id })
+        }
       />
     )),
     ...(labels === undefined
@@ -309,6 +320,9 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
               sections={filter.sections}
               reset={filter.reset}
               hasWarning={chips.some((chip) => chip.problem.kind !== "empty")}
+              isOpen={sheet.isOpen}
+              onOpenChange={(isOpen) => setSheet({ isOpen })}
+              {...(sheet.id === undefined ? {} : { focusedId: sheet.id })}
               {...(filter.done === undefined ? {} : { done: filter.done })}
             />
           </div>

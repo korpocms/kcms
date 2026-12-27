@@ -151,6 +151,7 @@ export function labelledSections(
  * filters that apply; one that only says how the list shows, such as the
  * order, only enables the reset (PRD 011). hasWarning marks the button while a part of a search does not
  * apply. done names the button that closes the sheet on a phone.
+ * isOpen, onOpenChange, and focusedId work as in MolFilterMenu.
  */
 export function OrgFilterMenu(props: {
   label: string;
@@ -160,6 +161,9 @@ export function OrgFilterMenu(props: {
   reset: { label: string; onReset: () => void };
   hasWarning?: boolean;
   done?: string;
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  focusedId?: string;
 }): ReactElement {
   const changed = props.sections.filter(isChanged);
   return (
@@ -175,6 +179,11 @@ export function OrgFilterMenu(props: {
       hasWarning={props.hasWarning ?? false}
       reset={props.reset}
       {...(props.done === undefined ? {} : { done: props.done })}
+      {...(props.isOpen === undefined ? {} : { isOpen: props.isOpen })}
+      {...(props.onOpenChange === undefined
+        ? {}
+        : { onOpenChange: props.onOpenChange })}
+      {...(props.focusedId === undefined ? {} : { focusedId: props.focusedId })}
     >
       {props.sections.map((section) =>
         filterSection(section, props.selectAll, props.only),
@@ -194,7 +203,7 @@ export function filterSection(
   only: string,
 ): ReactElement {
   return section.kind === "multi" ? (
-    <div key={section.id} className={noted}>
+    <div key={section.id} className={noted} data-section={section.id}>
       {section.note !== undefined && (
         <AtomText text={section.note} font="body-small" color="muted" />
       )}
@@ -215,15 +224,16 @@ export function filterSection(
       />
     </div>
   ) : (
-    <MolFilterSingleSelect
-      key={section.id}
-      title={section.title}
-      options={section.options}
-      selectedId={section.selectedId}
-      onChange={(id) =>
-        section.options.find((option) => option.id === id)?.onSelect()
-      }
-    />
+    <div key={section.id} data-section={section.id}>
+      <MolFilterSingleSelect
+        title={section.title}
+        options={section.options}
+        selectedId={section.selectedId}
+        onChange={(id) =>
+          section.options.find((option) => option.id === id)?.onSelect()
+        }
+      />
+    </div>
   );
 }
 
