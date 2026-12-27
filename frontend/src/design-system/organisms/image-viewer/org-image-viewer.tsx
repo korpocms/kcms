@@ -17,8 +17,9 @@ import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import { OrgDescriptionList } from "../description-list/org-description-list.tsx";
 import {
-  actions,
+  badges,
   details as detailsPanel,
+  frame,
   picture,
   stage,
   toolbar,
@@ -153,20 +154,6 @@ export function OrgImageViewer(props: {
           </Tool>
         </div>
       }
-      footer={
-        props.badges === undefined || props.badges.length === 0 ? undefined : (
-          <div className={actions}>
-            {props.badges.map((item) => (
-              <AtomBadge
-                key={item.label}
-                label={item.label}
-                glyph={item.glyph}
-                tone={item.tone}
-              />
-            ))}
-          </div>
-        )
-      }
     >
       <div className={stage}>
         {/* A swipe sideways steps to the neighbouring picture; the buttons
@@ -199,7 +186,21 @@ export function OrgImageViewer(props: {
             }
           }}
         >
-          <AtomImage src={props.src} alt={props.alt} fit="contain" />
+          <div className={frame}>
+            <AtomImage src={props.src} alt={props.alt} fit="contain" />
+            {props.badges !== undefined && props.badges.length > 0 && (
+              <div className={badges}>
+                {props.badges.map((item) => (
+                  <AtomBadge
+                    key={item.label}
+                    label={item.label}
+                    glyph={item.glyph}
+                    tone={item.tone}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {details !== undefined && showsDetails && (
           <div className={detailsPanel}>
