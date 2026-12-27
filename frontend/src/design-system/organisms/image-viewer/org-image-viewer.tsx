@@ -19,7 +19,6 @@ import { OrgDescriptionList } from "../description-list/org-description-list.tsx
 import {
   badges,
   details as detailsPanel,
-  frame,
   picture,
   stage,
   toolbar,
@@ -186,21 +185,19 @@ export function OrgImageViewer(props: {
             }
           }}
         >
-          <div className={frame}>
-            <AtomImage src={props.src} alt={props.alt} fit="contain" />
-            {props.badges !== undefined && props.badges.length > 0 && (
-              <div className={badges}>
-                {props.badges.map((item) => (
-                  <AtomBadge
-                    key={item.label}
-                    label={item.label}
-                    glyph={item.glyph}
-                    tone={item.tone}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+          <AtomImage src={props.src} alt={props.alt} fit="contain" />
+          {props.badges !== undefined && props.badges.length > 0 && (
+            <div className={badges}>
+              {props.badges.map((item) => (
+                <AtomBadge
+                  key={item.label}
+                  label={item.label}
+                  glyph={item.glyph}
+                  tone={item.tone}
+                />
+              ))}
+            </div>
+          )}
         </div>
         {details !== undefined && showsDetails && (
           <div className={detailsPanel}>

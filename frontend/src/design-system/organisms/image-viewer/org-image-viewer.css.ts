@@ -1,4 +1,4 @@
-import { globalStyle, style } from "@vanilla-extract/css";
+import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import { besideTheSidebar } from "../../tokens/media.ts";
 
@@ -38,13 +38,12 @@ export const details = style({
   },
 });
 
-// The picture takes the room the modal leaves between its header and
-// footer, whole and centred, also for a portrait photo on a wide screen.
+// The picture takes the room the modal leaves below its header, whole
+// and centred, also for a portrait photo on a wide screen.
 export const picture = style({
-  display: "grid",
-  placeItems: "center",
+  position: "relative",
+  display: "flex",
   flex: 1,
-  containerType: "size",
   blockSize: "100%",
   minBlockSize: 0,
   minInlineSize: 0,
@@ -52,20 +51,7 @@ export const picture = style({
   touchAction: "pan-y",
 });
 
-// Exactly as large as the picture, so the badges sit on its corner and
-// not on the empty room beside a picture of another shape.
-export const frame = style({
-  position: "relative",
-  display: "flex",
-});
-
-globalStyle(`${frame} > img`, {
-  inlineSize: "auto",
-  blockSize: "auto",
-  maxInlineSize: "100cqi",
-  maxBlockSize: "100cqb",
-});
-
+// On the corner of the room the picture takes, legible on any photo.
 export const badges = style({
   position: "absolute",
   insetBlockEnd: vars.space.element.compact,
