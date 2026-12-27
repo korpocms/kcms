@@ -373,16 +373,17 @@ Files are kebab-case, components PascalCase.
         menu of actions per row; pages once the list is longer than one
         page. A record picked in the list opens in a record panel
         beside it, in titled sections of label and value rows, each
-        with its own edit action; on a phone the panel lies over the
-        list.
+        with its own edit action; on a phone the panel fills the
+        screen.
     -   `TemplateEmbedded`: what one feature places into another
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
         its own; the host screen places the section.
-    -   `TemplateFeed`: a page that reads as a feed, such as the
-        timeline of the start page. A header, then content that scrolls
-        on without end; parts of it, such as a card beside each
-        semester, stick to the top of the screen while it scrolls.
+    -   `TemplateFeed`: a page that reads as a feed, such as the start
+        page. A header, then content that scrolls on without end, such
+        as the timeline, whose parts, such as a card beside each
+        semester, stick to the top of the screen while it scrolls, or
+        the overview's cards of equal height in `OrgSectionGrid`.
     -   `TemplateProfile`: a page about one person or thing, such as a
         profile or a veranstaltung. A header with the name, then the
         sections about them, each placed by the feature it belongs to
@@ -405,14 +406,18 @@ Files are kebab-case, components PascalCase.
     by side, it stands beside the page as a second card, and the page
     stays usable, so the next record is one press away. Like the page
     header, its title can lead with a date block or a glyph tile. In a
-    narrower
-    window it lies over the dimmed page; on a phone it fills the
-    screen. Its title row holds a menu for actions such as Duplizieren
+    narrower window it lies over the dimmed page; on a phone it fills
+    the screen. Its title row holds a menu for actions such as Duplizieren
     and Löschen, an expand button where the record has a page of its
     own, which opens that page, and the close button, the panel's only
     close. Bearbeiten is the primary button of its footer. Forms that
     change the record open over it as a modal, so a press elsewhere
-    never drops what was typed.
+    never drops what was typed. Its glyph buttons show their names as
+    tooltips. Its title is a heading of level 2, so the sections of the
+    record are of level 3 in it and of level 2 on a page. The record
+    open in it is marked in the list by a ring in the primary colour
+    besides its tint, so the mark does not rest on colour alone, and by
+    `aria-current` on its link.
 -   Within the patterns, these interactions are the same on every
     screen:
     -   **Editing:** a dialog for up to about six fields, a side panel
@@ -625,10 +630,9 @@ The shadcn/ui counterparts that reviews compare against:
 | Atoms and molecules | The component of the same purpose |
 
 -   Components still missing for the patterns, each built on React Aria
-    when it is first needed: data table, menu, side panel, confirm
-    dialog, toast, badge, loading placeholder, page header,
-    pagination, checkbox, switch, radio group, date picker, combo box,
-    tabs, and tooltip. React Aria widgets whose parts are not in the
+    when it is first needed: data table, menu, confirm dialog, toast,
+    badge, loading placeholder, pagination, checkbox, switch, radio
+    group, date picker, combo box, tabs, and tooltip. React Aria widgets whose parts are not in the
     container list, such as `Table`, `Menu`, and `Tabs`, are wrapped
     whole by one atom.
 -   Theme values in `tokens/light.ts` and `tokens/dark.ts` are plain
@@ -695,6 +699,11 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Overview cards in       Project stakeholders
+                          TemplateFeed; record
+                          panel fills a phone's
+                          screen, nests headings,
+                          rings the open record
   2026-12-27              List the header         Project stakeholders
                           options; leading date
                           or glyph beside titles
