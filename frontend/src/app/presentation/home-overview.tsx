@@ -1,4 +1,5 @@
 import { AtomToggleGroup } from "../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
+import { MolNotice } from "../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgAgenda } from "../../design-system/organisms/agenda/org-agenda.tsx";
 import { OrgCoverGrid } from "../../design-system/organisms/cover-grid/org-cover-grid.tsx";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
@@ -78,7 +79,14 @@ function Card(props: { card: OverviewCard }): ReactElement {
         <OrgDataSection
           title={messages.tasks}
           rows={[]}
-          content={<OrgTaskList label={messages.tasks} items={card.items} />}
+          content={
+            <>
+              {card.notices.map((notice) => (
+                <MolNotice key={notice} tone="danger" text={notice} />
+              ))}
+              <OrgTaskList label={messages.tasks} items={card.items} />
+            </>
+          }
         />
       );
     case "birthdays":

@@ -8,7 +8,12 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { type Format, useFormat } from "../../core/i18n/public-api/format";
 import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
+import { useBierfamilieTasks } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-tasks";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
+import {
+  type MemberProfileTask,
+  useProfileTasks,
+} from "../../features/members/presentation/entry/use-profile-tasks";
 import { usePhotosOverview } from "../../features/photos/presentation/entry/use-photos-overview";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { useSemesterTasks } from "../../features/semesters/presentation/entry/use-semester-tasks";
@@ -24,6 +29,7 @@ const MAX_EVENTS = 3;
 const BIRTHDAYS_AHEAD_DAYS = 60;
 const MAX_BIRTHDAYS = 5;
 const OVERVIEW = "ueberblick";
+const OWN_PROFILE = "/app/profile";
 
 /** Which birthdays the overview shows: the milestones, the default, or all. */
 export type BirthdayKind = "milestones" | "all";
@@ -102,6 +108,8 @@ export type OverviewCard =
       readonly kind: "tasks";
       readonly id: string;
       readonly items: readonly TaskListItem[];
+      /** Says what went wrong, such as a refused confirmation. */
+      readonly notices: readonly string[];
     }
   | {
       readonly kind: "birthdays";
@@ -170,8 +178,8 @@ export function useHomeOverview(user: OverviewUser): {
       })),
     },
   ];
-  if (tasks.length > 0) {
-    cards.push({ kind: "tasks", id: "tasks", items: tasks });
+  if (tasks.items.length > 0 || tasks.notices.length > 0) {
+    cards.push({ kind: "tasks", id: "tasks", ...tasks });
   }
   cards.push({
     kind: "birthdays",
@@ -222,12 +230,18 @@ export function useHomeOverview(user: OverviewUser): {
 function useTasks(
   user: OverviewUser,
   photos: ReturnType<typeof usePhotosOverview>,
-): readonly TaskListItem[] {
+): {
+  readonly items: readonly TaskListItem[];
+  readonly notices: readonly string[];
+} {
   const messages = useMessages(appMessages).home;
   const format = useFormat();
   // The same query as the badge of the navigation.
   const requests = useOpenRequestCount(user.managesRegistrations) ?? 0;
   const semesters = useSemesterTasks(user.managesSemesters);
+  // The server gives no personal tasks to those who may not act on them.
+  const profile = useProfileTasks();
+  const bierfamilie = useBierfamilieTasks();
   const semesterHref = (name: string) =>
     `/app/manage/semesters?q=${encodeURIComponent(name)}`;
   const sources: readonly (readonly TaskListItem[])[] = [
@@ -270,9 +284,62 @@ function useTasks(
           },
         ]
       : [],
-    // The personal tasks of the members and the Bierfamilie join here.
+    profile.tasks.map((task) => profileTask(task, profile.confirm, messages)),
+    bierfamilie.map((task) => ({
+      id: task.kind,
+      label: messages.leibburschMissing,
+      action: { href: OWN_PROFILE },
+    })),
   ];
-  return sources.flat();
+  return {
+    items: sources.flat(),
+    notices: profile.hasFailed ? [messages.confirmFailed] : [],
+  };
+}
+
+/**
+ * A task of the own profile: what it lacks leads to the profile, an
+ * address or the e-mail address to confirm is confirmed right here.
+ */
+function profileTask(
+  task: MemberProfileTask,
+  confirm: ReturnType<typeof useProfileTasks>["confirm"],
+  messages: {
+    addressMissing: string;
+    photoMissing: string;
+    contactMissing: string;
+    confirmAddress: string;
+    confirmEmail: string;
+    confirm: string;
+  },
+): TaskListItem {
+  switch (task.kind) {
+    case "address-missing":
+      return missing(task.kind, messages.addressMissing);
+    case "photo-missing":
+      return missing(task.kind, messages.photoMissing);
+    case "contact-missing":
+      return missing(task.kind, messages.contactMissing);
+    case "confirm-address":
+      return {
+        id: `${task.kind}-${task.addressIndex}`,
+        label: messages.confirmAddress,
+        detail: task.addressLabel || undefined,
+        action: { label: messages.confirm, onPress: () => confirm(task) },
+      };
+    case "confirm-email":
+      return {
+        id: task.kind,
+        label: messages.confirmEmail,
+        action: { label: messages.confirm, onPress: () => confirm(task) },
+      };
+  }
+}
+
+// ponytail: leads to the own profile, not into the section's editing;
+// a deep link needs the profile page to open a section from its address.
+function missing(id: string, label: string): TaskListItem {
+  return { id, label, action: { href: OWN_PROFILE } };
 }
 
 /** "So., 20.12." split into the weekday and the day with its month. */
