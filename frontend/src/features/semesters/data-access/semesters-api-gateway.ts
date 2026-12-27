@@ -8,6 +8,7 @@ import type {
   Position,
   SaveOutcome,
   Semester,
+  SemesterJubilees,
   MatchedPart,
   SemesterPage,
   SemestersSettings,
@@ -168,6 +169,15 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     },
     discharge(discharge) {
       return change("v1/semesters.assignments.discharge", { ...discharge });
+    },
+    async jubilees(): Promise<readonly SemesterJubilees[]> {
+      const body: Body<"v1/semesters.jubilees"> = {};
+      return (
+        await rpc.call<Schemas["SemesterJubileeList"]>(
+          "v1/semesters.jubilees",
+          body,
+        )
+      ).semesters;
     },
     async members(): Promise<readonly MemberChoice[]> {
       const body: Body<"v1/semesters.members.list"> = {};

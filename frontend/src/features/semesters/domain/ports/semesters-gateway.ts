@@ -7,6 +7,7 @@ import type {
   Position,
   SaveOutcome,
   Semester,
+  SemesterJubilees,
   SemesterPage,
   SemesterSearch,
   SemestersSettings,
@@ -60,6 +61,7 @@ export type SemestersGateway = {
     readonly isDischarged: boolean;
   }): Promise<ChangeOutcome>;
   members(): Promise<readonly MemberChoice[]>;
+  jubilees(): Promise<readonly SemesterJubilees[]>;
   settings(): Promise<SemestersSettings>;
   saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };

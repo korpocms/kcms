@@ -90,6 +90,14 @@ export function semestersQuery(facade: SemestersFacade) {
   });
 }
 
+/** The Semesterjubiläen of the current and the next semester. */
+export function jubileesQuery(facade: SemestersFacade) {
+  return queryOptions({
+    queryKey: [...SEMESTERS_QUERY_KEY, "jubilees"],
+    queryFn: () => facade.jubilees(),
+  });
+}
+
 export function semesterQuery(facade: SemestersFacade, id: string) {
   return queryOptions({
     queryKey: [...SEMESTERS_QUERY_KEY, "semester", id],

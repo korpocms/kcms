@@ -406,6 +406,32 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.jubilees:
+    post:
+      operationId: v1/semesters.jubilees
+      summary: List the Semesterjubiläen.
+      description: >-
+        The members whose membership reaches a round number of semesters, every tenth, in the current semester and in the next one if it is recorded; the current semester first, its members by count, highest first. The count runs from the semester of the day the member joined up to and including that semester; before the first recorded semester, semesters are assumed to last six months. Members who left or died are left out. For every logged-in user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The Semesterjubiläen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterJubileeList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
   /v1/semesters.positions.reorder:
     post:
       operationId: v1/semesters.positions.reorder
@@ -1262,6 +1288,60 @@ components:
       required:
         - assignments
         - total
+      additionalProperties: false
+    SemesterJubileeList:
+      type: object
+      description: The Semesterjubiläen of the current and the next semester.
+      properties:
+        semesters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SemesterJubilees"
+      required:
+        - semesters
+      additionalProperties: false
+    SemesterJubilees:
+      type: object
+      description: The members who reach a round number of semesters in the semester.
+      properties:
+        semester:
+          $ref: "#/components/schemas/JubileeSemester"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Jubilee"
+      required:
+        - semester
+        - members
+      additionalProperties: false
+    JubileeSemester:
+      type: object
+      description: A semester by its name and first day.
+      properties:
+        displayName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+      required:
+        - displayName
+        - startsOn
+      additionalProperties: false
+    Jubilee:
+      type: object
+      description: A member and the number of semesters they complete.
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+        semesterCount:
+          type: integer
+          minimum: 10
+      required:
+        - memberId
+        - name
+        - semesterCount
       additionalProperties: false
     MemberChoiceList:
       type: object

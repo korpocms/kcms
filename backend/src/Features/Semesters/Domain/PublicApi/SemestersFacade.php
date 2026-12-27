@@ -15,6 +15,9 @@ use Kcms\Features\Semesters\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembershipsDenied;
+use Kcms\Features\Semesters\Domain\Extensions\MembershipsFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembershipsUnavailable;
 use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\Internal\AddAssignmentDenied as ServiceAddAssignmentDenied;
 use Kcms\Features\Semesters\Domain\Internal\AddAssignmentFailure as ServiceAddAssignmentFailure;
@@ -42,12 +45,14 @@ use Kcms\Features\Semesters\Domain\Internal\SearchAssignmentsFailure as ServiceS
 use Kcms\Features\Semesters\Domain\Internal\SearchAssignmentsUnavailable as ServiceSearchAssignmentsUnavailable;
 use Kcms\Features\Semesters\Domain\Internal\SearchSemestersFailure as ServiceSearchSemestersFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SemesterJubilees;
 use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
 use Kcms\Features\Semesters\Domain\Internal\SettingsFailure as ServiceSettingsFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\AssignmentOrder;
 use Kcms\Features\Semesters\Domain\Model\AssignmentSearchQuery;
 use Kcms\Features\Semesters\Domain\Model\DayRange;
+use Kcms\Features\Semesters\Domain\Model\Jubilee;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Model\SemesterSearchQuery;
@@ -598,6 +603,48 @@ final class SemestersFacade
         }
 
         return $details;
+    }
+
+    /**
+     * The Semesterjubiläen of the current and the next semester, the next
+     * only if recorded: members whose membership reaches a round number of
+     * semesters, every tenth (PRD 005). Like birthdays, every logged-in
+     * user sees them, without those who left or died.
+     *
+     * @return JubileesFailure|list<SemesterJubileesView> the current semester first
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function jubilees(): array|JubileesFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(SemestersPermission::View);
+            if (null !== $denied) {
+                return new JubileesDenied($denied->principalIsAnonymous);
+            }
+        }
+        $semesters = $this->assembly()->semesters()->semesters();
+        if ($semesters instanceof ServiceSemestersFailure) {
+            return JubileesUnavailable::DatabaseFailed;
+        }
+        $members = $this->members->memberships();
+        if ($members instanceof MembershipsFailure) {
+            return match (true) {
+                $members instanceof MembershipsDenied => new JubileesDenied($members->principalIsAnonymous),
+                $members instanceof MembershipsUnavailable => JubileesUnavailable::MembersUnavailable,
+            };
+        }
+        $today = $this->clock->now()->setTimezone(InstanceTimeZone::zone())->format('Y-m-d');
+
+        return array_map(
+            static fn (array $entry): SemesterJubileesView => new SemesterJubileesView(
+                $entry[0]->displayName,
+                $entry[0]->startsOn,
+                array_map(static fn (Jubilee $jubilee): JubileeView => new JubileeView($jubilee->memberId, $jubilee->name, $jubilee->semesterCount), $entry[1]),
+            ),
+            SemesterJubilees::of($semesters, $members, $today),
+        );
     }
 
     /**

@@ -13,6 +13,7 @@ import type {
   FoundSemester,
   MatchedPart,
   NameFilter,
+  SemesterJubilees,
   SemesterPage,
   SemesterSearch,
   SemestersSettings,
@@ -27,6 +28,7 @@ export type {
   FoundSemester,
   MatchedPart,
   NameFilter,
+  SemesterJubilees,
   SemesterPage,
   SemesterSearch,
   SemestersSettings,
@@ -179,6 +181,11 @@ export type SemestersFacade = {
     isDischarged: boolean,
   ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
+  /**
+   * The Semesterjubiläen of the current semester, then of the next if it
+   * is recorded (PRD 005); for every logged-in user.
+   */
+  jubilees(): Promise<readonly SemesterJubilees[]>;
   /** The handover period; needs semesters.manage. */
   settings(): Promise<SemestersSettings>;
   /** Saves the handover period, 0 to 90 days; needs semesters.manage. */
@@ -223,6 +230,7 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
     discharge: (semesterId, positionId, memberId, isDischarged) =>
       gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
     members: () => gateway().members(),
+    jubilees: () => gateway().jubilees(),
     settings: () => gateway().settings(),
     saveSettings: (settings) => gateway().saveSettings(settings),
   };

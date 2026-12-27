@@ -12,6 +12,8 @@ use Kcms\Features\Semesters\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembershipsFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembershipsUnavailable;
 use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentRefused;
@@ -23,6 +25,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\DischargeDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DischargeRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\JubileesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionGroupsUnavailable;
@@ -144,6 +147,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
         self::assertSame(PositionGroupsUnavailable::DatabaseFailed, self::facade([], [])->positionGroups(), 'Every logged-in user reads the position groups.');
+        self::assertSame(JubileesUnavailable::DatabaseFailed, self::facade([], [])->jubilees(), 'Every logged-in user reads the Semesterjubiläen.');
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
         self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
         self::assertSame(PositionsOfMemberRefused::UnknownMember, $facade->positionsOfMember('m-hidden'), 'A hidden member is unknown before the database.');
@@ -198,6 +202,12 @@ final class SemestersFacadeTest extends TestCase
             public function members(): array|MembersFailure
             {
                 return $this->members;
+            }
+
+            #[\NoDiscard]
+            public function memberships(): array|MembershipsFailure
+            {
+                return $this->members instanceof MembersFailure ? MembershipsUnavailable::Failed : $this->members;
             }
 
             #[\NoDiscard]

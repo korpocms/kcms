@@ -12,6 +12,7 @@ use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsAddControlle
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsDischargeController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsRemoveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsSearchController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\JubileesController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsArchiveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsDeleteController;
@@ -53,6 +54,7 @@ final readonly class SemestersApiEntry implements ApiRoutes
         $operations->register('v1/semesters.assignments.discharge', fn (): OperationHandler => new AssignmentsDischargeController($this->semesters));
         $operations->register('v1/semesters.settings.get', fn (): OperationHandler => new SettingsGetController($this->semesters));
         $operations->register('v1/semesters.settings.save', fn (): OperationHandler => new SettingsSaveController($this->semesters));
+        $operations->register('v1/semesters.jubilees', fn (): OperationHandler => new JubileesController($this->semesters));
         $operations->register('v1/semesters.members.list', fn (): OperationHandler => new MembersListController($this->semesters));
     }
 }

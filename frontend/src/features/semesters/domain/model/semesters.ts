@@ -65,6 +65,22 @@ export type MemberPosition = {
 };
 
 /**
+ * The members who complete a round number of semesters, every tenth, in
+ * a semester that starts on a day YYYY-MM-DD; the highest count first.
+ */
+export type SemesterJubilees = {
+  readonly semester: {
+    readonly displayName: string;
+    readonly startsOn: string;
+  };
+  readonly members: readonly {
+    readonly memberId: string;
+    readonly name: string;
+    readonly semesterCount: number;
+  }[];
+};
+
+/**
  * A member that can hold a position.
  */
 export type MemberChoice = {

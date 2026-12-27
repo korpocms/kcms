@@ -92,6 +92,19 @@ Geburtstage", the default: every tenth from 30 to 50, every fifth from
 Who was born on 29 February has the birthday on 28 February in other
 years.
 
+### Semesterjubiläen
+
+Every logged-in user sees on the start page the members who complete a
+round number of semesters, every tenth (10., 20., 30., …), in the
+current semester or in the next one, if it is already recorded; no
+other semesters. The count starts with the semester of the day the
+member joined, the day of the first status change, which counts as the
+first semester even when the member joined in its middle, and includes
+the semester shown. Only recorded semesters count. Who joined before
+the first recorded semester also gets the semesters before it, assumed
+to last six months each, counted back from its start. Members who left
+or died are left out, like for birthdays.
+
 ### Semesters are entered by hand and follow each other
 
 A semester has a display name, a sort order, and a start date. It

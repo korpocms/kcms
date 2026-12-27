@@ -19,6 +19,15 @@ interface MemberDirectory
     public function members(): array|MembersFailure;
 
     /**
+     * The members with the days their membership began and ended, for
+     * every logged-in user; an anonymous caller is denied.
+     *
+     * @return list<DirectoryMembership>|MembershipsFailure ordered for display
+     */
+    #[\NoDiscard]
+    public function memberships(): array|MembershipsFailure;
+
+    /**
      * Whether the member exists and the caller may see them; a member the
      * caller may not see answers like a missing one (ADR 039).
      */

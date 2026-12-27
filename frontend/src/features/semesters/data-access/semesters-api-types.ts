@@ -261,6 +261,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/semesters.jubilees": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the Semesterjubiläen.
+     * @description The members whose membership reaches a round number of semesters, every tenth, in the current semester and in the next one if it is recorded; the current semester first, its members by count, highest first. The count runs from the semester of the day the member joined up to and including that semester; before the first recorded semester, semesters are assumed to last six months. Members who left or died are left out. For every logged-in user.
+     */
+    readonly post: operations["v1/semesters.jubilees"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/semesters.positions.reorder": {
     readonly parameters: {
       readonly query?: never;
@@ -463,6 +483,18 @@ export interface components {
       readonly memberId: string;
       readonly isDischarged: boolean;
     };
+    /** @description A member and the number of semesters they complete. */
+    readonly Jubilee: {
+      readonly memberId: string;
+      readonly name: string;
+      readonly semesterCount: number;
+    };
+    /** @description A semester by its name and first day. */
+    readonly JubileeSemester: {
+      readonly displayName: string;
+      /** Format: date */
+      readonly startsOn: string;
+    };
     /** @description The members that can hold a position. */
     readonly MemberChoiceList: {
       readonly members: readonly {
@@ -580,6 +612,15 @@ export interface components {
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
+    };
+    /** @description The Semesterjubiläen of the current and the next semester. */
+    readonly SemesterJubileeList: {
+      readonly semesters: readonly components["schemas"]["SemesterJubilees"][];
+    };
+    /** @description The members who reach a round number of semesters in the semester. */
+    readonly SemesterJubilees: {
+      readonly semester: components["schemas"]["JubileeSemester"];
+      readonly members: readonly components["schemas"]["Jubilee"][];
     };
     /** @description The semesters. */
     readonly SemesterList: {
@@ -1114,6 +1155,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["MemberChoiceList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/semesters.jubilees": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The Semesterjubiläen. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SemesterJubileeList"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];
