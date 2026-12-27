@@ -36,6 +36,9 @@ export const header = style({
 
 export const inputBox = style({
   display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
   flex: 1,
   minWidth: 0,
   minHeight: vars.size.interaction.touch,

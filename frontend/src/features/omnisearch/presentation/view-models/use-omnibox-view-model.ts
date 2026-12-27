@@ -6,7 +6,7 @@ import {
   parseQuery,
 } from "../../../../core/search-query/public-api/search-query";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
-import { queryMarks } from "../../../../core/search-query/public-api/view-query";
+import { globalTags } from "../../../../core/search-query/public-api/view-query";
 import type {
   OmnisearchFacade,
   OmnisearchRequest,
@@ -73,10 +73,23 @@ export function useOmniboxViewModel(
           answer: search.data.answer,
           isStale: search.isPlaceholderData,
         };
+  // The filters show as tags, the field holds the rest (PRD 011).
+  const { split, tags } = globalTags(typed);
   const state: OmniboxViewState = {
     isOpen: address.isOpen,
-    query: address.query,
-    marks: queryMarks(typed),
+    query: split.text,
+    marks: split.marks,
+    tags: tags.map((tag) => ({
+      id: tag.id,
+      name: tag.name,
+      value: tag.value,
+      isNegated: tag.isNegated,
+      text: {
+        value: tag.text,
+        onChange: (text) => address.onQueryChange(tag.write(text)),
+      },
+      onRemove: () => address.onQueryChange(tag.remove()),
+    })),
     content: omniboxContentOf(
       typed,
       settled,
@@ -89,7 +102,7 @@ export function useOmniboxViewModel(
     state,
     onOpen: () => address.onOpenChange(true),
     onOpenChange: address.onOpenChange,
-    onQueryChange: address.onQueryChange,
+    onQueryChange: (shown: string) => address.onQueryChange(split.join(shown)),
     onInsert: (piece: string) =>
       address.onQueryChange(withInserted(address.query, piece)),
   };

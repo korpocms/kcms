@@ -406,3 +406,52 @@ export const PhoneCancel: Story = {
     await expect(args.onOpenChange).toHaveBeenLastCalledWith(false);
   },
 };
+
+/**
+ * Filters as tags before the query: × removes one, and Backspace at the
+ * start of the empty query removes the last.
+ */
+export const WithTags: Story = {
+  args: {
+    query: "",
+    tags: [
+      {
+        id: "type",
+        name: "typ",
+        value: "datei",
+        isNegated: false,
+        text: { value: "datei", onChange: fn() },
+        onRemove: fn(),
+      },
+      {
+        id: "-status",
+        name: "status",
+        value: "Fux",
+        isNegated: true,
+        text: { value: "Fux", onChange: fn() },
+        onRemove: fn(),
+      },
+    ],
+    tagLabels: {
+      edit: (name) => `${name} ändern`,
+      remove: (name) => `Filter ${name} entfernen`,
+      not: "nicht",
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await openDialog(canvasElement);
+    const inDialog = within(dialog);
+    await expect(
+      inDialog.getByRole("button", {
+        name: "status: nicht Fux, status ändern",
+      }),
+    ).toBeVisible();
+    await userEvent.click(
+      inDialog.getByRole("button", { name: "Filter typ entfernen" }),
+    );
+    await expect(args.tags?.[0]?.onRemove).toHaveBeenCalled();
+    await userEvent.click(inDialog.getByRole("combobox"));
+    await userEvent.keyboard("{Backspace}");
+    await expect(args.tags?.[1]?.onRemove).toHaveBeenCalled();
+  },
+};

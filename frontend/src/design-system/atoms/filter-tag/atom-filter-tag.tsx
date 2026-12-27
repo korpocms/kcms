@@ -55,7 +55,9 @@ export type FilterTagText = {
  * as a filter; its panel offers what fixes it. With text, an open tag
  * is edited in place: the cursor stands in its values while the panel
  * stays open below, Enter, Escape, or leaving the tag and its panel
- * close it, and Arrow Down moves into the panel.
+ * close it, and Arrow Down moves into the panel. Without children, such
+ * as in the global search, which has no filter menu, the tag is edited in
+ * place without a panel.
  */
 export function AtomFilterTag(props: {
   name: string;
@@ -212,18 +214,20 @@ function EditedTag(props: {
         </Button>
       </ButtonContext.Provider>
       {/* Non-modal, so the cursor stays in the tag while the panel shows
-          what the text means. */}
-      <Popover
-        className={popover}
-        triggerRef={tagRef}
-        isOpen
-        isNonModal
-        placement="bottom start"
-      >
-        <div ref={panelRef} className={dialog}>
-          {props.children}
-        </div>
-      </Popover>
+          what the text means; a tag without children has no panel. */}
+      {props.children !== undefined && props.children !== null && (
+        <Popover
+          className={popover}
+          triggerRef={tagRef}
+          isOpen
+          isNonModal
+          placement="bottom start"
+        >
+          <div ref={panelRef} className={dialog}>
+            {props.children}
+          </div>
+        </Popover>
+      )}
     </span>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { MolSearchTrigger } from "../../../../design-system/molecules/search-trigger/mol-search-trigger.tsx";
 import { OrgOmnibox } from "../../../../design-system/organisms/omnibox/org-omnibox.tsx";
@@ -22,6 +23,7 @@ export function OmniboxView(props: {
   onInsert: (piece: string) => void;
 }): ReactElement {
   const messages = useMessages(omnisearchMessages);
+  const search = useMessages(searchLabels);
   const format = useFormat();
   const day = (value: string): string =>
     format.date(new Date(`${value}T00:00`), "short");
@@ -44,6 +46,8 @@ export function OmniboxView(props: {
           onQueryChange={props.onQueryChange}
           onInsert={props.onInsert}
           marks={props.state.marks}
+          tags={props.state.tags}
+          tagLabels={search.filter.tagLabels}
           messages={{
             loading: messages.loading,
             failed: messages.failed,

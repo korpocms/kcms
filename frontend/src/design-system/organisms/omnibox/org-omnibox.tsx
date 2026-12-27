@@ -9,6 +9,7 @@ import {
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomKeyHint } from "../../atoms/key-hint/atom-key-hint.tsx";
 import { AtomOptionGroup } from "../../atoms/option-group/atom-option-group.tsx";
+import { AtomFilterTag } from "../../atoms/filter-tag/atom-filter-tag.tsx";
 import {
   AtomQueryInput,
   type QueryInputKey,
@@ -129,6 +130,30 @@ export type OmniboxProblem = {
 };
 
 /**
+ * A filter of the query shown as a tag before it: the keyword and values
+ * as typed, whether it is excluded, and its values as text to edit in
+ * place, with the actions that write them back and remove it.
+ */
+export type OmniboxTag = {
+  readonly id: string;
+  readonly name: string;
+  readonly value: string;
+  readonly isNegated: boolean;
+  readonly text: {
+    readonly value: string;
+    readonly onChange: (text: string) => void;
+  };
+  readonly onRemove: () => void;
+};
+
+/** The words of the tags: their buttons by name, and "nicht" for exclusion. */
+export type OmniboxTagLabels = {
+  readonly edit: (name: string) => string;
+  readonly remove: (name: string) => string;
+  readonly not: string;
+};
+
+/**
  * A search over everything in a dialog, opened from anywhere, such as by
  * a shortcut. The query is typed at the top; marks colour its parts, such
  * as keywords. Below it, the results come in sections, each with a title
@@ -147,6 +172,10 @@ export type OmniboxProblem = {
  * explains a part of the query that cannot be understood. On a phone the
  * dialog fills the screen with a cancel button beside the query, and the
  * footer with the keys is left out. All text comes from the props.
+ *
+ * tags, such as the filters typed, sit before the query; a press edits a
+ * tag's values in place, × or Backspace at the start of the empty query
+ * removes it. The query then holds only the rest.
  */
 export function OrgOmnibox(props: {
   label: string;
@@ -165,6 +194,8 @@ export function OrgOmnibox(props: {
   status: OmniboxState;
   messages: OmniboxMessages;
   footer: OmniboxFooterLabels;
+  tags?: readonly OmniboxTag[] | undefined;
+  tagLabels?: OmniboxTagLabels;
 }): ReactElement {
   return (
     <AtomCommandDialog
@@ -218,6 +249,7 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
   const active = options.find((option) => option.key === activeKey) ?? null;
   const activate = (key: string) => setChosen({ key, query: props.query });
   const [focusRequest, setFocusRequest] = useState(0);
+  const [openTag, setOpenTag] = useState<string | null>(null);
 
   const activeDomId = active?.domId ?? null;
   useEffect(() => {
@@ -263,7 +295,8 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
         return true;
       }
       case "BackspaceAtStart":
-        return false;
+        props.tags?.at(-1)?.onRemove();
+        return props.tags !== undefined && props.tags.length > 0;
     }
   };
 
@@ -276,6 +309,26 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
     <div className={panel}>
       <div className={header}>
         <div className={inputBox}>
+          {props.tagLabels !== undefined &&
+            props.tags?.map((tag) => (
+              <AtomFilterTag
+                key={tag.id}
+                name={tag.name}
+                value={
+                  tag.isNegated
+                    ? `${props.tagLabels?.not ?? ""} ${tag.value}`
+                    : tag.value
+                }
+                editLabel={props.tagLabels?.edit(tag.name) ?? tag.name}
+                removeLabel={props.tagLabels?.remove(tag.name) ?? tag.name}
+                isOpen={openTag === tag.id}
+                onOpenChange={(isOpen) => setOpenTag(isOpen ? tag.id : null)}
+                onRemove={tag.onRemove}
+                text={tag.text}
+              >
+                {null}
+              </AtomFilterTag>
+            ))}
           <AtomQueryInput
             appearance="plain"
             value={props.query}

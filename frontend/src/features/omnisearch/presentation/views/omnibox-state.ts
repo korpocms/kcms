@@ -1,5 +1,6 @@
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
+import type { OmniboxTag } from "../../../../design-system/organisms/omnibox/org-omnibox.tsx";
 
 /** A kind of result of the global search. */
 export type ResultKind = "member" | "semester" | "charge" | "office" | "file";
@@ -125,7 +126,10 @@ export type OmniboxContent =
  */
 export type OmniboxViewState = {
   readonly isOpen: boolean;
+  /** The query without the filters its tags show. */
   readonly query: string;
   readonly marks: readonly QueryMark[];
   readonly content: OmniboxContent;
+  /** The filters of the query, shown as tags before it. */
+  readonly tags?: readonly OmniboxTag[];
 };

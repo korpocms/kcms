@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ViewName } from "../internal/catalogue";
-import type { KeywordName, ParsedQuery, Problem } from "../internal/model";
+import type {
+  KeywordName,
+  ParsedQuery,
+  Problem,
+  Token,
+} from "../internal/model";
 import { parseQuery } from "../internal/parser";
+import { withKeyword } from "../internal/serializer";
+import { readValues } from "../internal/tokenizer";
 import { viewScope } from "../internal/suggestions";
 import { useSearchQuery } from "./search-query-context";
 
@@ -234,4 +241,93 @@ function merged(ranges: readonly QueryRange[]): QueryRange[] {
       }
       return [...joined, range];
     }, []);
+}
+
+/**
+ * A filter of the global search shown as a tag (PRD 011, "One wording
+ * for every tag"): its keyword and values as typed, such as "typ" and
+ * "datei", whether it is excluded, and its values as text to edit. write
+ * gives the query with edited values, remove the query without it.
+ */
+export type GlobalTag = {
+  readonly id: string;
+  readonly name: string;
+  readonly value: string;
+  readonly isNegated: boolean;
+  readonly text: string;
+  readonly write: (text: string) => string;
+  readonly remove: () => string;
+};
+
+/**
+ * The tags of a query of the global search and the field's text without
+ * them. Every filter is a tag, one per keyword and sign, except while it
+ * is typed at the end, while a part of it does not apply, and beside OR,
+ * which joins it to its neighbour in the text.
+ */
+export function globalTags(query: ParsedQuery): {
+  readonly split: TagSplit;
+  readonly tags: readonly GlobalTag[];
+} {
+  const tokens = query.tokens;
+  const besideOr = (index: number): boolean =>
+    tokens[index - 1]?.type === "or" || tokens[index + 1]?.type === "or";
+  const isTag = (token: Token, index: number): boolean =>
+    token.type === "keyword" &&
+    token.value !== "" &&
+    token.end !== query.text.length &&
+    !besideOr(index) &&
+    !query.problems.some(
+      (problem) => problem.start < token.end && problem.end > token.start,
+    );
+  const keywords = tokens.flatMap((token) =>
+    token.type === "keyword" ? [token.keyword] : [],
+  );
+  // A tag takes every filter of its keyword out of the text, so a keyword
+  // with one filter that stays text keeps all of them as text.
+  const tagged = [...new Set(keywords)].filter((keyword) =>
+    tokens.every(
+      (token, index) =>
+        token.type !== "keyword" ||
+        token.keyword !== keyword ||
+        isTag(token, index),
+    ),
+  );
+  const groups = new Map<string, Extract<Token, { type: "keyword" }>[]>();
+  for (const token of tokens) {
+    if (token.type === "keyword" && tagged.includes(token.keyword)) {
+      const id = `${token.negated ? "-" : ""}${token.keyword}`;
+      groups.set(id, [...(groups.get(id) ?? []), token]);
+    }
+  }
+  return {
+    split: tagSplit(query, tagged, false),
+    tags: [...groups].flatMap(([id, group]) => {
+      const first = group[0];
+      if (first === undefined) {
+        return [];
+      }
+      const sign = first.negated ? "excluded" : "included";
+      const values = group.flatMap((token) => token.values);
+      return [
+        {
+          id,
+          name: first.spelling,
+          value: values.join(", "),
+          isNegated: first.negated,
+          text: values.join(","),
+          write: (text: string) => {
+            const edited = readValues(text);
+            return withKeyword(
+              query.text,
+              first.keyword,
+              edited.length === 0 ? null : edited,
+              sign,
+            );
+          },
+          remove: () => withKeyword(query.text, first.keyword, null, sign),
+        },
+      ];
+    }),
+  };
 }
