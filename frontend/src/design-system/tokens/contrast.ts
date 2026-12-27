@@ -53,6 +53,15 @@ export const contrastPairs: readonly ContrastPair[] = [
   // The selected item, such as the current page of a navigation, and the
   // primary badge.
   pair("onSelected", "selected", 4.5),
+  // A selected row or card, such as the record open in the record panel,
+  // keeps its own text, links, and field edges.
+  pair("onSurface", "selected", 4.5),
+  pair("onSurfaceMuted", "selected", 4.5),
+  pair("primary", "selected", 4.5),
+  pair("outline", "selected", 3),
+  pair("onSurface", "selectedHover", 4.5),
+  pair("onSurfaceMuted", "selectedHover", 4.5),
+  pair("primary", "selectedHover", 4.5),
   pair("focusRing", "selected", 3),
   // Notices and badges on a tinted background, with an icon in the tone.
   pair("onDangerContainer", "dangerContainer", 4.5),
