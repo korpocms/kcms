@@ -21,8 +21,9 @@ import {
   group,
   groups,
   mosaic,
-  tile,
   text,
+  tile,
+  tilePlaces,
 } from "./org-cover-grid.css.ts";
 
 /**
@@ -159,20 +160,23 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
   return (
     <>
       <div className={`${cover} ${mosaic}`}>
-        {entry.coverUrls.slice(0, 3).map((url) => (
-          <div key={url} className={tile}>
+        {entry.coverUrls.slice(0, 3).map((url, index, shown) => (
+          <div
+            key={url}
+            className={`${tile} ${tilePlaces[placeOf(index, shown.length)]}`}
+          >
             <AtomImage src={url} alt="" />
           </div>
         ))}
         {entry.badge !== undefined && (
-          <span className={badge}>
+          <div className={badge}>
             <AtomIcon glyph={entry.badge.glyph} size="s" />
             <AtomText
               text={entry.badge.label}
               font="body-small"
               color="inherit"
             />
-          </span>
+          </div>
         )}
       </div>
       <div className={text}>
@@ -190,6 +194,16 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
       </div>
     </>
   );
+}
+
+function placeOf(
+  index: number,
+  count: number,
+): "whole" | "lead" | "tall" | "small" {
+  if (index === 0) {
+    return count === 1 ? "whole" : "lead";
+  }
+  return count === 2 ? "tall" : "small";
 }
 
 function AddCard(props: { entry: CoverGridAddCard }): ReactElement {

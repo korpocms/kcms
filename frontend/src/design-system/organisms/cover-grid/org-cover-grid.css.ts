@@ -1,4 +1,4 @@
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // As many columns as fit cards about as wide as a sidebar; a phone shows
@@ -49,19 +49,21 @@ export const mosaic = style({
   backgroundColor: "transparent",
 });
 
-// The pictures are the cover's only divs (the badge is a span), so the
-// type selectors count them alone.
 export const tile = style({
   minWidth: 0,
   minHeight: 0,
   overflow: "hidden",
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
-  selectors: {
-    "&:first-of-type": { gridRow: "1 / -1" },
-    "&:only-of-type": { gridColumn: "1 / -1" },
-    "&:nth-of-type(2):last-of-type": { gridRow: "1 / -1" },
-  },
+});
+
+// Where a picture sits: alone over the whole cover, large on the left,
+// or on the right, over both rows when it is the only small one.
+export const tilePlaces = styleVariants({
+  whole: { gridRow: "1 / -1", gridColumn: "1 / -1" },
+  lead: { gridRow: "1 / -1" },
+  tall: { gridRow: "1 / -1" },
+  small: {},
 });
 
 // A dark pill, so its text stays legible on any photo.
