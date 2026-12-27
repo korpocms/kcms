@@ -128,7 +128,7 @@ const roleStyles: Record<LinkRole, StyleRule> = {
     textOverflow: "ellipsis",
     color: vars.color.onSurface,
     fontSize: vars.font.size.label,
-    fontWeight: vars.font.weight.label,
+    fontWeight: vars.font.weight.title,
     lineHeight: vars.font.lineHeight.label,
     textDecoration: "none",
     selectors: {
