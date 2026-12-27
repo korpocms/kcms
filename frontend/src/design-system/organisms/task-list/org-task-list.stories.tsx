@@ -27,6 +27,12 @@ const meta = {
         detail: "SS 2027",
         action: { href: "#semester" },
       },
+      {
+        id: "address",
+        label: "Bestätige deine Adresse",
+        detail: "Heimatanschrift",
+        action: { label: "Bestätigen", onPress: fn() },
+      },
     ],
   },
 } satisfies Meta<typeof OrgTaskList>;
@@ -46,6 +52,17 @@ export const LinksAndButtons: Story = {
     });
     if (button !== undefined) {
       await userEvent.click(button);
+    }
+    await expect(
+      canvas.queryAllByRole("button", { name: "Bestätige deine Adresse" }),
+    ).toEqual([]);
+    const [confirm] = canvas.getAllByRole("button", { name: "Bestätigen" });
+    if (confirm !== undefined) {
+      await userEvent.click(confirm);
+    }
+    const address = args.items[3]?.action;
+    if (address !== undefined && "onPress" in address) {
+      await expect(address.onPress).toHaveBeenCalled();
     }
     const photos = args.items[1]?.action;
     if (photos !== undefined && "onPress" in photos) {
