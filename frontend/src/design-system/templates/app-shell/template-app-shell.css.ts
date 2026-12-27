@@ -8,7 +8,10 @@ import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
 // sidebar and the content share a row.
 // On a phone what sticks in the content stops below the top bar: the menu
 // button, the paddings around it, and the edge below.
+// The frame stacks its layers on its own, so overlays drawn beside it,
+// such as a side panel, cover its sticky top bar wherever they are mounted.
 export const shell = style({
+  isolation: "isolate",
   display: "flex",
   flexDirection: "column",
   minBlockSize: vars.size.page.minHeight,
