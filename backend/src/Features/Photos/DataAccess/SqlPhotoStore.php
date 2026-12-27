@@ -32,6 +32,9 @@ final readonly class SqlPhotoStore implements PhotoStore
     /** By the time taken, photos without one last, then by upload and name. */
     private const string ORDER = 'taken_at IS NULL, taken_at, uploaded_at, original_name, id';
 
+    /** How many photos stand for an album on its card. */
+    private const int PREVIEWS = 3;
+
     /** The most values in one `IN (…)` list; longer lists are split. */
     private const int CHUNK = 500;
 
@@ -97,20 +100,30 @@ final readonly class SqlPhotoStore implements PhotoStore
     public function albums(): AlbumCountsFailure|array
     {
         $rows = $this->persistence->fetchAll(
-            'SELECT p.event_ref, COUNT(*) AS photo_count,
-                (SELECT c.id FROM photos_photo c WHERE c.event_ref = p.event_ref ORDER BY c.'.str_replace(', ', ', c.', self::ORDER).' LIMIT 1) AS cover_id
-            FROM photos_photo p GROUP BY p.event_ref',
+            'SELECT event_ref, id, photo_count FROM (
+                SELECT event_ref, id, COUNT(*) OVER (PARTITION BY event_ref) AS photo_count,
+                    ROW_NUMBER() OVER (PARTITION BY event_ref ORDER BY '.self::ORDER.') AS position
+                FROM photos_photo
+            ) ranked WHERE position <= '.self::PREVIEWS.' ORDER BY event_ref, position',
         );
         if ($rows instanceof FetchAllFailure) {
             $this->logger->error('Albums not read', ['failure' => $rows]);
 
             return AlbumCountsFailure::DatabaseFailed;
         }
+        $counts = [];
+        $previews = [];
+        foreach ($rows as $row) {
+            $eventRef = self::string($row, 'event_ref');
+            $counts[$eventRef] = (int) self::string($row, 'photo_count');
+            $previews[$eventRef][] = self::string($row, 'id');
+        }
+        $albums = [];
+        foreach ($counts as $eventRef => $count) {
+            $albums[] = new AlbumCount((string) $eventRef, $count, $previews[$eventRef]);
+        }
 
-        return array_map(
-            static fn (array $row): AlbumCount => new AlbumCount(self::string($row, 'event_ref'), (int) self::string($row, 'photo_count'), self::string($row, 'cover_id')),
-            $rows,
-        );
+        return $albums;
     }
 
     #[\NoDiscard]

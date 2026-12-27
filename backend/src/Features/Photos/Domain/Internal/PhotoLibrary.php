@@ -64,7 +64,7 @@ final readonly class PhotoLibrary
     }
 
     /**
-     * The count and cover of every album, by event.
+     * The count and first photos of every album, by event.
      *
      * @return array<string, AlbumCount>|CountAlbumsFailure
      */

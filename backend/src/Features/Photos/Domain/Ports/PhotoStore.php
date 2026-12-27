@@ -28,7 +28,7 @@ interface PhotoStore
     public function byId(string $id): Photo|PhotoByIdFailure;
 
     /**
-     * Every event that has photos, with its count and cover.
+     * Every event that has photos, with its count and its first photos.
      *
      * @return AlbumCountsFailure|list<AlbumCount>
      */

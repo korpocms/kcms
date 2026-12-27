@@ -24,7 +24,7 @@ final class PhotosModel
 
     public static function card(AlbumCardView $card): PhotosAlbumCard
     {
-        return new PhotosAlbumCard($card->eventId, $card->title, $card->firstDay, $card->photoCount, $card->coverPhotoId);
+        return new PhotosAlbumCard($card->eventId, $card->title, $card->firstDay, $card->photoCount, $card->previewPhotoIds);
     }
 
     /**

@@ -85,7 +85,7 @@ final class PhotosFacade
                 continue;
             }
             if (isset($counts[$event->id])) {
-                $albums[] = new AlbumCardView($event->id, $event->title, $event->firstDay, $counts[$event->id]->photoCount, $counts[$event->id]->coverPhotoId);
+                $albums[] = new AlbumCardView($event->id, $event->title, $event->firstDay, $counts[$event->id]->photoCount, $counts[$event->id]->previewPhotoIds);
             } elseif ($canUpload) {
                 $withoutPhotos[] = new EventChoiceView($event->id, $event->title, $event->firstDay, 0);
             }

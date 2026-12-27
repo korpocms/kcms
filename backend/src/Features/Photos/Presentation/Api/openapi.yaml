@@ -370,15 +370,19 @@ components:
           description: The event's first day in the instance's time zone.
         photoCount:
           type: integer
-        coverPhotoId:
-          type: string
-          description: The photo that stands for the album, the first one taken.
+        previewPhotoIds:
+          type: array
+          description: The photos that stand for the album, up to three of the first ones taken, in order.
+          items:
+            type: string
+          minItems: 1
+          maxItems: 3
       required:
         - eventId
         - title
         - firstDay
         - photoCount
-        - coverPhotoId
+        - previewPhotoIds
       additionalProperties: false
     PhotosAlbum:
       type: object

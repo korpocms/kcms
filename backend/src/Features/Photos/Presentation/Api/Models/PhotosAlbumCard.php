@@ -11,12 +11,15 @@ namespace Kcms\Features\Photos\Presentation\Api\Models;
  */
 final readonly class PhotosAlbumCard implements \JsonSerializable
 {
+    /**
+     * @param list<string> $previewPhotoIds
+     */
     public function __construct(
         public string $eventId,
         public string $title,
         public string $firstDay,
         public int $photoCount,
-        public string $coverPhotoId,
+        public array $previewPhotoIds,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -26,7 +29,7 @@ final readonly class PhotosAlbumCard implements \JsonSerializable
         $data->title = $this->title;
         $data->firstDay = $this->firstDay;
         $data->photoCount = $this->photoCount;
-        $data->coverPhotoId = $this->coverPhotoId;
+        $data->previewPhotoIds = $this->previewPhotoIds;
 
         return $data;
     }

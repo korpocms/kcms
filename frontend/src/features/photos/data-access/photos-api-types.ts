@@ -150,8 +150,8 @@ export interface components {
        */
       readonly firstDay: string;
       readonly photoCount: number;
-      /** @description The photo that stands for the album, the first one taken. */
-      readonly coverPhotoId: string;
+      /** @description The photos that stand for the album, up to three of the first ones taken, in order. */
+      readonly previewPhotoIds: readonly string[];
     };
     /** @description The albums, newest event first. */
     readonly PhotosAlbumList: {

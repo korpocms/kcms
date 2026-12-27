@@ -118,14 +118,14 @@ final class PhotosApiTest extends DatabaseTestCase
         $kneipe = $this->createEvent('Weihnachtskneipe');
         $first = self::body($this->upload($kneipe, 'b.png', self::png(800, 600), '2189-01-16T22:00:00Z'));
         $second = self::body($this->upload($kneipe, 'a.png', self::png(600, 800), '2189-01-16T20:00:00Z'));
-        self::body($this->upload($kneipe, 'c.png', self::png(10, 10), null));
+        $third = self::body($this->upload($kneipe, 'c.png', self::png(10, 10), null));
 
         $list = self::body($this->call('v1/photos.albums.list', ['from' => null, 'to' => null], $this->token));
         self::assertTrue($list['canUpload']);
         $albums = $list['albums'];
         self::assertIsArray($albums);
         $mine = array_values(array_filter($albums, fn (mixed $album): bool => is_array($album) && in_array($album['eventId'] ?? null, $this->events, true)));
-        self::assertSame([[$kneipe, 'Weihnachtskneipe', '2189-01-16', 3, $second['id']]], array_map(static fn (array $album): array => [$album['eventId'], $album['title'], $album['firstDay'], $album['photoCount'], $album['coverPhotoId']], $mine));
+        self::assertSame([[$kneipe, 'Weihnachtskneipe', '2189-01-16', 3, [$second['id'], $first['id'], $third['id']]]], array_map(static fn (array $album): array => [$album['eventId'], $album['title'], $album['firstDay'], $album['photoCount'], $album['previewPhotoIds']], $mine));
         $withoutPhotos = $list['eventsWithoutPhotos'];
         self::assertIsArray($withoutPhotos);
         self::assertSame([true, false], [in_array($empty, array_column($withoutPhotos, 'eventId'), true), in_array($kneipe, array_column($withoutPhotos, 'eventId'), true)], 'An uploader sees the events without photos.');
