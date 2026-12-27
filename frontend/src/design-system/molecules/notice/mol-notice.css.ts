@@ -15,9 +15,11 @@ export const notice = style({
 });
 
 const toneStyles: Record<NoticeToneRole, StyleRule> = {
+  // Quietly filled rather than framed, so it does not read as a card on
+  // the page card.
   info: {
-    borderColor: vars.color.outlineSubtle,
-    backgroundColor: vars.color.surfaceRaised,
+    borderColor: vars.color.surfaceMuted,
+    backgroundColor: vars.color.surfaceMuted,
   },
   danger: {
     borderColor: vars.color.dangerContainer,

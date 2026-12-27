@@ -3,7 +3,6 @@ import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
-  actionHeader,
   empty,
   entry,
   header,
@@ -41,7 +40,7 @@ export function OrgNameList(props: {
   const titleId = useId();
   return (
     <section className={section}>
-      <div className={props.action === undefined ? header : actionHeader}>
+      <div className={header}>
         <div className={heading}>
           <div id={titleId}>
             <AtomText text={props.title} font="label" element="h3" />

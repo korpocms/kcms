@@ -1,14 +1,10 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-// A card with a title row, like a data section, then the names.
+// Flat like a data section: a heading row, then the names.
 export const section = style({
   display: "flex",
   flexDirection: "column",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  boxShadow: vars.shadow.s,
-  backgroundColor: vars.color.surfaceRaised,
 });
 
 // The title, with its description below it, and the action at the end of
@@ -20,16 +16,9 @@ export const header = style({
   flexWrap: "wrap",
   gap: vars.space.element.compact,
   minHeight: vars.size.interaction.regular,
-  paddingBlock: vars.space.element.compact,
-  paddingInline: vars.space.element.relaxed,
+  paddingBlockEnd: vars.space.stack.tight,
   borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
-
-// The quiet button brings its own inline padding, as in a data section.
-export const actionHeader = style([
-  header,
-  { paddingInlineEnd: vars.space.element.compact },
-]);
 
 // The action wraps below the title only once the title would be
 // narrower than a narrow column, as in a page header.
@@ -59,12 +48,11 @@ export const entry = style({
   gridTemplateColumns: "subgrid",
   alignItems: "baseline",
   paddingBlock: vars.space.stack.regular,
-  paddingInline: vars.space.element.relaxed,
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
 
 export const empty = style({
   paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
 });
 
 // A line in place of a name, as wide as a typical one.

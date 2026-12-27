@@ -1,14 +1,13 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-// A card: a header row with the title and its action, then the values.
+// Flat: a heading row with the title and its action, then the values
+// divided by hairlines. No frame of its own, since it sits on the page
+// card or in the record panel, where a frame would read as a card in a
+// card.
 export const section = style({
   display: "flex",
   flexDirection: "column",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  boxShadow: vars.shadow.s,
-  backgroundColor: vars.color.surfaceRaised,
 });
 
 export const header = style({
@@ -18,14 +17,8 @@ export const header = style({
   flexWrap: "wrap",
   gap: vars.space.element.compact,
   minHeight: vars.size.interaction.regular,
-  paddingBlock: vars.space.element.compact,
-  paddingInlineStart: vars.space.element.relaxed,
-  paddingInlineEnd: vars.space.element.compact,
-  selectors: {
-    "&:not(:last-child)": {
-      borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-  },
+  paddingBlockEnd: vars.space.stack.tight,
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
 
 export const rowList = style({
@@ -46,12 +39,7 @@ export const row = style({
   columnGap: vars.space.element.relaxed,
   rowGap: vars.space.stack.tight,
   paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
-  selectors: {
-    "&:not(:last-child)": {
-      borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-  },
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
 
 export const term = style({
@@ -70,18 +58,12 @@ export const linkList = style({
   flexDirection: "column",
   gap: vars.space.stack.tight,
   margin: 0,
+  padding: 0,
   paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
   listStyle: "none",
-  selectors: {
-    [`${rowList} + &`]: {
-      borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-    },
-  },
 });
 
 // Further content, such as a grid of people, below the values.
 export const content = style({
   paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
 });

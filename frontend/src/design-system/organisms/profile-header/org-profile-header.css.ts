@@ -13,17 +13,13 @@ export const share = style({
   marginInlineStart: "auto",
 });
 
+// Flat on the page card, as the sections below it are.
 export const card = style({
   alignSelf: "stretch",
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
   gap: vars.space.element.relaxed,
-  padding: vars.space.element.relaxed,
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.l,
-  boxShadow: vars.shadow.s,
-  backgroundColor: vars.color.surfaceRaised,
 });
 
 export const picture = style({
