@@ -37,15 +37,15 @@ export const search = style({
   minWidth: 0,
 });
 
-// A wide table scrolls within its own box, so the page never scrolls
-// sideways. The parts of the content, such as a notice, a grid, and the
-// uploads below it, keep their distance from each other.
+// The parts of the content, such as a notice, a grid, and the uploads
+// below it, keep their distance from each other. It clips nothing: a wide
+// table scrolls within its own box, and tables and lists reach out into
+// the page's padding so their text lines up with the headings.
 export const content = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.regular,
   minWidth: 0,
-  overflowX: "auto",
 });
 
 // Keeps the controls of an endless list in reach; the background hides
