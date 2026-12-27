@@ -47,6 +47,8 @@ export const base = style({
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
+    // A finger needs a larger target than a mouse pointer.
+    "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
   },
 });
 
@@ -146,6 +148,9 @@ export const spinner = style({
 export const glyphOnly = style({
   minWidth: vars.size.interaction.regular,
   paddingInline: vars.space.stack.tight,
+  "@media": {
+    "(pointer: coarse)": { minWidth: vars.size.interaction.touch },
+  },
 });
 
 export const icon = style({

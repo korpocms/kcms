@@ -13,6 +13,10 @@ export const group = style({
   padding: vars.border.width.strong,
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
+  "@media": {
+    // A finger needs a larger target than a mouse pointer.
+    "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
+  },
 });
 
 const innerRadius = `calc(${vars.radius.m} - ${vars.border.width.strong})`;
@@ -73,6 +77,11 @@ export const option = style({
 export const glyphOnly = style({
   minWidth: `calc(${vars.size.interaction.regular} - 2 * ${vars.border.width.strong})`,
   paddingInline: vars.space.stack.tight,
+  "@media": {
+    "(pointer: coarse)": {
+      minWidth: `calc(${vars.size.interaction.touch} - 2 * ${vars.border.width.strong})`,
+    },
+  },
 });
 
 export const icon = style({
