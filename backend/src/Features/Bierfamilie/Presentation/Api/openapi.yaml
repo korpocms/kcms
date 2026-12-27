@@ -116,6 +116,32 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+  /v1/bierfamilie.tasks.list:
+    post:
+      operationId: v1/bierfamilie.tasks.list
+      summary: List the open tasks of the caller's own Bierfamilie.
+      description: >-
+        leibbursch-missing when the caller's own member has no Leibbursch. Lists tasks only to callers with bierfamilie.own.manage; for others, and without an own member, the list is empty.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BierfamilieTaskList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -300,4 +326,23 @@ components:
             additionalProperties: false
       required:
         - members
+      additionalProperties: false
+    BierfamilieTaskList:
+      type: object
+      description: The open tasks of the caller's own Bierfamilie.
+      properties:
+        tasks:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - leibbursch-missing
+            required:
+              - kind
+            additionalProperties: false
+      required:
+        - tasks
       additionalProperties: false

@@ -81,6 +81,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/bierfamilie.tasks.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the open tasks of the caller's own Bierfamilie.
+     * @description leibbursch-missing when the caller's own member has no Leibbursch. Lists tasks only to callers with bierfamilie.own.manage; for others, and without an own member, the list is empty.
+     */
+    readonly post: operations["v1/bierfamilie.tasks.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -107,6 +127,13 @@ export interface components {
     /** @description Names the member whose Bierfamilie section to load. */
     readonly BierfamilieReference: {
       readonly memberId: string;
+    };
+    /** @description The open tasks of the caller's own Bierfamilie. */
+    readonly BierfamilieTaskList: {
+      readonly tasks: readonly {
+        /** @enum {string} */
+        readonly kind: "leibbursch-missing";
+      }[];
     };
     /** @description The members that can be chosen as Leibbursch. */
     readonly LeibburschChoiceList: {
@@ -320,6 +347,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["LinkList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["BierfamilieForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/bierfamilie.tasks.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The tasks. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["BierfamilieTaskList"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

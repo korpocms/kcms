@@ -6,6 +6,7 @@ namespace Kcms\Features\Bierfamilie\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Bierfamilie\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Bierfamilie\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MemberDirectory;
@@ -185,6 +186,40 @@ final class BierfamilieFacade
         }
 
         return $views;
+    }
+
+    /**
+     * The open tasks of the caller's own Bierfamilie: a missing
+     * Leibbursch. It reveals only the caller's own member and lists tasks
+     * only to those who may set their own Leibbursch
+     * (bierfamilie.own.manage), so the statuses granting it decide who is
+     * expected to have one; for others, and without an own member, the
+     * list is empty.
+     *
+     * @return list<BierfamilieTask>|TasksFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function tasks(): array|TasksFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(BierfamiliePermission::OwnManage);
+            if (null !== $denied) {
+                return new TasksDenied($denied->principalIsAnonymous);
+            }
+        }
+        $own = OwnMember::of($principal);
+        if (null === $own || !$principal->holds(BierfamiliePermission::OwnManage)) {
+            return [];
+        }
+        $family = $this->assembly()->families()->familyOf($own);
+        if ($family instanceof FamilyOfFailure) {
+            return TasksUnavailable::DatabaseFailed;
+        }
+
+        return null === $family->leibbursch ? [BierfamilieTask::LeibburschMissing] : [];
     }
 
     /**

@@ -15,11 +15,27 @@ use Kcms\Core\Security\PublicApi\Principal;
  */
 final readonly class OwnMember implements Group
 {
+    private const string PREFIX = 'members.member:';
+
     public function __construct(private string $memberRef) {}
 
     public function groupReference(): string
     {
-        return 'members.member:'.$this->memberRef;
+        return self::PREFIX.$this->memberRef;
+    }
+
+    /**
+     * The principal's own member, or null without one.
+     */
+    public static function of(Principal $principal): ?string
+    {
+        foreach ($principal->groupReferences as $reference) {
+            if (str_starts_with($reference, self::PREFIX)) {
+                return substr($reference, strlen(self::PREFIX));
+            }
+        }
+
+        return null;
     }
 
     /**
