@@ -1,4 +1,12 @@
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import {
+  expect,
+  fireEvent,
+  fn,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type MemberDetailState,
@@ -398,11 +406,13 @@ export const DataRecord = meta.story({
       detail: maxMuster,
     },
   },
-  play: async ({ args }) => {
+  play: async ({ args, canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    const panel = topmost(canvasElement);
     await expect(
-      await screen.findByRole("heading", { name: "Max Muster" }),
+      panel.getByRole("heading", { name: "Max Muster" }),
     ).toBeVisible();
-    const [actions] = screen.getAllByRole("button", {
+    const actions = panel.getByRole("button", {
       name: "Aktionen für Fux seit 2020-10-15",
     });
     await userEvent.click(actions);
@@ -420,18 +430,18 @@ export const DataRecord = meta.story({
       within(menu).getByRole("menuitem", { name: "Entfernen" }),
     );
     await expect(args.onRemoveStatusChange).toHaveBeenCalledWith("c-1");
-    const [danger] = screen.getAllByRole("heading", {
-      name: "Gefahrenbereich",
-    });
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
     await userEvent.click(
-      within(danger?.closest("section") as HTMLElement).getByRole("button", {
-        name: "Löschen",
-      }),
+      panel.getByRole("button", { name: "Aktionen für Max Muster" }),
+    );
+    menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Löschen" }),
     );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
-    const [heading] = screen.getAllByRole("heading", {
-      name: "Kartellverband",
-    });
+    const heading = panel.getByRole("heading", { name: "Kartellverband" });
     const section = heading.closest("section");
     await expect(section).not.toBeNull();
     await userEvent.click(
@@ -456,7 +466,7 @@ export const WithoutStatusPermissions = meta.story({
   },
   play: async () => {
     await expect(
-      screen.queryAllByRole("button", { name: /^Aktionen für/ }),
+      screen.queryAllByRole("button", { name: /^Aktionen für Fux/ }),
     ).toHaveLength(0);
     await expect(
       screen.queryAllByRole("button", { name: "Status eintragen" }),
@@ -659,13 +669,15 @@ export const DatesDialog = meta.story({
     },
   },
   play: async ({ args, canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    const [left] = body.getAllByRole("textbox", {
+    const left = topmost(canvasElement).getByRole("textbox", {
       name: "Ausgetreten am (JJJJ-MM-TT)",
     });
     await expect(left).toHaveAttribute("aria-invalid", "true");
-    await userEvent.type(left as HTMLElement, "1");
-    await expect(args.onLeftAtChange).toHaveBeenCalled();
+    // Each theme copy stacks this dialog over its record panel, and the
+    // two stacks pull the focus from each other, so the story changes the
+    // field without typing into it.
+    fireEvent.change(left, { target: { value: "2023-12-01" } });
+    await expect(args.onLeftAtChange).toHaveBeenCalledWith("2023-12-01");
   },
 });
 
@@ -767,3 +779,8 @@ export const DetailLoading = meta.story({
     },
   },
 });
+
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
+}

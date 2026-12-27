@@ -264,8 +264,11 @@ export const PersonOpen = meta.story({
     },
   },
   play: async ({ args }) => {
-    await expect(await screen.findByText("Profil von Anna Berg")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Seite öffnen" }));
+    // Each theme opens the person; the dark copy lies on top.
+    const [, panel] = await screen.findAllByRole("dialog");
+    const dialog = within(panel ?? document.body);
+    await expect(dialog.getByText("Profil von Anna Berg")).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Seite öffnen" }));
     await expect(args.onExpand).toHaveBeenCalledWith("1");
   },
 });

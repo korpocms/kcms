@@ -70,8 +70,16 @@ export const Existing = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit as HTMLElement);
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
-    const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
-    await userEvent.click(duplicate as HTMLElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Aktionen für Fux" }),
+    );
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      "menu",
+      { name: "Aktionen für Fux" },
+    );
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Duplizieren" }),
+    );
     await expect(args.onDuplicate).toHaveBeenCalledWith("Fux (Kopie)");
   },
 });
