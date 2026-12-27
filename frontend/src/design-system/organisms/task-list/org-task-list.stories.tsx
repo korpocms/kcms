@@ -37,12 +37,16 @@ type Story = StoryObj<typeof meta>;
 
 export const LinksAndButtons: Story = {
   play: async ({ args, canvas }) => {
-    await expect(
-      canvas.getByRole("link", { name: "Registrierungen freigeben" }),
-    ).toHaveAttribute("href", "#registrierungen");
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Veranstaltungen ohne Fotos" }),
-    );
+    const [link] = canvas.getAllByRole("link", {
+      name: "Registrierungen freigeben",
+    });
+    await expect(link).toHaveAttribute("href", "#registrierungen");
+    const [button] = canvas.getAllByRole("button", {
+      name: "Veranstaltungen ohne Fotos",
+    });
+    if (button !== undefined) {
+      await userEvent.click(button);
+    }
     const photos = args.items[1]?.action;
     if (photos !== undefined && "onPress" in photos) {
       await expect(photos.onPress).toHaveBeenCalled();

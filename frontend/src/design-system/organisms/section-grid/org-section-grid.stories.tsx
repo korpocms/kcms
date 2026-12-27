@@ -46,6 +46,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Cards: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByRole("heading")).toHaveLength(3);
+    // Every story shows in the light and the dark theme.
+    await expect(canvas.getAllByRole("heading")).toHaveLength(6);
   },
 };
