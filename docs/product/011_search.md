@@ -291,7 +291,7 @@ and the file explorer each fix the type, and the file explorer also fixes the op
 folder. The Chargen table holds two kinds, so `typ:charge` and
 `typ:amt` narrow it to one of them. These fixed parts are not in the
 field. The file explorer searches the open folder and everything below
-it; the title and breadcrumb already name the folder, so the field shows
+it; the title already names the folder, so the field shows
 no chip for it. Users change the folder by opening another one, not by
 typing `ordner:`, which the file explorer does not allow.
 
@@ -579,7 +579,7 @@ to everyone (ADR 039).
 - **`ordner:` in the file explorer, replacing the open folder, shown as
   a removable chip.** Rejected: results from another folder than the
   one the title names mislead, and the chip only repeated the
-  breadcrumb. Typing `ordner:` there to open a folder was rejected too:
+  title. Typing `ordner:` there to open a folder was rejected too:
   a name can fit several folders, and clicking is the way to open one.
 - **Hiding keywords or saying "keine Berechtigung" for kinds the caller
   may not see.** Rejected: both reveal missing permissions; silence

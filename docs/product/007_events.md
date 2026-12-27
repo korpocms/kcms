@@ -101,7 +101,10 @@ any month and back to today. The page always tells which month and
 which semester are in view. Past events stay visible but recede, and
 today is marked. Those who see internal events also see each event's
 Verbindlichkeit. Choosing an event shows its details without leaving
-the page, with a way to its own page. On the website, visitors who are
+the page: on a wide screen in a panel beside the calendar or list, which
+stays usable, so the next event is one press away; on a narrow screen
+over the dimmed page. The panel can grow to the size of the page, and
+it links to the event's own page. On the website, visitors who are
 not logged in will not be able to go back before the start of the
 current semester.
 
