@@ -27,7 +27,7 @@ import {
   type FilterMenuSection,
   labelledDateSections,
   labelledSections,
-  type SingleSectionData,
+  type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   type ItemListItem,
@@ -242,7 +242,7 @@ export type SemesterFilter = {
   /** The period menu, as the query search builds it from zeitraum:. */
   readonly periodSections: readonly PeriodSection[];
   /** The order menu, as the query search builds it. */
-  readonly orderSection: SingleSectionData;
+  readonly orderSection: SortSectionData;
   /** The start and end dates, as the query search builds them. */
   readonly dateSections: readonly DateSectionData[];
 };
@@ -508,10 +508,7 @@ function semesterFilter(props: Props, messages: Messages): SearchFilterFilter {
       ...labelledSections(
         [filter.orderSection],
         { sort: messages.common.order },
-        {
-          newest: orderLabel("newest", messages),
-          oldest: orderLabel("oldest", messages),
-        },
+        { start: messages.semesters.start },
         messages.common.custom,
       ),
     ],
@@ -525,15 +522,6 @@ function periodLabel(period: "upcoming" | "past", messages: Messages): string {
       return messages.semesters.upcoming;
     case "past":
       return messages.semesters.past;
-  }
-}
-
-function orderLabel(order: "newest" | "oldest", messages: Messages): string {
-  switch (order) {
-    case "newest":
-      return messages.semesters.newestFirst;
-    case "oldest":
-      return messages.semesters.oldestFirst;
   }
 }
 

@@ -156,7 +156,7 @@ export type ThemeValues = {
       readonly sidebar: string;
     };
     /** The smallest width of a menu, so short menus do not look cramped. */
-    readonly menu: { readonly minWidth: string };
+    readonly menu: { readonly minWidth: string; readonly width: string };
     /** The width and height of a person's picture in a grid of people. */
     readonly avatar: string;
     /** The picture of the person a page is about, such as a profile. */
@@ -271,7 +271,7 @@ export const themeIndependentValues: Omit<
       wide: size[1536],
       sidebar: size[240],
     },
-    menu: { minWidth: size[160] },
+    menu: { minWidth: size[160], width: size[320] },
     avatar: size[64],
     avatarLarge: size[128],
     plot: size[240],

@@ -239,7 +239,7 @@ export const membersMessages = defineCatalog({
       sort: "Sortieren",
       byLastName: "Nachname",
       byFirstName: "Vorname",
-      byJoined: "Eintritt, früheste zuerst",
+      byJoined: "Eintritt",
       noStatus: "Ohne Status",
       joinedIn: (year: string): string => `seit ${year}`,
       joinedUnknown: "Eintritt unbekannt",

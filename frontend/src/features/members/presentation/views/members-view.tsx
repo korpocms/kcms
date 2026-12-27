@@ -25,7 +25,7 @@ import { membersMessages } from "../messages/members-messages";
 import {
   type FilterMenuSection,
   labelledSections,
-  type SingleSectionData,
+  type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   OrgSearchFilter,
@@ -330,7 +330,7 @@ export type MembersState = {
   readonly statusSections: readonly MemberStatusSection[];
   readonly list: MemberListState;
   /** The sort menu, as the query search builds it. */
-  readonly sortSection: SingleSectionData;
+  readonly sortSection: SortSectionData;
   readonly selectedId: string | undefined;
   readonly detail: MemberDetailState;
   readonly dialog: MemberDialogState;

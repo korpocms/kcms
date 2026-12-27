@@ -20,6 +20,7 @@ import {
   type FilterMenuSection,
   labelledSections,
   type SingleSectionData,
+  type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type {
   SearchFilterFilter,
@@ -167,7 +168,7 @@ export type DirectoryState = {
   readonly statusSections: readonly StatusSection[];
   readonly filter: DirectoryFilter;
   /** The sort menu, as the query search builds it. */
-  readonly sortSection: SingleSectionData;
+  readonly sortSection: SortSectionData;
   /** The grouping menu, as the query search builds it from gruppe:. */
   readonly groupSection: SingleSectionData;
   /** Which people the chosen scopes show, as the page describes them. */

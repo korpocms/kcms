@@ -423,6 +423,11 @@ export const OnlyOneUploader = meta.story({
   play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Sichtbarkeit/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "Intern" }),
     ).toBeChecked();

@@ -25,6 +25,7 @@ export function filter(
       edit: (title) => `${title} ändern`,
       remove: (title) => `Filter ${title} entfernen`,
       all: "Alle",
+      selected: (count) => `${count} ausgewählt`,
     },
   };
 }

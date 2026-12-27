@@ -8,19 +8,22 @@ import {
 } from "./members-view";
 
 /** A single section as the query search builds it, for the stories. */
-function singleSection(
-  id: string,
-  ids: readonly string[],
-  selectedId = ids[0] ?? "",
-) {
+/** A sort section as the query search builds it, for the stories. */
+function sortSection(ids: readonly string[], selectedId = ids[0] ?? "") {
   return {
-    kind: "single" as const,
-    id,
+    kind: "sort" as const,
+    id: "sort" as const,
     selectedId,
     defaultId: ids[0] ?? "",
-    isSet: false,
+    isSet: selectedId !== (ids[0] ?? ""),
     onUnset: fn(),
-    options: ids.map((option) => ({ id: option, onSelect: fn() })),
+    options: ids.map((option) => ({
+      id: option,
+      direction: "asc" as const,
+      onSelect: fn(),
+    })),
+    direction: "asc" as const,
+    onDirection: fn(),
   };
 }
 
@@ -80,7 +83,7 @@ const loaded: MembersState = {
     guesses: "none",
     more: "none",
   },
-  sortSection: singleSection("sort", ["name", "status"]),
+  sortSection: sortSection(["name", "status"]),
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -179,9 +182,15 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Status/ }),
+    );
+    await userEvent.click(
       await screen.findByRole("button", { name: "nur Bursch" }),
     );
     await expect(onStatusChange).toHaveBeenLastCalledWith(["s-2"]);
+    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{Escape}");
     const [field] = canvas.getAllByRole("combobox", {
       name: "Mitglieder durchsuchen",
@@ -364,6 +373,11 @@ export const NothingFound = meta.story({
     ).toBeGreaterThan(0);
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Status/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "-Fux" }),
     ).toBeChecked();

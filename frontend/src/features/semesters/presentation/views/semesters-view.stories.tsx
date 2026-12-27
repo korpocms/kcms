@@ -28,16 +28,15 @@ function periodSection(selectedIds: readonly string[], custom?: string) {
 
 /** The order section as the query search builds it from sort:. */
 const ORDER_SECTION = {
-  kind: "single" as const,
+  kind: "sort" as const,
   id: "sort" as const,
-  selectedId: "newest",
-  defaultId: "newest",
+  selectedId: "start",
+  defaultId: "start",
   isSet: false,
   onUnset: fn(),
-  options: [
-    { id: "newest", onSelect: fn() },
-    { id: "oldest", onSelect: () => onOrderChoice("oldest") },
-  ],
+  options: [{ id: "start", direction: "desc" as const, onSelect: fn() }],
+  direction: "desc" as const,
+  onDirection: onOrderChoice,
 };
 
 const current: SemesterItem = {
@@ -247,9 +246,14 @@ export const Searched = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
-      await screen.findByRole("radio", { name: "Älteste zuerst" }),
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Sortieren/ }),
     );
-    await expect(onOrderChoice).toHaveBeenCalledWith("oldest");
+    await userEvent.click(
+      await screen.findByRole("radio", { name: "Aufsteigend" }),
+    );
+    await expect(onOrderChoice).toHaveBeenCalledWith("asc");
   },
 });
 
@@ -395,6 +399,11 @@ export const NothingFound = meta.story({
     await expect(args.onFilterReset).toHaveBeenCalled();
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Zeitraum/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "-laufend" }),
     ).toBeChecked();

@@ -96,8 +96,10 @@ const popover = style({
   },
 });
 
-// Narrow holds one column; wide holds two, and on a phone spans the screen.
+// A menu holds rows; narrow holds one column; wide holds two, and on a
+// phone spans the screen.
 export const popoverWidths = styleVariants({
+  menu: [popover, { width: vars.size.menu.width }],
   narrow: [popover, { width: vars.size.content.narrow }],
   wide: [
     popover,

@@ -134,6 +134,11 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Stand/ }),
+    );
+    await userEvent.click(
       await screen.findByRole("button", { name: "nur Gesperrt" }),
     );
     await expect(chooseStandings).toHaveBeenCalledWith(["blocked"]);

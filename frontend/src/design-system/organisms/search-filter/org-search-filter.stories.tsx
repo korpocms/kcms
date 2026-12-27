@@ -336,20 +336,6 @@ export const TagOpen: Story = {
   },
 };
 
-/** Backspace at the start of an empty query removes the last tag. */
-export const BackspaceRemovesTag: Story = {
-  args: SearchWithTag.args,
-  play: async ({ args, canvas }) => {
-    const [search] = canvas.getAllByRole("searchbox", {
-      name: "Veranstaltung suchen",
-    });
-    await userEvent.click(search as HTMLElement);
-    await userEvent.keyboard("{Backspace}");
-    await expectReset(args.filter?.sections[0]);
-    (search as HTMLElement).blur();
-  },
-};
-
 /** Typed text after the tags; several tags wrap onto further rows. */
 export const SearchWithTags: Story = {
   args: {
@@ -589,7 +575,7 @@ export const ProblemUnknownKeyword: Story = {
 
 /**
  * A filter that applies next to a part that does not: the tag filters,
- * the red tag after it does not. Backspace removes the red tag first.
+ * the red tag after it does not; its × removes it.
  */
 export const ProblemNextToTag: Story = {
   args: {
@@ -612,13 +598,11 @@ export const ProblemNextToTag: Story = {
   },
   play: async ({ canvas }) => {
     removeProblem.mockClear();
-    const [search] = canvas.getAllByRole("combobox", {
-      name: "Mitglieder suchen",
+    const [remove] = canvas.getAllByRole("button", {
+      name: /sort:alter entfernen/,
     });
-    await userEvent.click(search as HTMLElement);
-    await userEvent.keyboard("{Backspace}");
+    await userEvent.click(remove as HTMLElement);
     await expect(removeProblem).toHaveBeenCalled();
-    (search as HTMLElement).blur();
   },
 };
 
@@ -715,7 +699,7 @@ export const SelectAllKeepsTagOpen: Story = {
     await userEvent.keyboard("{Escape}");
     await expect(
       canvas.getAllByRole("button", {
-        name: "Status: Fux, Alter Herr, Status ändern",
+        name: "Status: 2 ausgewählt, Status ändern",
       }),
     ).not.toHaveLength(0);
   },

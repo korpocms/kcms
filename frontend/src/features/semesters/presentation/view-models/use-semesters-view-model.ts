@@ -94,8 +94,7 @@ const PERIODS = [
 
 /** The orders of the order menu, newest first, the default. */
 const SEMESTER_ORDERS = [
-  { id: "newest", sort: { field: "start", direction: "desc" } },
-  { id: "oldest", sort: { field: "start", direction: "asc" } },
+  { id: "start", sort: { field: "start", direction: "desc" } },
 ] as const;
 
 /**

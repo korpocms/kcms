@@ -334,6 +334,10 @@ export const FilterMenu = meta.story({
     await userEvent.click(filter as HTMLElement);
     const menu = await screen.findByRole("dialog", { name: "Filter" });
     await expect(
+      within(menu).getByRole("button", { name: "Filter zurücksetzen" }),
+    ).toBeDisabled();
+    await userEvent.click(within(menu).getByRole("button", { name: /^Stufe/ }));
+    await expect(
       within(menu)
         .getAllByRole("radio")
         .map((item) => item.closest("label")?.textContent),
@@ -346,21 +350,21 @@ export const FilterMenu = meta.story({
       "Kritisch",
       "Alarm",
       "Notfall",
-      "Alle Kanäle",
-      "access",
-      "http",
-      "kernel",
-      "mail",
-      "packages",
     ]);
     await expect(
       within(menu).getByRole("radio", { name: "Warnung" }),
     ).toBeChecked();
-    await expect(
-      within(menu).getByRole("button", { name: "Filter zurücksetzen" }),
-    ).toBeDisabled();
     await userEvent.click(within(menu).getByRole("radio", { name: "Fehler" }));
     await expect(args.onMinLevelChange).toHaveBeenCalledWith("error");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      await within(menu).findByRole("button", { name: /^Kanal/ }),
+    );
+    await expect(
+      within(menu)
+        .getAllByRole("radio")
+        .map((item) => item.closest("label")?.textContent),
+    ).toEqual(["Alle Kanäle", "access", "http", "kernel", "mail", "packages"]);
     await userEvent.click(within(menu).getByRole("radio", { name: "mail" }));
     await expect(args.onChannelChange).toHaveBeenCalledWith("mail");
     await userEvent.keyboard("{Escape}");
@@ -466,11 +470,11 @@ export const FilterChannelsLoading = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: "Filter" });
     await userEvent.click(filter as HTMLElement);
     const menu = await screen.findByRole("dialog", { name: "Filter" });
+    await userEvent.click(within(menu).getByRole("button", { name: /^Kanal/ }));
     await expect(
       within(menu)
         .getAllByRole("radio")
-        .map((item) => item.closest("label")?.textContent)
-        .slice(8),
+        .map((item) => item.closest("label")?.textContent),
     ).toEqual(["Alle Kanäle"]);
     await userEvent.keyboard("{Escape}");
   },

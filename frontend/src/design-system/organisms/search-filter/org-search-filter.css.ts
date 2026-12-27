@@ -25,26 +25,12 @@ export const root = style({
   gap: vars.space.stack.regular,
 });
 
-// The width from which tags fit inside the search field; the component
-// compares its own width with it.
-export const probe = style({
-  position: "absolute",
-  width: vars.size.content.narrow,
-  height: 0,
-  visibility: "hidden",
-  pointerEvents: "none",
-});
-
-// Narrower, the tags take a row of their own below the search or the
-// result, so they are never cut short.
+// The tags take a row of their own below the search or the result, so
+// the field stays free for typing and a tag is never cut short.
 export const tagRow = style({
   display: "flex",
   flexWrap: "wrap",
   gap: vars.space.stack.regular,
-});
-
-export const inlineTags = style({
-  display: "contents",
 });
 
 // The result's text, link, and reset share a line and wrap below it.
@@ -54,12 +40,6 @@ export const resultLine = style({
   alignItems: "center",
   columnGap: vars.space.element.regular,
   rowGap: vars.space.stack.tight,
-});
-
-// A tag keeps a row as tall as the field's text, so a wrapped row of
-// tags does not touch the field's edge.
-globalStyle(`${inlineTags} > *`, {
-  marginBlock: `calc((${vars.size.interaction.regular} - ${vars.size.icon.l}) / 2 - ${vars.border.width.regular})`,
 });
 
 // The filter lines up with the search's input, not with a hint below it.

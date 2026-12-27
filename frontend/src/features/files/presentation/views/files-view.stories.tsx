@@ -16,7 +16,7 @@ function sortSection(
   onSelect: (id: string) => void = () => {},
 ) {
   return {
-    kind: "single" as const,
+    kind: "sort" as const,
     id: "sort" as const,
     selectedId,
     defaultId: ids[0] ?? "",
@@ -25,12 +25,21 @@ function sortSection(
     options: [
       ...ids.map((option) => ({
         id: option,
+        direction: "asc" as const,
         onSelect: () => onSelect(option),
       })),
       ...(ids.includes(selectedId)
         ? []
-        : [{ id: selectedId, onSelect: () => {} }]),
+        : [
+            {
+              id: selectedId,
+              direction: "asc" as const,
+              onSelect: () => {},
+            },
+          ]),
     ],
+    direction: "asc" as const,
+    onDirection: fn(),
   };
 }
 
@@ -1040,12 +1049,19 @@ export const FilterMenu = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
-    await userEvent.click(menu.getByRole("checkbox", { name: "Dokumente" }));
+    await userEvent.click(menu.getByRole("button", { name: /^Format/ }));
+    await userEvent.click(
+      await menu.findByRole("checkbox", { name: "Dokumente" }),
+    );
     await expect(onFormatChange).toHaveBeenLastCalledWith(
       FORMAT_IDS.filter((id) => id !== "document"),
     );
+    await userEvent.click(menu.getByRole("button", { name: "Filter" }));
     await userEvent.click(
-      menu.getByRole("radio", { name: "Zuletzt geändert" }),
+      await menu.findByRole("button", { name: /^Sortierung/ }),
+    );
+    await userEvent.click(
+      await menu.findByRole("radio", { name: "Zuletzt geändert" }),
     );
     await expect(onSortChoice).toHaveBeenCalledWith("changed");
     await userEvent.keyboard("{Escape}");
@@ -1071,7 +1087,7 @@ export const FormatTag = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("button", {
-        name: "Format: Bilder, PDF, Format ändern",
+        name: "Format: 2 ausgewählt, Format ändern",
       }),
     ).not.toHaveLength(0);
     const [remove] = canvas.getAllByRole("button", {
@@ -1127,12 +1143,19 @@ export const CustomFilter = meta.story({
     },
   },
   play: async ({ canvas }) => {
-    const [filter] = canvas.getAllByRole("button", { name: "Filter (2)" });
+    const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     const menu = within(await screen.findByRole("dialog", { name: "Filter" }));
-    await expect(menu.getByRole("checkbox", { name: "-pdf" })).toBeChecked();
+    await userEvent.click(menu.getByRole("button", { name: /^Format/ }));
     await expect(
-      menu.getByRole("radio", { name: "Benutzerdefiniert" }),
+      await menu.findByRole("checkbox", { name: "-pdf" }),
+    ).toBeChecked();
+    await userEvent.click(menu.getByRole("button", { name: "Filter" }));
+    await userEvent.click(
+      await menu.findByRole("button", { name: /^Sortierung/ }),
+    );
+    await expect(
+      await menu.findByRole("radio", { name: "Benutzerdefiniert" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

@@ -230,8 +230,24 @@ describe("the sort menu", () => {
     expect(section("sort:von").selectedId).toBe("by");
   });
 
-  it("is custom for another direction", () => {
-    expect(section("sort:name-ab").selectedId).toBe("custom");
+  it("keeps the field for another direction", () => {
+    expect(section("sort:name-ab")).toMatchObject({
+      selectedId: "name",
+      direction: "desc",
+    });
+  });
+
+  it("is custom for a field the menu does not offer", () => {
+    expect(
+      sortSectionOf(parsed("sort:größe"), sortOptionsOf(["name"]), vi.fn())
+        .selectedId,
+    ).toBe("custom");
+  });
+
+  it("writes the direction with the chosen field", () => {
+    const write = vi.fn();
+    section("Protokoll sort:größe", write).onDirection("asc");
+    expect(write).toHaveBeenCalledWith("Protokoll sort:größe-auf");
   });
 
   it("writes the field chosen, also the default, so it reads back", () => {

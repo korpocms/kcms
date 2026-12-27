@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type ChargenRow,
@@ -215,6 +215,11 @@ export const Searched = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Art/ }),
+    );
+    await userEvent.click(
       await screen.findByRole("button", { name: "nur Ämter" }),
     );
     await expect(onTypeChange).toHaveBeenCalledWith(["office"]);
@@ -358,6 +363,11 @@ export const NothingFound = meta.story({
     await expect(args.onFilterReset).toHaveBeenCalled();
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Dechargiert/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "-ja" }),
     ).toBeChecked();

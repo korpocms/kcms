@@ -11,7 +11,7 @@ import {
   labelledSections,
   type DateSectionData,
   labelledDateSections,
-  type SingleSectionData,
+  type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
@@ -185,7 +185,7 @@ export type FilesSearchField = {
 export type FilesFilter = {
   readonly sections: readonly FormatSection[];
   /** The sort menu, as the query search builds it. */
-  readonly sortSection: SingleSectionData;
+  readonly sortSection: SortSectionData;
   /** The upload and change dates, as the query search builds them. */
   readonly dateSections: readonly DateSectionData[];
 };

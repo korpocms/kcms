@@ -20,6 +20,13 @@ export type SearchLabels = {
     readonly label: string;
     readonly selectAll: string;
     readonly only: string;
+    /** The search of a long option list and the button that shows its rest. */
+    readonly optionSearch: {
+      readonly label: (title: string) => string;
+      readonly more: (count: number) => string;
+    };
+    /** The two sort directions, such as "Aufsteigend" and "Absteigend". */
+    readonly directions: { readonly asc: string; readonly desc: string };
     /** The button that closes the filter's sheet on a phone. */
     readonly done: string;
     readonly tagLabels: {
@@ -27,6 +34,8 @@ export type SearchLabels = {
       readonly remove: (title: string) => string;
       /** A tag's value when every option is chosen on purpose, such as "Semester: Alle". */
       readonly all: string;
+      /** A tag's value with several options chosen, such as "Semester: 3 ausgewählt". */
+      readonly selected: (count: number) => string;
       /** The word before the values of an excluded filter, such as "Status: nicht Fux". */
       readonly not: string;
       /** The note above the options a prefix means, such as "beginnt mit „bur“". */
@@ -128,11 +137,17 @@ export const searchLabels = defineCatalog<SearchLabels>({
       label: "Filter",
       selectAll: "Alle auswählen",
       only: "nur",
+      optionSearch: {
+        label: (title) => `${title} suchen`,
+        more: (count) => `Weitere anzeigen (${count})`,
+      },
+      directions: { asc: "Aufsteigend", desc: "Absteigend" },
       done: "Fertig",
       tagLabels: {
         edit: (title) => `${title} ändern`,
         remove: (title) => `Filter ${title} entfernen`,
         all: "Alle",
+        selected: (count) => `${count} ausgewählt`,
         not: "nicht",
         startsWith: (prefixes) =>
           `beginnt mit ${prefixes.map((prefix) => `„${prefix}“`).join(" oder ")}`,

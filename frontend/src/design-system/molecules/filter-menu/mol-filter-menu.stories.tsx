@@ -29,28 +29,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Nothing filtered: the reset rests. */
+/** Nothing filtered: the button opens the children. */
 export const Default: Story = {
   play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: "Filter" });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("button", { name: "Filter zurücksetzen" }),
-    ).toBeDisabled();
+      await screen.findByRole("radio", { name: "Älteste zuerst" }),
+    ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },
 };
 
-/** Changed sections tint the button and count; the reset is enabled. */
+/** Changed sections tint the button and count. */
 export const Filtered: Story = {
   args: { changed: 1 },
-  play: async ({ args, canvas }) => {
+  play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
-    await userEvent.click(filter as HTMLElement);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Filter zurücksetzen" }),
-    );
-    await expect(args.reset.onReset).toHaveBeenCalledTimes(1);
-    await userEvent.keyboard("{Escape}");
+    await expect(filter).toBeVisible();
   },
 };

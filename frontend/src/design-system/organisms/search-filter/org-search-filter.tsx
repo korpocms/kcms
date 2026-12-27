@@ -1,13 +1,4 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  useId,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomFilterTag } from "../../atoms/filter-tag/atom-filter-tag.tsx";
 import type { ShortcutLabels } from "../../atoms/key-hint/platform.ts";
@@ -23,14 +14,15 @@ import {
   type FilterMenuSection,
   filterSection,
   isChanged,
+  type OptionSearchLabels,
   OrgFilterMenu,
+  type SectionValueLabels,
+  sectionValue,
 } from "../filter-menu/org-filter-menu.tsx";
 import {
   filterSlot,
   groupHeading,
-  inlineTags,
   lead,
-  probe,
   resultLine,
   root,
   row,
@@ -158,6 +150,8 @@ export type SearchFilterFilter = {
     readonly edit: (title: string) => string;
     readonly remove: (title: string) => string;
     readonly all?: string;
+    /** The value of a tag with several options chosen, such as "3 ausgewählt". */
+    readonly selected?: (count: number) => string;
     readonly not?: string;
     /** The note above the options a prefix means, such as "beginnt mit „bur“". */
     readonly startsWith?: (prefixes: readonly string[]) => string;
@@ -165,6 +159,10 @@ export type SearchFilterFilter = {
   readonly label: string;
   readonly selectAll: string;
   readonly only: string;
+  /** The search of a long option list, such as "Semester suchen". */
+  readonly optionSearch?: OptionSearchLabels;
+  /** The two sort directions, such as "Aufsteigend" and "Absteigend". */
+  readonly directions?: { readonly asc: string; readonly desc: string };
   /** The button that closes the filter's sheet on a phone, such as "Fertig". */
   readonly done?: string;
   readonly sections: readonly FilterMenuSection[];
@@ -209,27 +207,23 @@ export type SearchFilterProps =
  * page, and shows that shortcut while it has no focus.
  *
  * Every multi section that differs from its default is a filter that
- * applies, and shows as a tag with the section's title and the chosen
- * options, such as "Semester: WS 2026/27": inside the search field before
- * the query, or after the result; where the component is too narrow for
- * that, such as on a phone, in a row of their own below, so they are
- * never cut short. A single section, such as the grouping or the order,
+ * applies, and shows as a tag with the section's title and its one
+ * chosen option, such as "Semester: WS 2026/27", or how many are chosen,
+ * "Semester: 3 ausgewählt": in a row of their own below the search and
+ * filter, or below the result, on every width, so the field stays free
+ * for typing and tags wrap instead of being cut short. A single section, such as the grouping or the order,
  * shows as a tag too while it differs from its default, such as
  * "Gruppieren: Nicht gruppieren", so the bar always says what the filter
  * button counts. A section the user set on purpose, isSet, shows as a
  * tag even at its default, such as "Semester: Alle" when every option is
- * chosen and tagLabels.all says "Alle". A press on a tag opens its section
- * to change it; × returns the section to its default, unset, and so does
- * Backspace at the start of an empty query for the last tag. Typing a section's title or an
+ * chosen and tagLabels.all says "Alle". A press on a tag opens its section,
+ * the same one the filter menu opens, below it or, in a window too narrow
+ * for the sidebar, in the filter's sheet; × returns the section to its
+ * default, unset. Typing a section's title or an
  * option's name, such as "grupp" or "Vorname", suggests the options of
  * single sections; choosing one replaces the typed word.
  */
 export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
-  const filter =
-    props.filter === undefined ? undefined : withExcluded(props.filter);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const probeRef = useRef<HTMLDivElement>(null);
-  const hasRoom = useHasRoom(rootRef, probeRef);
   // The tag whose section is open stays while the section returns to its
   // default, such as after "select all", so the open section stays too.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -239,6 +233,14 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   const [sheet, setSheet] = useState<{ isOpen: boolean; id?: string }>({
     isOpen: false,
   });
+  // A page may drop its filter while its list reloads after a choice; the
+  // open menu keeps the last one meanwhile instead of vanishing.
+  const lastFilter = useRef(props.filter);
+  if (props.filter !== undefined) {
+    lastFilter.current = props.filter;
+  }
+  const shown = props.filter ?? (sheet.isOpen ? lastFilter.current : undefined);
+  const filter = shown === undefined ? undefined : withExcluded(shown);
   const tagList = filter === undefined ? [] : tagsOf(filter, openId);
   const problems = props.search?.problems ?? [];
   const labels = props.search?.queryLabels;
@@ -281,14 +283,9 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
           />
         ))),
   ];
-  const inline =
-    hasRoom && tags.length > 0 ? (
-      <div className={inlineTags}>{tags}</div>
-    ) : undefined;
   const result = props.result;
   return (
-    <div className={root} ref={rootRef}>
-      <div className={probe} ref={probeRef} />
+    <div className={root}>
       <div className={row}>
         <div className={lead}>
           {props.search === undefined ? (
@@ -296,7 +293,6 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
               {result !== undefined && (
                 <ResultLine result={result} filter={filter} />
               )}
-              {inline}
             </div>
           ) : (
             <Search
@@ -304,10 +300,6 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
               sections={(filter?.sections ?? []).flatMap((section) =>
                 section.kind === "single" ? [section] : [],
               )}
-              tags={inline}
-              onBackspaceAtStart={
-                chips.at(-1)?.remove ?? tagList.at(-1)?.remove
-              }
             />
           )}
         </div>
@@ -317,49 +309,34 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
               label={filter.label}
               selectAll={filter.selectAll}
               only={filter.only}
+              {...(filter.optionSearch === undefined
+                ? {}
+                : { optionSearch: filter.optionSearch })}
+              values={valueLabels(filter)}
               sections={filter.sections}
               reset={filter.reset}
               hasWarning={chips.some((chip) => chip.problem.kind !== "empty")}
               isOpen={sheet.isOpen}
               onOpenChange={(isOpen) => setSheet({ isOpen })}
-              {...(sheet.id === undefined ? {} : { focusedId: sheet.id })}
+              openId={sheet.id ?? null}
+              onOpenIdChange={(id) =>
+                setSheet((current) =>
+                  id === null
+                    ? { isOpen: current.isOpen }
+                    : { isOpen: current.isOpen, id },
+                )
+              }
               {...(filter.done === undefined ? {} : { done: filter.done })}
             />
           </div>
         )}
       </div>
-      {!hasRoom && tags.length > 0 && <div className={tagRow}>{tags}</div>}
+      {tags.length > 0 && <div className={tagRow}>{tags}</div>}
       {props.search !== undefined && result !== undefined && (
         <ResultLine result={result} filter={filter} />
       )}
     </div>
   );
-}
-
-/**
- * Whether the component is at least as wide as its probe, so tags fit
- * inside the field. It measures itself, so it decides the same on a page
- * and in a side panel.
- */
-function useHasRoom(
-  rootRef: RefObject<HTMLDivElement | null>,
-  probeRef: RefObject<HTMLDivElement | null>,
-): boolean {
-  const [hasRoom, setRoom] = useState(true);
-  useLayoutEffect(() => {
-    const rootElement = rootRef.current;
-    const probeElement = probeRef.current;
-    if (rootElement === null || probeElement === null) {
-      return;
-    }
-    const measure = () =>
-      setRoom(rootElement.clientWidth >= probeElement.offsetWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(rootElement);
-    return () => observer.disconnect();
-  }, [rootRef, probeRef]);
-  return hasRoom;
 }
 
 function ResultLine(props: {
@@ -396,8 +373,6 @@ function ResultLine(props: {
 function Search(props: {
   search: SearchFilterSearch;
   sections: readonly SingleSection[];
-  tags: ReactNode;
-  onBackspaceAtStart: (() => void) | undefined;
 }): ReactElement {
   const search = props.search;
   const listId = useId();
@@ -470,8 +445,6 @@ function Search(props: {
         }
         shortcut={{ key: "f", labels: search.shortcutLabels }}
         isLabelHidden
-        tags={props.tags}
-        onBackspaceAtStart={props.onBackspaceAtStart}
         autoFocus={search.autoFocus}
         onFocusChange={(isFocused) => {
           setFocus(isFocused);
@@ -655,54 +628,46 @@ function tagsOf(
       (section) =>
         isChanged(section) || section.isSet === true || section.id === openId,
     )
-    .map((section) => tagOf(section, filter.tagLabels));
+    .map((section) => tagOf(section, filter));
 }
 
-function tagOf(
-  section: FilterMenuSection,
-  labels: SearchFilterFilter["tagLabels"],
-): Tag {
-  const all = labels.all;
+function tagOf(section: FilterMenuSection, filter: SearchFilterFilter): Tag {
+  return {
+    section,
+    value: sectionValue(section, valueLabels(filter)),
+    remove: section.onUnset ?? (() => toDefault(section)),
+  };
+}
+
+/** The words of a section's value, from the filter's labels. */
+function valueLabels(filter: SearchFilterFilter): SectionValueLabels {
+  return {
+    ...(filter.tagLabels.all === undefined
+      ? {}
+      : { all: filter.tagLabels.all }),
+    ...(filter.tagLabels.selected === undefined
+      ? {}
+      : { selected: filter.tagLabels.selected }),
+    ...(filter.directions === undefined
+      ? {}
+      : { directions: filter.directions }),
+  };
+}
+
+/** Returns a section without onUnset to its default. */
+function toDefault(section: FilterMenuSection): void {
   switch (section.kind) {
-    case "multi": {
-      const chosen = section.options.filter((option) =>
-        section.selectedIds.includes(option.id),
-      );
-      return {
-        section,
-        value:
-          section.text?.shown ??
-          (all !== undefined &&
-          chosen.length > 1 &&
-          chosen.length === section.options.length
-            ? all
-            : chosen.map((option) => option.label).join(", ")),
-        remove: section.onUnset ?? (() => section.onChange(section.defaultIds)),
-      };
-    }
+    case "multi":
+      section.onChange(section.defaultIds);
+      return;
     case "dates":
-      return {
-        section,
-        // A quick range reads as its name, such as "Heute".
-        value:
-          section.presets.find((preset) => preset.isSelected)?.label ??
-          section.value,
-        remove: section.onUnset ?? (() => section.onRange("", "")),
-      };
-    case "single": {
+      section.onRange("", "");
+      return;
+    case "single":
+    case "sort": {
       const defaultId = section.defaultId ?? section.options[0]?.id;
-      return {
-        section,
-        value:
-          section.options.find((option) => option.id === section.selectedId)
-            ?.label ?? "",
-        remove:
-          section.onUnset ??
-          (() =>
-            section.options
-              .find((option) => option.id === defaultId)
-              ?.onSelect()),
-      };
+      section.options.find((option) => option.id === defaultId)?.onSelect();
+      return;
     }
   }
 }
@@ -798,7 +763,7 @@ function ProblemTag(props: {
       onRemove={props.onRemove}
     >
       {section !== undefined && filter !== undefined ? (
-        filterSection(section, filter.selectAll, filter.only)
+        filterSection(section, { ...filter, values: valueLabels(filter) })
       ) : problem.offers === "none" ? (
         <AtomText text={labels.problems.text(problem)} font="body-small" />
       ) : (
@@ -837,11 +802,13 @@ function FilterTag(props: {
       isOpen={props.isOpen}
       onOpenChange={props.onOpenChange}
       onRemove={props.tag.remove}
-      {...(section.kind === "multi" && section.text !== undefined
-        ? { text: section.text }
-        : {})}
     >
-      {filterSection(section, filter?.selectAll ?? "", filter?.only ?? "")}
+      {filterSection(
+        section,
+        filter === undefined
+          ? { selectAll: "", only: "" }
+          : { ...filter, values: valueLabels(filter) },
+      )}
     </AtomFilterTag>
   );
 }

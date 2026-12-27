@@ -80,9 +80,11 @@ export type QuerySection = {
     readonly id: string;
     readonly label: string;
     readonly count?: number;
+    readonly matches?: string;
   }[];
   readonly onChange: (ids: readonly string[]) => void;
   readonly onUnset: () => void;
+  readonly isSearchable?: boolean;
   readonly text?: QuerySectionText;
   readonly excluded?: QueryExcluded;
 };
@@ -183,20 +185,43 @@ export type QueryChoice =
   | { readonly kind: "custom"; readonly text: string };
 
 /**
- * An order a page's sort menu offers: its ID and the sort: it writes.
+ * A field a page's sort menu offers: its ID and the sort: it writes when
+ * chosen, in the field's natural direction.
  */
 export type QuerySortOption = { readonly id: string; readonly sort: Sort };
 
 /**
- * The sort menu's section, in the shape of the design system's single
- * section without its title and labels: the option of the query's sort,
- * CUSTOM_CHOICE for a sort no option names, or the default without one.
- * isSet says that the query holds sort:, also at the default; onUnset
- * removes it. showsOnly: the filter button does not count it.
+ * The sort menu's section, in the shape of the design system's sort
+ * section without its title and labels: the field of the query's sort,
+ * CUSTOM_CHOICE for a sort no field names, or the default without one,
+ * and the direction. isSet says that the query holds sort:, also at the
+ * default; onUnset removes it.
+ */
+export type QueryOrderSection = {
+  readonly kind: "sort";
+  readonly id: "sort";
+  readonly selectedId: string;
+  readonly defaultId: string;
+  readonly isSet: boolean;
+  readonly onUnset: () => void;
+  readonly options: readonly {
+    readonly id: string;
+    readonly direction: Sort["direction"];
+    readonly onSelect: () => void;
+  }[];
+  readonly direction: Sort["direction"];
+  readonly onDirection: (direction: Sort["direction"]) => void;
+};
+
+/**
+ * The grouping menu's section, in the shape of the design system's
+ * single section without its title and labels. isSet says that the
+ * query holds gruppe:, also at the default; onUnset removes it.
+ * showsOnly: the filter button does not count it.
  */
 export type QuerySortSection = {
   readonly kind: "single";
-  readonly id: "sort" | "group";
+  readonly id: "group";
   readonly selectedId: string;
   readonly defaultId: string;
   readonly showsOnly: true;
@@ -562,11 +587,15 @@ export function sectionOf<Glyph>(
         : [];
   const options = filter.values
     .filter((value) => filter.offers === "every" || chosen.includes(value.id))
-    .map((value) => ({
-      id: value.id,
-      label: value.label,
-      ...(value.count === undefined ? {} : { count: value.count }),
-    }));
+    .map((value) => {
+      const matches = matchesOf(filter, value);
+      return {
+        id: value.id,
+        label: value.label,
+        ...(value.count === undefined ? {} : { count: value.count }),
+        ...(matches === "" ? {} : { matches }),
+      };
+    });
   const typed = choice.kind === "custom" ? [] : typedValues(query, filter);
   const labels = filter.values
     .filter((value) => chosen.includes(value.id))
@@ -632,6 +661,8 @@ export function sectionOf<Glyph>(
     },
     onUnset: () =>
       write(withKeyword(query.text, filter.keyword, null, "included")),
+    // Semesters only grow, so their list is searched from the start.
+    ...(filter.keyword === "semester" ? { isSearchable: true } : {}),
     ...(choice.kind === "custom" ? {} : { text }),
     ...excludedOf(query, filter, write),
   };
@@ -842,40 +873,45 @@ export function dateSectionOf(
 }
 
 /**
- * The sort menu's section of the orders a page offers, the first its
- * default. Every pick writes its sort:, also the default, since the user
- * chose it.
+ * The sort menu's section of the fields a page offers, the first its
+ * default. A field writes its sort: in its natural direction, the
+ * direction keeps the field; both write also at the default, since the
+ * user chose it.
  */
 export function sortSectionOf(
   query: ParsedQuery,
   sorts: readonly QuerySortOption[],
   write: (text: string) => void,
-): QuerySortSection {
-  const defaultId = sorts[0]?.id ?? "";
-  const sort = query.sort;
+): QueryOrderSection {
+  const first = sorts[0];
+  const sort = query.sort ?? first?.sort;
+  const chosen = sorts.find((option) => option.sort.field === sort?.field);
   const selectedId =
-    sort === undefined
-      ? defaultId
-      : (sorts.find(
-          (option) =>
-            option.sort.field === sort.field &&
-            option.sort.direction === sort.direction,
-        )?.id ?? CUSTOM_CHOICE);
+    query.sort === undefined
+      ? (first?.id ?? "")
+      : (chosen?.id ?? CUSTOM_CHOICE);
+  const direction = sort?.direction ?? "asc";
   return {
-    kind: "single",
+    kind: "sort",
     id: "sort",
-    showsOnly: true,
     selectedId,
-    defaultId,
+    defaultId: first?.id ?? "",
     isSet: hasKeyword(query, "sort"),
     onUnset: () => write(withSort(query.text, null)),
+    direction,
+    onDirection: (next) => {
+      if (sort !== undefined) {
+        write(withSort(query.text, { field: sort.field, direction: next }));
+      }
+    },
     options: [
       ...sorts.map((option) => ({
         id: option.id,
+        direction: option.sort.direction,
         onSelect: () => write(withSort(query.text, option.sort)),
       })),
       ...(selectedId === CUSTOM_CHOICE
-        ? [{ id: CUSTOM_CHOICE, onSelect: () => {} }]
+        ? [{ id: CUSTOM_CHOICE, direction, onSelect: () => {} }]
         : []),
     ],
   };
@@ -980,9 +1016,7 @@ function valueSuggestions<Glyph>(
       (value) =>
         !chosen.includes(value.id) &&
         words.every((word) =>
-          fold(
-            `${value.label} ${value.matches ?? ""} ${filter.keyword === "semester" ? semesterSpellings(value.label) : ""}`,
-          ).includes(word),
+          fold(`${value.label} ${matchesOf(filter, value)}`).includes(word),
         ),
     )
     .map((value) => ({
@@ -1206,4 +1240,18 @@ export function completionsOf<Glyph>(
 function spellingsOf(name: KeywordName): readonly string[] {
   const spec = keywordSpec(name);
   return [fold(spec.de), fold(spec.en)];
+}
+
+/**
+ * More text a value is found by besides its label: its own matches and,
+ * for a semester, its other spellings, so "Winter 18" finds WS 2017/18
+ * and WS 2018/19 in the suggestions and in the menu's search alike.
+ */
+function matchesOf<Glyph>(
+  filter: QueryFilter<Glyph>,
+  value: QueryFilter<Glyph>["values"][number],
+): string {
+  const spellings =
+    filter.keyword === "semester" ? semesterSpellings(value.label) : "";
+  return `${value.matches ?? ""} ${spellings}`.trim();
 }

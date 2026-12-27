@@ -338,8 +338,8 @@ its search field, as on GitHub. Choosing "Status: Fux" writes
   ("Semester: Alle"). A keyword not in it means the view's default, with
   no tag. A tag's × and the menu's reset remove the keyword.
 - A control replaces its own keyword, or appends it.
-- A query a control cannot show, such as `-status:Fux`, still works;
-  the control shows "Benutzerdefiniert".
+- A query a control cannot show still works; the control shows
+  "Benutzerdefiniert".
 - A menu section that picks several entries writes its keyword once,
   with the values joined by commas: checking Fux and Bursch writes
   `status:Fux,Bursch`, which finds either. Checking every option writes
@@ -360,40 +360,53 @@ its search field, as on GitHub. Choosing "Status: Fux" writes
   tag shows the filter as typed, such as "Hochgeladen: nach 2025", or
   the name of its quick range.
 
-### A tag is edited in place
+### A tag opens its filter
 
-A press on a filter's tag puts the cursor in the tag, with its values
-as text, such as `Fux,*bursch`, and opens the filter's list below it.
+Tags stand in a row of their own under the search field and the filter
+button, on every width, so the field stays free for typing and a long
+tag wraps instead of being cut short. Two tags share a row while they
+fit.
 
-- **The text is the truth:** while the user types, the list ticks the
-  names the text means, by the four levels above. Removing a value
-  removes its ticks; no mode switches.
-- **Prefixes:** while a value means names by their start, the list
-  says so above them: "beginnt mit „bur“".
-- **On a phone** a press on a tag opens the filter's sheet at its
-  section instead, since the keyboard would leave no room for a list
-  below the tag; the values are typed in the search field there.
-- **Ticking** a name adds it to the text: `Fux,*bursch,Alter Herr`.
-- **Unticking** a name removes it from what the text means: an exact
-  value is deleted; a pattern or partial value that matched it is
-  replaced by the names it still means, so unticking Inaktiver Bursch
-  turns `*bursch` into `Bursch`.
-- **Done:** Enter, Escape, or a press outside closes the tag. It then
-  shows the values as typed, followed by the names they mean where a
-  value is no exact name: "Status: Fux, *bursch (Fux, Bursch,
-  Inaktiver Bursch)". A prefix ends in "…": "Status: bur… (Bursch,
-  Inaktiver Bursch)".
-- **Emptying** the text removes the tag, as × does.
+- **One entry or a count:** a tag shows its one chosen name, such as
+  "Semester: WS 2026/27", or how many are chosen, "Semester: 3
+  ausgewählt", never the whole list. Every option chosen by hand reads
+  "Semester: Alle" and stays until × removes it, also where all is the
+  default.
+- **A press opens the filter's choice**, the same one the filter menu
+  opens for it: one choice, two ways in. The tag is a button; its
+  values are not edited as text there. Typed filters such as
+  `status:Fux,*bursch` still work and tick their names.
+- **Long lists:** a choice with more than 12 options gets a search
+  field of its own above them. It only narrows the list and is no
+  query: "winter 18" shows WS 2017/18 and WS 2018/19, by the semester
+  spellings of the search. Chosen options stand first, then the first
+  15 of the rest, then "Weitere anzeigen (n)".
+- **Compact windows:** below the width where the sidebar becomes the
+  menu button, every filter popup opens at full width as a sheet from
+  the bottom: the filter menu, and a tag's choice, which opens the same
+  sheet at its filter.
 
-Users who know the syntax type commas and `*` in the tag; everyone else
-only ticks, and the tag writes itself.
+### The filter menu lists the filters first
+
+"Filter" opens a menu with one row per filter: its name, its value as
+the tag shows it, and ›. Below a line follow "Gruppieren" and
+"Sortieren", then "Zurücksetzen". A click on a row, or Arrow Right,
+opens that filter's choice in the menu's place, with "‹ Filter" above
+it to go back; Escape goes back one step. Hovering only highlights a
+row. Changed values stand out in colour. The sheet of a compact window
+has the same two steps.
+
+"Sortieren" opens the fields the list sorts by, the chosen one ticked,
+and below a line the direction, "Aufsteigend" or "Absteigend". A field
+starts in its natural direction (names A to Z, dates newest first);
+its tag reads "Sortieren: Nachname" or, against that direction,
+"Sortieren: Nachname, absteigend".
 
 ### One wording for every tag, one count for the button
 
-Every tag reads "Name: values as typed", with the names they mean in
-brackets where a value is no exact name, "…" after a prefix, and
-"nicht" for an excluded filter: "Status: nicht Fux". A date reads as
-typed, such as "Hochgeladen: nach 2025".
+Every tag reads "Name: value", with one name or a count, and "nicht"
+for an excluded filter: "Status: nicht Fux". A date reads as typed,
+such as "Hochgeladen: nach 2025".
 
 "Filter (n)" counts the filters that apply, one per keyword, not per
 value. Sort, grouping, free words, and parts that do not apply do not
@@ -401,10 +414,8 @@ count. While a part does not apply, the button shows a warning dot, so
 the problem stays visible when the line below the field is scrolled
 away or behind the keyboard.
 
-On a phone the filter opens as a sheet from the bottom of the screen,
-with the same sections as the menu on a desktop. Changes apply at
-once; "Fertig" closes the sheet and "Zurücksetzen" removes every
-filter.
+Changes apply at once; in the sheet "Fertig" closes it and
+"Zurücksetzen" removes every filter.
 
 The global search shows the same tags in its dialog, without a filter
 button, one per keyword and sign, with the keyword as typed: "typ:
@@ -423,7 +434,7 @@ The existing controls keep their meaning:
 | Personen | Sortieren: Vorname, Eintritt | `sort:vorname`, `sort:eintritt` |
 | Semester | Laufende und kommende | `zeitraum:laufend` (means `endet-ab:heute`) |
 | Semester | Vergangene | `zeitraum:vergangen` (means `endet-vor:heute`) |
-| Semester | älteste zuerst | `sort:start-auf` |
+| Semester | Sortieren: Beginn, aufsteigend | `sort:start-auf` |
 | Chargen und Ämter | only Chargen, only Ämter | `typ:charge`, `typ:amt` |
 | Chargen und Ämter | only dechargiert, only not | `dechargiert:ja`, `dechargiert:nein` |
 | Chargen und Ämter | a column header | `sort:` with that column |
@@ -523,8 +534,7 @@ press on the red tag opens what fixes it, like a press on any tag:
 - `gi:`: every keyword of this page, its filters, dates, and `sort:`.
 - `sort:alter`: the orders of this page.
 
-The tag's × removes the part, and so does Backspace at the start of an
-empty field. Only a query with too many alternatives has no tag: it
+The tag's × removes the part. Only a query with too many alternatives has no tag: it
 cannot search at all, and says so.
 
 ### Search shows only what the caller may see

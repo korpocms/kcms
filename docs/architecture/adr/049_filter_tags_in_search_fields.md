@@ -129,8 +129,9 @@ its filter menu, and the component does the rest.
     `semester:` for every semester, shown as "Semester: Alle"), is a
     filter that applies and shows as a tag with
     the section's title and the chosen options, such as "Semester: WS
-    2026/27". A page builds no tags, so the menu, the tags, and the
-    count on "Filter (n)" cannot disagree. An option's count, such as
+    2026/27". A tag shows its one chosen option or how many are chosen,
+    "Semester: 3 ausgewählt", never the list. A page builds no tags, so
+    the menu, the tags, and the count on "Filter (n)" cannot disagree. An option's count, such as
     "Fux (5)", shows in the menu, not in the tag.
 -   **Ways of showing are tags too:** a single section, such as the
     grouping or the order, shows as a tag while it differs from its
@@ -140,25 +141,36 @@ its filter menu, and the component does the rest.
     option's name, such as "grupp" or "Vorname", suggests the options of
     single sections; choosing one replaces the typed word and picks the
     option once the field has the new text.
--   **Changing and removing:** a press on a filter's tag puts the
-    cursor in the tag, with its values as text, and opens its section in
-    a panel below it (PRD 011, "A tag is edited in place"); a press on
-    any other tag only opens its section. × unsets it (`onUnset`), back
-    to its default, and so does Backspace at the start of an empty query
-    for the last tag, or emptying a tag's text.
--   **Layout:** tags sit inside the search field before the query, or
-    after the result when there is no search. Each tag is drawn once. Where the component is
-    narrower than the narrow content width, such as on a phone or in a
-    side panel, they take a row of their own below, so they are never
-    cut short. The component measures its own width, not the screen's.
+-   **Changing and removing:** a tag is a button: a press opens its
+    section in a panel below it, the same section the filter menu opens
+    for it; its values are never edited as text there. × unsets it
+    (`onUnset`), back to its default.
+-   **Layout:** tags stand in a row of their own below the search and
+    filter, or after the result when there is no search, on every width,
+    so the field stays free for typing; they wrap and are never cut
+    short. Each tag is drawn once.
+-   **Filter menu:** "Filter" opens a list with one row per section:
+    its title, its value as its tag shows it, and ›. Single sections
+    follow below a separator, then the reset. A click on a row or Arrow
+    Right shows the section in place, the same component a tag opens,
+    with "‹ Filter" above it; Escape or "‹ Filter" goes back. Hover only
+    highlights, which is calmer for older members than a cascade that
+    opens on hover. The order section shows its fields and, below a
+    separator, the direction, each ticked (`sort` sections).
+-   **Long option lists:** a multi section with more than 12 options
+    gets a search field of its own that narrows its options by their
+    label and `matches`, such as a semester's other spellings, without
+    writing the query; chosen options stand first, then the first 15 of
+    the rest, then "Weitere anzeigen (n)".
 -   **Count and sheet:** "Filter (n)" counts the sections that filter;
     a section that only says how the list shows (`showsOnly`, such as
     the order or grouping) only enables the reset. A part that does not
     apply shows a warning icon on the button. A negated section
     (`negated`) reads "Status: nicht Fux" in its tag and menu. Where the
-    window is too narrow for the sidebar, the menu opens as a sheet from
-    the bottom, with the reset and "Fertig" in its footer, and a press on
-    a tag opens that sheet at the tag's section.
+    window is too narrow for the sidebar (`besideTheSidebar`), every
+    filter popup opens at full width as a sheet from the bottom: the
+    menu, with the same two steps, with the reset and "Fertig" in its footer, and a press on a tag
+    opens that sheet at the tag's section.
 -   **Excluded values and dates:** a multi section's `excluded` part,
     such as Fux for `-status:Fux`, becomes a section and tag of its own.
     A `dates` section holds quick ranges and from and to fields; the
@@ -229,10 +241,9 @@ const query = useQuerySearch({
     values (`status:Fux,Bursch`), which means the same as the keyword
     typed once per value; the menu writes the comma form, and typed text
     is never rewritten.
--   **Editing a tag:** a section's `text` is its values as the tag shows
-    them for editing, and `onText` writes them back; ticking adds a
-    name, unticking removes it from what the text means, so a pattern
-    or partial value becomes the names it still means.
+-   **Ticking:** ticking adds a name, unticking removes it from what a
+    typed value means, so a pattern or partial value becomes the names
+    it still means.
 -   **Menu:** `sections` are the menu's sections for the same keywords,
     so the menu, the tags, and the count on "Filter (n)" are three views
     of one query. `offers: "every"` lists every value and means all
@@ -255,9 +266,11 @@ const query = useQuerySearch({
     where the part means one, such as the statuses, otherwise the
     part's fixes. One line below the field words what is wrong.
     Completions stand first under their own heading.
--   **Order and grouping from the core:** `sortSection(options)` builds
-    a page's order menu from its orders, each a `sort:`, and
-    `groupSection` the grouping menu from the view's `gruppe:` values;
+-   **Order and grouping from the core:** `sortSection(fields)` builds
+    a page's order section from the fields it sorts by, each with its
+    natural direction, the first the default, plus the direction; both
+    write `sort:`. `groupSection` builds
+    the grouping menu from the view's `gruppe:` values;
     the view adds only titles and labels with `labelledSections`. A
     filter on `typ:` is a filter like any other.
 -   **Filters without a search:** `usePageFilters` keeps a page's own
@@ -397,3 +410,11 @@ while the language stays in one module that the global search shares.
 -   2026-12-27: Excluded values are a tag of their own; dates sections
     with quick ranges and fields; a tag on a phone opens the sheet at its
     section; the global search shows its filters as tags.
+-   2026-12-27: Tags stand below the search on every width and show one
+    option or a count; a tag is a button that opens the section the
+    filter menu opens, no longer edited in place outside the global
+    search. The filter menu lists its sections as rows that open in
+    place;
+    the order section splits field and direction; long option lists get
+    a search; every filter popup is a full-width sheet below the
+    sidebar breakpoint.

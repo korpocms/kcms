@@ -92,7 +92,7 @@ export const vars = createThemeContract({
     icon: { s: null, m: null, l: null },
     interaction: { compact: null, regular: null, touch: null },
     content: { narrow: null, regular: null, wide: null, sidebar: null },
-    menu: { minWidth: null },
+    menu: { minWidth: null, width: null },
     avatar: null,
     avatarLarge: null,
     plot: null,

@@ -117,6 +117,11 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Anzeigen/ }),
+    );
+    await userEvent.click(
       await screen.findByRole("checkbox", { name: "Archivierte" }),
     );
     await expect(chooseStates).toHaveBeenCalledWith(["active", "archived"]);

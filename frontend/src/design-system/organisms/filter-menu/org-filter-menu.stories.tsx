@@ -37,16 +37,23 @@ const meta = {
         onChange: fn(),
       },
       {
-        kind: "single",
+        kind: "sort",
         id: "sort",
         title: "Sortieren",
         selectedId: "name",
         options: [
-          { id: "name", label: "Name", onSelect: fn() },
-          { id: "status", label: "Status", onSelect: fn() },
+          { id: "name", label: "Name", direction: "asc", onSelect: fn() },
+          { id: "status", label: "Status", direction: "asc", onSelect: fn() },
         ],
+        direction: "asc",
+        onDirection: fn(),
       },
     ],
+    values: {
+      all: "Alle",
+      selected: (count) => `${count} ausgewählt`,
+      directions: { asc: "Aufsteigend", desc: "Absteigend" },
+    },
     reset: { label: "Filter zurücksetzen", onReset: fn() },
   },
 } satisfies Meta<typeof OrgFilterMenu>;
@@ -55,16 +62,40 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Every section on its default: the button names no count. */
+/**
+ * Every section on its default: the button names no count. The menu
+ * lists a row per section; a row opens its section in place, and Escape
+ * goes back to the rows.
+ */
 export const Default: Story = {
   play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: "Filter" });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Status/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "Fux (8)" }),
     ).toBeChecked();
-    await expect(screen.getByRole("radio", { name: "Name" })).toBeChecked();
     await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Sortieren/ }),
+    );
+    await expect(screen.getByRole("radio", { name: "Name" })).toBeChecked();
+    await expect(
+      screen.getByRole("radio", { name: "Aufsteigend" }),
+    ).toBeChecked();
+  },
+};
+
+/** The menu's rows, as it opens: the filters, then the ways of showing. */
+export const Rows: Story = {
+  play: async ({ canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: "Filter" });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("button", { name: /^Status\s*Alle/ }),
+    ).toBeVisible();
   },
 };
 
@@ -162,14 +193,15 @@ export const MixedSections: Story = {
     const width = filter?.getBoundingClientRect().width;
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
+      await screen.findByRole("button", { name: /^Status/ }),
+    );
+    await userEvent.click(
       await screen.findByRole("button", { name: "nur Fux (8)" }),
     );
     await expect(filter).toHaveAccessibleName("Filter (1)");
     await expect(filter?.getBoundingClientRect().width).toBe(width);
     await userEvent.click(
-      screen.getAllByRole("button", {
-        name: "Alle auswählen",
-      })[1] as HTMLElement,
+      screen.getByRole("button", { name: "Alle auswählen" }),
     );
     await expect(filter).toHaveAccessibleName("Filter");
     await userEvent.keyboard("{Escape}");
@@ -203,21 +235,25 @@ export const Dates: Story = {
         onRange: fn(),
       },
       {
-        kind: "single",
+        kind: "sort",
         id: "sort",
         title: "Sortieren",
         selectedId: "size",
-        showsOnly: true,
         options: [
-          { id: "name", label: "Name", onSelect: fn() },
-          { id: "size", label: "Größe", onSelect: fn() },
+          { id: "name", label: "Name", direction: "asc", onSelect: fn() },
+          { id: "size", label: "Größe", direction: "desc", onSelect: fn() },
         ],
+        direction: "desc",
+        onDirection: fn(),
       },
     ],
   },
   play: async ({ args, canvas }) => {
     const [button] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(button as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Hochgeladen/ }),
+    );
     const [today] = await screen.findAllByRole("radio", { name: "Heute" });
     await userEvent.click(today as HTMLElement);
     const section = args.sections[0];

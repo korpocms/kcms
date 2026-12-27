@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type DirectoryFilter,
@@ -10,6 +10,25 @@ import {
 } from "./directory-view";
 
 /** A single section as the query search builds it, for the stories. */
+/** A sort section as the query search builds it, for the stories. */
+function sortSection(ids: readonly string[], selectedId = ids[0] ?? "") {
+  return {
+    kind: "sort" as const,
+    id: "sort" as const,
+    selectedId,
+    defaultId: ids[0] ?? "",
+    isSet: selectedId !== (ids[0] ?? ""),
+    onUnset: fn(),
+    options: ids.map((option) => ({
+      id: option,
+      direction: "asc" as const,
+      onSelect: fn(),
+    })),
+    direction: "asc" as const,
+    onDirection: fn(),
+  };
+}
+
 function singleSection(
   id: string,
   ids: readonly string[],
@@ -72,7 +91,7 @@ const PAGE = {
   suggestions: [],
   statusSections: [statusSection(STATUS_IDS)],
   filter: DEFAULT,
-  sortSection: singleSection("sort", SORTS),
+  sortSection: sortSection(SORTS),
   groupSection: singleSection("group", GROUPS),
   described: "members",
   former: "offered",
@@ -190,7 +209,7 @@ export const EveryoneUngroupedByEntry = meta.story({
         grouping: "none",
         sort: "joined",
       },
-      sortSection: singleSection("sort", SORTS, "joined"),
+      sortSection: sortSection(SORTS, "joined"),
       groupSection: singleSection("group", GROUPS, "none"),
       described: "everyone",
       list: {
@@ -285,6 +304,11 @@ export const OneStatus = meta.story({
     await expect(onStatusChange).toHaveBeenLastCalledWith(STATUS_IDS);
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Status/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "Bursch (1)" }),
     ).toBeChecked();
@@ -315,6 +339,11 @@ export const CustomStatus = meta.story({
     ).not.toHaveLength(0);
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await within(
+        await screen.findByRole("dialog", { name: "Filter" }),
+      ).findByRole("button", { name: /^Status/ }),
+    );
     await expect(
       await screen.findByRole("checkbox", { name: "-Fux" }),
     ).toBeChecked();

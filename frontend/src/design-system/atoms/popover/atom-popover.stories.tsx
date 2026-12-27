@@ -78,6 +78,24 @@ export const WithPanelLabel: Story = {
   },
 };
 
+// As wide as a menu of rows, such as the filter menu.
+export const Menu: Story = {
+  args: {
+    appearance: "secondary",
+    width: "menu",
+    isOpen: true,
+    children: "Status, Gruppieren und Sortieren als Zeilen",
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const panel of await body.findAllByRole("dialog", {
+      name: "Entscheiden",
+    })) {
+      await expect(panel).toHaveTextContent("Status");
+    }
+  },
+};
+
 // Room for two columns; on a phone the panel spans the screen.
 export const Wide: Story = {
   args: {
