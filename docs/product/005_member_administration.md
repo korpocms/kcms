@@ -203,9 +203,10 @@ administration shows each account's resulting permissions.
 
 ### A management area in the app
 
-The app has a management area with a master-detail view each for
-members, semesters, and positions. Members show their status history;
-semesters show who holds which position.
+The app has a management area with a list each for members,
+semesters, and positions. A record picked in a list opens in a panel
+beside it (over it on a narrow screen): members show their status
+history; semesters show who holds which position.
 
 The navigation splits it by how often each part changes. "Verwaltung"
 holds what is maintained every semester: Mitglieder, Semester with their
@@ -292,7 +293,10 @@ search; when nobody matches while a filter applies, it offers to reset
 the filter. The address keeps the whole query, so Back and links keep
 the status.
 
-A profile has a "Zurück zu Personen" button. A profile the user may not
+Pressing a person opens their profile in a panel beside the grid, which
+stays usable, so the next person is one press away; on a narrow screen
+the panel lies over the grid. Its expand button opens the full profile
+page, which has a "‹ Personen" back button. A profile the user may not
 see answers like a missing one, so nobody learns whether the person
 exists (ADR 021): logged in, "Seite nicht gefunden" with "Zurück zu
 Personen"; not logged in, the same page with the note that it may be
@@ -311,8 +315,9 @@ the current semester as badges. Buttons write an e-mail and call.
 3.0 file with name, Spitzname, birthday, e-mail, phone numbers,
 addresses, and photo: phones open their share sheet, from which iOS and
 Android save the contact; browsers without file sharing download the
-file, which macOS and Windows import. "Zurück zu Personen" above the
-header leads back to the grid.
+file, which macOS and Windows import. "‹ Personen" above the header
+leads back to the grid; the own profile, reached through "Mein Profil",
+has none.
 
 Below follow the member's own sections:
 
