@@ -3,6 +3,7 @@ import {
   CUSTOM_CHOICE,
   choiceOf,
   completionsOf,
+  dateSectionOf,
   emptyFilters,
   problemsOf,
   type QueryFilter,
@@ -409,5 +410,53 @@ describe("a filter of names", () => {
   it("takes part of a name, and flags only what matches no one", () => {
     expect(unknownValues(parsed("status:Web"), [PEOPLE])).toEqual([]);
     expect(unknownValues(parsed("status:Xyz"), [PEOPLE])).toHaveLength(1);
+  });
+});
+
+describe("dateSectionOf", () => {
+  const files = (text: string) =>
+    parseQuery(text, {
+      scope: viewScope("files"),
+      timeZone: "Europe/Berlin",
+      today: "2026-12-27",
+    });
+
+  it("reads the date filters as typed, with the days they leave", () => {
+    const write = vi.fn();
+    const section = dateSectionOf(
+      files("Protokoll nach:2025"),
+      "date",
+      "2026-12-27",
+      write,
+    );
+    expect(section.value).toBe("nach 2025");
+    expect(section.from).toBe("2026-01-01");
+    expect(section.to).toBe(undefined);
+    expect(section.isSet).toBe(true);
+    section.onRange("2026-01-01", "2026-03-31");
+    expect(write).toHaveBeenLastCalledWith(
+      "Protokoll ab:01.01.2026 bis:31.03.2026",
+    );
+    section.onUnset();
+    expect(write).toHaveBeenLastCalledWith("Protokoll");
+  });
+
+  it("writes a quick range as in:, and knows it again", () => {
+    const write = vi.fn();
+    dateSectionOf(files("Protokoll"), "changed", "2026-12-27", write)
+      .presets.find((preset) => preset.id === "last-year")
+      ?.onSelect();
+    expect(write).toHaveBeenLastCalledWith("Protokoll geändert-in:2025");
+    const section = dateSectionOf(
+      files("geändert-in:2025"),
+      "changed",
+      "2026-12-27",
+      write,
+    );
+    expect(
+      section.presets
+        .filter((preset) => preset.isSelected)
+        .map((preset) => preset.id),
+    ).toEqual(["last-year"]);
   });
 });

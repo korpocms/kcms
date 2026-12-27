@@ -680,6 +680,15 @@ function tagOf(
         remove: section.onUnset ?? (() => section.onChange(section.defaultIds)),
       };
     }
+    case "dates":
+      return {
+        section,
+        // A quick range reads as its name, such as "Heute".
+        value:
+          section.presets.find((preset) => preset.isSelected)?.label ??
+          section.value,
+        remove: section.onUnset ?? (() => section.onRange("", "")),
+      };
     case "single": {
       const defaultId = section.defaultId ?? section.options[0]?.id;
       return {

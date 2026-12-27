@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import {
   type QueryFilter,
   useQuerySearch,
+  withoutDates,
 } from "../../../../core/search-query/public-api/query-search";
 import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import type {
@@ -187,6 +188,7 @@ export function useFilesViewModel(
     ],
     // An order the sort menu shows is its tag, not text too.
     tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
+    dates: ["date", "changed"],
     ...(folder === undefined ? {} : { folder }),
   });
   const typed = query.parsed;
@@ -422,6 +424,7 @@ export function useFilesViewModel(
         : { kind: "none" },
       filter: {
         sections: query.sections,
+        dateSections: query.dateSections,
         sortSection: query.sortSection(
           sortOptionsOf(searching ? SEARCH_SORTS : LIST_SORTS),
         ),
@@ -435,7 +438,10 @@ export function useFilesViewModel(
     onQueryCommit: query.search.onCommit,
     // One write, as query.reset() and a second write would each start
     // from the same text.
-    onFilterReset: () => query.write(withoutFilters(typed.text)),
+    onFilterReset: () =>
+      query.write(
+        withoutDates(withoutFilters(typed.text), ["date", "changed"]),
+      ),
     onLoadMore: () => {
       void pages.fetchNextPage();
     },

@@ -1,7 +1,9 @@
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
+  type DateSectionData,
   type FilterMenuSection,
+  labelledDateSections,
   labelledSections,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
@@ -113,6 +115,8 @@ export type ChargenState = {
   readonly suggestions: readonly ChargenSuggestion[];
   /** The kind and dechargiert menus, as the query search builds them. */
   readonly sections: readonly ChargenSection[];
+  /** The semester start, as the query search builds it. */
+  readonly dateSections: readonly DateSectionData[];
   readonly sort: {
     readonly column: ChargenColumn;
     readonly direction: "ascending" | "descending";
@@ -368,16 +372,23 @@ function filterSections(
   props: Props,
   messages: Messages,
 ): readonly FilterMenuSection[] {
-  return labelledSections(
-    props.state.sections,
-    { type: messages.chargen.kind, discharged: messages.chargen.discharged },
-    {
-      charge: typeLabel("charge", messages),
-      office: typeLabel("office", messages),
-      yes: answerLabel("yes", messages),
-      no: answerLabel("no", messages),
-    },
-  );
+  return [
+    ...labelledSections(
+      props.state.sections,
+      { type: messages.chargen.kind, discharged: messages.chargen.discharged },
+      {
+        charge: typeLabel("charge", messages),
+        office: typeLabel("office", messages),
+        yes: answerLabel("yes", messages),
+        no: answerLabel("no", messages),
+      },
+    ),
+    ...labelledDateSections(
+      props.state.dateSections,
+      { date: messages.chargen.semesterStart },
+      messages.search.dates,
+    ),
+  ];
 }
 
 function typeLabel(type: "charge" | "office", messages: Messages): string {

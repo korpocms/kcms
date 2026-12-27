@@ -9,6 +9,8 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import {
   type FilterMenuSection,
   labelledSections,
+  type DateSectionData,
+  labelledDateSections,
   type SingleSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
@@ -184,6 +186,8 @@ export type FilesFilter = {
   readonly sections: readonly FormatSection[];
   /** The sort menu, as the query search builds it. */
   readonly sortSection: SingleSectionData;
+  /** The upload and change dates, as the query search builds them. */
+  readonly dateSections: readonly DateSectionData[];
 };
 
 /**
@@ -655,6 +659,11 @@ function filterMenu(props: Props, messages: Messages): SearchFilterFilter {
           "changed-by": messages.filter.sorts["changed-by"],
         },
         messages.filter.formats,
+      ),
+      ...labelledDateSections(
+        filter.dateSections,
+        messages.filter.dates,
+        messages.search.dates,
       ),
       ...labelledSections(
         [filter.sortSection],

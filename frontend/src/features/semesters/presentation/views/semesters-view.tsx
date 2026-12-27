@@ -23,7 +23,9 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
+  type DateSectionData,
   type FilterMenuSection,
+  labelledDateSections,
   labelledSections,
   type SingleSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
@@ -241,6 +243,8 @@ export type SemesterFilter = {
   readonly periodSections: readonly PeriodSection[];
   /** The order menu, as the query search builds it. */
   readonly orderSection: SingleSectionData;
+  /** The start and end dates, as the query search builds them. */
+  readonly dateSections: readonly DateSectionData[];
 };
 
 /**
@@ -495,6 +499,11 @@ function semesterFilter(props: Props, messages: Messages): SearchFilterFilter {
           upcoming: periodLabel("upcoming", messages),
           past: periodLabel("past", messages),
         },
+      ),
+      ...labelledDateSections(
+        filter.dateSections,
+        messages.semesters.dates,
+        messages.search.dates,
       ),
       ...labelledSections(
         [filter.orderSection],

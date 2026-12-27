@@ -167,6 +167,7 @@ const directory: FilesState = {
   filter: {
     sections: [formatSection(FORMAT_IDS)],
     sortSection: sortSection(["name", "changed", "changed-by", "size"]),
+    dateSections: [],
   },
   dialog: { kind: "none" },
   conflict: { kind: "none" },
@@ -1121,6 +1122,7 @@ export const CustomFilter = meta.story({
       filter: {
         sections: [formatSection(["custom"], "-pdf")],
         sortSection: sortSection(SEARCH_SORTS, "custom"),
+        dateSections: [],
       },
     },
   },

@@ -63,6 +63,7 @@ export const filesMessages = defineCatalog({
         archive: "Archive",
       },
       sort: "Sortierung",
+      dates: { date: "Hochgeladen", changed: "Geändert" },
       sorts: {
         name: "Name",
         changed: "Zuletzt geändert",

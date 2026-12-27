@@ -3,7 +3,8 @@ import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { MolFilterMenu } from "../../molecules/filter-menu/mol-filter-menu.tsx";
 import { MolFilterMultiSelect } from "../../molecules/filter-multi-select/mol-filter-multi-select.tsx";
 import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-filter-single-select.tsx";
-import { noted } from "./org-filter-menu.css.ts";
+import { MolDateField } from "../../molecules/date-field/mol-date-field.tsx";
+import { dateFields, noted } from "./org-filter-menu.css.ts";
 
 /**
  * One section of a filter menu. A multi section picks which entries a
@@ -25,7 +26,9 @@ import { noted } from "./org-filter-menu.css.ts";
  * out, such as Fux for -status:Fux; a search shows them as a section and
  * tag of their own, "Status: nicht Fux". negated marks such a section.
  * note, when given, is a line above a multi section's options, such as
- * "beginnt mit „bur“".
+ * "beginnt mit „bur“". A dates section filters by days: quick ranges
+ * such as "Heute", and from and to fields as YYYY-MM-DD; value is its
+ * filter as the tag shows it, such as "nach 2025", empty while unset.
  */
 export type FilterMenuSection =
   | {
@@ -59,6 +62,25 @@ export type FilterMenuSection =
         readonly prefixes?: readonly string[];
         readonly onChange: (text: string) => void;
       };
+    }
+  | {
+      readonly kind: "dates";
+      readonly id: string;
+      readonly title: string;
+      readonly value: string;
+      readonly from?: string;
+      readonly to?: string;
+      readonly presets: readonly {
+        readonly id: string;
+        readonly label: string;
+        readonly isSelected: boolean;
+        readonly onSelect: () => void;
+      }[];
+      readonly fromLabel: string;
+      readonly toLabel: string;
+      readonly onRange: (from: string, to: string) => void;
+      readonly isSet?: boolean;
+      readonly onUnset?: () => void;
     }
   | {
       readonly kind: "single";
@@ -106,6 +128,46 @@ export type SectionData =
         readonly label?: string;
       }[];
     });
+
+/**
+ * A dates section as a page's model builds it, without its title and
+ * labels, such as one of the query search.
+ */
+export type DateSectionData = Omit<
+  Extract<FilterMenuSection, { kind: "dates" }>,
+  "title" | "presets" | "fromLabel" | "toLabel"
+> & {
+  readonly presets: readonly {
+    readonly id: string;
+    readonly isSelected: boolean;
+    readonly onSelect: () => void;
+  }[];
+};
+
+/**
+ * Dates sections with their titles looked up by ID and the shared labels
+ * of their quick ranges, by ID, and fields.
+ */
+export function labelledDateSections(
+  sections: readonly DateSectionData[],
+  titles: Readonly<Record<string, string>>,
+  labels: {
+    readonly presets: Readonly<Record<string, string>>;
+    readonly from: string;
+    readonly to: string;
+  },
+): readonly FilterMenuSection[] {
+  return sections.map((section) => ({
+    ...section,
+    title: titles[section.id] ?? section.id,
+    presets: section.presets.map((preset) => ({
+      ...preset,
+      label: labels.presets[preset.id] ?? preset.id,
+    })),
+    fromLabel: labels.from,
+    toLabel: labels.to,
+  }));
+}
 
 /**
  * Sections with their titles and option labels looked up by ID. An option
@@ -171,7 +233,7 @@ export function OrgFilterMenu(props: {
       label={props.label}
       changed={
         changed.filter(
-          (section) => section.kind === "multi" || section.showsOnly !== true,
+          (section) => section.kind !== "single" || section.showsOnly !== true,
         ).length
       }
       count={props.sections.length}
@@ -202,6 +264,33 @@ export function filterSection(
   selectAll: string,
   only: string,
 ): ReactElement {
+  if (section.kind === "dates") {
+    const selected = section.presets.find((preset) => preset.isSelected);
+    return (
+      <div key={section.id} className={noted} data-section={section.id}>
+        <MolFilterSingleSelect
+          title={section.title}
+          options={section.presets}
+          selectedId={selected?.id ?? ""}
+          onChange={(id) =>
+            section.presets.find((preset) => preset.id === id)?.onSelect()
+          }
+        />
+        <div className={dateFields}>
+          <MolDateField
+            label={section.fromLabel}
+            value={section.from ?? ""}
+            onChange={(from) => section.onRange(from, section.to ?? "")}
+          />
+          <MolDateField
+            label={section.toLabel}
+            value={section.to ?? ""}
+            onChange={(to) => section.onRange(section.from ?? "", to)}
+          />
+        </div>
+      </div>
+    );
+  }
   return section.kind === "multi" ? (
     <div key={section.id} className={noted} data-section={section.id}>
       {section.note !== undefined && (
@@ -249,6 +338,8 @@ export function isChanged(section: FilterMenuSection): boolean {
         section.selectedIds.length !== section.defaultIds.length ||
         section.defaultIds.some((id) => !section.selectedIds.includes(id))
       );
+    case "dates":
+      return section.value !== "";
   }
 }
 

@@ -60,6 +60,7 @@ export const semestersMessages = defineCatalog({
       current: "Aktuelles Semester",
       currentShort: "Aktuell",
       period: "Zeitraum",
+      dates: { date: "Beginn", end: "Ende" },
       startsOn: "Beginn",
       startsOnHint:
         "Das Semester dauert bis zum Beginn des nächsten; das vorige endet am Tag davor.",
@@ -120,6 +121,7 @@ export const semestersMessages = defineCatalog({
       abbreviationSuffix: (abbreviation: string): string =>
         ` (${abbreviation})`,
       kind: "Art",
+      semesterStart: "Semesterbeginn",
       charges: "Chargen",
       offices: "Ämter",
       emptyTitle: "Noch keine Chargen oder Ämter",

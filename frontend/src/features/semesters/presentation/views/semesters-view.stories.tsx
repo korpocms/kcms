@@ -72,6 +72,7 @@ const loaded: SemestersState = {
   filter: {
     periodSections: [periodSection(["upcoming", "past"])],
     orderSection: ORDER_SECTION,
+    dateSections: [],
   },
   selectedId: undefined,
   detail: { kind: "none" },
@@ -227,6 +228,7 @@ export const Searched = meta.story({
       filter: {
         periodSections: [periodSection(["upcoming"])],
         orderSection: ORDER_SECTION,
+        dateSections: [],
       },
     },
   },
@@ -378,6 +380,7 @@ export const NothingFound = meta.story({
       filter: {
         periodSections: [periodSection(["custom"], "-laufend")],
         orderSection: ORDER_SECTION,
+        dateSections: [],
       },
     },
   },

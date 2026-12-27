@@ -6,7 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
-import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
+import {
+  useQuerySearch,
+  withoutDates,
+} from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
   PositionEntry,
@@ -118,6 +121,7 @@ export function useSemestersViewModel(
     filters: [{ keyword: "period", offers: "every", values: PERIODS }],
     // An order the menu shows is its tag, not text.
     tagged: (parsed) => (hasKeyword(parsed, "sort") ? ["sort"] : []),
+    dates: ["date", "end"],
   });
   const { today } = useSearchQuery();
   const isInvalid = query.settled.problems.length > 0;
@@ -175,6 +179,7 @@ export function useSemestersViewModel(
     list: listState(isInvalid, criteria, pages, today),
     filter: {
       periodSections: query.sections,
+      dateSections: query.dateSections,
       orderSection: query.sortSection(SEMESTER_ORDERS),
     },
     selectedId,
@@ -215,7 +220,8 @@ export function useSemestersViewModel(
   return {
     state,
     onQueryChange: query.search.onQueryChange,
-    onFilterReset: () => query.write(withoutFilters(typed.text)),
+    onFilterReset: () =>
+      query.write(withoutDates(withoutFilters(typed.text), ["date", "end"])),
     onLoadMore: () => {
       void pages.fetchNextPage();
     },

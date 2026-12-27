@@ -102,6 +102,7 @@ const loaded: ChargenState = {
   },
   suggestions: [],
   sections: [TYPE_SECTION, dischargedSection(["yes", "no"])],
+  dateSections: [],
   sort: { column: "semester", direction: "descending" },
   table: {
     kind: "loaded",

@@ -10,6 +10,8 @@ import {
 import { fold } from "../internal/fold";
 import { NAME_LEVELS, resolve, WORD_LEVELS } from "../internal/resolve";
 import type {
+  DateBasis,
+  DateKeyword,
   FilterKeyword,
   KeywordName,
   ParsedQuery,
@@ -19,6 +21,7 @@ import type {
 } from "../internal/model";
 import { withKeyword, withSort } from "../internal/serializer";
 import { hasKeyword } from "./search-query";
+import { useSearchQuery } from "./search-query-context";
 import { readValues, writeValue } from "../internal/tokenizer";
 import {
   type QueryMarkData,
@@ -228,7 +231,10 @@ export function useQuerySearch<Glyph>(options: {
   readonly filters: readonly QueryFilter<Glyph>[];
   readonly folder?: string;
   readonly tagged?: (query: ParsedQuery) => readonly KeywordName[];
+  readonly dates?: readonly DateBasis[];
 }) {
+  const { today } = useSearchQuery();
+  const dates = options.dates ?? [];
   const { onText, filters } = options;
   const unknown = (parsed: ParsedQuery) => [
     ...unknownKeywords(parsed),
@@ -245,6 +251,7 @@ export function useQuerySearch<Glyph>(options: {
   // A grouping the view offers is its menu's tag, not text.
   const tagged: readonly KeywordName[] = [
     ...(options.tagged?.(typed) ?? []),
+    ...dates.flatMap(dateKeywords),
     ...(VIEWS[options.view].groups === undefined ? [] : ["group" as const]),
   ];
   const found: readonly ViewProblem[] = [
@@ -316,6 +323,9 @@ export function useQuerySearch<Glyph>(options: {
     sortSection: (sorts: readonly QuerySortOption[]) =>
       sortSectionOf(parsed, sorts, write),
     groupSection: groupSectionOf(parsed, options.view, write),
+    dateSections: dates.map((basis) =>
+      dateSectionOf(parsed, basis, today, write),
+    ),
     choice: (keyword: FilterKeyword | "type"): QueryChoice => {
       const filter = filters.find((candidate) => candidate.keyword === keyword);
       return filter === undefined
@@ -325,8 +335,11 @@ export function useQuerySearch<Glyph>(options: {
     write,
     reset: () =>
       write(
-        filters.reduce(
-          (text, filter) => withKeyword(text, filter.keyword, null),
+        [
+          ...filters.map((filter) => filter.keyword),
+          ...dates.flatMap(dateKeywords),
+        ].reduce(
+          (text, keyword) => withKeyword(text, keyword, null),
           withKeyword(parsed.text, "group", null),
         ),
       ),
@@ -712,6 +725,119 @@ function ticked<Glyph>(
     ),
   ];
   return values.filter((value, at) => values.indexOf(value) === at);
+}
+
+/** The query without the date filters of the bases, for a reset. */
+export function withoutDates(
+  text: string,
+  bases: readonly DateBasis[],
+): string {
+  return bases
+    .flatMap(dateKeywords)
+    .reduce((rest, keyword) => withKeyword(rest, keyword, null), text);
+}
+
+/** The date keywords of one basis, such as nach: through in: for uploads. */
+function dateKeywords(basis: DateBasis): readonly DateKeyword[] {
+  const prefix = { date: "", changed: "changed-", end: "ends-" }[basis];
+  return DATE_RELATIONS.map(
+    (relation) => `${prefix}${relation}` as DateKeyword,
+  );
+}
+
+const DATE_RELATIONS = ["after", "before", "since", "until", "in"] as const;
+
+/** A quick range of a date section. */
+export type QueryDatePreset = "today" | "this-year" | "last-year";
+
+/**
+ * A date section of the filter menu, in the shape of the design system's
+ * dates section without its title and labels (PRD 011, "One wording for
+ * every tag"): value is the date filters of one basis as typed, such as
+ * "nach 2025"; from and to the days they leave, as YYYY-MM-DD. A preset
+ * writes in: for today or a year; onRange writes ab: and bis: for the
+ * days picked, or removes the filters for neither.
+ */
+export type QueryDateSection = {
+  readonly kind: "dates";
+  readonly id: DateBasis;
+  readonly value: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly presets: readonly {
+    readonly id: QueryDatePreset;
+    readonly isSelected: boolean;
+    readonly onSelect: () => void;
+  }[];
+  readonly onRange: (from: string, to: string) => void;
+  readonly isSet: boolean;
+  readonly onUnset: () => void;
+};
+
+export function dateSectionOf(
+  query: ParsedQuery,
+  basis: DateBasis,
+  today: string,
+  write: (text: string) => void,
+): QueryDateSection {
+  const keywords = dateKeywords(basis);
+  const tokens = query.tokens.flatMap((token) =>
+    token.type === "keyword" &&
+    keywords.includes(token.keyword as DateKeyword) &&
+    !token.negated &&
+    token.range !== undefined
+      ? [{ ...token, range: token.range }]
+      : [],
+  );
+  const without = (text: string): string =>
+    keywords.reduce((rest, keyword) => withKeyword(rest, keyword, null), text);
+  const [inKeyword, since, until] = [keywords[4], keywords[2], keywords[3]];
+  const year = Number.parseInt(today.slice(0, 4), 10);
+  const presetValues: Record<QueryDatePreset, string> = {
+    today: "heute",
+    "this-year": String(year),
+    "last-year": String(year - 1),
+  };
+  const froms = tokens.flatMap((token) => token.range.from ?? []).sort();
+  const tos = tokens.flatMap((token) => token.range.to ?? []).sort();
+  const german = (day: string): string => day.split("-").reverse().join(".");
+  const from = froms.at(-1);
+  const to = tos.at(0);
+  return {
+    kind: "dates",
+    id: basis,
+    value: tokens
+      .map((token) => `${token.spelling.toLowerCase()} ${token.value}`)
+      .join(", "),
+    ...(from === undefined ? {} : { from }),
+    ...(to === undefined ? {} : { to }),
+    presets: (Object.keys(presetValues) as QueryDatePreset[]).map((id) => ({
+      id,
+      isSelected:
+        tokens.length === 1 &&
+        tokens[0]?.keyword === inKeyword &&
+        fold(tokens[0]?.value ?? "") ===
+          (id === "today" ? "heute" : presetValues[id]),
+      onSelect: () =>
+        write(
+          inKeyword === undefined
+            ? query.text
+            : withKeyword(without(query.text), inKeyword, [presetValues[id]]),
+        ),
+    })),
+    onRange: (first, last) => {
+      let text = without(query.text);
+      if (first !== "" && since !== undefined) {
+        text = withKeyword(text, since, [german(first)]);
+      }
+      if (last !== "" && until !== undefined) {
+        text = withKeyword(text, until, [german(last)]);
+      }
+      write(text);
+    },
+    isSet: tokens.length > 0,
+    onUnset: () => write(without(query.text)),
+  };
 }
 
 /**

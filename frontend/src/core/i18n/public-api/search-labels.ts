@@ -34,6 +34,12 @@ export type SearchLabels = {
     };
   };
   readonly reset: string;
+  /** The quick ranges, by ID, and fields of a date filter. */
+  readonly dates: {
+    readonly presets: Readonly<Record<string, string>>;
+    readonly from: string;
+    readonly to: string;
+  };
   /** How a part of the query that does not apply explains itself. */
   readonly problems: {
     /** What is wrong with the part, such as "Hinter status: fehlt ein Wert." */
@@ -133,6 +139,15 @@ export const searchLabels = defineCatalog<SearchLabels>({
       },
     },
     reset: "Filter zurücksetzen",
+    dates: {
+      presets: {
+        today: "Heute",
+        "this-year": "Dieses Jahr",
+        "last-year": "Letztes Jahr",
+      },
+      from: "Von",
+      to: "Bis",
+    },
     problems: {
       text: problemText,
       offers: {

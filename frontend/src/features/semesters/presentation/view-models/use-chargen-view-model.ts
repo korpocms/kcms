@@ -6,6 +6,7 @@ import {
 import {
   type QuerySuggestion,
   useQuerySearch,
+  withoutDates,
 } from "../../../../core/search-query/public-api/query-search";
 import type {
   AssignmentPage,
@@ -90,6 +91,7 @@ export function useChargenViewModel(
         ],
       },
     ],
+    dates: ["date"],
   });
   const isInvalid = query.settled.problems.length > 0;
   const criteria = assignmentCriteriaOf(query.settled);
@@ -109,6 +111,7 @@ export function useChargenViewModel(
     },
     suggestions: query.search.suggestions.map(suggestionOf),
     sections: query.sections,
+    dateSections: query.dateSections,
     sort: {
       column: sort.field,
       direction: sort.direction === "asc" ? "ascending" : "descending",
@@ -124,7 +127,8 @@ export function useChargenViewModel(
     state,
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onFilterReset: () => query.write(withoutFilters(typed.text)),
+    onFilterReset: () =>
+      query.write(withoutDates(withoutFilters(typed.text), ["date"])),
     onSortChange: (id: string, ascending: boolean) => {
       const column = COLUMNS.find((candidate) => candidate === id);
       if (column !== undefined) {

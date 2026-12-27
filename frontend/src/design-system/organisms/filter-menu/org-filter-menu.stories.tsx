@@ -175,3 +175,55 @@ export const MixedSections: Story = {
     await userEvent.keyboard("{Escape}");
   },
 };
+
+/**
+ * A dates section: quick ranges and from and to fields; a date filter
+ * counts, an order that differs from its default does not.
+ */
+export const Dates: Story = {
+  args: {
+    sections: [
+      {
+        kind: "dates",
+        id: "date",
+        title: "Hochgeladen",
+        value: "nach 2025",
+        from: "2026-01-01",
+        presets: [
+          { id: "today", label: "Heute", isSelected: false, onSelect: fn() },
+          {
+            id: "this-year",
+            label: "Dieses Jahr",
+            isSelected: false,
+            onSelect: fn(),
+          },
+        ],
+        fromLabel: "Von",
+        toLabel: "Bis",
+        onRange: fn(),
+      },
+      {
+        kind: "single",
+        id: "sort",
+        title: "Sortieren",
+        selectedId: "size",
+        showsOnly: true,
+        options: [
+          { id: "name", label: "Name", onSelect: fn() },
+          { id: "size", label: "Größe", onSelect: fn() },
+        ],
+      },
+    ],
+  },
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Filter (1)" });
+    await userEvent.click(button as HTMLElement);
+    const [today] = await screen.findAllByRole("radio", { name: "Heute" });
+    await userEvent.click(today as HTMLElement);
+    const section = args.sections[0];
+    await expect(
+      section?.kind === "dates" ? section.presets[0]?.onSelect : undefined,
+    ).toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+  },
+};
