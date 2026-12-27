@@ -5,23 +5,15 @@ import {
   semesterQuery,
   semestersQuery,
 } from "../view-models/semester-queries";
+import {
+  type SemesterRef,
+  type SemesterTasks,
+  semesterTasksOf,
+  semestersAround,
+} from "../view-models/semester-tasks";
 import { useSemestersFacade } from "./semesters-facade-context";
 
-/** A semester by its ID and name. */
-export type SemesterRef = { readonly id: string; readonly displayName: string };
-
-/**
- * What is left to do with the semesters: the current and the next
- * semester if no Charge is entered for it, and the Chargen of the
- * previous semester that are not yet discharged and that the caller may
- * discharge, as the server says, with their semester.
- */
-export type SemesterTasks = {
-  readonly withoutChargen: readonly SemesterRef[];
-  readonly undischarged:
-    | { readonly semester: SemesterRef; readonly count: number }
-    | undefined;
-};
+export type { SemesterRef, SemesterTasks };
 
 /**
  * The open tasks of the semesters, such as for the start page; nothing
@@ -30,43 +22,16 @@ export type SemesterTasks = {
  */
 export function useSemesterTasks(enabled: boolean): SemesterTasks {
   const facade = useSemestersFacade();
-  const today = localDay(new Date());
   const semesters =
     useQuery({ ...semestersQuery(facade), enabled, retry: false }).data ?? [];
-  // Newest first: the next semester stands just before the current one.
-  const found = semesters.findIndex((semester) => semester.startsOn <= today);
-  const current = found === -1 ? undefined : semesters[found];
-  const next = semesters[(found === -1 ? semesters.length : found) - 1];
-  const previous = found === -1 ? undefined : semesters[found + 1];
+  const around = semestersAround(semesters, localDay(new Date()));
   const positions =
     useQuery({ ...positionsQuery(facade), enabled, retry: false }).data ?? [];
-  const charges = new Set(
-    positions
-      .filter((position) => position.isCharge)
-      .map((position) => position.id),
-  );
-  const currentDetails = useDetails(current, enabled);
-  const nextDetails = useDetails(next, enabled);
-  const previousDetails = useDetails(previous, enabled);
-  const undischarged = (previousDetails?.assignments ?? []).filter(
-    (assignment) =>
-      charges.has(assignment.positionId) &&
-      !assignment.isDischarged &&
-      assignment.canDischarge,
-  ).length;
-  return {
-    withoutChargen: [currentDetails, nextDetails].flatMap((entry) =>
-      entry === undefined ||
-      positions.length === 0 ||
-      entry.assignments.some((assignment) => charges.has(assignment.positionId))
-        ? []
-        : [ref(entry.semester)],
-    ),
-    undischarged:
-      previousDetails === undefined || undischarged === 0
-        ? undefined
-        : { semester: ref(previousDetails.semester), count: undischarged },
-  };
+  return semesterTasksOf(positions, {
+    current: useDetails(around.current, enabled),
+    next: useDetails(around.next, enabled),
+    previous: useDetails(around.previous, enabled),
+  });
 }
 
 function useDetails(semester: SemesterEntry | undefined, enabled: boolean) {
@@ -75,10 +40,6 @@ function useDetails(semester: SemesterEntry | undefined, enabled: boolean) {
     enabled: enabled && semester !== undefined,
     retry: false,
   }).data;
-}
-
-function ref(semester: SemesterRef): SemesterRef {
-  return { id: semester.id, displayName: semester.displayName };
 }
 
 function localDay(date: Date): string {
