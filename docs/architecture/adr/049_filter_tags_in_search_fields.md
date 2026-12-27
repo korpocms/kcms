@@ -202,12 +202,12 @@ const query = useQuerySearch({
     the very end stays text while it is typed, until a space, Enter,
     leaving the field (`search.onCommit`), or a pick from the
     suggestions completes it.
--   **Values:** a value means the names the first of four levels finds:
-    exact, word start, contained, guess; a `*` skips the exact level
-    (PRD 011, "Filter values match like names"). One function,
-    `resolve`, is a loop over these levels; the menu's ticks, the tag's
-    names in brackets, and the parts that do not apply all read it. The
-    backend runs the same loop for the global search. A comma separates
+-   **Values:** a value means the exact name, else every name its words
+    start, or, with `*`, the names a wildcard over the whole name finds;
+    names are never guessed (PRD 011, "Filter values match like names").
+    One function, `resolve`, holds these levels; the menu's ticks, the
+    tag's names in brackets, and the parts that do not apply all read it. The
+    backend runs the same levels for the global search. A comma separates
     values (`status:Fux,Bursch`), which means the same as the keyword
     typed once per value; the menu writes the comma form, and typed text
     is never rewritten.
@@ -254,8 +254,8 @@ const query = useQuerySearch({
     ergänzen".
 -   **Parts that do not apply:** an invalid part, a keyword the view
     does not allow or does not know, such as `gi:`, or a value a filter
-    with known values does not know, such as `status:Qwer`, which not
-    even a guess matches (PRD 011, "Filter values match like names"), leaves the
+    with known values does not know, such as `status:Fuxx`, which
+    matches no status (PRD 011, "Filter values match like names"), leaves the
     text like a tag. `search.problems`
     describes each, without text: the part, its problem code, the
     keyword it means, and fixes that replace it, such as the filter's
@@ -368,7 +368,7 @@ while the language stays in one module that the global search shares.
 -   2026-12-27: The open folder no longer shows as a chip, and the file
     explorer no longer allows `ordner:`; `MolQueryField` drops
     `fixedChip`.
--   2026-12-27: Filter values resolve by four levels (exact, word start,
-    contained, guess), with `*` skipping exact; commas separate values
+-   2026-12-27: Filter values resolve exactly, by prefix, or by a `*`
+    wildcard, never by a guess; commas separate values
     and the menu writes them; a filter's tag is edited in place with its
     section open, and its ticks always show what the text means.

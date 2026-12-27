@@ -197,25 +197,25 @@ rarely type them.
 
 ### Filter values match like names
 
-A filter value finds the names it means in four levels, and the first
-level that finds anything wins:
+Only free words are guessed. A filter value means the names it names
+exactly or by their start, never by a guess, so a filter never narrows
+a list in a way the user cannot see:
 
 1. **Exact:** the whole name, ignoring case and accents:
    `status:Bursch` finds Bursch, not Inaktiver Bursch.
-2. **Word start:** every word starts a word of the name:
-   `status:bur` finds Bursch and Inaktiver Bursch.
-3. **Contained:** every word occurs inside the name.
-4. **Guess:** every word is close by spelling, or for members by sound:
-   `status:Bursh` finds Bursch and Inaktiver Bursch. Short words of up
-   to four letters are never guessed, as for words.
+2. **Prefix**, when no name is exact: every word starts a word of the
+   name: `status:bur` finds Bursch and Inaktiver Bursch.
 
-A `*` in the value skips the exact level, so `status:*bursch` finds
-Bursch and Inaktiver Bursch. A value that not even a guess matches
-finds nothing and does not apply (see below). The same four levels
-hold for every filter whose values are names: `status:`, `mitglied:`,
-`semester:`, `position:`, `charge:`, `amt:`, `ordner:`, `von:`, and
-`geändert-von:`. Keywords with fixed words, such as `typ:`, `format:`,
-or `dechargiert:`, take only those words.
+A value with `*` is a wildcard over the whole name instead, where `*`
+stands for any letters: `status:*bursch` finds Bursch and Inaktiver
+Bursch, `status:bur*` only Bursch, and `status:*` every status. A value
+that matches no name does not apply (see below), and its fix offers the
+names spelled alike, such as Fux for `status:Fuxx`.
+
+These rules hold for every filter whose values are names: `status:`,
+`mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `ordner:`,
+`von:`, and `geändert-von:`. Keywords with fixed words, such as `typ:`,
+`format:`, or `dechargiert:`, take only those words.
 
 ### Dates filter by the date that matters for each kind
 
@@ -358,7 +358,7 @@ as text, such as `Fux,*bursch`, and opens the filter's list below it.
 - **Done:** Enter, Escape, or a press outside closes the tag. It then
   shows the values as typed, followed by the names they mean where a
   value is no exact name: "Status: Fux, *bursch (Fux, Bursch,
-  Inaktiver Bursch)", or "Status: Bursh (Bursch, Inaktiver Bursch)" for a guess.
+  Inaktiver Bursch)", or "Status: *bursch (Bursch, Inaktiver Bursch)" for a wildcard.
 - **Emptying** the text removes the tag, as × does.
 
 Users who know the syntax type commas and `*` in the tag; everyone else
@@ -463,10 +463,10 @@ out, so it never reads as a filter that applies. The rest of the query
 still searches.
 
 Below the field one line says what is wrong with each part, such as
-"status: kennt „Qwer“ nicht." or "Unbekannter Filter gi:". A
+"status: kennt „Fuxx“ nicht." or "Unbekannter Filter gi:". A
 press on the red tag opens what fixes it, like a press on any tag:
 
-- `status:Qwer`, which not even a guess matches: the same status section the status tag opens; a pick
+- `status:Fuxx`, which matches no status: the same status section the status tag opens; a pick
   replaces the part.
 - `semester:WS24` on the people page: the filters of this page,
   `status:` and `sort:`.

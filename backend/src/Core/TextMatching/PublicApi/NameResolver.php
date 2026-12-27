@@ -6,17 +6,17 @@ namespace Kcms\Core\TextMatching\PublicApi;
 
 /**
  * The names a filter value means (PRD 011, "Filter values match like
- * names"): those of the first level that finds any, from Exact through
- * AllWordStarts and AllContained to Guess, as WordMatch grades them.
+ * names"): the exact name, else every name whose words the value's words
+ * start. A value with `*` is a wildcard over the whole name instead.
+ * Names are never guessed; only free words are.
  */
 final class NameResolver
 {
     private function __construct() {}
 
     /**
-     * The candidates of the best level any of them reaches for the typed
-     * value. A `*` skips Exact and stands for any letters, so `*` alone
-     * means every candidate. Empty if not even a guess matches.
+     * The candidates the typed value means, compared as TextNormalizer
+     * folds text. `*` alone means every candidate. Empty if none matches.
      *
      * @template T
      *
@@ -25,43 +25,53 @@ final class NameResolver
      *
      * @return list<T>
      */
-    public static function resolve(string $typed, array $candidates, callable $spellingsOf, bool $phonetic = false): array
+    public static function resolve(string $typed, array $candidates, callable $spellingsOf): array
     {
-        $isPattern = str_contains($typed, '*');
-        $words = TextNormalizer::words(str_replace('*', ' ', $typed));
-        if ([] === $words) {
-            return $isPattern ? $candidates : [];
-        }
-        $best = 0;
-        $found = [];
-        foreach ($candidates as $candidate) {
-            $level = 0;
-            foreach ($spellingsOf($candidate) as $spelling) {
-                $level = max($level, self::level($spelling, $words, $isPattern, $phonetic));
-            }
-            if ($level > $best) {
-                $best = $level;
-                $found = [];
-            }
-            if ($level > 0 && $level === $best) {
-                $found[] = $candidate;
+        $levels = str_contains($typed, '*') ? [self::wildcard($typed)] : [self::exact($typed), self::prefix($typed)];
+        foreach ($levels as $level) {
+            $found = array_values(array_filter(
+                $candidates,
+                static fn (mixed $candidate): bool => [] !== array_filter($spellingsOf($candidate), static fn (string $spelling): bool => $level(TextNormalizer::normalize($spelling))),
+            ));
+            if ([] !== $found) {
+                return $found;
             }
         }
 
-        return $found;
+        return [];
     }
 
     /**
-     * @param list<string> $words
+     * @return \Closure(string): bool
      */
-    private static function level(string $spelling, array $words, bool $isPattern, bool $phonetic): int
+    private static function exact(string $typed): \Closure
     {
-        $kind = WordMatch::of([$spelling], $words)->kind
-            ?? (null === WordMatch::guess([$spelling], $words, $phonetic) ? null : MatchKind::Guess);
-        if ($isPattern && MatchKind::Exact === $kind) {
-            $kind = MatchKind::AllWordStarts;
-        }
+        $wanted = TextNormalizer::normalize($typed);
 
-        return $kind->value ?? 0;
+        return static fn (string $name): bool => '' !== $wanted && $name === $wanted;
+    }
+
+    /**
+     * @return \Closure(string): bool
+     */
+    private static function prefix(string $typed): \Closure
+    {
+        $words = TextNormalizer::words($typed);
+
+        return static fn (string $name): bool => [] !== $words && [] === array_filter(
+            $words,
+            static fn (string $word): bool => [] === array_filter(explode(' ', $name), static fn (string $part): bool => str_starts_with($part, $word)),
+        );
+    }
+
+    /**
+     * @return \Closure(string): bool
+     */
+    private static function wildcard(string $typed): \Closure
+    {
+        $parts = array_map(TextNormalizer::normalize(...), explode('*', $typed));
+        $pattern = '/^'.implode('.*', array_map(static fn (string $part): string => preg_quote($part, '/'), $parts)).'$/u';
+
+        return static fn (string $name): bool => 1 === preg_match($pattern, $name);
     }
 }

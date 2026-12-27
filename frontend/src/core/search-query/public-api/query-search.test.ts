@@ -53,11 +53,11 @@ describe("choiceOf", () => {
       kind: "some",
       ids: ["fux", "bursch"],
     });
-    expect(choiceOf(parsed("status:Bursh"), STATUS)).toEqual({
+    expect(choiceOf(parsed("status:*sch"), STATUS)).toEqual({
       kind: "some",
       ids: ["bursch"],
     });
-    expect(unknownValues(parsed("status:Bursh"), [STATUS])).toEqual([]);
+    expect(unknownValues(parsed("status:Bursh"), [STATUS])).toHaveLength(1);
   });
 
   it("is custom for what the menu cannot show", () => {

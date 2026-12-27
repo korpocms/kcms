@@ -91,7 +91,7 @@ final readonly class MemberNames
 
     /**
      * The members a member filter names: for each value, those of the first
-     * level of NameResolver that finds any, guessing also by sound.
+     * level of NameResolver that finds any.
      *
      * @param list<string> $values
      *
@@ -102,7 +102,7 @@ final readonly class MemberNames
         $ids = [];
         $names = $this->names;
         foreach ($values as $value) {
-            array_push($ids, ...NameResolver::resolve($value, array_keys($names), static fn (string $id): array => [$names[$id]], true));
+            array_push($ids, ...NameResolver::resolve($value, array_keys($names), static fn (string $id): array => [$names[$id]]));
         }
 
         return array_values(array_unique($ids));

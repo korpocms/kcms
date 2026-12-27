@@ -6,17 +6,21 @@ const names = (typed: string) =>
   resolve(typed, STATUSES, (name) => [name], NAME_LEVELS);
 
 describe("resolve", () => {
-  it("takes the first level that finds anything", () => {
+  it("takes the exact name, else every name a prefix starts", () => {
     expect(names("bursch")).toEqual(["Bursch"]);
     expect(names("bur")).toEqual(["Bursch", "Inaktiver Bursch"]);
-    expect(names("ursc")).toEqual(["Bursch", "Inaktiver Bursch"]);
-    expect(names("Bursh")).toEqual(["Bursch", "Inaktiver Bursch"]);
-    expect(names("Qwer")).toEqual([]);
+    expect(names("alt he")).toEqual(["Alter Herr"]);
   });
 
-  it("skips the exact level for a *", () => {
+  it("never guesses or finds a name by its middle", () => {
+    expect(names("Bursh")).toEqual([]);
+    expect(names("ursc")).toEqual([]);
+  });
+
+  it("reads * as any letters over the whole name", () => {
     expect(names("*bursch")).toEqual(["Bursch", "Inaktiver Bursch"]);
-    expect(names("a*")).toEqual(["Alter Herr"]);
+    expect(names("bur*")).toEqual(["Bursch"]);
+    expect(names("a*r")).toEqual(["Alter Herr"]);
     expect(names("*")).toEqual(STATUSES);
   });
 

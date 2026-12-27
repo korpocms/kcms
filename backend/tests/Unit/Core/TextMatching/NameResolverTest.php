@@ -16,19 +16,24 @@ final class NameResolverTest extends TestCase
 {
     private const array STATUSES = ['Fux', 'Bursch', 'Inaktiver Bursch', 'Alter Herr'];
 
-    public function testTheFirstLevelThatFindsAnyWins(): void
+    public function testTheExactNameElseEveryNameAPrefixStarts(): void
     {
         self::assertSame(['Bursch'], self::names('bursch'));
         self::assertSame(['Bursch', 'Inaktiver Bursch'], self::names('bur'));
-        self::assertSame(['Bursch', 'Inaktiver Bursch'], self::names('ursc'));
-        self::assertSame(['Bursch', 'Inaktiver Bursch'], self::names('Bursh'));
-        self::assertSame([], self::names('Qwer'));
+        self::assertSame(['Alter Herr'], self::names('alt he'));
     }
 
-    public function testAStarSkipsExact(): void
+    public function testNamesAreNeverGuessedOrFoundByTheirMiddle(): void
+    {
+        self::assertSame([], self::names('Bursh'));
+        self::assertSame([], self::names('ursc'));
+    }
+
+    public function testAStarIsAWildcardOverTheWholeName(): void
     {
         self::assertSame(['Bursch', 'Inaktiver Bursch'], self::names('*bursch'));
-        self::assertSame(['Alter Herr'], self::names('a*'));
+        self::assertSame(['Bursch'], self::names('bur*'));
+        self::assertSame(['Alter Herr'], self::names('a*r'));
         self::assertSame(self::STATUSES, self::names('*'));
     }
 
