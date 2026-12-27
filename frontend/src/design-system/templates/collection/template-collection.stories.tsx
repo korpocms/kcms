@@ -8,7 +8,6 @@ import dataTable from "../../organisms/data-table/org-data-table.stories.tsx";
 import { OrgDataTable } from "../../organisms/data-table/org-data-table.tsx";
 import type { DataTableState } from "../../organisms/data-table/state/data-table-state.ts";
 import { OrgListToolbar } from "../../organisms/list-toolbar/org-list-toolbar.tsx";
-import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "./template-collection.tsx";
 
 // The members of the DataTable stories, with their status badges, row
@@ -25,13 +24,11 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    header: (
-      <OrgPageHeader
-        title="Mitglieder"
-        description="Alle Mitglieder der Verbindung mit ihrem Status."
-        primaryAction={{ label: "Mitglied anlegen", onPress: fn() }}
-      />
-    ),
+    header: {
+      title: "Mitglieder",
+      description: "Alle Mitglieder der Verbindung mit ihrem Status.",
+      primaryAction: { label: "Mitglied anlegen", onPress: fn() },
+    },
     toolbar: (
       <>
         <MolTextField label="Suchen" value="" onChange={fn()} />

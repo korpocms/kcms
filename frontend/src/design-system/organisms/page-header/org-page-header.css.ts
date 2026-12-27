@@ -44,3 +44,8 @@ export const headingBesideControls = style({
   flexBasis: 0,
   minInlineSize: `min(100%, ${vars.size.content.sidebar})`,
 });
+
+// The back button sits above the title, at the start of the column.
+export const back = style({
+  display: "flex",
+});

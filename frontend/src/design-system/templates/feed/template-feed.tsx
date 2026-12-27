@@ -6,6 +6,10 @@ import {
 } from "react";
 import { stickyTopProperty } from "../../organisms/sticky-aside/org-sticky-aside.css.ts";
 import { page, stickyHeader } from "./template-feed.css.ts";
+import {
+  OrgPageHeader,
+  type PageHeaderProps,
+} from "../../organisms/page-header/org-page-header.tsx";
 
 /**
  * A page that reads as a feed: a header, then content that scrolls on,
@@ -14,7 +18,7 @@ import { page, stickyHeader } from "./template-feed.css.ts";
  * at the top, and sticky asides in the content stick below it.
  */
 export function TemplateFeed(props: {
-  header: ReactNode;
+  header: PageHeaderProps;
   content: ReactNode;
   isHeaderSticky?: boolean;
 }): ReactElement {
@@ -42,10 +46,10 @@ export function TemplateFeed(props: {
     <div ref={pageRef} className={page}>
       {isHeaderSticky ? (
         <div ref={headerRef} className={stickyHeader}>
-          {props.header}
+          <OrgPageHeader {...props.header} />
         </div>
       ) : (
-        props.header
+        <OrgPageHeader {...props.header} />
       )}
       {props.content}
     </div>

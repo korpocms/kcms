@@ -12,6 +12,7 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
+    back: { label: "Personen", onPress: fn() },
     header: <OrgPageHeader title="Bernd Bauer" description="Bursch" />,
     sections: (
       <>

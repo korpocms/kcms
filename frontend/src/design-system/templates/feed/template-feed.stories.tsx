@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
-import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { OrgStickyAside } from "../../organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "./template-feed.tsx";
 
@@ -14,12 +13,10 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    header: (
-      <OrgPageHeader
-        title="Willkommen, Bernd"
-        description="Was in deiner Verbindung im Semester passiert."
-      />
-    ),
+    header: {
+      title: "Willkommen, Bernd",
+      description: "Was in deiner Verbindung im Semester passiert.",
+    },
     content: (
       <OrgStickyAside
         content={

@@ -1,6 +1,10 @@
 import type { ReactElement, ReactNode } from "react";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { fields, intro, page, section } from "./template-settings.css.ts";
+import {
+  OrgPageHeader,
+  type PageHeaderProps,
+} from "../../organisms/page-header/org-page-header.tsx";
 
 /**
  * One section of a settings page: its title, a short description of what
@@ -19,12 +23,12 @@ export type TemplateSettingsSection = {
  * headings and must be unique on the page.
  */
 export function TemplateSettings(props: {
-  header: ReactNode;
+  header: PageHeaderProps;
   sections: readonly TemplateSettingsSection[];
 }): ReactElement {
   return (
     <div className={page}>
-      {props.header}
+      <OrgPageHeader {...props.header} />
       {props.sections.map((entry) => (
         <section key={entry.title} className={section}>
           <div className={intro}>

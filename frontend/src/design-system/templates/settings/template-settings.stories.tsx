@@ -3,7 +3,6 @@ import { expect, fn } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { MolSwitchField } from "../../molecules/switch-field/mol-switch-field.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
-import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateSettings } from "./template-settings.tsx";
 
 const meta = {
@@ -14,12 +13,10 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    header: (
-      <OrgPageHeader
-        title="Einstellungen"
-        description="Lege fest, wie die Seite heißt und wer Nachrichten erhält."
-      />
-    ),
+    header: {
+      title: "Einstellungen",
+      description: "Lege fest, wie die Seite heißt und wer Nachrichten erhält.",
+    },
     sections: [
       {
         title: "Allgemein",

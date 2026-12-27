@@ -23,8 +23,8 @@ import {
  * opens it large, titled with the name: src, such as the whole photo
  * when the picture is a cut of it, or else the picture until src is
  * known; onOpen lets the caller load src only then. pictureAction, such as changing the photo,
- * sits below the picture; shareAction in the card's top end corner;
- * backAction, such as returning to a list, above the card.
+ * sits below the picture; shareAction in the card's top end corner.
+ * The way back to the list is the page's (TemplateProfile's back).
  */
 export function OrgProfileHeader(props: {
   name: string;
@@ -38,20 +38,12 @@ export function OrgProfileHeader(props: {
     onOpen?: () => void;
   };
   pictureAction?: { label: string; onPress: () => void };
-  backAction?: { label: string; onPress: () => void };
   shareAction?: { label: string; onPress: () => void };
 }): ReactElement {
   const [isViewing, setViewing] = useState(false);
   const viewer = props.pictureViewer;
   return (
     <div className={frame}>
-      {props.backAction !== undefined && (
-        <AtomButton
-          label={props.backAction.label}
-          appearance="secondary"
-          onPress={props.backAction.onPress}
-        />
-      )}
       <div className={card}>
         <div className={picture}>
           <AtomAvatar

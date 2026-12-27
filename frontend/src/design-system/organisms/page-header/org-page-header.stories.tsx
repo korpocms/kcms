@@ -36,13 +36,7 @@ export const Full: Story = {
   args: {
     title: "Max Mustermann",
     description: "Aktiv seit dem Wintersemester 2023/24.",
-    breadcrumbs: {
-      label: "Pfad",
-      items: [
-        { label: "Mitglieder", href: "#mitglieder" },
-        { label: "Max Mustermann", href: "#max-mustermann" },
-      ],
-    },
+    back: { label: "Mitglieder", onPress: fn() },
     primaryAction: { label: "Bearbeiten", onPress: fn() },
     secondaryActions: [{ label: "Exportieren", onPress: fn() }],
   },

@@ -13,7 +13,6 @@ const meta = {
       { label: "Consenior WS 2026/27", tone: "success" },
     ],
     pictureAction: { label: "Foto ändern", onPress: fn() },
-    backAction: { label: "Zurück zu Personen", onPress: fn() },
     shareAction: { label: "Teilen", onPress: fn() },
   },
 } satisfies Meta<typeof OrgProfileHeader>;
@@ -41,7 +40,6 @@ export const Minimal: Story = {
     nickname: undefined,
     badges: [],
     pictureAction: undefined,
-    backAction: undefined,
     shareAction: undefined,
   },
 };

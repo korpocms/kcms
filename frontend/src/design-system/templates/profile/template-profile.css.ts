@@ -16,3 +16,8 @@ export const sections = style({
   gap: vars.space.stack.loose,
   minWidth: 0,
 });
+
+// The back button sits above the header, at the start of the column.
+export const back = style({
+  display: "flex",
+});

@@ -10,6 +10,10 @@ import {
   stickyToolbar,
   toolbar,
 } from "./template-collection.css.ts";
+import {
+  OrgPageHeader,
+  type PageHeaderProps,
+} from "../../organisms/page-header/org-page-header.tsx";
 
 /**
  * A page that lists records: a header with title, description, and the
@@ -29,7 +33,7 @@ import {
  * such as a side panel, dialogs, and toasts, render after the page.
  */
 export function TemplateCollection(props: {
-  header: ReactNode;
+  header: PageHeaderProps;
   toolbar?: ReactNode;
   toolbarSearch?: ReactNode;
   listToolbar?: ReactNode;
@@ -43,7 +47,7 @@ export function TemplateCollection(props: {
     <div
       className={`${page} ${props.actionBar === undefined ? "" : pageWithActionBar}`}
     >
-      {props.header}
+      <OrgPageHeader {...props.header} />
       <div className={list}>
         {props.listToolbar}
         {(props.toolbar !== undefined || props.toolbarSearch !== undefined) && (
