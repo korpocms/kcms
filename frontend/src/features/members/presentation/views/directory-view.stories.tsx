@@ -534,7 +534,7 @@ export const WidenedToFormer = meta.story({
       canvas.getAllByRole("heading", { name: "Verstorben (1)" })[0],
     ).toBeVisible();
     // Former groups name the status on each card.
-    await expect(canvas.getAllByText("Bursch")[0]).toBeVisible();
+    await expect(canvas.getAllByText("Bursch · seit 2015")[0]).toBeVisible();
   },
 });
 
