@@ -206,8 +206,9 @@ final class AssignmentSearchTest extends DatabaseTestCase
     }
 
     /**
-     * `Kassenwrt` and `mitglied:Meyerhuber` match nothing exactly, so close
-     * names come as guesses; member names also by how they sound.
+     * `Kassenwrt` matches nothing exactly, so close names come as guesses;
+     * member names also by how they sound. Filter values are never
+     * guessed, so `mitglied:Meyerhuber` finds nothing.
      */
     public function testTyposFindGuesses(): void
     {
@@ -216,7 +217,7 @@ final class AssignmentSearchTest extends DatabaseTestCase
         self::assertSame(3, $page->total);
         self::assertSame(MatchKind::Guess, $page->assignments[0]->score?->kind);
         self::assertSame([[0, 10]], $page->assignments[0]->highlights->positionName);
-        self::assertSame(['Senior WS 2312/13 Anna Maierhuber', 'Kassenwart SS 2312 Anna Maierhuber'], self::rows($this->search(new AssignmentQuery(members: [new NameFilter(['Meyerhuber'])]))));
+        self::assertSame([], self::rows($this->search(new AssignmentQuery(members: [new NameFilter(['Meyerhuber'])]))));
         self::assertSame(MatchKind::Guess, $this->search(new AssignmentQuery(words: ['Mayrhuber']))->assignments[0]->score?->kind);
         self::assertSame(0, $this->search(new AssignmentQuery(phrases: ['Kassenwrt']))->total, 'A phrase is never guessed.');
     }
