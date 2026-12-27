@@ -2,7 +2,9 @@ import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // A segmented control: the options sit in a quiet track as tall as a
-// button, and the chosen one is raised out of it like a card.
+// button. The chosen one is raised out of it with a strong edge, bold
+// type, and the primary colour, so it stands out at 3:1 or more and not
+// by a white fill alone, which barely differs from the track.
 export const group = style({
   display: "inline-flex",
   alignItems: "stretch",
@@ -39,10 +41,11 @@ export const option = style({
       color: vars.color.onSurface,
     },
     "&[data-selected]": {
-      borderColor: vars.color.outlineSubtle,
+      borderColor: vars.color.outline,
       backgroundColor: vars.color.surface,
       boxShadow: vars.shadow.s,
-      color: vars.color.onSurface,
+      color: vars.color.primary,
+      fontWeight: vars.font.weight.title,
     },
     "&[data-focus-visible]": {
       position: "relative",
