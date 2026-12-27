@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type RequestEntry,
@@ -140,8 +140,11 @@ export const Selected = meta.story({
     state: { ...loaded, selected: { kind: "request", request: ben } },
   },
   play: async ({ args }) => {
-    const [decide] = screen.getAllByRole("button", { name: "Entscheiden" });
-    await userEvent.click(decide);
+    // Each theme opens the request; the dark copy lies on top.
+    const panel = within(
+      (await screen.findAllByRole("dialog")).at(-1) ?? document.body,
+    );
+    await userEvent.click(panel.getByRole("button", { name: "Entscheiden" }));
     await expect(args.onReviewOpenChange).toHaveBeenCalledWith(true);
   },
 });
@@ -370,13 +373,14 @@ export const ConfirmArchive = meta.story({
     },
   },
   play: async ({ args, canvasElement }) => {
-    const document = canvasElement.ownerDocument;
-    // Both themes open the dialog; the one opened last has the focus.
-    const cancels = await within(document.body).findAllByRole("button", {
-      name: "Abbrechen",
-    });
-    await waitFor(() => expect(cancels).toContain(document.activeElement));
-    await userEvent.keyboard("{Enter}");
+    // Each theme copy stacks the confirmation over its record panel, and
+    // the two stacks pull the focus from each other, so the story presses
+    // the topmost one; the confirm dialog's own stories check its focus.
+    const body = within(canvasElement.ownerDocument.body);
+    const confirm = within(
+      body.getAllByRole("alertdialog").at(-1) ?? document.body,
+    );
+    await userEvent.click(confirm.getByRole("button", { name: "Abbrechen" }));
     await expect(args.onArchiveCancel).toHaveBeenCalled();
   },
 });
@@ -507,10 +511,10 @@ export const ArchivedSelected = meta.story({
     await expect(
       screen.queryAllByRole("combobox", { name: "Mitglied" }),
     ).toHaveLength(0);
-    const [restore] = screen.getAllByRole("button", {
-      name: "Wiederherstellen",
-    });
-    await userEvent.click(restore);
+    const panel = within(screen.getAllByRole("dialog").at(-1) ?? document.body);
+    await userEvent.click(
+      panel.getByRole("button", { name: "Wiederherstellen" }),
+    );
     await expect(args.onRestore).toHaveBeenCalled();
   },
 });
