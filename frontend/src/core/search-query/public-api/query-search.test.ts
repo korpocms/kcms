@@ -60,22 +60,29 @@ describe("choiceOf", () => {
     expect(unknownValues(parsed("status:Bursh"), [STATUS])).toHaveLength(1);
   });
 
-  it("is custom for what the menu cannot show", () => {
-    expect(choiceOf(parsed("Weber -status:Fux"), STATUS)).toEqual({
-      kind: "custom",
-      text: "Fux",
-      negated: true,
-    });
-    expect(choiceOf(parsed("status:Bursch -status:Fux"), STATUS)).toEqual({
-      kind: "custom",
-      text: "Bursch -Fux",
-      negated: false,
-    });
+  it("is custom for values no option names", () => {
     expect(choiceOf(parsed("status:Senior"), STATUS)).toEqual({
       kind: "custom",
       text: "Senior",
-      negated: false,
     });
+  });
+
+  it("leaves excluded values to the excluded part", () => {
+    expect(choiceOf(parsed("Weber -status:Fux"), STATUS)).toEqual({
+      kind: "none",
+    });
+    const write = vi.fn();
+    const section = sectionOf(
+      parsed("status:Bursch -status:Fux"),
+      STATUS,
+      write,
+    );
+    expect(section.selectedIds).toEqual(["bursch"]);
+    expect(section.excluded?.selectedIds).toEqual(["fux"]);
+    section.excluded?.onUnset();
+    expect(write).toHaveBeenLastCalledWith("status:Bursch");
+    section.onUnset();
+    expect(write).toHaveBeenLastCalledWith("-status:Fux");
   });
 });
 
@@ -128,12 +135,11 @@ describe("sectionOf", () => {
 
   it("offers a custom filter as one option that choosing replaces", () => {
     const write = vi.fn();
-    const section = sectionOf(parsed("-status:Fux Weber"), STATUS, write);
+    const section = sectionOf(parsed("status:Senior Weber"), STATUS, write);
     expect(section.selectedIds).toEqual([CUSTOM_CHOICE]);
-    expect(section.negated).toBe(true);
     expect(section.options.at(-1)).toEqual({
       id: CUSTOM_CHOICE,
-      label: "Fux",
+      label: "Senior",
     });
     section.onChange([CUSTOM_CHOICE, "fux", "bursch", "none"]);
     expect(write).toHaveBeenCalledWith("status: Weber");

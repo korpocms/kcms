@@ -72,14 +72,17 @@ export function criteriaFor(
 /**
  * The query with a keyword set to values in place, or removed for null,
  * leaving the rest of the text as typed, for filter controls. Several
- * values repeat the keyword, which means OR.
+ * values are joined by commas, which means OR. sign picks the included
+ * filters (the default) or the excluded ones; null without sign removes
+ * both.
  */
 export function withKeyword(
   text: string,
   keyword: KeywordName,
   values: readonly string[] | null,
+  sign?: "included" | "excluded",
 ): string {
-  return write(text, keyword, values);
+  return write(text, keyword, values, sign);
 }
 
 /** The query with its sort: set in place, or removed for null. */

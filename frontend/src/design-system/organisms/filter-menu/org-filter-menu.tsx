@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { MolFilterMenu } from "../../molecules/filter-menu/mol-filter-menu.tsx";
 import { MolFilterMultiSelect } from "../../molecules/filter-multi-select/mol-filter-multi-select.tsx";
 import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-filter-single-select.tsx";
+import { noted } from "./org-filter-menu.css.ts";
 
 /**
  * One section of a filter menu. A multi section picks which entries a
@@ -19,8 +21,11 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
  * such as the order or grouping: the button does not count it. text,
  * when given, lets a multi section's tag be edited in place as its
  * values separated by commas; shown then replaces the tag's value.
- * negated says that the section excludes its chosen options, such as
- * -status:Fux; its tag reads "Status: nicht Fux".
+ * excluded, when given, are the options a multi section's filter keeps
+ * out, such as Fux for -status:Fux; a search shows them as a section and
+ * tag of their own, "Status: nicht Fux". negated marks such a section.
+ * note, when given, is a line above a multi section's options, such as
+ * "beginnt mit „bur“".
  */
 export type FilterMenuSection =
   | {
@@ -38,9 +43,20 @@ export type FilterMenuSection =
       readonly isSet?: boolean;
       readonly onUnset?: () => void;
       readonly negated?: boolean;
+      readonly excluded?: {
+        readonly options: readonly {
+          readonly id: string;
+          readonly label: string;
+        }[];
+        readonly selectedIds: readonly string[];
+        readonly onChange: (ids: readonly string[]) => void;
+        readonly onUnset: () => void;
+      };
+      readonly note?: string;
       readonly text?: {
         readonly value: string;
         readonly shown?: string;
+        readonly prefixes?: readonly string[];
         readonly onChange: (text: string) => void;
       };
     }
@@ -178,21 +194,26 @@ export function filterSection(
   only: string,
 ): ReactElement {
   return section.kind === "multi" ? (
-    <MolFilterMultiSelect
-      key={section.id}
-      title={section.title}
-      options={section.options.map((option) => ({
-        id: option.id,
-        label:
-          option.count === undefined
-            ? option.label
-            : `${option.label} (${option.count})`,
-      }))}
-      selectedIds={section.selectedIds}
-      onChange={section.onChange}
-      selectAll={selectAll}
-      only={only}
-    />
+    <div key={section.id} className={noted}>
+      {section.note !== undefined && (
+        <AtomText text={section.note} font="body-small" color="muted" />
+      )}
+      <MolFilterMultiSelect
+        key={section.id}
+        title={section.title}
+        options={section.options.map((option) => ({
+          id: option.id,
+          label:
+            option.count === undefined
+              ? option.label
+              : `${option.label} (${option.count})`,
+        }))}
+        selectedIds={section.selectedIds}
+        onChange={section.onChange}
+        selectAll={selectAll}
+        only={only}
+      />
+    </div>
   ) : (
     <MolFilterSingleSelect
       key={section.id}

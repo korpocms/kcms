@@ -23,10 +23,20 @@ describe("withKeyword", () => {
     ).toBe("Weber  status:Bursch   Müller");
   });
 
-  it("replaces every occurrence, also an excluded one, at the first", () => {
+  it("replaces the included filters at the first, keeping excluded ones", () => {
     expect(
-      withKeyword("-status:Fux Weber status:Bursch x", "status", ["Fux"]),
-    ).toBe("status:Fux Weber x");
+      withKeyword("status:Fux Weber status:Bursch x", "status", ["Alter Herr"]),
+    ).toBe('status:"Alter Herr" Weber x');
+    expect(
+      withKeyword("-status:Fux Weber status:Bursch", "status", ["Fux"]),
+    ).toBe("-status:Fux Weber status:Fux");
+    expect(
+      withKeyword("-status:Fux Weber", "status", ["Bursch"], "excluded"),
+    ).toBe("-status:Bursch Weber");
+    expect(
+      withKeyword("-status:Fux status:Bursch", "status", null, "excluded"),
+    ).toBe("status:Bursch");
+    expect(withKeyword("-status:Fux status:Bursch", "status", null)).toBe("");
   });
 
   it("removes the keyword with its whitespace", () => {

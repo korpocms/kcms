@@ -261,7 +261,7 @@ describe("FORMAT_FILTER", () => {
   });
 
   it("is custom for what the menu cannot show", () => {
-    expect(choice("-format:pdf").kind).toBe("custom");
+    expect(choice("-format:pdf").kind).toBe("none");
     expect(choice("format:docx").kind).toBe("custom");
   });
 

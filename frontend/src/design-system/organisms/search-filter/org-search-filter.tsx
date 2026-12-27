@@ -158,6 +158,8 @@ export type SearchFilterFilter = {
     readonly remove: (title: string) => string;
     readonly all?: string;
     readonly not?: string;
+    /** The note above the options a prefix means, such as "beginnt mit „bur“". */
+    readonly startsWith?: (prefixes: readonly string[]) => string;
   };
   readonly label: string;
   readonly selectAll: string;
@@ -223,7 +225,7 @@ export type SearchFilterProps =
  */
 export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   const filter =
-    props.filter === undefined ? undefined : negatedWords(props.filter);
+    props.filter === undefined ? undefined : withExcluded(props.filter);
   const rootRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const hasRoom = useHasRoom(rootRef, probeRef);
@@ -580,28 +582,48 @@ type SingleSection = Extract<FilterMenuSection, { kind: "single" }>;
  * × returns it to its default.
  */
 /**
- * The filter with "nicht" before the chosen options of each negated
- * section, so its tag and its menu read "Status: nicht Fux".
+ * The filter with each section's excluded options as a section of its
+ * own after it, with "nicht" before them, so they show as their own tag
+ * and menu section: "Status: nicht Fux".
  */
-function negatedWords(filter: SearchFilterFilter): SearchFilterFilter {
-  const not = filter.tagLabels.not;
-  return not === undefined
-    ? filter
-    : {
-        ...filter,
-        sections: filter.sections.map((section) =>
-          section.kind === "multi" && section.negated === true
-            ? {
-                ...section,
-                options: section.options.map((option) =>
-                  section.selectedIds.includes(option.id)
-                    ? { ...option, label: `${not} ${option.label}` }
-                    : option,
-                ),
-              }
-            : section,
-        ),
-      };
+function withExcluded(filter: SearchFilterFilter): SearchFilterFilter {
+  const not = filter.tagLabels.not ?? "";
+  return {
+    ...filter,
+    sections: filter.sections.flatMap((section): FilterMenuSection[] => {
+      if (section.kind !== "multi") {
+        return [section];
+      }
+      const prefixes = section.text?.prefixes ?? [];
+      const startsWith = filter.tagLabels.startsWith;
+      const noted =
+        prefixes.length === 0 || startsWith === undefined
+          ? section
+          : { ...section, note: startsWith(prefixes) };
+      if (noted.excluded === undefined) {
+        return [noted];
+      }
+      const { excluded, ...included } = noted;
+      return [
+        included,
+        {
+          kind: "multi",
+          id: `${section.id}-excluded`,
+          title: section.title,
+          negated: true,
+          options: excluded.options.map((option) => ({
+            ...option,
+            label: `${not} ${option.label}`.trim(),
+          })),
+          selectedIds: excluded.selectedIds,
+          defaultIds: [],
+          isSet: true,
+          onChange: excluded.onChange,
+          onUnset: excluded.onUnset,
+        },
+      ];
+    }),
+  };
 }
 
 type Tag = {

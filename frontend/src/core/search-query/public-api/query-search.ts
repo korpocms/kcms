@@ -80,8 +80,18 @@ export type QuerySection = {
   readonly onChange: (ids: readonly string[]) => void;
   readonly onUnset: () => void;
   readonly text?: QuerySectionText;
-  /** Whether the filter excludes its values, such as -status:Fux. */
-  readonly negated?: boolean;
+  readonly excluded?: QueryExcluded;
+};
+
+/**
+ * The values a filter excludes, such as Fux for -status:Fux, in the shape
+ * of the design system's excluded part of a section.
+ */
+export type QueryExcluded = {
+  readonly options: readonly { readonly id: string; readonly label: string }[];
+  readonly selectedIds: readonly string[];
+  readonly onChange: (ids: readonly string[]) => void;
+  readonly onUnset: () => void;
 };
 
 /**
@@ -90,10 +100,12 @@ export type QuerySection = {
  * "Fux,*bursch"; shown, when a value is no exact name, the tag's value
  * with the names they mean, such as "Fux, *bursch (Fux, Bursch)".
  * onChange writes edited text back; empty text removes the filter.
+ * prefixes are the values that mean names by their start, such as "bur".
  */
 export type QuerySectionText = {
   readonly value: string;
   readonly shown?: string;
+  readonly prefixes: readonly string[];
   readonly onChange: (text: string) => void;
 };
 
@@ -157,18 +169,14 @@ export type QueryChange = "typing" | "control";
 
 /**
  * What a filter keyword chooses in a query: nothing, some values by ID,
- * or something the menu cannot show, such as -status:Fux, with its values
- * as typed and whether all of them are excluded, such as "Fux" for
- * -status:Fux, or "Bursch -Fux" for status:Bursch -status:Fux.
+ * or values no option names, such as status:Fuxx, as typed. Excluded
+ * filters, such as -status:Fux, choose nothing here; their section's
+ * excluded part shows them.
  */
 export type QueryChoice =
   | { readonly kind: "none" }
   | { readonly kind: "some"; readonly ids: readonly string[] }
-  | {
-      readonly kind: "custom";
-      readonly text: string;
-      readonly negated: boolean;
-    };
+  | { readonly kind: "custom"; readonly text: string };
 
 /**
  * An order a page's sort menu offers: its ID and the sort: it writes.
@@ -463,32 +471,29 @@ export function choiceOf<Glyph>(
   query: ParsedQuery,
   filter: QueryFilter<Glyph>,
 ): QueryChoice {
-  const tokens = query.tokens.flatMap((token) =>
+  return choiceOfSign(query, filter, false);
+}
+
+/** What the filters of the keyword with one sign choose. */
+function choiceOfSign<Glyph>(
+  query: ParsedQuery,
+  filter: QueryFilter<Glyph>,
+  negated: boolean,
+): QueryChoice {
+  const values = query.tokens.flatMap((token) =>
     token.type === "keyword" &&
     token.keyword === filter.keyword &&
-    token.value !== ""
-      ? [token]
+    token.negated === negated
+      ? token.values
       : [],
   );
-  if (tokens.length === 0) {
+  if (values.length === 0) {
     return { kind: "none" };
   }
-  const matched = tokens.flatMap((token) =>
-    token.negated ? [[]] : token.values.map((value) => matching(filter, value)),
-  );
-  if (matched.some((values) => values.length === 0)) {
-    // The values without their keyword, which the tag already names; an
-    // excluded filter leaves its "-" to the tag's "nicht".
-    const negated = tokens.every((token) => token.negated);
-    return {
-      kind: "custom",
-      text: negated
-        ? tokens.flatMap((token) => token.values).join(", ")
-        : tokens
-            .map((token) => `${token.negated ? "-" : ""}${token.value}`)
-            .join(" "),
-      negated,
-    };
+  const matched = values.map((value) => matching(filter, value));
+  if (matched.some((names) => names.length === 0)) {
+    // The values without their keyword, which the tag already names.
+    return { kind: "custom", text: values.join(", ") };
   }
   const ids = matched.flat().map((value) => value.id);
   return { kind: "some", ids: ids.filter((id, at) => ids.indexOf(id) === at) };
@@ -548,23 +553,23 @@ export function sectionOf<Glyph>(
       label: value.label,
       ...(value.count === undefined ? {} : { count: value.count }),
     }));
-  // A negated filter cannot be edited as values: choosing replaces it.
   const typed = choice.kind === "custom" ? [] : typedValues(query, filter);
   const labels = filter.values
     .filter((value) => chosen.includes(value.id))
     .map((value) => value.label);
+  const isPrefix = (value: string): boolean =>
+    !isExact(filter, value) &&
+    !value.includes("*") &&
+    matching(filter, value).length > 0;
   const text: QuerySectionText = {
     value: typed.join(","),
+    prefixes: typed.filter(isPrefix),
     ...(typed.every((value) => isExact(filter, value))
       ? {}
       : {
           // A prefix ends in "…", so the tag says it means more names.
           shown: `${typed
-            .map((value) =>
-              isExact(filter, value) || value.includes("*")
-                ? value
-                : `${value}…`,
-            )
+            .map((value) => (isPrefix(value) ? `${value}…` : value))
             .join(", ")} (${labels.join(", ")})`,
         }),
     onChange: (edited) => {
@@ -574,6 +579,7 @@ export function sectionOf<Glyph>(
           query.text,
           filter.keyword,
           values.length === 0 ? null : values,
+          "included",
         ),
       );
     },
@@ -582,7 +588,10 @@ export function sectionOf<Glyph>(
     kind: "multi",
     id: filter.keyword,
     isSet: query.tokens.some(
-      (token) => token.type === "keyword" && token.keyword === filter.keyword,
+      (token) =>
+        token.type === "keyword" &&
+        token.keyword === filter.keyword &&
+        !token.negated,
     ),
     selectedIds: choice.kind === "custom" ? [CUSTOM_CHOICE] : chosen,
     defaultIds,
@@ -603,12 +612,51 @@ export function sectionOf<Glyph>(
           query.text,
           filter.keyword,
           all ? [] : picked.length === 0 ? null : ticked(filter, typed, picked),
+          "included",
         ),
       );
     },
-    onUnset: () => write(withKeyword(query.text, filter.keyword, null)),
+    onUnset: () =>
+      write(withKeyword(query.text, filter.keyword, null, "included")),
     ...(choice.kind === "custom" ? {} : { text }),
-    ...(choice.kind === "custom" && choice.negated ? { negated: true } : {}),
+    ...excludedOf(query, filter, write),
+  };
+}
+
+/**
+ * The section's excluded part while the query excludes values of the
+ * keyword, such as -status:Fux, for its own tag "Status: nicht Fux": the
+ * values excluded, which unticking keeps out no longer.
+ */
+function excludedOf<Glyph>(
+  query: ParsedQuery,
+  filter: QueryFilter<Glyph>,
+  write: (text: string) => void,
+): { readonly excluded?: QueryExcluded } {
+  const choice = choiceOfSign(query, filter, true);
+  if (choice.kind !== "some") {
+    return {};
+  }
+  const values = filter.values.filter((value) => choice.ids.includes(value.id));
+  return {
+    excluded: {
+      options: values.map((value) => ({
+        id: value.id,
+        label: value.label === "" ? value.value : value.label,
+      })),
+      selectedIds: choice.ids,
+      onChange: (ids) =>
+        write(
+          withKeyword(
+            query.text,
+            filter.keyword,
+            ids.length === 0 ? null : valuesOf(filter, ids),
+            "excluded",
+          ),
+        ),
+      onUnset: () =>
+        write(withKeyword(query.text, filter.keyword, null, "excluded")),
+    },
   };
 }
 

@@ -120,17 +120,25 @@ function replaceParts(
  * in the query's language, German by default. Values from a fixed list,
  * such as heute or ja, follow that language too; values with spaces are
  * quoted. Several values are written once, joined by commas, which
- * means OR.
+ * means OR. sign says which filters of the keyword change: the included
+ * ones by default, or the excluded ones, written with "-"; the others stay.
+ * null without sign removes both.
  */
 export function withKeyword(
   text: string,
   keyword: KeywordName,
   values: readonly string[] | null,
+  sign?: "included" | "excluded",
 ): string {
   const lexemes = tokenize(text);
-  const parts = keywordLexemes(lexemes, keyword);
+  const all = keywordLexemes(lexemes, keyword);
+  const parts =
+    values === null && sign === undefined
+      ? all
+      : all.filter((part) => part.negated === (sign === "excluded"));
+  const minus = sign === "excluded" ? "-" : "";
   const spec = keywordSpec(keyword);
-  const existing = parts[0]?.colon.name;
+  const existing = all[0]?.colon.name;
   const language =
     (existing === undefined
       ? undefined
@@ -138,10 +146,10 @@ export function withKeyword(
   const spelling = existing ?? spell(spec, language);
   const replacement =
     values?.length === 0
-      ? `${spelling}:`
+      ? `${minus}${spelling}:`
       : values === null
         ? ""
-        : `${spelling}:${writeValue(
+        : `${minus}${spelling}:${writeValue(
             values
               .map((value) => translated(keyword, value, language))
               .join(","),

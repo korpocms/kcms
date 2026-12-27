@@ -29,6 +29,8 @@ export type SearchLabels = {
       readonly all: string;
       /** The word before the values of an excluded filter, such as "Status: nicht Fux". */
       readonly not: string;
+      /** The note above the options a prefix means, such as "beginnt mit „bur“". */
+      readonly startsWith: (prefixes: readonly string[]) => string;
     };
   };
   readonly reset: string;
@@ -126,6 +128,8 @@ export const searchLabels = defineCatalog<SearchLabels>({
         remove: (title) => `Filter ${title} entfernen`,
         all: "Alle",
         not: "nicht",
+        startsWith: (prefixes) =>
+          `beginnt mit ${prefixes.map((prefix) => `„${prefix}“`).join(" oder ")}`,
       },
     },
     reset: "Filter zurücksetzen",
