@@ -142,3 +142,73 @@ export const labelReserve = style({
   gridArea: "1 / 1",
   visibility: "hidden",
 });
+
+// A sheet from the bottom of the screen over a dimmed page, as tall as
+// its content up to most of the screen, so the page stays in sight above.
+export const sheetOverlay = style({
+  position: "fixed",
+  inset: 0,
+  zIndex: 1,
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "flex-end",
+  backgroundColor: vars.color.scrim,
+});
+
+const rise = keyframes({ from: { translate: "0 100%" } });
+
+export const sheet = style({
+  display: "flex",
+  flexDirection: "column",
+  maxHeight: "90%",
+  backgroundColor: vars.color.surfaceOverlay,
+  borderStartStartRadius: vars.radius.l,
+  borderStartEndRadius: vars.radius.l,
+  boxShadow: vars.shadow.m,
+  outline: "none",
+  selectors: {
+    "&[data-entering]": {
+      animation: `${rise} ${vars.motion.duration.medium} ${vars.motion.easing.enter}`,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": {
+      selectors: { "&[data-entering]": { animation: "none" } },
+    },
+  },
+});
+
+// The header and footer stay in view; only the body scrolls.
+export const sheetDialog = style({
+  display: "flex",
+  flexDirection: "column",
+  flex: 1,
+  minHeight: 0,
+  outline: "none",
+});
+
+export const sheetHeader = style({
+  padding: vars.space.element.relaxed,
+  paddingBlockEnd: vars.space.stack.regular,
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+});
+
+export const sheetTitle = style({
+  margin: 0,
+  fontFamily: vars.font.family.text,
+  fontSize: vars.font.size.title,
+  lineHeight: vars.font.lineHeight.title,
+  fontWeight: vars.font.weight.title,
+});
+
+export const sheetBody = style({
+  flex: 1,
+  minHeight: 0,
+  overflowY: "auto",
+  padding: vars.space.element.relaxed,
+});
+
+export const sheetFooter = style({
+  padding: vars.space.element.compact,
+  borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+});

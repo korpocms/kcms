@@ -1,10 +1,6 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  useCallback,
-  useSyncExternalStore,
-} from "react";
+import type { ReactElement, ReactNode } from "react";
 import { AtomFullScreenPanel } from "../../atoms/full-screen-panel/atom-full-screen-panel.tsx";
+import { useMediaQuery } from "../../tokens/media.ts";
 import {
   actions,
   besideTheSidebar,
@@ -78,23 +74,5 @@ export function TemplateAppShell(props: {
       </div>
       <div className={content}>{props.content}</div>
     </div>
-  );
-}
-
-/**
- * Whether the window matches the media query, following its changes.
- */
-function useMediaQuery(query: string): boolean {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    [query],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
   );
 }

@@ -14,9 +14,13 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
  * section. count, when given, is how many entries an option shows; the
  * menu adds it to the label, a tag does not. isSet says that the user
  * chose the section on purpose, also its default, so it shows as a tag;
- * onUnset then returns it to not chosen, which the tag's × calls. text,
+ * onUnset then returns it to not chosen, which the tag's × calls.
+ * showsOnly marks a single section that only says how the list shows,
+ * such as the order or grouping: the button does not count it. text,
  * when given, lets a multi section's tag be edited in place as its
  * values separated by commas; shown then replaces the tag's value.
+ * negated says that the section excludes its chosen options, such as
+ * -status:Fux; its tag reads "Status: nicht Fux".
  */
 export type FilterMenuSection =
   | {
@@ -33,6 +37,7 @@ export type FilterMenuSection =
       readonly onChange: (ids: readonly string[]) => void;
       readonly isSet?: boolean;
       readonly onUnset?: () => void;
+      readonly negated?: boolean;
       readonly text?: {
         readonly value: string;
         readonly shown?: string;
@@ -45,6 +50,7 @@ export type FilterMenuSection =
       readonly title: string;
       readonly selectedId: string;
       readonly defaultId?: string;
+      readonly showsOnly?: boolean;
       readonly options: readonly {
         readonly id: string;
         readonly label: string;
@@ -125,7 +131,10 @@ export function labelledSections(
  * The filter menu of a list from its sections: checkboxes for each multi
  * section, with "select all" and "only", radio buttons for each single
  * section, and a reset that returns every section to its default. The
- * button counts the sections that differ from their default.
+ * button counts the sections that differ from their default, the
+ * filters that apply; one that only says how the list shows, such as the
+ * order, only enables the reset (PRD 011). hasWarning marks the button while a part of a search does not
+ * apply. done names the button that closes the sheet on a phone.
  */
 export function OrgFilterMenu(props: {
   label: string;
@@ -133,13 +142,23 @@ export function OrgFilterMenu(props: {
   only: string;
   sections: readonly FilterMenuSection[];
   reset: { label: string; onReset: () => void };
+  hasWarning?: boolean;
+  done?: string;
 }): ReactElement {
+  const changed = props.sections.filter(isChanged);
   return (
     <MolFilterMenu
       label={props.label}
-      changed={props.sections.filter(isChanged).length}
+      changed={
+        changed.filter(
+          (section) => section.kind === "multi" || section.showsOnly !== true,
+        ).length
+      }
       count={props.sections.length}
+      isResettable={changed.length > 0}
+      hasWarning={props.hasWarning ?? false}
       reset={props.reset}
+      {...(props.done === undefined ? {} : { done: props.done })}
     >
       {props.sections.map((section) =>
         filterSection(section, props.selectAll, props.only),

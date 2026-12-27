@@ -4,7 +4,9 @@ import { useState } from "react";
  * A filter section a page keeps itself, outside a query: a multi section
  * picks any of its options, all of them by default unless defaultIds says
  * otherwise; a single section picks one, the first by default unless
- * defaultId says otherwise.
+ * defaultId says otherwise. showsOnly marks a single section that only
+ * says how the list shows, such as its order, which the filter button
+ * does not count.
  */
 export type PageFilterSpec =
   | {
@@ -18,6 +20,7 @@ export type PageFilterSpec =
       readonly id: string;
       readonly options: readonly string[];
       readonly defaultId?: string;
+      readonly showsOnly?: true;
     };
 
 /**
@@ -42,6 +45,7 @@ export type PageFilterSection =
       readonly id: string;
       readonly selectedId: string;
       readonly defaultId: string;
+      readonly showsOnly?: true;
       readonly isSet: boolean;
       readonly onUnset: () => void;
       readonly options: readonly {
@@ -100,6 +104,7 @@ export function usePageFilters(specs: readonly PageFilterSpec[]): {
       id: spec.id,
       selectedId: isSet ? (kept[0] ?? defaultId) : defaultId,
       defaultId,
+      ...(spec.showsOnly === true ? { showsOnly: true } : {}),
       isSet,
       onUnset,
       options: spec.options.map((id) => ({

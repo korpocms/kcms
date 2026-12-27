@@ -157,10 +157,13 @@ export type SearchFilterFilter = {
     readonly edit: (title: string) => string;
     readonly remove: (title: string) => string;
     readonly all?: string;
+    readonly not?: string;
   };
   readonly label: string;
   readonly selectAll: string;
   readonly only: string;
+  /** The button that closes the filter's sheet on a phone, such as "Fertig". */
+  readonly done?: string;
   readonly sections: readonly FilterMenuSection[];
   readonly reset: { readonly label: string; readonly onReset: () => void };
 };
@@ -219,7 +222,8 @@ export type SearchFilterProps =
  * single sections; choosing one replaces the typed word.
  */
 export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
-  const filter = props.filter;
+  const filter =
+    props.filter === undefined ? undefined : negatedWords(props.filter);
   const rootRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const hasRoom = useHasRoom(rootRef, probeRef);
@@ -302,6 +306,8 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
               only={filter.only}
               sections={filter.sections}
               reset={filter.reset}
+              hasWarning={chips.some((chip) => chip.problem.kind !== "empty")}
+              {...(filter.done === undefined ? {} : { done: filter.done })}
             />
           </div>
         )}
@@ -573,6 +579,31 @@ type SingleSection = Extract<FilterMenuSection, { kind: "single" }>;
  * A changed section, shown as a tag with its chosen options, and how its
  * × returns it to its default.
  */
+/**
+ * The filter with "nicht" before the chosen options of each negated
+ * section, so its tag and its menu read "Status: nicht Fux".
+ */
+function negatedWords(filter: SearchFilterFilter): SearchFilterFilter {
+  const not = filter.tagLabels.not;
+  return not === undefined
+    ? filter
+    : {
+        ...filter,
+        sections: filter.sections.map((section) =>
+          section.kind === "multi" && section.negated === true
+            ? {
+                ...section,
+                options: section.options.map((option) =>
+                  section.selectedIds.includes(option.id)
+                    ? { ...option, label: `${not} ${option.label}` }
+                    : option,
+                ),
+              }
+            : section,
+        ),
+      };
+}
+
 type Tag = {
   readonly section: FilterMenuSection;
   readonly value: string;
@@ -588,10 +619,14 @@ function tagsOf(
       (section) =>
         isChanged(section) || section.isSet === true || section.id === openId,
     )
-    .map((section) => tagOf(section, filter.tagLabels.all));
+    .map((section) => tagOf(section, filter.tagLabels));
 }
 
-function tagOf(section: FilterMenuSection, all: string | undefined): Tag {
+function tagOf(
+  section: FilterMenuSection,
+  labels: SearchFilterFilter["tagLabels"],
+): Tag {
+  const all = labels.all;
   switch (section.kind) {
     case "multi": {
       const chosen = section.options.filter((option) =>

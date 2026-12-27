@@ -78,6 +78,7 @@ export function useAlbumViewModel(
     {
       kind: "single",
       id: "grouping",
+      showsOnly: true,
       options: ["visibility", ...(byUploader ? ["uploader"] : []), "none"],
     },
   ]);

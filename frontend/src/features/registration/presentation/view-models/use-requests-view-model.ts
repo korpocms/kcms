@@ -74,6 +74,7 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     {
       kind: "single",
       id: orderId,
+      showsOnly: true,
       options: shown === "open" ? ["oldest", "newest"] : ["newest", "oldest"],
     },
   ]);

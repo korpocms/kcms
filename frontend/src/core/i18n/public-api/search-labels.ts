@@ -20,11 +20,15 @@ export type SearchLabels = {
     readonly label: string;
     readonly selectAll: string;
     readonly only: string;
+    /** The button that closes the filter's sheet on a phone. */
+    readonly done: string;
     readonly tagLabels: {
       readonly edit: (title: string) => string;
       readonly remove: (title: string) => string;
       /** A tag's value when every option is chosen on purpose, such as "Semester: Alle". */
       readonly all: string;
+      /** The word before the values of an excluded filter, such as "Status: nicht Fux". */
+      readonly not: string;
     };
   };
   readonly reset: string;
@@ -116,10 +120,12 @@ export const searchLabels = defineCatalog<SearchLabels>({
       label: "Filter",
       selectAll: "Alle auswählen",
       only: "nur",
+      done: "Fertig",
       tagLabels: {
         edit: (title) => `${title} ändern`,
         remove: (title) => `Filter ${title} entfernen`,
         all: "Alle",
+        not: "nicht",
       },
     },
     reset: "Filter zurücksetzen",

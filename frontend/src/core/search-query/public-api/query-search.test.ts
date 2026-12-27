@@ -63,11 +63,18 @@ describe("choiceOf", () => {
   it("is custom for what the menu cannot show", () => {
     expect(choiceOf(parsed("Weber -status:Fux"), STATUS)).toEqual({
       kind: "custom",
-      text: "-Fux",
+      text: "Fux",
+      negated: true,
+    });
+    expect(choiceOf(parsed("status:Bursch -status:Fux"), STATUS)).toEqual({
+      kind: "custom",
+      text: "Bursch -Fux",
+      negated: false,
     });
     expect(choiceOf(parsed("status:Senior"), STATUS)).toEqual({
       kind: "custom",
       text: "Senior",
+      negated: false,
     });
   });
 });
@@ -86,7 +93,7 @@ describe("sectionOf", () => {
     const write = vi.fn();
     const section = sectionOf(parsed("Weber status:Fux,bur"), STATUS, write);
     expect(section.text?.value).toBe("Fux,bur");
-    expect(section.text?.shown).toBe("Fux, bur (Fux, Bursch)");
+    expect(section.text?.shown).toBe("Fux, bur… (Fux, Bursch)");
     section.text?.onChange("Fux, keiner");
     expect(write).toHaveBeenLastCalledWith("Weber status:Fux,keiner");
     section.text?.onChange("");
@@ -123,9 +130,10 @@ describe("sectionOf", () => {
     const write = vi.fn();
     const section = sectionOf(parsed("-status:Fux Weber"), STATUS, write);
     expect(section.selectedIds).toEqual([CUSTOM_CHOICE]);
+    expect(section.negated).toBe(true);
     expect(section.options.at(-1)).toEqual({
       id: CUSTOM_CHOICE,
-      label: "-Fux",
+      label: "Fux",
     });
     section.onChange([CUSTOM_CHOICE, "fux", "bursch", "none"]);
     expect(write).toHaveBeenCalledWith("status: Weber");

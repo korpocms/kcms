@@ -80,6 +80,8 @@ export type QuerySection = {
   readonly onChange: (ids: readonly string[]) => void;
   readonly onUnset: () => void;
   readonly text?: QuerySectionText;
+  /** Whether the filter excludes its values, such as -status:Fux. */
+  readonly negated?: boolean;
 };
 
 /**
@@ -156,12 +158,17 @@ export type QueryChange = "typing" | "control";
 /**
  * What a filter keyword chooses in a query: nothing, some values by ID,
  * or something the menu cannot show, such as -status:Fux, with its values
- * as typed, such as "-Fux".
+ * as typed and whether all of them are excluded, such as "Fux" for
+ * -status:Fux, or "Bursch -Fux" for status:Bursch -status:Fux.
  */
 export type QueryChoice =
   | { readonly kind: "none" }
   | { readonly kind: "some"; readonly ids: readonly string[] }
-  | { readonly kind: "custom"; readonly text: string };
+  | {
+      readonly kind: "custom";
+      readonly text: string;
+      readonly negated: boolean;
+    };
 
 /**
  * An order a page's sort menu offers: its ID and the sort: it writes.
@@ -173,13 +180,14 @@ export type QuerySortOption = { readonly id: string; readonly sort: Sort };
  * section without its title and labels: the option of the query's sort,
  * CUSTOM_CHOICE for a sort no option names, or the default without one.
  * isSet says that the query holds sort:, also at the default; onUnset
- * removes it.
+ * removes it. showsOnly: the filter button does not count it.
  */
 export type QuerySortSection = {
   readonly kind: "single";
   readonly id: "sort" | "group";
   readonly selectedId: string;
   readonly defaultId: string;
+  readonly showsOnly: true;
   readonly isSet: boolean;
   readonly onUnset: () => void;
   readonly options: readonly {
@@ -469,12 +477,17 @@ export function choiceOf<Glyph>(
     token.negated ? [[]] : token.values.map((value) => matching(filter, value)),
   );
   if (matched.some((values) => values.length === 0)) {
+    // The values without their keyword, which the tag already names; an
+    // excluded filter leaves its "-" to the tag's "nicht".
+    const negated = tokens.every((token) => token.negated);
     return {
       kind: "custom",
-      // The values without their keyword, which the tag already names.
-      text: tokens
-        .map((token) => `${token.negated ? "-" : ""}${token.value}`)
-        .join(" "),
+      text: negated
+        ? tokens.flatMap((token) => token.values).join(", ")
+        : tokens
+            .map((token) => `${token.negated ? "-" : ""}${token.value}`)
+            .join(" "),
+      negated,
     };
   }
   const ids = matched.flat().map((value) => value.id);
@@ -544,7 +557,16 @@ export function sectionOf<Glyph>(
     value: typed.join(","),
     ...(typed.every((value) => isExact(filter, value))
       ? {}
-      : { shown: `${typed.join(", ")} (${labels.join(", ")})` }),
+      : {
+          // A prefix ends in "…", so the tag says it means more names.
+          shown: `${typed
+            .map((value) =>
+              isExact(filter, value) || value.includes("*")
+                ? value
+                : `${value}…`,
+            )
+            .join(", ")} (${labels.join(", ")})`,
+        }),
     onChange: (edited) => {
       const values = readValues(edited);
       write(
@@ -586,6 +608,7 @@ export function sectionOf<Glyph>(
     },
     onUnset: () => write(withKeyword(query.text, filter.keyword, null)),
     ...(choice.kind === "custom" ? {} : { text }),
+    ...(choice.kind === "custom" && choice.negated ? { negated: true } : {}),
   };
 }
 
@@ -666,6 +689,7 @@ export function sortSectionOf(
   return {
     kind: "single",
     id: "sort",
+    showsOnly: true,
     selectedId,
     defaultId,
     isSet: hasKeyword(query, "sort"),
@@ -709,6 +733,7 @@ export function groupSectionOf(
   return {
     kind: "single",
     id: "group",
+    showsOnly: true,
     selectedId: chosen?.value ?? defaultId,
     defaultId,
     isSet: token !== undefined,
