@@ -157,7 +157,18 @@ its filter menu, and the component does the rest.
     apply shows a warning icon on the button. A negated section
     (`negated`) reads "Status: nicht Fux" in its tag and menu. Where the
     window is too narrow for the sidebar, the menu opens as a sheet from
-    the bottom, with the reset and "Fertig" in its footer.
+    the bottom, with the reset and "Fertig" in its footer, and a press on
+    a tag opens that sheet at the tag's section.
+-   **Excluded values and dates:** a multi section's `excluded` part,
+    such as Fux for `-status:Fux`, becomes a section and tag of its own.
+    A `dates` section holds quick ranges and from and to fields; the
+    core builds one per date basis a page names (`dates` of
+    `useQuerySearch`), and `labelledDateSections` adds the titles and
+    the shared labels.
+-   **Global search:** `globalTags` turns the filters of a global query
+    into tags, except one beside `OR` or still typed at its end; the
+    omnibox shows them before its field without a filter button and
+    edits them in place without a panel.
 -   **Labels:** the page gives the labels of the tag's buttons, such as
     "Semester ändern" and "Filter Semester entfernen".
 -   **Result:** the page may give a result, such as "12 von 48 Fotos",
@@ -383,3 +394,6 @@ while the language stays in one module that the global search shares.
     ("…" after a prefix, "nicht" for exclusion), the button counts only
     filters and warns about parts that do not apply, and phones open the
     filter as a bottom sheet.
+-   2026-12-27: Excluded values are a tag of their own; dates sections
+    with quick ranges and fields; a tag on a phone opens the sheet at its
+    section; the global search shows its filters as tags.

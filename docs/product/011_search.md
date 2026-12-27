@@ -341,6 +341,17 @@ its search field, as on GitHub. Choosing "Status: Fux" writes
 - Typed text is never rewritten: `status:Fux status:Bursch` stays as
   typed and shows as one tag, "Status: Fux, Bursch". Only a control
   that changes the keyword writes it anew, in the comma form.
+- Included and excluded values are two tags: `status:Bursch
+  -status:Fux` shows "Status: Bursch" and "Status: nicht Fux", each
+  with its own × and its own section in the menu. A control that sets
+  the included values leaves the excluded ones alone.
+- Date filters have a section of their own per date, such as
+  "Hochgeladen" and "Geändert" in the Dateiablage, "Beginn" and "Ende"
+  on the semester list, and "Semesterbeginn" on the Chargen table:
+  quick ranges ("Heute", "Dieses Jahr", "Letztes Jahr"), which write
+  `in:`, and "Von" and "Bis" fields, which write `ab:` and `bis:`. The
+  tag shows the filter as typed, such as "Hochgeladen: nach 2025", or
+  the name of its quick range.
 
 ### A tag is edited in place
 
@@ -350,6 +361,11 @@ as text, such as `Fux,*bursch`, and opens the filter's list below it.
 - **The text is the truth:** while the user types, the list ticks the
   names the text means, by the four levels above. Removing a value
   removes its ticks; no mode switches.
+- **Prefixes:** while a value means names by their start, the list
+  says so above them: "beginnt mit „bur“".
+- **On a phone** a press on a tag opens the filter's sheet at its
+  section instead, since the keyboard would leave no room for a list
+  below the tag; the values are typed in the search field there.
 - **Ticking** a name adds it to the text: `Fux,*bursch,Alter Herr`.
 - **Unticking** a name removes it from what the text means: an exact
   value is deleted; a pattern or partial value that matched it is
@@ -384,7 +400,11 @@ once; "Fertig" closes the sheet and "Zurücksetzen" removes every
 filter.
 
 The global search shows the same tags in its dialog, without a filter
-button.
+button, one per keyword and sign, with the keyword as typed: "typ:
+datei". A press edits the tag's values in place; × or Backspace at the
+start of the empty field removes it. A filter beside `OR` stays text,
+since `OR` joins it to its neighbour, and so does a filter while it is
+typed at the end of the query.
 
 The existing controls keep their meaning:
 
