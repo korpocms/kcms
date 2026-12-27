@@ -10,7 +10,9 @@ import type { ImageFitRole } from "./roles/image-fit-role.ts";
  * onPress the picture is a button that alt names, such as one that opens
  * a photo large; with isTabStop false, Tab skips it, such as in a grid
  * whose arrow keys move between the pictures. isPressed makes the button
- * a toggle that is on or off, such as one that selects a photo. It loads
+ * a toggle that is on or off, such as one that selects a photo. isCurrent
+ * tells assistive technology that the picture is the one open beside it,
+ * such as in a record panel. It loads
  * only when it comes near the screen.
  */
 export function AtomImage(props: {
@@ -20,6 +22,7 @@ export function AtomImage(props: {
   onPress?: () => void;
   isTabStop?: boolean;
   isPressed?: boolean;
+  isCurrent?: boolean;
 }): ReactElement {
   const picture = (
     <img
@@ -39,6 +42,7 @@ export function AtomImage(props: {
       onPress={props.onPress}
       excludeFromTabOrder={props.isTabStop === false}
       aria-pressed={props.isPressed}
+      aria-current={props.isCurrent === true ? "true" : undefined}
     >
       {picture}
     </Button>

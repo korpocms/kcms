@@ -33,10 +33,17 @@ export const entry = style({
 // Past entries stay readable; only their leaf steps back to an outline.
 export const mutedEntry = style({});
 
+// The entry open beside the agenda, such as in a record panel. A ring
+// inside the edge marks it also without telling colours apart.
 export const selectedEntry = style({
   backgroundColor: vars.color.selected,
+  outline: `${vars.border.width.strong} solid ${vars.color.primary}`,
+  outlineOffset: `calc(-1 * ${vars.border.width.strong})`,
   selectors: {
     "&:hover": { backgroundColor: vars.color.selectedHover },
+  },
+  "@media": {
+    "(forced-colors: active)": { outlineColor: "Highlight" },
   },
 });
 

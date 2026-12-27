@@ -125,4 +125,13 @@ export const selected = style({
   selectors: {
     "&[data-hovered]": { borderColor: vars.color.primary },
   },
+  "@media": {
+    // Forced colours modes drop the fill, so the open entry takes the
+    // system highlight instead.
+    "(forced-colors: active)": {
+      backgroundColor: "Highlight",
+      color: "HighlightText",
+      forcedColorAdjust: "none",
+    },
+  },
 });

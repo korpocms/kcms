@@ -163,9 +163,6 @@ function Group(props: {
   const title = props.group.title;
   const selectedClass = (id: string): string =>
     id === props.selectedId ? selected : "";
-  // Tells assistive technology which person the record panel shows.
-  const currentMark = (id: string): "true" | undefined =>
-    id === props.selectedId ? "true" : undefined;
   const list = (
     <ul className={listClasses[props.layout]} aria-label={title ?? props.label}>
       {props.group.people.map((person) =>
@@ -173,7 +170,6 @@ function Group(props: {
           <li
             key={person.id}
             className={`${props.layout === "row" ? row : listRow} ${selectedClass(person.id)}`}
-            aria-current={currentMark(person.id)}
           >
             <AtomAvatar
               name={person.name}
@@ -181,18 +177,17 @@ function Group(props: {
               size="s"
             />
             <div className={rowText}>
-              <Details person={person} />
+              <Details
+                person={person}
+                isSelected={person.id === props.selectedId}
+              />
               {person.pictureBadge !== undefined && (
                 <PictureBadge badge={person.pictureBadge} />
               )}
             </div>
           </li>
         ) : (
-          <li
-            key={person.id}
-            className={`${card} ${selectedClass(person.id)}`}
-            aria-current={currentMark(person.id)}
-          >
+          <li key={person.id} className={`${card} ${selectedClass(person.id)}`}>
             <div className={picture}>
               <AtomAvatar
                 name={person.name}
@@ -206,7 +201,10 @@ function Group(props: {
               )}
             </div>
             <div className={cardText}>
-              <Details person={person} />
+              <Details
+                person={person}
+                isSelected={person.id === props.selectedId}
+              />
             </div>
           </li>
         ),
@@ -228,7 +226,10 @@ function Group(props: {
   );
 }
 
-function Details(props: { person: PersonGridPerson }): ReactElement {
+function Details(props: {
+  person: PersonGridPerson;
+  isSelected: boolean;
+}): ReactElement {
   const person = props.person;
   const match = person.match;
   const look = match?.isGuess === true ? "guess" : "match";
@@ -250,6 +251,8 @@ function Details(props: { person: PersonGridPerson }): ReactElement {
         accessibleLabel={match === undefined ? undefined : person.name}
         href={person.href}
         appearance="card"
+        // Tells assistive technology which person the record panel shows.
+        isSelected={props.isSelected}
       />
       {person.nickname !== undefined &&
         (match === undefined ? (

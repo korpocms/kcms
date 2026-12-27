@@ -82,7 +82,6 @@ export function OrgAgenda(props: {
           {markerRow(index)}
           <li
             className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.isSelected === true ? selectedEntry : ""}`}
-            aria-current={item.isSelected === true ? "true" : undefined}
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>
@@ -99,6 +98,7 @@ export function OrgAgenda(props: {
                 href={item.href}
                 appearance="card"
                 isStruck={item.isStruck}
+                isSelected={item.isSelected}
               />
               {item.lines.map((line) => (
                 <AtomText

@@ -118,11 +118,27 @@ export const row = style({
 });
 
 // The person open beside the grid, such as in a record panel; declared
-// after card and row, so it wins over their own background.
+// after card and row, so it wins over their own background. A ring
+// inside the edge marks it also without telling colours apart. It is
+// the last layer, so the picture band of a card does not cover it.
 export const selected = style({
   backgroundColor: vars.color.selected,
   selectors: {
     "&:hover": { backgroundColor: vars.color.selectedHover },
+  },
+  "::after": {
+    content: '""',
+    position: "absolute",
+    inset: 0,
+    borderRadius: "inherit",
+    outline: `${vars.border.width.strong} solid ${vars.color.primary}`,
+    outlineOffset: `calc(-1 * ${vars.border.width.strong})`,
+    pointerEvents: "none",
+  },
+  "@media": {
+    "(forced-colors: active)": {
+      selectors: { "&::after": { outlineColor: "Highlight" } },
+    },
   },
 });
 

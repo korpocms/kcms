@@ -214,18 +214,14 @@ function Group(props: {
       )}
       <ul className={tiles} aria-label={title ?? props.label}>
         {props.group.images.map((image) => (
-          <li
-            key={image.id}
-            className={tile}
-            data-image={image.id}
-            aria-current={image.id === props.currentId ? "true" : undefined}
-          >
+          <li key={image.id} className={tile} data-image={image.id}>
             {selection === undefined || image.selectLabel === undefined ? (
               <AtomImage
                 src={image.src}
                 alt={image.openLabel}
                 onPress={() => props.onOpen(image.id)}
                 isTabStop={image.id === props.activeId}
+                isCurrent={image.id === props.currentId}
               />
             ) : (
               <AtomImage
@@ -236,6 +232,7 @@ function Group(props: {
                 }
                 isTabStop={image.id === props.activeId}
                 isPressed={selection.selectedIds.includes(image.id)}
+                isCurrent={image.id === props.currentId}
               />
             )}
             {image.badges !== undefined && image.badges.length > 0 && (

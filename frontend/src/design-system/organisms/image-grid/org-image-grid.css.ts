@@ -37,9 +37,20 @@ export const tile = style({
     "&:has([data-selected])": { outlineColor: vars.color.primary },
     // Outside the tile, so the ring stands against the page rather than
     // the photo, and apart from the frame of a selected tile.
-    '&[aria-current="true"]': {
+    "&:has([aria-current])": {
       outlineColor: vars.color.primary,
       outlineOffset: vars.focus.offset,
+    },
+  },
+  "@media": {
+    // Forced colours modes keep outlines; the system highlight marks the
+    // selected and the open picture like other chosen items.
+    "(forced-colors: active)": {
+      selectors: {
+        "&:has([data-selected]), &:has([aria-current])": {
+          outlineColor: "Highlight",
+        },
+      },
     },
   },
 });

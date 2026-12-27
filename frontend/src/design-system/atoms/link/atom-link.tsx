@@ -14,7 +14,9 @@ import type { LinkRole } from "./roles/link-role.ts";
  * navigation, is drawn before the label as decoration. trailing, such as
  * a badge, sits inside the link after the label. With opensInNewTab the page opens in a new tab
  * without access to this one. isStruck crosses the label out, such as
- * for something called off. As a glyph link it shows only its glyph,
+ * for something called off. isSelected tells assistive technology that
+ * the link's record is the one open beside it, such as in a record panel;
+ * the surrounding card or row shows it. As a glyph link it shows only its glyph,
  * and a label that is text names it for assistive technology.
  */
 export function AtomLink(props: {
@@ -27,6 +29,7 @@ export function AtomLink(props: {
   trailing?: ReactNode;
   opensInNewTab?: boolean;
   isStruck?: boolean;
+  isSelected?: boolean;
 }): ReactElement {
   const newTab = props.opensInNewTab === true;
   const glyphOnly = props.appearance === "glyph";
@@ -36,7 +39,7 @@ export function AtomLink(props: {
       href={props.href}
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
-      aria-current={props.isCurrent === true ? "page" : undefined}
+      aria-current={currentOf(props.isCurrent, props.isSelected)}
       aria-label={
         props.accessibleLabel ??
         (glyphOnly && typeof props.label === "string" ? props.label : undefined)
@@ -51,4 +54,14 @@ export function AtomLink(props: {
       {props.trailing}
     </Link>
   );
+}
+
+function currentOf(
+  isCurrent: boolean | undefined,
+  isSelected: boolean | undefined,
+): "page" | "true" | undefined {
+  if (isCurrent === true) {
+    return "page";
+  }
+  return isSelected === true ? "true" : undefined;
 }

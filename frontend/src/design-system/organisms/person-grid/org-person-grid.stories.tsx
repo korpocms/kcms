@@ -123,6 +123,11 @@ export const List: Story = {
 /** The person open in a record panel stands out. */
 export const WithSelected: Story = {
   args: { selectedId: "2" },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Jonas Klein" })) {
+      await expect(link).toHaveAttribute("aria-current", "true");
+    }
+  },
 };
 
 export const Empty: Story = {
