@@ -53,3 +53,37 @@ export const Sections: Story = {
     }
   },
 };
+
+/** The facts stand beside the description, above it on a phone. */
+export const WithAside: Story = {
+  args: {
+    header: {
+      title: "Weihnachtskneipe",
+      description: "Sa, 16.01.2027, 20 Uhr c.t.",
+      leading: { kind: "date", day: "16", month: "Jan." },
+      back: { label: "Veranstaltungen", onPress: fn() },
+    },
+    sections: (
+      <OrgDataSection
+        title="Beschreibung"
+        rows={[
+          {
+            label: "Ablauf",
+            value:
+              "Wir feiern das Ende des Jahres mit Liedern, Reden und einem gemeinsamen Essen.",
+          },
+        ]}
+      />
+    ),
+    aside: (
+      <OrgDataSection
+        title="Details"
+        rows={[
+          { label: "Wann", value: "Sa, 16.01.2027, 20 Uhr c.t." },
+          { label: "Ort", value: "Kneipsaal" },
+          { label: "Kleidung", value: "Vollwichs" },
+        ]}
+      />
+    ),
+  },
+};
