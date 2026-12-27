@@ -111,6 +111,15 @@ export const row = style({
   },
 });
 
+// The person open beside the grid, such as in a record panel; declared
+// after card and row, so it wins over their own background.
+export const selected = style({
+  backgroundColor: vars.color.selected,
+  selectors: {
+    "&:hover": { backgroundColor: vars.color.selectedHover },
+  },
+});
+
 export const rowText = style({
   display: "flex",
   flexDirection: "column",

@@ -27,6 +27,7 @@ import {
   row,
   rows,
   rowText,
+  selected,
 } from "./org-person-grid.css.ts";
 
 /**
@@ -102,6 +103,8 @@ export type PersonGridGroup = {
  * shows each person as a compact row, small picture beside the name, for
  * a few people inside a section; list shows the same rows without a
  * frame each, for a card that already frames them; card is the default.
+ * selectedId marks the person open beside the grid, such as in a record
+ * panel.
  */
 export function OrgPersonGrid(props: {
   label: string;
@@ -109,6 +112,7 @@ export function OrgPersonGrid(props: {
   emptyText: string;
   loadingLabel?: string;
   layout?: PersonGridLayout;
+  selectedId?: string;
 }): ReactElement {
   const layout = props.layout ?? "card";
   const shown = props.groups.filter((entry) => entry.people.length > 0);
@@ -136,6 +140,7 @@ export function OrgPersonGrid(props: {
             group={entry}
             label={props.label}
             layout={layout}
+            selectedId={props.selectedId}
           />
         ))
       )}
@@ -149,15 +154,18 @@ function Group(props: {
   group: PersonGridGroup;
   label: string;
   layout: PersonGridLayout;
+  selectedId: string | undefined;
 }): ReactElement {
   const title = props.group.title;
+  const selectedClass = (id: string): string =>
+    id === props.selectedId ? selected : "";
   const list = (
     <ul className={listClasses[props.layout]} aria-label={title ?? props.label}>
       {props.group.people.map((person) =>
         props.layout !== "card" ? (
           <li
             key={person.id}
-            className={props.layout === "row" ? row : listRow}
+            className={`${props.layout === "row" ? row : listRow} ${selectedClass(person.id)}`}
           >
             <AtomAvatar
               name={person.name}
@@ -172,7 +180,7 @@ function Group(props: {
             </div>
           </li>
         ) : (
-          <li key={person.id} className={card}>
+          <li key={person.id} className={`${card} ${selectedClass(person.id)}`}>
             <div className={picture}>
               <AtomAvatar
                 name={person.name}

@@ -126,6 +126,11 @@ export const List: Story = {
   },
 };
 
+/** The person open in a record panel stands out. */
+export const WithSelected: Story = {
+  args: { selectedId: "2" },
+};
+
 export const Empty: Story = {
   args: { groups: [] },
   play: async ({ canvas }) => {
