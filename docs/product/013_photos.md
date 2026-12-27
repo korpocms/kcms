@@ -53,17 +53,15 @@ semester at a time as the page scrolls, so the newest show at once even
 in a library of many years; the line with the number of events appears
 once every semester has loaded.
 
-Events without photos are not listed for viewers. A user who may upload
-sees each event of the current semester that has begun and has no
-photos as a card of the same shape, with a plus and "Fotos hinzufügen"
-where the cover would be; pressing it opens the upload panel with that
-event chosen, the same panel as "Fotos hochladen". Photos are most
-likely to come right after an event, and many events, such as a
-Convent, never get any, so an older semester does not list them one by
-one: after its albums, one card "Weitere Veranstaltungen" says how many
-events have no photos and opens the upload panel with the semester
-chosen. A search lists every matching event without photos as its own
-card.
+Events without photos are not listed for viewers. For a user who may
+upload, each semester with events that have begun and have no photos
+starts with one card of the same shape: a plus and "Fotos hinzufügen"
+where the cover would be, and below it how many events have no photos
+yet, such as "4 Veranstaltungen ohne Fotos". Pressing it opens the
+upload panel with that semester and the search chosen, the same panel as
+"Fotos hochladen". Many events, such as a Convent, never get photos, so
+one card per semester invites uploads without burying the albums.
+"Alle Fotos verwalten" includes uploading.
 
 Below the header a bar stays in view while the page scrolls, the same
 search and filter bar as on every list (ADR 049). Its search finds an

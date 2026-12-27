@@ -34,35 +34,30 @@ import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 
 /**
- * A card on the page "Fotos" for an event: its title, first day in the
- * form YYYY-MM-DD, and the parts of the title that matched the search.
- * An album has the number of its photos, its address, and the address of
- * its cover; an event without photos opens the upload panel with it.
+ * An album on the page "Fotos": the event's title and first day, in the
+ * form YYYY-MM-DD, the parts of the title that matched the search, the
+ * number of its photos, its address, and the address of its cover.
  */
-export type EventCardRow = {
+export type AlbumRow = {
+  readonly kind: "album";
   readonly eventId: string;
   readonly title: string;
   readonly firstDay: string;
   readonly highlights: readonly HighlightRange[];
-} & (
-  | {
-      readonly kind: "album";
-      readonly photoCount: number;
-      readonly href: string;
-      readonly coverUrl: string;
-    }
-  | { readonly kind: "add"; readonly onAdd: () => void }
-);
+  readonly photoCount: number;
+  readonly href: string;
+  readonly coverUrl: string;
+};
 
 /**
- * A card on the page "Fotos": an event's, or one for the count of events
- * without photos in an older semester, which opens the upload panel with
- * the semester chosen.
+ * A card on the page "Fotos": an album, or the one that leads a group
+ * with the number of its events without photos and opens the upload
+ * panel.
  */
 export type AlbumCardRow =
-  | EventCardRow
+  | AlbumRow
   | {
-      readonly kind: "more";
+      readonly kind: "add";
       readonly id: string;
       readonly count: number;
       readonly onAdd: () => void;
@@ -151,8 +146,8 @@ type Props = {
 /**
  * The page "Fotos": every event with photos as a card, newest first,
  * grouped by semester, loading further semesters as the page scrolls;
- * for a user who may upload, a card to add photos to each event that has
- * none; a search by title that suggests semesters and
+ * for a user who may upload, a first card in each group with the number
+ * of events without photos, to add some; a search by title that suggests semesters and
  * events to filter by; and "Fotos hochladen", the upload panel, which
  * opens with the same search and filters.
  */
@@ -322,21 +317,11 @@ function coverCard(
       };
     case "add":
       return {
-        id: card.eventId,
-        title: card.title,
-        highlights: card.highlights,
-        addLabel: messages.albums.add,
-        onPress: card.onAdd,
-        details: [format.date(dayOf(card.firstDay), "long")],
-      };
-    case "more":
-      return {
         id: card.id,
-        title: messages.albums.moreTitle,
-        highlights: [],
+        title: messages.albums.withoutPhotos(card.count),
         addLabel: messages.albums.add,
         onPress: card.onAdd,
-        details: [messages.albums.withoutPhotos(card.count)],
+        details: [],
       };
   }
 }

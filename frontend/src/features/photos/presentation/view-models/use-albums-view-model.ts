@@ -16,9 +16,8 @@ import type {
   PhotosFacade,
 } from "../../domain/public-api/photos-facade";
 import type {
-  AlbumCardRow,
   AlbumGroupRow,
-  EventCardRow,
+  AlbumRow,
   AlbumsState,
   Suggestion,
 } from "../views/albums-view";
@@ -54,10 +53,9 @@ export type PhotosAddress = {
  * The albums load one semester at a time, newest first, as the page
  * scrolls, and grouped, a semester without albums still shows. A search
  * by words loads them all at once, since it looks through every title.
- * For a user who may upload, an event without photos that has begun is
- * a card that opens the upload panel with it chosen, in the current
- * semester and in a search; an older semester has one card for all of
- * them, which opens the panel with the semester chosen.
+ * For a user who may upload, every group with events that have begun but
+ * have no photos starts with one card that counts them and opens the
+ * upload panel with the group's semester and the search.
  * semestersPending says that the semesters are still loading.
  */
 export function useAlbumsViewModel(
@@ -125,7 +123,11 @@ export function useAlbumsViewModel(
   const canUpload = loaded[0]?.canUpload === true;
   const today = todayOf(new Date());
 
-  const albumRow = (album: AlbumCard): EventCardRow => ({
+  const semesterChoice = query.choice("semester");
+  const chosenSemesters =
+    semesterChoice.kind === "some" ? semesterChoice.ids : null;
+
+  const albumRow = (album: AlbumCard): AlbumRow => ({
     kind: "album",
     eventId: album.eventId,
     title: album.title,
@@ -135,81 +137,86 @@ export function useAlbumsViewModel(
     coverUrl: facade.photoUrl(album.coverPhotoId, "thumb", album.title, false),
     highlights: rangesOf(album.title, settled.words),
   });
-  const addRow = (event: EventChoice): EventCardRow => ({
-    kind: "add",
-    eventId: event.eventId,
-    title: event.title,
-    firstDay: event.firstDay,
-    highlights: rangesOf(event.title, settled.words),
-    onAdd: () =>
-      panel.open({ query: "", semesterIds: null, eventId: event.eventId }),
+  const albumsOf = (list: AlbumList): readonly AlbumRow[] =>
+    list.albums
+      .filter((album) => settled.matches(album, semesterName(album.firstDay)))
+      .map(albumRow);
+  // An event that has not begun takes no photos yet.
+  const withoutPhotosOf = (list: AlbumList): readonly EventChoice[] =>
+    list.eventsWithoutPhotos.filter(
+      (event) =>
+        event.firstDay <= today &&
+        settled.matches(event, semesterName(event.firstDay)),
+    );
+  // The albums of a group, led by one card with the number of its events
+  // without photos, which opens the upload panel with the group's
+  // semesters and the search.
+  const groupOf = (
+    id: string,
+    heading: AlbumGroupRow["heading"],
+    albums: readonly AlbumRow[],
+    withoutPhotos: number,
+    semesterIds: readonly string[] | null,
+  ): AlbumGroupRow => ({
+    id,
+    heading,
+    cards:
+      withoutPhotos === 0
+        ? albums
+        : [
+            {
+              kind: "add",
+              id: `add-${id}`,
+              count: withoutPhotos,
+              onAdd: () =>
+                panel.open({
+                  query: query.search.query.trim(),
+                  semesterIds,
+                  eventId: null,
+                }),
+            },
+            ...albums,
+          ],
   });
-  // Albums and events without photos together, newest first; an event
-  // that has not begun takes no photos yet.
-  const eventCardsOf = (list: AlbumList): readonly EventCardRow[] =>
-    [
-      ...list.albums
-        .filter((album) => settled.matches(album, semesterName(album.firstDay)))
-        .map(albumRow),
-      ...list.eventsWithoutPhotos
-        .filter(
-          (event) =>
-            event.firstDay <= today &&
-            settled.matches(event, semesterName(event.firstDay)),
-        )
-        .map(addRow),
-    ].sort((a, b) => b.firstDay.localeCompare(a.firstDay));
-  const currentSemester = semesterOf(today);
-  // Only the current semester asks for photos event by event; an older
-  // one gathers its events without photos in one card, which opens the
-  // upload panel with the semester chosen.
-  const cardsOf = (list: AlbumList, page: Page): readonly AlbumCardRow[] => {
-    const cards = eventCardsOf(list);
-    if (page.id === currentSemester) {
-      return cards;
-    }
-    const without = cards.filter((card) => card.kind === "add").length;
-    const albums = cards.filter((card) => card.kind === "album");
-    if (without === 0) {
-      return albums;
-    }
-    return [
-      ...albums,
-      {
-        kind: "more",
-        id: `more-${page.id}`,
-        count: without,
-        onAdd: () =>
-          panel.open({
-            query: "",
-            semesterIds: page.id === "before" ? null : [page.id],
-            eventId: null,
-          }),
-      },
-    ];
-  };
 
-  const searchedGroups = (
-    cards: readonly EventCardRow[],
-  ): readonly AlbumGroupRow[] => {
+  const searchedGroups = (list: AlbumList): readonly AlbumGroupRow[] => {
+    const albums = albumsOf(list);
+    const withoutPhotos = withoutPhotosOf(list);
     if (!grouped || semesters === undefined) {
-      return [{ id: "all", heading: { kind: "none" }, cards }];
+      return [
+        groupOf(
+          "all",
+          { kind: "none" },
+          albums,
+          withoutPhotos.length,
+          chosenSemesters,
+        ),
+      ];
     }
+    const inSemester = (id: string | undefined) => ({
+      albums: albums.filter((album) => semesterOf(album.firstDay) === id),
+      withoutPhotos: withoutPhotos.filter(
+        (event) => semesterOf(event.firstDay) === id,
+      ).length,
+    });
     return [
-      ...semesters.list.map(
-        (semester): AlbumGroupRow => ({
-          id: semester.id,
-          heading: { kind: "semester", name: semester.name },
-          cards: cards.filter(
-            (card) => semesterOf(card.firstDay) === semester.id,
-          ),
-        }),
+      ...semesters.list.map((semester) => {
+        const found = inSemester(semester.id);
+        return groupOf(
+          semester.id,
+          { kind: "semester", name: semester.name },
+          found.albums,
+          found.withoutPhotos,
+          [semester.id],
+        );
+      }),
+      groupOf(
+        "before",
+        { kind: "noSemester" },
+        inSemester(undefined).albums,
+        inSemester(undefined).withoutPhotos,
+        null,
       ),
-      {
-        id: "before",
-        heading: { kind: "noSemester" } as const,
-        cards: cards.filter((card) => semesterOf(card.firstDay) === undefined),
-      },
     ].filter((group) => group.cards.length > 0);
   };
 
@@ -219,23 +226,27 @@ export function useAlbumsViewModel(
   const pagedGroups = (): readonly AlbumGroupRow[] =>
     grouped
       ? loaded
-          .map(
-            (list, index): AlbumGroupRow => ({
-              id: pages[index].id,
-              heading: pages[index].heading,
-              cards: cardsOf(list, pages[index]),
-            }),
+          .map((list, index) =>
+            groupOf(
+              pages[index].id,
+              pages[index].heading,
+              albumsOf(list),
+              withoutPhotosOf(list).length,
+              pages[index].id === "before" ? null : [pages[index].id],
+            ),
           )
           .filter(
             (group) =>
               group.heading.kind === "semester" || group.cards.length > 0,
           )
       : [
-          {
-            id: `all-${loaded.length}`,
-            heading: { kind: "none" },
-            cards: loaded.flatMap((list, index) => cardsOf(list, pages[index])),
-          },
+          groupOf(
+            `all-${loaded.length}`,
+            { kind: "none" },
+            loaded.flatMap(albumsOf),
+            loaded.flatMap(withoutPhotosOf).length,
+            chosenSemesters,
+          ),
         ];
 
   const list = ((): AlbumsState["list"] => {
@@ -254,16 +265,21 @@ export function useAlbumsViewModel(
       return { kind: "failed" };
     }
     const complete = !paged || !semesterPages.hasNextPage;
-    const cards = loaded.flatMap(eventCardsOf);
-    const albumCount = cards.filter((card) => card.kind === "album").length;
-    if (complete && cards.length === 0) {
+    const albumCount = loaded.flatMap(albumsOf).length;
+    if (
+      complete &&
+      albumCount === 0 &&
+      loaded.flatMap(withoutPhotosOf).length === 0
+    ) {
       return settled.isEmpty
         ? { kind: "empty", canUpload }
         : { kind: "noMatch", canUpload };
     }
     return {
       kind: "loaded",
-      groups: paged ? pagedGroups() : searchedGroups(cards),
+      groups: paged
+        ? pagedGroups()
+        : searchedGroups(everything.data ?? emptyList),
       count: albumCount,
       more: !paged
         ? "none"
@@ -283,8 +299,6 @@ export function useAlbumsViewModel(
       onSelect: suggestion.onSelect,
     }),
   );
-
-  const semesterChoice = query.choice("semester");
 
   return {
     state: {
@@ -310,12 +324,18 @@ export function useAlbumsViewModel(
     onUpload: () =>
       panel.open({
         query: query.search.query.trim(),
-        semesterIds: semesterChoice.kind === "some" ? semesterChoice.ids : null,
+        semesterIds: chosenSemesters,
         eventId: null,
       }),
     uploadPanel: panel.props,
   };
 }
+
+const emptyList: AlbumList = {
+  albums: [],
+  eventsWithoutPhotos: [],
+  canUpload: false,
+};
 
 /**
  * A semester to load, or the days before the first semester: the
