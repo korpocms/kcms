@@ -107,12 +107,12 @@ export type ProfileAddressForm = {
   readonly postcode: string;
   readonly city: string;
   readonly region: string;
-  readonly countryCode: string;
+  readonly country: string;
   readonly labelProblem: ProfileFieldProblem;
   readonly streetProblem: ProfileFieldProblem;
   readonly postcodeProblem: ProfileFieldProblem;
   readonly cityProblem: ProfileFieldProblem;
-  readonly countryCodeProblem: ProfileFieldProblem;
+  readonly countryProblem: ProfileFieldProblem;
 };
 
 /**
@@ -126,7 +126,7 @@ export type ProfileAddressField =
   | "postcode"
   | "city"
   | "region"
-  | "countryCode";
+  | "country";
 
 /**
  * The side panel that is open, with what was typed so far.
@@ -802,12 +802,12 @@ function addressFields(
         onChange={change("region")}
       />
       <MolTextField
-        label={messages.countryCode}
-        hint={messages.countryCodeHint}
-        value={address.countryCode}
+        label={messages.country}
+        suggestions={messages.countries}
+        value={address.country}
         isRequired={true}
-        onChange={change("countryCode")}
-        error={problem(address.countryCodeProblem, messages)}
+        onChange={change("country")}
+        error={problem(address.countryProblem, messages)}
       />
     </>
   );
@@ -899,7 +899,7 @@ function addressPart(
     case "region":
       return messages.region;
     case "country":
-      return messages.countryCode;
+      return messages.country;
   }
 }
 

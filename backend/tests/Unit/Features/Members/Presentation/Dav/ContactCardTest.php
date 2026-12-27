@@ -26,7 +26,7 @@ final class ContactCardTest extends TestCase
     public function testACardHoldsNamesContactDataAndLabelledAddresses(): void
     {
         $card = ContactCard::of(new ContactView('m-1', 'Änne', 'Öztürk', 'aenne@verein.example', '+49 170 1234567', '0251 12345', null, null, [
-            new AddressView('Heimatanschrift', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', 'NRW', 'DE', 51.96, 7.62),
+            new AddressView('Heimatanschrift', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', 'NRW', 'Deutschland', 51.96, 7.62),
             new AddressView('Bei den Eltern', null, 'Postfach', null, '1010', 'Wien', null, 'AT', null, null),
         ], null));
 
@@ -39,7 +39,7 @@ final class ContactCardTest extends TestCase
             'EMAIL;TYPE=INTERNET:aenne@verein.example',
             'TEL;TYPE=CELL:+49 170 1234567',
             'TEL;TYPE=HOME,VOICE:0251 12345',
-            'item1.ADR:;Hinterhaus;Lange Straße 1a;Münster;NRW;48143;DE',
+            'item1.ADR:;Hinterhaus;Lange Straße 1a;Münster;NRW;48143;Deutschland',
             'item2.ADR:;;Postfach;Wien;;1010;AT',
             'item1.X-ABLabel:Heimatanschrift',
             'item2.X-ABLabel:Bei den Eltern',
@@ -113,7 +113,7 @@ final class ContactCardTest extends TestCase
         $odd = 'Ä, ö; ü\ß \n "x": y';
         $lines = "Erste Zeile\nzweite; Zeile, mit \\ und 🍺";
         $properties = self::read(ContactCard::of(new ContactView('m-1', $odd, $lines, 'a,b;c@verein.example', '1,2;3', '4\5', null, null, [
-            new AddressView($lines, $odd, $lines, $odd, $odd, $lines, $odd, 'DE', null, null),
+            new AddressView($lines, $odd, $lines, $odd, $odd, $lines, $odd, 'Deutschland', null, null),
         ], null)));
 
         self::assertSame([
@@ -123,7 +123,7 @@ final class ContactCardTest extends TestCase
             'FN' => [[$odd.' '.$lines]],
             'EMAIL' => [['a,b;c@verein.example']],
             'TEL' => [['1,2;3'], ['4\5']],
-            'ADR' => [['', $odd, $lines.' '.$odd, $lines, $odd, $odd, 'DE']],
+            'ADR' => [['', $odd, $lines.' '.$odd, $lines, $odd, $odd, 'Deutschland']],
             'X-ABLABEL' => [[$lines]],
         ], $properties);
     }
@@ -143,7 +143,7 @@ final class ContactCardTest extends TestCase
     public function testLineBreaksAreUnifiedAndControlCharactersRemoved(): void
     {
         $card = ContactCard::of(new ContactView('m-1', "An\x00\x0Bna", "Kon\x1Btakt", null, null, null, null, null, [
-            new AddressView("a\r\nb\rc", null, 'Straße', null, '1', 'Ort', null, 'DE', null, null),
+            new AddressView("a\r\nb\rc", null, 'Straße', null, '1', 'Ort', null, 'Deutschland', null, null),
         ], null));
 
         self::assertStringContainsString("FN:Anna Kontakt\r\n", $card->vcard);

@@ -623,18 +623,18 @@ final readonly class MemberService
         $street = self::text($address->street);
         $postcode = self::text($address->postcode);
         $city = self::text($address->city);
-        $countryCode = strtoupper(self::text($address->countryCode) ?? '');
+        $country = self::text($address->country);
         $hasCoordinates = null !== $address->latitude || null !== $address->longitude;
-        if (null === $label || null === $street || null === $postcode || null === $city || 1 !== preg_match('/^[A-Z]{2}$/D', $countryCode)) {
+        if (null === $label || null === $street || null === $postcode || null === $city || null === $country) {
             return SaveProfileDataFailure::InvalidAddress;
         }
         if ($hasCoordinates && (null === $address->latitude || null === $address->longitude || abs($address->latitude) > 90 || abs($address->longitude) > 180)) {
             return SaveProfileDataFailure::InvalidAddress;
         }
-        $clean = new Address($label, self::text($address->supplement), $street, self::text($address->houseNumber), $postcode, $city, self::text($address->region), $countryCode, $address->latitude, $address->longitude);
+        $clean = new Address($label, self::text($address->supplement), $street, self::text($address->houseNumber), $postcode, $city, self::text($address->region), $country, $address->latitude, $address->longitude);
         $tooLong = mb_strlen($clean->label) > 100 || mb_strlen($clean->supplement ?? '') > 200 || mb_strlen($clean->street) > 200
             || mb_strlen($clean->houseNumber ?? '') > 20 || mb_strlen($clean->postcode) > 20 || mb_strlen($clean->city) > 100
-            || mb_strlen($clean->region ?? '') > 100;
+            || mb_strlen($clean->region ?? '') > 100 || mb_strlen($clean->country) > 100;
 
         return $tooLong ? SaveProfileDataFailure::TooLong : $clean;
     }

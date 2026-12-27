@@ -1,5 +1,6 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
+import { COUNTRIES } from "./countries";
 
 /**
  * The texts of the Members feature's screens.
@@ -98,8 +99,8 @@ export const membersMessages = defineCatalog({
       postcode: "PLZ",
       city: "Ort",
       region: "Bundesland oder Region",
-      countryCode: "Land",
-      countryCodeHint: "Ländercode mit zwei Buchstaben, z. B. DE, AT oder CH.",
+      country: "Land",
+      countries: COUNTRIES,
       addAddress: "Adresse hinzufügen",
       removeAddress: (label: string): string => `${label} entfernen`,
       addressLimit:
@@ -117,7 +118,7 @@ export const membersMessages = defineCatalog({
           "Das Geburtsdatum ist kein gültiger Tag oder liegt in der Zukunft.",
         "too-many-addresses": "Höchstens vier Adressen.",
         "invalid-address":
-          "Bei einer Adresse fehlt Bezeichnung, Straße, PLZ oder Ort, oder der Ländercode stimmt nicht.",
+          "Bei einer Adresse fehlt Bezeichnung, Straße, PLZ, Ort oder Land.",
         "too-long": "Ein Wert ist zu lang.",
       },
       werdegang: "Werdegang",

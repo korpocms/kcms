@@ -201,7 +201,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long.
+            MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, country, or has impossible coordinates. TooLong: a value is too long.
           content:
             application/problem+json:
               schema:
@@ -1016,7 +1016,7 @@ components:
     Address:
       type: object
       description: >-
-        An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; countryCode is ISO 3166-1 alpha-2.
+        An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; country is its name, such as Deutschland.
       properties:
         label:
           type: string
@@ -1036,9 +1036,9 @@ components:
           maxLength: 100
         region:
           $ref: "#/components/schemas/OptionalText"
-        countryCode:
+        country:
           type: string
-          maxLength: 2
+          maxLength: 100
         latitude:
           type:
             - number
@@ -1055,7 +1055,7 @@ components:
         - postcode
         - city
         - region
-        - countryCode
+        - country
         - latitude
         - longitude
       additionalProperties: false

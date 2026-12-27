@@ -21,7 +21,7 @@ enum SaveProfileRefused implements SaveProfileFailure
     /** More than four addresses. */
     case TooManyAddresses;
 
-    /** An address lacks its label, street, postcode, or city, has no valid country code, or impossible coordinates. */
+    /** An address lacks its label, street, postcode, city, or country, or has impossible coordinates. */
     case InvalidAddress;
 
     /** A value is too long. */

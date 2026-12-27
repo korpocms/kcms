@@ -33,7 +33,6 @@ const MAX_ADDRESSES = 4;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const PHONE = /^\+?[0-9 ()/.-]+$/;
-const COUNTRY = /^[A-Za-z]{2}$/;
 
 type AddressDraft = Omit<
   ProfileAddressForm,
@@ -42,7 +41,7 @@ type AddressDraft = Omit<
   | "streetProblem"
   | "postcodeProblem"
   | "cityProblem"
-  | "countryCodeProblem"
+  | "countryProblem"
 > & { readonly latitude: number | null; readonly longitude: number | null };
 
 /**
@@ -429,7 +428,7 @@ const EMPTY_ADDRESS: AddressDraft = {
   postcode: "",
   city: "",
   region: "",
-  countryCode: "DE",
+  country: "Deutschland",
   latitude: null,
   longitude: null,
 };
@@ -490,7 +489,7 @@ function loaded(
         ...(address.region === null
           ? []
           : [{ part: "region" as const, value: address.region }]),
-        { part: "country" as const, value: address.countryCode },
+        { part: "country" as const, value: address.country },
       ],
     })),
     lifeline: lifeline.filter(
@@ -632,9 +631,7 @@ function dialogOf(draft: Draft, hasPhoto: boolean): ProfileDialog {
             streetProblem: check(required(address.street)),
             postcodeProblem: check(required(address.postcode)),
             cityProblem: check(required(address.city)),
-            countryCodeProblem: check(
-              COUNTRY.test(address.countryCode.trim()) ? "none" : "invalid",
-            ),
+            countryProblem: check(required(address.country)),
           };
         }),
       };
@@ -642,11 +639,13 @@ function dialogOf(draft: Draft, hasPhoto: boolean): ProfileDialog {
 }
 
 function hasProblems(address: AddressDraft): boolean {
-  return (
-    [address.label, address.street, address.postcode, address.city].some(
-      (value) => value.trim() === "",
-    ) || !COUNTRY.test(address.countryCode.trim())
-  );
+  return [
+    address.label,
+    address.street,
+    address.postcode,
+    address.city,
+    address.country,
+  ].some((value) => value.trim() === "");
 }
 
 function required(value: string): ProfileFieldProblem {
@@ -704,7 +703,7 @@ function draftOf(address: MemberAddressView): AddressDraft {
     postcode: address.postcode,
     city: address.city,
     region: address.region ?? "",
-    countryCode: address.countryCode,
+    country: address.country,
     latitude: address.latitude,
     longitude: address.longitude,
   };
@@ -719,7 +718,7 @@ function addressOf(address: AddressDraft): MemberAddressView {
     postcode: address.postcode.trim(),
     city: address.city.trim(),
     region: optional(address.region),
-    countryCode: address.countryCode.trim().toUpperCase(),
+    country: address.country.trim(),
     latitude: address.latitude,
     longitude: address.longitude,
   };

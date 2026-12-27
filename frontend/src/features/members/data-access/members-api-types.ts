@@ -522,7 +522,7 @@ export interface components {
       readonly memberId: string;
       readonly accountId: string | null;
     };
-    /** @description An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; countryCode is ISO 3166-1 alpha-2. */
+    /** @description An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; country is its name, such as Deutschland. */
     readonly Address: {
       readonly label: string;
       readonly supplement: components["schemas"]["OptionalText"];
@@ -531,7 +531,7 @@ export interface components {
       readonly postcode: string;
       readonly city: string;
       readonly region: components["schemas"]["OptionalText"];
-      readonly countryCode: string;
+      readonly country: string;
       readonly latitude: number | null;
       readonly longitude: number | null;
     };
@@ -1101,7 +1101,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, country, or has impossible coordinates. TooLong: a value is too long. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

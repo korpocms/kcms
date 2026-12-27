@@ -334,7 +334,7 @@ Below follow the member's own sections:
   Heimatanschrift, Semesteranschrift, Postadresse, or Zweitwohnsitz. Each
   address is stored in the parts that geocoders such as Photon,
   OpenCage, Mapbox, and Google return: supplement, street, house number,
-  postcode, city, region, ISO country code, and coordinates, which stay
+  postcode, city, region, country by its German name, and coordinates, which stay
   empty until a geocoder fills them.
 - **Werdegang:** the member's path as a timeline with icons, oldest
   first: the statuses, the Chargen and Ämter, and steps that other

@@ -217,12 +217,12 @@ final class MemberProfileTest extends DatabaseTestCase
             'karl@example.org',
             '+49 151 2345678',
             '',
-            [new AddressView('Heimatanschrift', null, 'Lindenweg', '12', '59269', 'Beckum', 'Nordrhein-Westfalen', 'de', 51.7556, 8.0405)],
+            [new AddressView('Heimatanschrift', null, 'Lindenweg', '12', '59269', 'Beckum', 'Nordrhein-Westfalen', ' Deutschland ', 51.7556, 8.0405)],
         );
 
         self::assertInstanceOf(MemberProfile::class, $saved);
         self::assertSame(['Kiste', '2003-03-14', null, true], [$saved->nickname, $saved->birthDate, $saved->phone, $saved->canEdit]);
-        self::assertSame(['Heimatanschrift', 'DE', 51.7556], [$saved->addresses[0]->label, $saved->addresses[0]->countryCode, $saved->addresses[0]->latitude]);
+        self::assertSame(['Heimatanschrift', 'Deutschland', 51.7556], [$saved->addresses[0]->label, $saved->addresses[0]->country, $saved->addresses[0]->latitude]);
         self::assertSame([['Profilstatus', '2020-01-01']], array_map(static fn (StatusHistoryEntry $entry): array => [$entry->statusName, $entry->since], $saved->statusHistory));
         self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller([]))->saveProfile($this->own, null, null, null, null, null, null, null, []));
         self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller(['members.own.manage']))->saveProfile($this->other, null, null, null, null, null, null, null, []));
@@ -286,7 +286,7 @@ final class MemberProfileTest extends DatabaseTestCase
     public function testInvalidProfileDataIsRefused(): void
     {
         $members = $this->members($this->admin());
-        $address = new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'DE', null, null);
+        $address = new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'Deutschland', null, null);
 
         self::assertSame(SaveProfileRefused::InvalidEmail, $members->saveProfile($this->other, null, null, null, null, 'kein-mail', null, null, []));
         self::assertSame(SaveProfileRefused::InvalidPhone, $members->saveProfile($this->other, null, null, null, null, null, 'anrufen', null, []));
@@ -294,7 +294,7 @@ final class MemberProfileTest extends DatabaseTestCase
         self::assertInstanceOf(MemberProfile::class, $members->saveProfile($this->other, null, null, null, null, 'jörg@mueller.de', '+49 (171) 123-4567', '0221/12 34 56', []));
         self::assertSame(SaveProfileRefused::InvalidBirthDate, $members->saveProfile($this->other, null, '2003-02-30', null, null, null, null, null, []));
         self::assertSame(SaveProfileRefused::TooManyAddresses, $members->saveProfile($this->other, null, null, null, null, null, null, null, [$address, $address, $address, $address, $address]));
-        self::assertSame(SaveProfileRefused::InvalidAddress, $members->saveProfile($this->other, null, null, null, null, null, null, null, [new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'Deutschland', null, null)]));
+        self::assertSame(SaveProfileRefused::InvalidAddress, $members->saveProfile($this->other, null, null, null, null, null, null, null, [new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, ' ', null, null)]));
         self::assertSame(SaveProfileRefused::UnknownMember, $members->saveProfile('missing', null, null, null, null, null, null, null, []));
     }
 
