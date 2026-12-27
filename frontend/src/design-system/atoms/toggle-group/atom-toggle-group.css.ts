@@ -1,19 +1,19 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-// The group wears the edge of a secondary button, so it lines up with
-// buttons in the same row.
+// A segmented control: the options sit in a quiet track as tall as a
+// button, and the chosen one is raised out of it like a card.
 export const group = style({
   display: "inline-flex",
   alignItems: "stretch",
+  gap: vars.border.width.strong,
   minHeight: vars.size.interaction.regular,
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  padding: vars.border.width.strong,
   borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
-  boxShadow: vars.shadow.s,
+  backgroundColor: vars.color.surfaceMuted,
 });
 
-const innerRadius = `calc(${vars.radius.m} - ${vars.border.width.regular})`;
+const innerRadius = `calc(${vars.radius.m} - ${vars.border.width.strong})`;
 
 export const option = style({
   display: "inline-flex",
@@ -21,11 +21,11 @@ export const option = style({
   justifyContent: "center",
   gap: vars.space.stack.regular,
   paddingInline: vars.space.element.relaxed,
-  border: "none",
-  borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: 0,
+  // A transparent border keeps each option's edge in forced colours modes.
+  border: `${vars.border.width.regular} solid transparent`,
+  borderRadius: innerRadius,
   backgroundColor: "transparent",
-  color: vars.color.onSurface,
+  color: vars.color.onSurfaceMuted,
   fontFamily: vars.font.family.text,
   fontSize: vars.font.size.label,
   fontWeight: vars.font.weight.label,
@@ -33,26 +33,16 @@ export const option = style({
   whiteSpace: "nowrap",
   cursor: "pointer",
   outline: "none",
-  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:first-child": {
-      borderInlineStart: "none",
-      borderStartStartRadius: innerRadius,
-      borderEndStartRadius: innerRadius,
-    },
-    "&:last-child": {
-      borderStartEndRadius: innerRadius,
-      borderEndEndRadius: innerRadius,
-    },
     "&[data-hovered], &[data-pressed]": {
-      backgroundColor: vars.color.surfaceHover,
+      color: vars.color.onSurface,
     },
     "&[data-selected]": {
-      backgroundColor: vars.color.selected,
-      color: vars.color.onSelected,
-    },
-    "&[data-selected][data-hovered], &[data-selected][data-pressed]": {
-      backgroundColor: vars.color.selectedHover,
+      borderColor: vars.color.outlineSubtle,
+      backgroundColor: vars.color.surface,
+      boxShadow: vars.shadow.s,
+      color: vars.color.onSurface,
     },
     "&[data-focus-visible]": {
       position: "relative",
@@ -78,7 +68,7 @@ export const option = style({
 
 // A segment that shows only a glyph is as wide as the group is high.
 export const glyphOnly = style({
-  minWidth: `calc(${vars.size.interaction.regular} - 2 * ${vars.border.width.regular})`,
+  minWidth: `calc(${vars.size.interaction.regular} - 2 * ${vars.border.width.strong})`,
   paddingInline: vars.space.stack.tight,
 });
 
