@@ -6,7 +6,6 @@ import {
 } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
-import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   TemplateSettings,
   type TemplateSettingsSection,
@@ -144,6 +143,12 @@ export function ManageSemestersRoute(): ReactElement {
   return (
     <SemestersScreen
       query={query}
+      onOpenPage={(id) => {
+        void navigate({
+          to: "/semesters/$semesterId",
+          params: { semesterId: id },
+        });
+      }}
       onQueryChange={(changed, change) => {
         void navigate({
           to: ".",
@@ -238,12 +243,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
   const files = useFilesSettingsSection();
   return (
     <TemplateSettings
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-        />
-      }
+      header={{ title: messages.title }}
       sections={[
         ...permitted(user.configures.association, general),
         ...permitted(user.configures.semesters, semesters),

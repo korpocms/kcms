@@ -34,9 +34,6 @@ export const semestersMessages = defineCatalog({
       selectAll: "Alle auswählen",
       shown: "Anzeigen",
       order: "Sortieren",
-      nothingSelectedTitle: "Nichts ausgewählt",
-      nothingSelectedMessage:
-        "Wähle links einen Eintrag oder lege einen neuen an.",
       displayName: "Bezeichnung",
       nameMissing: "Bitte gib eine Bezeichnung an.",
       custom: "Benutzerdefiniert",
@@ -46,10 +43,9 @@ export const semestersMessages = defineCatalog({
     },
     semesters: {
       title: "Semester",
-      description:
-        "Semester mit ihrem Beginn, und wer darin welche Funktion innehat. Ein Semester dauert bis zum Beginn des nächsten.",
       list: "Semester",
-      backToList: "Zurück zu den Semestern",
+      expand: "Erweitern",
+      record: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
       emptyMessage:
@@ -57,7 +53,6 @@ export const semestersMessages = defineCatalog({
       create: "Neues Semester",
       newTitle: "Neues Semester",
       editTitle: "Semester bearbeiten",
-      current: "Aktuelles Semester",
       currentShort: "Aktuell",
       period: "Zeitraum",
       dates: { date: "Beginn", end: "Ende" },
@@ -104,8 +99,6 @@ export const semestersMessages = defineCatalog({
     },
     chargen: {
       title: "Chargen und Ämter",
-      description:
-        "Wer in welchem Semester welche Charge oder welches Amt innehatte, das neueste Semester zuerst.",
       table: "Chargen und Ämter",
       search: "Chargen und Ämter durchsuchen",
       searchExample: "z. B. charge:Senior mitglied:Weber",
@@ -134,8 +127,6 @@ export const semestersMessages = defineCatalog({
     },
     positions: {
       title: "Funktionen",
-      description:
-        "Die Funktionen, die Mitglieder in einem Semester innehaben können, in ihrer Reihenfolge.",
       list: "Funktionen, zum Sortieren ziehen",
       order: "Reihenfolge",
       empty: "Noch keine Funktionen.",

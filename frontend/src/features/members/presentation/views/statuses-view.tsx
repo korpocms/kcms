@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -12,7 +11,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
@@ -106,16 +105,13 @@ export function StatusesView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.statuses.title}
-          description={messages.statuses.description}
-          primaryAction={{
-            label: messages.statuses.create,
-            onPress: props.onCreate,
-          }}
-        />
-      }
+      header={{
+        title: messages.statuses.title,
+        primaryAction: {
+          label: messages.statuses.create,
+          onPress: props.onCreate,
+        },
+      }}
       content={
         <>
           {listNotice(props, messages)}
@@ -200,29 +196,22 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
     case "existing": {
       const copyName = messages.statuses.copyName(detail.displayName);
       return (
-        <AtomModal
+        <OrgRecordPanel
           isOpen={true}
           title={detail.displayName}
-          presentation="side-panel"
+          closeLabel={messages.common.close}
           onClose={props.onDetailClose}
           footer={
-            <>
-              <AtomButton
-                label={messages.statuses.duplicate}
-                appearance="secondary"
-                onPress={() => props.onDuplicate(copyName)}
-              />
-              <AtomButton
-                label={messages.common.close}
-                appearance="secondary"
-                onPress={props.onDetailClose}
-              />
-            </>
+            <AtomButton
+              label={messages.statuses.duplicate}
+              appearance="secondary"
+              onPress={() => props.onDuplicate(copyName)}
+            />
           }
         >
           {pageNotice(props.state, messages)}
           {detailContent(detail.displayName, props, messages)}
-        </AtomModal>
+        </OrgRecordPanel>
       );
     }
   }

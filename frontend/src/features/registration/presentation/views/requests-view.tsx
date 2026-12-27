@@ -9,7 +9,6 @@ import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx"
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
-import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -17,7 +16,6 @@ import { MolCopyField } from "../../../../design-system/molecules/copy-field/mol
 import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
-import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type DataSectionRow,
@@ -26,8 +24,8 @@ import {
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { registrationMessages } from "../messages/registration-messages";
 import {
   labelledSections,
@@ -211,37 +209,32 @@ type Props = {
 };
 
 /**
- * The pending registration requests next to the chosen one. A panel at
- * the top right decides on it: an account with a new or an existing
- * member, or archiving after a confirmation. The panel warns when the
- * new account's invitation cannot be mailed; an invitation that was not
- * mailed is shown in a dialog afterwards. An archived request can be
- * restored.
+ * The pending registration requests, and the chosen one beside them. A
+ * popover in its footer decides on it: an account with a new or an
+ * existing member, or archiving after a confirmation. The popover warns
+ * when the new account's invitation cannot be mailed; an invitation that
+ * was not mailed is shown in a dialog afterwards. An archived request
+ * can be restored.
  */
 export function RequestsView(props: Props): ReactElement {
   const messages = useMessages(registrationMessages).requests;
   const search = useMessages(registrationMessages).search;
   const format = useFormat();
   return (
-    <TemplateMasterDetail
-      navigation={
-        <OrgPageHeader title={messages.title} description={messages.lead} />
+    <TemplateCollection
+      header={{ title: messages.title }}
+      toolbar={
+        <OrgSearchFilter filter={requestsFilter(props, messages, search)} />
       }
-      master={requestList(props, messages, format, search)}
-      detail={
+      content={
         <>
           {notice(props.state.notice, messages)}
-          {detail(props, messages, format)}
+          {requestList(props, messages, format)}
         </>
       }
-      narrowPanel={{
-        isOpen: selectedId(props.state) !== undefined,
-        title: messages.title,
-        closeLabel: messages.backToList,
-        onClose: props.onDetailClose,
-      }}
       overlays={
         <>
+          {recordPanel(props, messages, format)}
           <AtomToast state={toast(props.state.toast, messages, format)} />
           <InvitationDialogView
             dialog={props.state.invitation}
@@ -253,60 +246,26 @@ export function RequestsView(props: Props): ReactElement {
   );
 }
 
-function requestList(
+function recordPanel(
   props: Props,
   messages: Messages,
   format: Format,
-  search: SearchLabels,
 ): ReactNode {
-  const state = props.state;
-  switch (state.list.kind) {
-    case "loading":
-      return (
-        <OrgItemList
-          label={messages.list}
-          emptyText={emptyTitle(state.filter.shown, messages)}
-          items={[]}
-          loadingLabel={messages.loading}
-        />
-      );
-    case "failed":
-      return <MolNotice tone="danger" text={messages.loadFailed} />;
-    case "loaded":
-      return (
-        <OrgItemList
-          label={messages.list}
-          emptyText={emptyTitle(state.filter.shown, messages)}
-          items={state.list.requests.map((request) => ({
-            id: request.id,
-            label: request.name,
-            detail: listDetail(request, messages, format),
-          }))}
-          selectedId={selectedId(state)}
-          onSelect={props.onSelect}
-          filter={
-            <OrgSearchFilter filter={requestsFilter(props, messages, search)} />
-          }
-        />
-      );
-  }
-}
-
-function detail(props: Props, messages: Messages, format: Format): ReactNode {
   const selected = props.state.selected;
   switch (selected.kind) {
     case "none":
-      return placeholder(props.state, messages);
+      return null;
     case "request":
       return (
-        <>
-          <MolTitleMessage
-            title={selected.request.name}
-            message={selected.request.email}
-            titleElement="h2"
-            badges={[statusBadge(selected.request, messages)]}
-            action={decision(props, selected.request, messages)}
-          />
+        <OrgRecordPanel
+          isOpen
+          title={selected.request.name}
+          description={selected.request.email}
+          recordKey={selected.request.id}
+          closeLabel={messages.close}
+          onClose={props.onDetailClose}
+          footer={decision(props, selected.request, messages)}
+        >
           <OrgDataSection
             title={messages.details}
             rows={detailRows(selected.request, messages, format)}
@@ -323,27 +282,31 @@ function detail(props: Props, messages: Messages, format: Format): ReactNode {
             onConfirm={props.onArchiveConfirm}
             onClose={props.onArchiveCancel}
           />
-        </>
+        </OrgRecordPanel>
       );
   }
 }
 
-function placeholder(state: RequestsState, messages: Messages): ReactNode {
+function requestList(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactNode {
+  const state = props.state;
   switch (state.list.kind) {
     case "loading":
-      return <AtomSkeleton shape="block" />;
+      return (
+        <OrgItemList
+          label={messages.list}
+          emptyText={emptyTitle(state.filter.shown, messages)}
+          items={[]}
+          loadingLabel={messages.loading}
+        />
+      );
     case "failed":
-      return null;
+      return <MolNotice tone="danger" text={messages.loadFailed} />;
     case "loaded":
       switch (state.list.requests.length > 0) {
-        case true:
-          return (
-            <OrgEmptyState
-              glyph={glyphs.info}
-              title={messages.nothingSelectedTitle}
-              message={messages.nothingSelectedMessage}
-            />
-          );
         case false:
           return (
             <OrgEmptyState
@@ -352,19 +315,21 @@ function placeholder(state: RequestsState, messages: Messages): ReactNode {
               message={emptyMessage(state.filter.shown, messages)}
             />
           );
+        case true:
+          return (
+            <OrgItemList
+              label={messages.list}
+              emptyText={emptyTitle(state.filter.shown, messages)}
+              items={state.list.requests.map((request) => ({
+                id: request.id,
+                label: request.name,
+                detail: listDetail(request, messages, format),
+              }))}
+              selectedId={selectedId(state)}
+              onSelect={props.onSelect}
+            />
+          );
       }
-  }
-}
-
-function statusBadge(
-  request: RequestEntry,
-  messages: Messages,
-): { label: string; tone: "primary" | "neutral" } {
-  switch (request.status.kind) {
-    case "open":
-      return { label: messages.statusOpen, tone: "primary" };
-    case "archived":
-      return { label: messages.statusArchived, tone: "neutral" };
   }
 }
 

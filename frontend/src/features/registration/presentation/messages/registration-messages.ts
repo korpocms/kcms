@@ -31,8 +31,7 @@ export const registrationMessages = defineCatalog({
     },
     requests: {
       title: "Registrierungen",
-      backToList: "Zurück zu den Registrierungen",
-      lead: "Prüfe neue Registrierungen und lege daraus ein Benutzerkonto an oder archiviere sie.",
+      close: "Schließen",
       list: "Registrierungen",
       empty: "Keine offenen Registrierungen",
       emptyMessage:
@@ -49,13 +48,9 @@ export const registrationMessages = defineCatalog({
       newestFirst: "Neueste zuerst",
       showOpen: "Offen",
       showArchived: "Archiviert",
-      statusOpen: "Offen",
-      statusArchived: "Archiviert",
       archivedOn: (date: string): string => `Archiviert am ${date}`,
       loading: "Wird geladen …",
       loadFailed: "Die Registrierungen konnten nicht geladen werden.",
-      nothingSelectedTitle: "Nichts ausgewählt",
-      nothingSelectedMessage: "Wähle links eine Registrierung.",
       submittedOn: (date: string): string => `Eingegangen am ${date}`,
       details: "Angaben",
       email: "E-Mail-Adresse",

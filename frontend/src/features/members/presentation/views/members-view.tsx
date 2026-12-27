@@ -10,7 +10,6 @@ import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx"
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
@@ -19,8 +18,8 @@ import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/o
 import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
   type FilterMenuSection,
@@ -378,25 +377,22 @@ type Props = {
 };
 
 /**
- * The members next to the data record of the chosen one: its names, its
- * status history, and the fields other features keep about it, each shown
- * read-only and edited in a popup.
+ * The members, and the data record of the chosen one beside them: its
+ * names, its status history, and the fields other features keep about
+ * it, each shown read-only and edited in a popup.
  */
 export function MembersView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   return (
-    <TemplateMasterDetail
-      navigation={
-        <OrgPageHeader
-          title={messages.members.list}
-          description={messages.members.description}
-          primaryAction={{
-            label: messages.members.create,
-            onPress: props.onCreate,
-          }}
-        />
-      }
-      masterToolbar={
+    <TemplateCollection
+      header={{
+        title: messages.members.list,
+        primaryAction: {
+          label: messages.members.create,
+          onPress: props.onCreate,
+        },
+      }}
+      toolbar={
         <OrgSearchFilter
           search={{
             label: messages.members.search,
@@ -420,27 +416,60 @@ export function MembersView(props: Props): ReactElement {
           filter={memberFilter(props, messages)}
         />
       }
-      master={memberList(props, messages)}
-      detail={
+      isToolbarSticky
+      content={
         <>
           {pageNotice(props.state, messages)}
-          {detail(props, messages)}
+          {memberList(props, messages)}
         </>
       }
-      narrowPanel={{
-        isOpen: props.state.selectedId !== undefined,
-        title: messages.members.list,
-        closeLabel: messages.members.backToList,
-        onClose: props.onDetailClose,
-      }}
       overlays={
         <>
+          <OrgRecordPanel
+            isOpen={props.state.selectedId !== undefined}
+            title={recordTitle(props.state.detail, messages)}
+            description={recordDescription(props.state.detail, messages)}
+            recordKey={props.state.selectedId}
+            closeLabel={messages.common.close}
+            onClose={props.onDetailClose}
+          >
+            {detail(props, messages)}
+          </OrgRecordPanel>
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
+}
+
+// The record's name and status once loaded.
+function recordTitle(
+  detail: MembersState["detail"],
+  messages: Messages,
+): string {
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return messages.members.record;
+    case "existing":
+      return detail.title;
+  }
+}
+
+function recordDescription(
+  detail: MembersState["detail"],
+  messages: Messages,
+): string | undefined {
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return undefined;
+    case "existing":
+      return statusText(detail.status, messages);
+  }
 }
 
 function memberList(props: Props, messages: Messages): ReactNode {
@@ -599,13 +628,7 @@ function detail(props: Props, messages: Messages): ReactNode {
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
+      return null;
     case "loading":
       return (
         <>
@@ -621,11 +644,6 @@ function detail(props: Props, messages: Messages): ReactNode {
       const history = state.detail.history;
       return (
         <>
-          <MolTitleMessage
-            title={state.detail.title}
-            message={accountText(state.detail.account, messages)}
-            badges={[statusBadge(state.detail.status, messages)]}
-          />
           <OrgDataSection
             title={messages.members.names}
             rows={[

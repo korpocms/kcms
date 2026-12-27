@@ -2,7 +2,6 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -15,7 +14,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
@@ -159,16 +158,13 @@ export function PositionsView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.positions.title}
-          description={messages.positions.description}
-          primaryAction={{
-            label: messages.positions.create,
-            onPress: props.onCreate,
-          }}
-        />
-      }
+      header={{
+        title: messages.positions.title,
+        primaryAction: {
+          label: messages.positions.create,
+          onPress: props.onCreate,
+        },
+      }}
       toolbar={<OrgSearchFilter filter={positionFilter(props, messages)} />}
       content={
         <>
@@ -274,10 +270,10 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
     case "existing": {
       const copyName = messages.positions.copyName(detail.displayName);
       return (
-        <AtomModal
+        <OrgRecordPanel
           isOpen={true}
           title={detail.displayName}
-          presentation="side-panel"
+          closeLabel={messages.common.close}
           onClose={props.onDetailClose}
           footer={
             <>
@@ -291,17 +287,12 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
                 appearance="secondary"
                 onPress={props.onArchive}
               />
-              <AtomButton
-                label={messages.common.close}
-                appearance="secondary"
-                onPress={props.onDetailClose}
-              />
             </>
           }
         >
           {pageNotice(props.state, messages)}
           {detailContent(detail, props, messages)}
-        </AtomModal>
+        </OrgRecordPanel>
       );
     }
   }

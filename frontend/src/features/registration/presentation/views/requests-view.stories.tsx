@@ -139,8 +139,8 @@ export const Selected = meta.story({
   args: {
     state: { ...loaded, selected: { kind: "request", request: ben } },
   },
-  play: async ({ args, canvas }) => {
-    const [decide] = canvas.getAllByRole("button", { name: "Entscheiden" });
+  play: async ({ args }) => {
+    const [decide] = screen.getAllByRole("button", { name: "Entscheiden" });
     await userEvent.click(decide);
     await expect(args.onReviewOpenChange).toHaveBeenCalledWith(true);
   },
@@ -438,8 +438,8 @@ export const MemberHasAccount = meta.story({
       notice: "member-has-account",
     },
   },
-  play: async ({ canvas }) => {
-    for (const alert of canvas.getAllByRole("alert")) {
+  play: async () => {
+    for (const alert of screen.getAllByRole("alert")) {
       await expect(alert).toHaveTextContent(
         "Dieses Mitglied hat schon ein Konto.",
       );
@@ -497,17 +497,17 @@ export const ArchivedSelected = meta.story({
   args: {
     state: { ...archived, selected: { kind: "request", request: archivedBen } },
   },
-  play: async ({ args, canvas }) => {
-    for (const badge of canvas.getAllByText("Archiviert am")) {
+  play: async ({ args }) => {
+    for (const badge of screen.getAllByText("Archiviert am")) {
       await expect(badge).toBeVisible();
     }
     await expect(
-      canvas.queryAllByRole("button", { name: "Entscheiden" }),
+      screen.queryAllByRole("button", { name: "Entscheiden" }),
     ).toHaveLength(0);
     await expect(
-      canvas.queryAllByRole("combobox", { name: "Mitglied" }),
+      screen.queryAllByRole("combobox", { name: "Mitglied" }),
     ).toHaveLength(0);
-    const [restore] = canvas.getAllByRole("button", {
+    const [restore] = screen.getAllByRole("button", {
       name: "Wiederherstellen",
     });
     await userEvent.click(restore);
@@ -549,8 +549,8 @@ export const RestoreRefused = meta.story({
       notice: "refused",
     },
   },
-  play: async ({ canvas }) => {
-    for (const text of canvas.getAllByText(
+  play: async () => {
+    for (const text of screen.getAllByText(
       "Das ging nicht: Die Registrierung gibt es nicht mehr.",
     )) {
       await expect(text).toBeVisible();

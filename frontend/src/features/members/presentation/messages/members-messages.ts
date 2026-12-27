@@ -24,14 +24,11 @@ export const membersMessages = defineCatalog({
       remove: "Entfernen",
       dangerZone: "Gefahrenbereich",
       close: "Schließen",
-      nothingSelectedTitle: "Nichts ausgewählt",
-      nothingSelectedMessage:
-        "Wähle links einen Eintrag oder lege einen neuen an.",
     },
     profile: {
       birthdayToday: "Hat heute Geburtstag",
       noStatus: "Ohne Status",
-      back: "Zurück zu Personen",
+      back: "Personen",
       notFoundTitle: "Seite nicht gefunden",
       notFoundMessage: "Die Adresse ist veraltet oder falsch geschrieben.",
       notLinkedTitle: "Kein Mitglied verknüpft",
@@ -136,9 +133,7 @@ export const membersMessages = defineCatalog({
     },
     members: {
       list: "Mitglieder",
-      backToList: "Zurück zu den Mitgliedern",
-      description:
-        "Stammdaten, Statusverlauf und Benutzerkonto der Mitglieder.",
+      record: "Mitglied",
       empty: "Noch keine Mitglieder.",
       emptyMessage:
         "Lege das erste Mitglied an, um seine Stammdaten und seinen Status zu pflegen.",
@@ -215,6 +210,8 @@ export const membersMessages = defineCatalog({
       describeAll: "Alle Personen der Verbindung.",
       describeSome: "Die Personen, die der Filter zeigt.",
       grid: "Personen",
+      close: "Schließen",
+      expand: "Erweitern",
       empty: "Keine Personen für diesen Filter.",
       search: "Personen durchsuchen",
       searchExample: "Name oder Biername, z. B. Weber status:Fux",
@@ -252,8 +249,6 @@ export const membersMessages = defineCatalog({
     },
     statuses: {
       title: "Mitgliedsstatus",
-      description:
-        "Die Status, die ein Mitglied haben kann, in ihrer Reihenfolge.",
       list: "Status, zum Sortieren ziehen",
       order: "Reihenfolge",
       empty: "Noch keine Status.",

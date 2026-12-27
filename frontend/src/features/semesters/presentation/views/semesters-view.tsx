@@ -16,7 +16,6 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
-import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
@@ -33,8 +32,8 @@ import {
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
   OrgSearchFilter,
@@ -268,6 +267,8 @@ type Props = {
   state: SemestersState;
   onSelect: (id: string) => void;
   onDetailClose: () => void;
+  /** Opens the page of the chosen semester. */
+  onOpenPage: () => void;
   onQueryChange: (query: string) => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
@@ -306,18 +307,15 @@ export function SemestersView(props: Props): ReactElement {
       endText(semester.end),
     );
   return (
-    <TemplateMasterDetail
-      navigation={
-        <OrgPageHeader
-          title={messages.semesters.title}
-          description={messages.semesters.description}
-          primaryAction={{
-            label: messages.semesters.create,
-            onPress: props.onCreate,
-          }}
-        />
-      }
-      masterToolbar={
+    <TemplateCollection
+      header={{
+        title: messages.semesters.title,
+        primaryAction: {
+          label: messages.semesters.create,
+          onPress: props.onCreate,
+        },
+      }}
+      toolbar={
         <OrgSearchFilter
           search={{
             label: messages.semesters.search,
@@ -339,27 +337,71 @@ export function SemestersView(props: Props): ReactElement {
           result={semesterResult(props.state.list, messages)}
         />
       }
-      master={semesterList(props, messages, period)}
-      detail={
+      isToolbarSticky
+      content={
         <>
           {pageNotice(props.state, messages)}
-          {detail(props, messages, period)}
+          {semesterList(props, messages, period)}
         </>
       }
-      narrowPanel={{
-        isOpen: props.state.selectedId !== undefined,
-        title: messages.semesters.title,
-        closeLabel: messages.semesters.backToList,
-        onClose: props.onDetailClose,
-      }}
       overlays={
         <>
+          {recordPanel(props, messages, period)}
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
+}
+
+function recordPanel(
+  props: Props,
+  messages: Messages,
+  period: (semester: SemesterItem) => string,
+): ReactNode {
+  return (
+    <OrgRecordPanel
+      isOpen={props.state.selectedId !== undefined}
+      title={recordTitle(props.state.detail, messages)}
+      description={recordDescription(props.state.detail, period)}
+      recordKey={props.state.selectedId}
+      closeLabel={messages.common.close}
+      onClose={props.onDetailClose}
+      expansion={{
+        kind: "page",
+        expandLabel: messages.semesters.expand,
+        onExpand: props.onOpenPage,
+      }}
+    >
+      {detail(props, messages, period)}
+    </OrgRecordPanel>
+  );
+}
+
+function recordTitle(detail: SemesterDetailState, messages: Messages): string {
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return messages.semesters.record;
+    case "existing":
+      return detail.semester.displayName;
+  }
+}
+
+function recordDescription(
+  detail: SemesterDetailState,
+  period: (semester: SemesterItem) => string,
+): string | undefined {
+  switch (detail.kind) {
+    case "none":
+    case "loading":
+    case "failed":
+      return undefined;
+    case "existing":
+      return period(detail.semester);
+  }
 }
 
 /** A date of the form YYYY-MM-DD as the start of that day where the reader is. */
@@ -533,7 +575,7 @@ function detail(
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
-      return nothingSelected(state.list, messages);
+      return null;
     case "loading":
       return (
         <>
@@ -548,11 +590,6 @@ function detail(
       const semester = state.detail.semester;
       return (
         <>
-          <MolTitleMessage
-            title={semester.displayName}
-            message={period(semester)}
-            badges={currentBadges(semester, messages.semesters.current)}
-          />
           <OrgDataSection
             title={messages.semesters.list}
             rows={[
@@ -593,26 +630,6 @@ function detail(
         </>
       );
     }
-  }
-}
-
-function nothingSelected(
-  list: SemesterListState,
-  messages: Messages,
-): ReactNode {
-  switch (list.kind) {
-    case "empty":
-    case "failed":
-      return null;
-    case "loading":
-    case "loaded":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
   }
 }
 

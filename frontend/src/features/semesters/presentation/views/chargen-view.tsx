@@ -16,7 +16,6 @@ import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import type {
   SearchFilterFilter,
   SearchFilterResult,
@@ -153,12 +152,7 @@ export function ChargenView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.chargen.title}
-          description={messages.chargen.description}
-        />
-      }
+      header={{ title: messages.chargen.title }}
       listToolbar={
         <OrgListToolbar
           search={{

@@ -1,5 +1,4 @@
 import { MolRadioGroup } from "../../design-system/molecules/radio-group/mol-radio-group.tsx";
-import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   TemplateSettings,
   type TemplateSettingsSection,
@@ -29,12 +28,7 @@ export function SettingsRoute(): ReactElement {
   const appearance = messages.appearance;
   return (
     <TemplateSettings
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-        />
-      }
+      header={{ title: messages.title }}
       sections={[
         {
           title: appearance.title,

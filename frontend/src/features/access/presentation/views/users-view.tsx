@@ -21,7 +21,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { accessMessages } from "../messages/access-messages";
 import {
@@ -253,12 +253,7 @@ export function UsersView(props: Props): ReactElement {
   const search = useMessages(accessMessages).search;
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-        />
-      }
+      header={{ title: messages.title }}
       toolbar={<OrgSearchFilter filter={userFilter(props, messages, search)} />}
       content={
         <>
@@ -346,22 +341,15 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
       return null;
     case "user":
       return (
-        <AtomModal
+        <OrgRecordPanel
           isOpen={true}
           title={selected.user.displayName}
-          presentation="side-panel"
+          closeLabel={messages.close}
           onClose={props.onDetailClose}
-          footer={
-            <AtomButton
-              label={messages.close}
-              appearance="secondary"
-              onPress={props.onDetailClose}
-            />
-          }
         >
           {notice(props.state.notice, messages)}
           {record(props, selected.user, messages)}
-        </AtomModal>
+        </OrgRecordPanel>
       );
   }
 }

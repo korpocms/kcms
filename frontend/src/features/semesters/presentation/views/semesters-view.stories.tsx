@@ -131,6 +131,7 @@ const meta = preview.meta({
     state: loaded,
     onSelect: fn(),
     onDetailClose: fn(),
+    onOpenPage: fn(),
     onQueryChange: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
@@ -415,11 +416,13 @@ export const Existing = meta.story({
   args: {
     state: { ...existing, toast: { kind: "shown", key: 1, change: "saved" } },
   },
-  play: async ({ args, canvas }) => {
-    for (const badge of canvas.getAllByText("Aktuelles Semester")) {
-      await expect(badge).toBeVisible();
-    }
-    const [actions] = canvas.getAllByRole("button", {
+  play: async ({ args }) => {
+    await expect(
+      await screen.findByRole("button", { name: "Erweitern" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Erweitern" }));
+    await expect(args.onOpenPage).toHaveBeenCalledTimes(1);
+    const [actions] = screen.getAllByRole("button", {
       name: "Aktionen für Senior: Max Muster",
     });
     await userEvent.click(actions);
@@ -431,9 +434,9 @@ export const Existing = meta.story({
     );
     await expect(args.onDischarge).toHaveBeenCalledWith("p-1|m-1", true);
     await expect(
-      canvas.getAllByRole("heading", { name: "Gefahrenbereich" })[0],
+      screen.getAllByRole("heading", { name: "Gefahrenbereich" })[0],
     ).toBeVisible();
-    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
+    const [deleteButton] = screen.getAllByRole("button", { name: "Löschen" });
     await userEvent.click(deleteButton);
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },

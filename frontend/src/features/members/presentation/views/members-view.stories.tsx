@@ -398,10 +398,11 @@ export const DataRecord = meta.story({
       detail: maxMuster,
     },
   },
-  play: async ({ args, canvas }) => {
-    const [title] = canvas.getAllByRole("heading", { name: "Max Muster" });
-    await expect(title?.parentElement).toHaveTextContent("Bursch");
-    const [actions] = canvas.getAllByRole("button", {
+  play: async ({ args }) => {
+    await expect(
+      await screen.findByRole("heading", { name: "Max Muster" }),
+    ).toBeVisible();
+    const [actions] = screen.getAllByRole("button", {
       name: "Aktionen für Fux seit 2020-10-15",
     });
     await userEvent.click(actions);
@@ -419,7 +420,7 @@ export const DataRecord = meta.story({
       within(menu).getByRole("menuitem", { name: "Entfernen" }),
     );
     await expect(args.onRemoveStatusChange).toHaveBeenCalledWith("c-1");
-    const [danger] = canvas.getAllByRole("heading", {
+    const [danger] = screen.getAllByRole("heading", {
       name: "Gefahrenbereich",
     });
     await userEvent.click(
@@ -428,7 +429,7 @@ export const DataRecord = meta.story({
       }),
     );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
-    const [heading] = canvas.getAllByRole("heading", {
+    const [heading] = screen.getAllByRole("heading", {
       name: "Kartellverband",
     });
     const section = heading.closest("section");
@@ -453,12 +454,12 @@ export const WithoutStatusPermissions = meta.story({
       },
     },
   },
-  play: async ({ canvas }) => {
+  play: async () => {
     await expect(
-      canvas.queryAllByRole("button", { name: /^Aktionen für/ }),
+      screen.queryAllByRole("button", { name: /^Aktionen für/ }),
     ).toHaveLength(0);
     await expect(
-      canvas.queryAllByRole("button", { name: "Status eintragen" }),
+      screen.queryAllByRole("button", { name: "Status eintragen" }),
     ).toHaveLength(0);
   },
 });
