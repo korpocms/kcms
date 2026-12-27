@@ -199,6 +199,7 @@ export const photosMessages = defineCatalog({
       previous: "Vorheriges Foto",
       next: "Nächstes Foto",
       download: "Herunterladen",
+      expand: "Groß ansehen",
       close: "Schließen",
     },
   },

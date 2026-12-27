@@ -44,6 +44,7 @@ export function useAlbumViewModel(
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [isFullScreen, setFullScreen] = useState(false);
   const [dialog, setDialog] = useState<"none" | "confirm" | "deleting">("none");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<AlbumState["notice"]>("none");
@@ -136,8 +137,10 @@ export function useAlbumViewModel(
     }
   };
 
-  const changeVisibility = async (isPublic: boolean) => {
-    const ids = selectedIds;
+  const changeVisibility = async (
+    ids: readonly string[],
+    isPublic: boolean,
+  ) => {
     setBusy(true);
     try {
       if (applied(await facade.setVisibility(eventId, ids, isPublic))) {
@@ -227,6 +230,9 @@ export function useAlbumViewModel(
             photo: openPhoto,
             position: openIndex + 1,
             total: ordered.length,
+            isFullScreen,
+            canChangeVisibility,
+            busy,
           },
     dialog:
       dialog === "none"
@@ -243,7 +249,13 @@ export function useAlbumViewModel(
   return {
     state,
     onFilterReset: filters.reset,
-    onStartSelecting: () => setSelecting(true),
+    // The panel's actions concern one photo, the selection's several; one
+    // at a time keeps them apart.
+    onStartSelecting: () => {
+      setSelecting(true);
+      setOpenId(null);
+      setFullScreen(false);
+    },
     onStopSelecting: () => {
       setSelecting(false);
       setSelected([]);
@@ -253,17 +265,24 @@ export function useAlbumViewModel(
       setSelected([
         ...new Set([...selectedIds, ...shown.map((photo) => photo.id)]),
       ]),
-    onMakePublic: () => void changeVisibility(true),
-    onMakeInternal: () => void changeVisibility(false),
+    onMakePublic: () => void changeVisibility(selectedIds, true),
+    onMakeInternal: () => void changeVisibility(selectedIds, false),
+    onSetPhotoVisibility: (isPublic: boolean) =>
+      void changeVisibility(openPhoto ? [openPhoto.id] : [], isPublic),
     onDelete: () => setDialog("confirm"),
     onConfirmDelete: () => void confirmDelete(),
     onCloseDialog: () => setDialog("none"),
     onUploadPanel: () => panel.open({ query: "", semesterIds: null, eventId }),
     uploadPanel: panel.props,
     onOpen: setOpenId,
+    onExpand: () => setFullScreen(true),
     onPrevious: () => setOpenId(ordered[openIndex - 1]?.id ?? openId),
     onNext: () => setOpenId(ordered[openIndex + 1]?.id ?? openId),
-    onCloseViewer: () => setOpenId(null),
+    onCloseViewer: () => setFullScreen(false),
+    onClosePanel: () => {
+      setOpenId(null);
+      setFullScreen(false);
+    },
   };
 }
 

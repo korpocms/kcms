@@ -169,3 +169,13 @@ export const Keyboard: Story = {
     await expect(first).toHaveAttribute("tabindex", "-1");
   },
 };
+
+/** The photo open beside the grid, such as in a record panel, is ringed. */
+export const Current: Story = {
+  args: { currentId: "p-1" },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelectorAll('[aria-current="true"]'),
+    ).toHaveLength(2);
+  },
+};

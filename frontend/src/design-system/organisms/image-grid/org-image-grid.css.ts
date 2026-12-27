@@ -35,7 +35,20 @@ export const tile = style({
   outlineOffset: `calc(-1 * ${vars.border.width.strong})`,
   selectors: {
     "&:has([data-selected])": { outlineColor: vars.color.primary },
+    // Outside the tile, so the ring stands against the page rather than
+    // the photo, and apart from the frame of a selected tile.
+    '&[aria-current="true"]': {
+      outlineColor: vars.color.primary,
+      outlineOffset: vars.focus.offset,
+    },
   },
+});
+
+export const preview = style({
+  aspectRatio: "4 / 3",
+  overflow: "hidden",
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surfaceMuted,
 });
 
 // The checkbox sits on a surface in the top corner, so it stays legible

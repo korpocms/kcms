@@ -156,6 +156,9 @@ const meta = preview.meta({
     onUploadPanel: fn(),
     uploadPanel: closedPanel(fn),
     onOpen: fn(),
+    onExpand: fn(),
+    onSetPhotoVisibility: fn(),
+    onClosePanel: fn(),
     onPrevious: fn(),
     onNext: fn(),
     onCloseViewer: fn(),
@@ -504,6 +507,46 @@ export const ReadOnlySelected = meta.story({
   },
 });
 
+/**
+ * A photo open beside the album: its preview, download, and details, the
+ * photo ringed in the grid, and the action that makes it public.
+ */
+export const PhotoInfo = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      viewer: {
+        kind: "open",
+        photo: internal[2] ?? photo(2, false),
+        position: 3,
+        total: 9,
+        isFullScreen: false,
+        canChangeVisibility: true,
+        busy: false,
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.getAllByRole("dialog", { name: "Infos zum Foto" }),
+    ).not.toHaveLength(0);
+    await expect(
+      canvasElement.querySelectorAll('[aria-current="true"]'),
+    ).not.toHaveLength(0);
+    // The panel of the last theme lies on top.
+    const makePublic = body
+      .getAllByRole("button", { name: "Öffentlich machen" })
+      .at(-1);
+    await userEvent.click(makePublic ?? document.body);
+    await expect(args.onSetPhotoVisibility).toHaveBeenCalledWith(true);
+    const expand = body.getAllByRole("button", { name: "Groß ansehen" }).at(-1);
+    await userEvent.click(expand ?? document.body);
+    await expect(args.onExpand).toHaveBeenCalled();
+  },
+});
+
+/** Expanded from the panel: the photo large, over the page. */
 export const Viewing = meta.story({
   args: {
     state: {
@@ -513,6 +556,9 @@ export const Viewing = meta.story({
         photo: internal[2] ?? photo(2, false),
         position: 3,
         total: 9,
+        isFullScreen: true,
+        canChangeVisibility: true,
+        busy: false,
       },
     },
   },

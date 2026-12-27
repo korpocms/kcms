@@ -17,6 +17,7 @@ import {
   badge,
   grid,
   group,
+  preview,
   select,
   tile,
   tiles,
@@ -60,7 +61,8 @@ const placeholders = [0, 1, 2, 3, 4, 5] as const;
  * order given, or emptyText when no group has any. Pressing a tile calls
  * onOpen. With selection, the grid is in selection mode: every picture
  * with a selectLabel has a checkbox, pressing it selects or deselects it
- * instead of opening it, and the selected ones are framed. With
+ * instead of opening it, and the selected ones are framed. currentId
+ * marks the picture open beside the grid, such as in a record panel. With
  * loadingLabel, placeholder tiles stand in for the pictures and read the
  * label to assistive technology.
  *
@@ -73,6 +75,7 @@ export function OrgImageGrid(props: {
   groups: readonly ImageGridGroup[];
   emptyText: string;
   onOpen: (id: string) => void;
+  currentId?: string;
   selection?: {
     readonly selectedIds: readonly string[];
     readonly onChange: (ids: readonly string[]) => void;
@@ -165,6 +168,7 @@ export function OrgImageGrid(props: {
           onOpen={props.onOpen}
           selection={selection}
           activeId={current}
+          currentId={props.currentId}
         />
       ))}
     </div>
@@ -193,6 +197,7 @@ function Group(props: {
       }
     | undefined;
   activeId: string | undefined;
+  currentId: string | undefined;
 }): ReactElement {
   const title = props.group.title;
   const selection = props.selection;
@@ -207,7 +212,12 @@ function Group(props: {
       )}
       <ul className={tiles} aria-label={title ?? props.label}>
         {props.group.images.map((image) => (
-          <li key={image.id} className={tile} data-image={image.id}>
+          <li
+            key={image.id}
+            className={tile}
+            data-image={image.id}
+            aria-current={image.id === props.currentId ? "true" : undefined}
+          >
             {selection === undefined || image.selectLabel === undefined ? (
               <AtomImage
                 src={image.src}
@@ -244,6 +254,28 @@ function Group(props: {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * One picture of a grid on its own, whole and rounded like the tiles, such
+ * as the photo open in a record panel; with onPress it is a button that
+ * alt names, such as one that opens it large.
+ */
+export function OrgImagePreview(props: {
+  src: string;
+  alt: string;
+  onPress?: () => void;
+}): ReactElement {
+  return (
+    <div className={preview}>
+      <AtomImage
+        src={props.src}
+        alt={props.alt}
+        fit="contain"
+        onPress={props.onPress}
+      />
     </div>
   );
 }

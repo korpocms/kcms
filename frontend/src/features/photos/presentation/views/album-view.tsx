@@ -4,6 +4,7 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
+import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
@@ -14,6 +15,7 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDescriptionList } from "../../../../design-system/organisms/description-list/org-description-list.tsx";
 import {
   type FilterMenuSection,
   labelledSections,
@@ -24,12 +26,17 @@ import {
   type ImageGridGroup,
   type ImageGridImage,
   OrgImageGrid,
+  OrgImagePreview,
 } from "../../../../design-system/organisms/image-grid/org-image-grid.tsx";
 import {
   type ImageViewerDetails,
   OrgImageViewer,
 } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
+import {
+  OrgRecordPanel,
+  type RecordPanelAction,
+} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import type {
   PageHeaderAction,
   PageHeaderProps,
@@ -90,8 +97,9 @@ export type PhotoGroup = {
 
 /**
  * What an album shows: the album, or that it is loading, failed, or
- * missing; the filter; the selection with what it allows; the photo looked at large; the question before deleting; and the toast
- * of the last change.
+ * missing; the filter; the selection with what it allows; the photo open
+ * beside the album, and whether it is looked at large; the question
+ * before deleting; and the toast of the last change.
  */
 export type AlbumState = {
   readonly album:
@@ -148,6 +156,9 @@ export type AlbumState = {
         readonly photo: PhotoRow;
         readonly position: number;
         readonly total: number;
+        readonly isFullScreen: boolean;
+        readonly canChangeVisibility: boolean;
+        readonly busy: boolean;
       };
   readonly dialog:
     | { readonly kind: "none" }
@@ -184,6 +195,9 @@ type Props = {
   onUploadPanel: () => void;
   uploadPanel: UploadPanelProps;
   onOpen: (photoId: string) => void;
+  onExpand: () => void;
+  onSetPhotoVisibility: (isPublic: boolean) => void;
+  onClosePanel: () => void;
   onPrevious: () => void;
   onNext: () => void;
   onCloseViewer: () => void;
@@ -197,8 +211,9 @@ type Props = {
  * tags. The header offers "Auswählen" for a selection mode
  * with checkboxes and a floating bar of what the selected photos allow,
  * and "Hochladen" for those who may upload, which opens the upload
- * panel; the uploads then show in the corner of every page. Each photo
- * opens large on its own.
+ * panel; the uploads then show in the corner of every page. A photo
+ * opens beside the album with its details and actions, and from there
+ * large on its own.
  */
 export function AlbumView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -211,6 +226,7 @@ export function AlbumView(props: Props): ReactElement {
       content={content(props, messages)}
       overlays={
         <>
+          {photoPanel(props, messages, format)}
           {viewer(props, messages, format)}
           {confirm(props, messages)}
           <UploadPanelView {...props.uploadPanel} />
@@ -572,6 +588,7 @@ function grid(
       groups={album.groups.map((group) => imageGroup(group, messages))}
       emptyText={emptyText(album, messages)}
       onOpen={props.onOpen}
+      currentId={currentId(props.state)}
       selection={selection(props)}
       keyboardHint={keyboardHint(props.state.selection.isActive, messages)}
     />
@@ -721,6 +738,142 @@ function ownBadge(
   }
 }
 
+// While selecting, pressing a photo selects it, so none is open.
+function currentId(state: AlbumState): string | undefined {
+  const viewer = state.viewer;
+  switch (viewer.kind) {
+    case "closed":
+      return undefined;
+    case "open":
+      switch (state.selection.isActive) {
+        case true:
+          return undefined;
+        case false:
+          return viewer.photo.id;
+      }
+  }
+}
+
+/**
+ * The photo open beside the album: its preview, which like expand opens
+ * it large, its download, and its details with its Sichtbarkeit.
+ */
+function photoPanel(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactNode {
+  const viewer = props.state.viewer;
+  switch (viewer.kind) {
+    case "closed":
+      return null;
+    case "open":
+      return (
+        <OrgRecordPanel
+          isOpen
+          title={messages.viewer.details}
+          description={messages.viewer.title(viewer.position, viewer.total)}
+          recordKey={viewer.photo.id}
+          closeLabel={messages.viewer.close}
+          onClose={props.onClosePanel}
+          primaryAction={visibilityToggle(viewer, props, messages)}
+          expand={{ label: messages.viewer.expand, onExpand: props.onExpand }}
+        >
+          <OrgImagePreview
+            src={viewer.photo.largeUrl}
+            alt={messages.album.open(viewer.photo.name)}
+            onPress={props.onExpand}
+          />
+          <AtomLink
+            label={messages.viewer.download}
+            href={viewer.photo.downloadUrl}
+            glyph={glyphs.download}
+            appearance="button"
+          />
+          <OrgDescriptionList
+            rows={[
+              {
+                label: messages.filter.visibility,
+                value: visibilityTag(viewer.photo.visibility, messages),
+              },
+              ...viewerDetails(viewer.photo, props, messages, format).rows.map(
+                (row) => ({
+                  label: row.label,
+                  value: <AtomText text={row.value} font="body" />,
+                }),
+              ),
+            ]}
+          />
+        </OrgRecordPanel>
+      );
+  }
+}
+
+function visibilityToggle(
+  viewer: Extract<AlbumState["viewer"], { kind: "open" }>,
+  props: Props,
+  messages: Messages,
+): RecordPanelAction | undefined {
+  switch (viewer.canChangeVisibility) {
+    case false:
+      return undefined;
+    case true:
+      return {
+        ...visibilityChange(viewer.photo.visibility, props, messages),
+        state: pendingIf(viewer.busy),
+      };
+  }
+}
+
+function visibilityChange(
+  visibility: Visibility,
+  props: Props,
+  messages: Messages,
+): RecordPanelAction {
+  switch (visibility) {
+    case "internal":
+      return {
+        label: messages.selection.makePublic,
+        onPress: () => props.onSetPhotoVisibility(true),
+      };
+    case "public":
+      return {
+        label: messages.selection.makeInternal,
+        onPress: () => props.onSetPhotoVisibility(false),
+      };
+  }
+}
+
+function pendingIf(busy: boolean): ButtonState {
+  switch (busy) {
+    case true:
+      return "pending";
+    case false:
+      return "enabled";
+  }
+}
+
+function visibilityTag(visibility: Visibility, messages: Messages): ReactNode {
+  switch (visibility) {
+    case "internal":
+      return (
+        <AtomBadge
+          label={messages.album.internal}
+          glyph={glyphs.lock}
+          tone="neutral"
+        />
+      );
+    case "public":
+      return (
+        <AtomBadge
+          label={messages.album.public}
+          glyph={glyphs.globe}
+          tone="primary"
+        />
+      );
+  }
+}
+
 function viewer(props: Props, messages: Messages, format: Format): ReactNode {
   const viewer = props.state.viewer;
   switch (viewer.kind) {
@@ -729,7 +882,7 @@ function viewer(props: Props, messages: Messages, format: Format): ReactNode {
     case "open":
       return (
         <OrgImageViewer
-          isOpen
+          isOpen={viewer.isFullScreen}
           title={messages.viewer.title(viewer.position, viewer.total)}
           details={viewerDetails(viewer.photo, props, messages, format)}
           src={viewer.photo.largeUrl}
