@@ -122,6 +122,19 @@ export function profileHref(memberId: string): string {
  * The address of a person opened on the people page, with the page's
  * query.
  */
+/**
+ * Where the back button of a profile leads: to the people, with the
+ * person open beside the list again when the profile names one.
+ */
+export function profileBack(
+  memberId: string | undefined,
+  query: string,
+): string {
+  return memberId === undefined
+    ? `/app/people${query === "" ? "" : `?q=${encodeURIComponent(query)}`}`
+    : personHref(memberId, query);
+}
+
 export function personHref(memberId: string, query: string): string {
   const search = query === "" ? "" : `?q=${encodeURIComponent(query)}`;
   return `/app/people/${encodeURIComponent(memberId)}${search}`;

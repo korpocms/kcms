@@ -31,7 +31,11 @@ export function DirectoryRoute(): ReactElement {
         void navigate({ to: "/people", search: querySearch(query) });
       }}
       onExpand={(id) => {
-        void navigate({ to: "/profile/$memberId", params: { memberId: id } });
+        void navigate({
+          to: "/profile/$memberId",
+          params: { memberId: id },
+          search: querySearch(query),
+        });
       }}
       chargen={useCurrentChargen()}
       query={query}

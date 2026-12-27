@@ -242,6 +242,8 @@ const profileRoute = createRoute({
 const memberProfileRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/profile/$memberId",
+  // The people page's query, so the way back returns to the same list.
+  validateSearch: validateQuerySearch,
   component: ProfileRoute,
 });
 
