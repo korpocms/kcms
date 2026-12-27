@@ -9,18 +9,19 @@ import {
   chipList,
   dayHead,
   dayList,
+  dayNumber,
   grid,
   holidayName,
   openableCell,
   today,
-  todayCell,
   weekday,
   weekdays,
 } from "./org-month-grid.css.ts";
 
 /**
- * An entry of a day in a month grid. With onOpen, a plain click opens it
- * in place, such as in a panel, instead of following href.
+ * An entry of a day in a month grid: its title above meta, such as the
+ * time. With onOpen, a plain click opens it in place, such as in a panel,
+ * instead of following href; isSelected marks the entry open there.
  */
 export type MonthGridChip = {
   readonly id: string;
@@ -31,6 +32,7 @@ export type MonthGridChip = {
   readonly isAllDay?: boolean;
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
+  readonly isSelected?: boolean;
   readonly onOpen?: () => void;
 };
 
@@ -45,8 +47,8 @@ export type MonthGridDay = {
 /**
  * A month as a calendar grid, weeks from Monday, at least as high as the
  * screen, filled up to whole weeks with the neighbouring months' dates,
- * shown faintly. Days that days leaves out are empty; today, YYYY-MM-DD, is
- * marked. weekdayNames are the seven column headings from Monday. month
+ * shown faintly on a muted ground. Days that days leaves out are empty;
+ * today, YYYY-MM-DD, has its number filled. weekdayNames are the seven column headings from Monday. month
  * counts from 1; label names the grid, such as "Dezember 2026".
  * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
  * With onDayOpen, a click on a day outside its entries calls it with the
@@ -92,20 +94,16 @@ export function OrgMonthGrid(props: {
             // biome-ignore lint/a11y/useKeyWithClickEvents: keyboards create through the page's own button; a focusable cell per day would add some 30 tab stops a month.
             <li
               key={date}
-              className={[
-                cell,
-                isToday ? todayCell : "",
-                props.onDayOpen === undefined ? "" : openableCell,
-              ].join(" ")}
+              className={`${cell} ${props.onDayOpen === undefined ? "" : openableCell}`}
               aria-current={isToday ? "date" : undefined}
               onClick={dayOpener(props.onDayOpen, date)}
             >
               <div className={dayHead}>
-                <div className={isToday ? today : undefined}>
+                <div className={`${dayNumber} ${isToday ? today : ""}`}>
                   <AtomText
                     text={String(index + 1)}
                     font="label"
-                    color={isToday ? "primary" : "muted"}
+                    color="inherit"
                   />
                 </div>
                 {holiday !== undefined && (
@@ -125,6 +123,7 @@ export function OrgMonthGrid(props: {
                       isAllDay={chip.isAllDay}
                       isStruck={chip.isStruck}
                       isMuted={chip.isMuted}
+                      isSelected={chip.isSelected}
                     />
                   </li>
                 ))}
@@ -144,7 +143,9 @@ export function OrgMonthGrid(props: {
 function outsideDay(key: string, day: number): ReactElement {
   return (
     <li key={key} className={blank} aria-hidden={true}>
-      <AtomText text={String(day)} font="label" color="faint" />
+      <div className={dayNumber}>
+        <AtomText text={String(day)} font="label" color="faint" />
+      </div>
     </li>
   );
 }

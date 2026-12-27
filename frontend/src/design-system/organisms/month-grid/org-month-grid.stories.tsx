@@ -22,7 +22,8 @@ const meta = {
         chips: [
           {
             id: "a",
-            label: "20 s.t. Stammtisch",
+            label: "Stammtisch",
+            meta: "20 s.t.",
             href: "#stammtisch",
             tone: "neutral",
             isMuted: true,
@@ -34,7 +35,8 @@ const meta = {
         chips: [
           {
             id: "b",
-            label: "19:30 Vortrag",
+            label: "Vortrag",
+            meta: "19:30 · Bibliothek",
             href: "#vortrag",
             tone: "primary",
           },
@@ -45,12 +47,13 @@ const meta = {
         chips: [
           {
             id: "c",
-            label: "20 s.t. Convent",
+            label: "Convent",
+            meta: "20 s.t.",
             href: "#convent",
             tone: "danger",
             isStruck: true,
           },
-          { id: "d", label: "22 c.t. Ausklang", tone: "neutral" },
+          { id: "d", label: "Ausklang", meta: "22 c.t.", tone: "neutral" },
         ],
       },
     ],
@@ -69,7 +72,20 @@ export const Month: Story = {
     const [today] = canvas.getAllByText("22");
     await expect(today?.closest("li")).toHaveAttribute("aria-current", "date");
     await expect(
-      canvas.getAllByRole("link", { name: "19:30 Vortrag" })[0],
+      canvas.getAllByRole("link", { name: "Vortrag 19:30 · Bibliothek" })[0],
     ).toHaveAttribute("href", "#vortrag");
+  },
+};
+
+/** The entry open in the record panel is filled. */
+export const Selected: Story = {
+  args: {
+    days: meta.args.days.map((day) => ({
+      ...day,
+      chips: day.chips.map((chip) => ({
+        ...chip,
+        isSelected: chip.id === "b",
+      })),
+    })),
   },
 };

@@ -16,7 +16,7 @@ export const Primary: Story = {
   args: { tone: "primary", href: "#kneipe" },
   play: async ({ canvas }) => {
     for (const link of canvas.getAllByRole("link", {
-      name: "20 c.t. · Kneipsaal Weihnachtskneipe",
+      name: "Weihnachtskneipe 20 c.t. · Kneipsaal",
     })) {
       await expect(link).toHaveAttribute("href", "#kneipe");
     }
@@ -38,6 +38,11 @@ export const Danger: Story = {
 
 export const Muted: Story = {
   args: { tone: "primary", isMuted: true },
+};
+
+/** The entry open in a panel is filled with the primary colour. */
+export const Selected: Story = {
+  args: { tone: "neutral", href: "#kneipe", isSelected: true },
 };
 
 /** An all-day entry: filled with its tone, with a calendar glyph. */

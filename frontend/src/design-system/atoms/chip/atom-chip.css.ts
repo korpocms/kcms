@@ -115,3 +115,11 @@ export const muted = style({
   backgroundColor: "transparent",
   color: vars.color.onSurfaceMuted,
 });
+
+// Declared last, so the open entry stays filled even while it is past.
+export const selected = style({
+  borderStyle: "solid",
+  borderColor: vars.color.primary,
+  backgroundColor: vars.color.primary,
+  color: vars.color.onPrimary,
+});

@@ -9,6 +9,7 @@ import {
   meta,
   muted,
   oneLine,
+  selected,
   struck,
   timed,
   title,
@@ -18,10 +19,11 @@ import type { ChipToneRole } from "./roles/chip-tone-role.ts";
 /**
  * A short entry in a tight space, such as a calendar day, that links to
  * its page when it has href. A timed entry is a small card with a stripe
- * in its tone: meta, such as time and place, above the label, which may
- * take two lines. An all-day entry is tinted with its tone and shows a
+ * in its tone: the label, which may take two lines, above meta, such as
+ * time and place. An all-day entry is tinted with its tone and shows a
  * calendar glyph. isMuted draws it dashed and faint, such as when it is
- * past or called off; isStruck crosses out its label.
+ * past or called off; isStruck crosses out its label. isSelected fills it
+ * with the primary colour, such as the entry open in a panel.
  */
 export function AtomChip(props: {
   label: string;
@@ -31,18 +33,19 @@ export function AtomChip(props: {
   isAllDay?: boolean;
   isStruck?: boolean;
   isMuted?: boolean;
+  isSelected?: boolean;
 }): ReactElement {
   const tone = props.tone ?? "neutral";
   const isAllDay = props.isAllDay === true;
-  const className = `${chip} ${isAllDay ? allDay[tone] : timed[tone]} ${props.isMuted === true ? muted : ""}`;
+  const className = `${chip} ${isAllDay ? allDay[tone] : timed[tone]} ${props.isMuted === true ? muted : ""} ${props.isSelected === true ? selected : ""}`;
   const label = `${isAllDay ? oneLine : title} ${props.isStruck === true ? struck : ""}`;
   const content = (
     <>
       {isAllDay && <svg className={icon} {...glyphSvgProps(glyphs.calendar)} />}
+      <span className={label}>{props.label}</span>
       {!isAllDay && props.meta !== undefined && (
         <span className={meta}>{props.meta}</span>
       )}
-      <span className={label}>{props.label}</span>
     </>
   );
   if (props.href === undefined) {

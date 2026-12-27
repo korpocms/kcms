@@ -41,7 +41,6 @@ export const cell = style({
   gap: vars.space.stack.tight,
   minWidth: 0,
   padding: vars.space.element.compact,
-  borderInlineEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
 
@@ -50,8 +49,7 @@ export const blank = style([
   { backgroundColor: vars.color.surfaceMuted },
 ]);
 
-// Today stands out from the whole month: a tinted cell inside a frame
-// in the primary colour, drawn inside so the grid lines stay put.
+// Only lines between the weeks: the days of a week read as one row.
 export const openableCell = style({
   cursor: "pointer",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
@@ -66,14 +64,9 @@ export const openableCell = style({
   },
 });
 
-export const todayCell = style({
-  backgroundColor: vars.color.selected,
-  boxShadow: `inset 0 0 0 ${vars.border.width.strong} ${vars.color.primary}`,
-});
-
 export const dayHead = style({
   display: "flex",
-  alignItems: "baseline",
+  alignItems: "center",
   gap: vars.space.element.compact,
   minWidth: 0,
 });
@@ -88,11 +81,25 @@ export const holidayName = style({
   backgroundColor: vars.color.surfaceMuted,
 });
 
-export const today = style({
+// The number of a day sits in a small circle, so today can fill it.
+export const dayNumber = style({
   alignSelf: "flex-start",
-  paddingInline: vars.space.element.compact,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
+  minInlineSize: vars.size.icon.l,
+  blockSize: vars.size.icon.l,
+  paddingInline: vars.space.stack.tight,
   borderRadius: vars.radius.full,
-  backgroundColor: vars.color.selected,
+  color: vars.color.onSurfaceMuted,
+});
+
+// Today stands out from the whole month: its number filled with the
+// primary colour.
+export const today = style({
+  backgroundColor: vars.color.primary,
+  color: vars.color.onPrimary,
 });
 
 export const chipList = style({
