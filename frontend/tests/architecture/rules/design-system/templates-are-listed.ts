@@ -25,7 +25,6 @@ const LISTED_TEMPLATES: readonly string[] = [
   "TemplateCollection",
   "TemplateEmbedded",
   "TemplateFeed",
-  "TemplateMasterDetail",
   "TemplateProfile",
   "TemplateSettings",
 ];

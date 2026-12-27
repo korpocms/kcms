@@ -363,14 +363,10 @@ Files are kebab-case, components PascalCase.
         short description, and the primary action; a toolbar with
         search and filters; a data table with sortable columns and a
         menu of actions per row; pages once the list is longer than one
-        page.
-    -   `TemplateMasterDetail`: one record next to its list. The record
-        is shown in titled sections of label and value rows; each
-        section has its own edit action. A line divides list and
-        record, and on wide screens both stay together at most the
-        wide content width, centred. On a phone the list shows on its
-        own; a chosen record replaces it, with a secondary button back
-        to the list above it.
+        page. A record picked in the list opens in a record panel
+        beside it, in titled sections of label and value rows, each
+        with its own edit action; on a phone the panel lies over the
+        list.
     -   `TemplateEmbedded`: what one feature places into another
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
@@ -584,7 +580,6 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateAppShell` | Sidebar blocks |
 | `TemplateCenteredContent` | Login blocks |
 | `TemplateCollection` | Tasks example, Data Table |
-| `TemplateMasterDetail` | Mail example |
 | `TemplateEmbedded` | A card section with its Sheet |
 | `TemplateFeed` | Activity feed of the Dashboard example |
 | `TemplateProfile` | Card stack of the Cards example |
@@ -666,6 +661,11 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Remove                  Project stakeholders
+                          TemplateMasterDetail;
+                          records open in a
+                          record panel beside
+                          the collection
   2026-12-27              Show the sidebar only   Project stakeholders
                           where a narrow column
                           fits beside it
