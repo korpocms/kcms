@@ -19,7 +19,8 @@ import {
 
 /**
  * A card that stands beside the page and is used alongside it: a title,
- * an optional description below it, glyph actions at the end of the
+ * an optional description below it, an optional leading visual before
+ * both, such as the date of an event, glyph actions at the end of the
  * title's row, a body that scrolls on its own, and a footer with actions.
  * It takes the focus when it mounts, unless a dialog holds it, so a
  * screen reader announces it, and
@@ -29,6 +30,7 @@ import {
 export function AtomPanel(props: {
   title: string;
   description?: string;
+  leading?: ReactNode;
   onClose: () => void;
   glyphs?: ReactNode;
   footer?: ReactNode;
@@ -69,6 +71,7 @@ export function AtomPanel(props: {
       }}
     >
       <div className={header}>
+        {props.leading}
         <div className={titles}>
           <Heading
             level={2}

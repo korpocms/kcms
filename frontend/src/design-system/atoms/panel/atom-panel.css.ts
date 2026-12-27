@@ -21,7 +21,7 @@ export const card = style({
 export const header = style({
   display: "flex",
   alignItems: "flex-start",
-  gap: vars.space.element.compact,
+  gap: vars.space.element.regular,
   ...chromeHeader,
 });
 

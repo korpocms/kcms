@@ -57,3 +57,27 @@ export const titleLine = style({
   alignItems: "center",
   gap: vars.space.element.compact,
 });
+
+// The leading visual sits before title and description, centred on them.
+export const titleBlock = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.regular,
+  minWidth: 0,
+});
+
+export const titleTexts = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.tight,
+  minWidth: 0,
+});
+
+// The count reads as part of the title line, on its baseline.
+export const titleAndCount = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "baseline",
+  gap: vars.space.element.compact,
+  minWidth: 0,
+});

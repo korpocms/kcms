@@ -146,3 +146,31 @@ export const WithViewSwitch: Story = {
     }
   },
 };
+
+/** The date of an event leads its title. */
+export const WithLeadingDate: Story = {
+  args: {
+    title: "Weihnachtskneipe",
+    description: "Sa, 16.01.2027, 20 Uhr c.t.",
+    leading: { kind: "date", day: "16", month: "Jan." },
+    badges: [{ label: "öffentlich", tone: "primary" }],
+    back: { label: "Veranstaltungen", onPress: fn() },
+    primaryAction: undefined,
+  },
+};
+
+export const WithLeadingGlyph: Story = {
+  args: {
+    title: "Protokolle",
+    leading: { kind: "glyph", glyph: glyphs.folder },
+    primaryAction: undefined,
+  },
+};
+
+/** The count follows the title, muted. */
+export const WithCount: Story = {
+  args: { title: "Personen", count: "13 Personen", description: undefined },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("13 Personen")).toHaveLength(2);
+  },
+};

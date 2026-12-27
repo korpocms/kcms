@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { OrgDataSection } from "../data-section/org-data-section.tsx";
 import { OrgRecordPanel } from "./org-record-panel.tsx";
 
@@ -80,5 +81,22 @@ export const ExpandsToPage: Story = {
     const open = body.getAllByRole("button", { name: "Seite öffnen" }).at(-1);
     await userEvent.click(open ?? document.body);
     await expect(onExpand).toHaveBeenCalled();
+  },
+};
+
+/** The date of an event leads the title. */
+export const WithLeadingDate: Story = {
+  args: {
+    leading: { kind: "date", day: "16", month: "Jan." },
+    description: "Sa, 16.01.2027, 20 Uhr c.t.",
+  },
+};
+
+/** The glyph of a folder leads the title. */
+export const WithLeadingGlyph: Story = {
+  args: {
+    title: "Protokolle",
+    leading: { kind: "glyph", glyph: glyphs.folder },
+    primaryAction: undefined,
   },
 };

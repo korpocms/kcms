@@ -7,6 +7,10 @@ import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomPanel } from "../../atoms/panel/atom-panel.tsx";
 import { InPanelContext } from "../../atoms/panel/panel-context.ts";
 import { glyphs } from "../../icons/glyphs.ts";
+import {
+  OrgTitleLeading,
+  type TitleLeading,
+} from "../page-header/org-title-leading.tsx";
 import { besideTheSideCard, useMediaQuery } from "../../tokens/media.ts";
 import { useRecordPanelHost } from "./record-panel-host.ts";
 
@@ -46,7 +50,8 @@ export type RecordPanelMenu = {
  * the footer, with secondaryActions before it; menu holds the actions
  * that are rarely needed or destroy, such as "Duplizieren" and "Löschen",
  * behind a glyph in the title's row, labelled for assistive technology.
- * expand opens the record's own page, such as a person's profile. Labels
+ * expand opens the record's own page, such as a person's profile.
+ * leading, such as the date of an event, stands before the title. Labels
  * are unique among the footer's actions.
  *
  * Where the window is wide enough it stands beside the page, which stays
@@ -62,6 +67,7 @@ export function OrgRecordPanel(props: {
   isOpen: boolean;
   title: string;
   description?: string;
+  leading?: TitleLeading;
   recordKey: string;
   closeLabel: string;
   onClose: () => void;
@@ -108,6 +114,9 @@ export function OrgRecordPanel(props: {
     </>
   );
   const footer = footerOf(props.primaryAction, props.secondaryActions ?? []);
+  const leading = props.leading && (
+    <OrgTitleLeading leading={props.leading} size="panel" />
+  );
 
   if (!isBesideWanted) {
     return (
@@ -115,6 +124,7 @@ export function OrgRecordPanel(props: {
         isOpen={props.isOpen}
         title={props.title}
         description={props.description}
+        leading={leading}
         presentation="side-panel"
         onClose={props.onClose}
         actions={glyphActions}
@@ -137,6 +147,7 @@ export function OrgRecordPanel(props: {
       key={props.recordKey}
       title={props.title}
       description={props.description}
+      leading={leading}
       onClose={props.onClose}
       glyphs={glyphActions}
       footer={footer}

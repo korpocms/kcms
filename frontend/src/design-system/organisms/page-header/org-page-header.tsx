@@ -14,8 +14,12 @@ import {
   heading,
   headingBesideControls,
   row,
+  titleAndCount,
+  titleBlock,
   titleLine,
+  titleTexts,
 } from "./org-page-header.css.ts";
+import { OrgTitleLeading, type TitleLeading } from "./org-title-leading.tsx";
 
 /**
  * An action of a page header: a press, the default, or an upload that
@@ -44,6 +48,8 @@ export type PageHeaderAction =
  */
 export type PageHeaderProps = {
   readonly title: string;
+  readonly leading?: TitleLeading;
+  readonly count?: string;
   readonly description?: string;
   readonly badges?: readonly {
     readonly label: string;
@@ -63,6 +69,8 @@ export type PageHeaderProps = {
  * the page's only first-level heading with its badges, such as a status,
  * a short description, and its actions at the end of the row.
  * isTitleStruck crosses the title out, such as for something called off.
+ * leading, such as the date of an event, stands before title and
+ * description; count, such as "13 Personen", follows the title, muted.
  * person, such as an OrgProfileHeader on the page of a person, takes the
  * place of title, badges, and description and holds the page's
  * first-level heading itself. The primary action is the one main
@@ -89,31 +97,41 @@ export function OrgPageHeader(
           className={`${heading} ${props.controls === undefined ? "" : headingBesideControls}`}
         >
           {props.person ?? (
-            <>
-              <div className={titleLine}>
-                <AtomText
-                  text={props.title}
-                  font="heading"
-                  element="h1"
-                  isStruck={props.isTitleStruck}
-                />
-                {props.badges?.map((badge) => (
-                  <AtomBadge
-                    key={badge.label}
-                    label={badge.label}
-                    tone={badge.tone}
-                  />
-                ))}
-              </div>
-              {props.description !== undefined && (
-                <AtomText
-                  text={props.description}
-                  font="body"
-                  color="muted"
-                  element="p"
-                />
+            <div className={titleBlock}>
+              {props.leading !== undefined && (
+                <OrgTitleLeading leading={props.leading} size="page" />
               )}
-            </>
+              <div className={titleTexts}>
+                <div className={titleLine}>
+                  <div className={titleAndCount}>
+                    <AtomText
+                      text={props.title}
+                      font="heading"
+                      element="h1"
+                      isStruck={props.isTitleStruck}
+                    />
+                    {props.count !== undefined && (
+                      <AtomText text={props.count} font="body" color="muted" />
+                    )}
+                  </div>
+                  {props.badges?.map((badge) => (
+                    <AtomBadge
+                      key={badge.label}
+                      label={badge.label}
+                      tone={badge.tone}
+                    />
+                  ))}
+                </div>
+                {props.description !== undefined && (
+                  <AtomText
+                    text={props.description}
+                    font="body"
+                    color="muted"
+                    element="p"
+                  />
+                )}
+              </div>
+            </div>
           )}
         </div>
         {(props.primaryAction !== undefined ||

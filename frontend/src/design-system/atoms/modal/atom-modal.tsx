@@ -37,7 +37,8 @@ import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
 
 /**
  * A modal over a dimmed page: a title, an optional muted description, the
- * body, and a footer with its actions at the end. actions, such as
+ * body, and a footer with its actions at the end. leading, such as the
+ * date of an event, stands before the title. actions, such as
  * glyph buttons of a viewer, sit at the end of the title's row. While it is open, focus
  * stays inside it. Escape calls onClose, and so does a press outside,
  * except for an alert. The body scrolls on its own, so the title and the
@@ -55,6 +56,7 @@ export function AtomModal(props: {
   description?: string;
   presentation?: ModalPresentationRole;
   children?: ReactNode;
+  leading?: ReactNode;
   actions?: ReactNode;
   footer?: ReactNode;
   onSubmit?: () => void;
@@ -73,6 +75,7 @@ export function AtomModal(props: {
     <>
       <div className={header}>
         <div className={titleRow}>
+          {props.leading}
           <Heading slot="title" className={title}>
             {props.title}
           </Heading>
