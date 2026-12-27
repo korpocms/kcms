@@ -83,6 +83,8 @@ export type AppUser = {
   readonly managesFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
+  /** Whether they may manage the photos of every album: photos.all.manage. */
+  readonly managesPhotos: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -231,7 +233,7 @@ const shellRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/",
-  // The view as ?ansicht=ueberblick, so it can be bookmarked.
+  // The view as ?ansicht=zeitstrahl, so it can be bookmarked.
   validateSearch: validateHomeSearch,
   component: HomeRoute,
 });

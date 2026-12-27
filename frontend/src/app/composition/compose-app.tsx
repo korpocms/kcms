@@ -141,6 +141,9 @@ export function composeApp(): ReactElement {
             ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
             seesPhotos: session.permissions.includes(PhotosPermission.View),
+            managesPhotos: session.permissions.includes(
+              PhotosPermission.AllManage,
+            ),
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
