@@ -67,3 +67,10 @@ export const CancelledForGuests = meta.story({
 export const Loading = meta.story({ args: { state: { kind: "loading" } } });
 
 export const Failed = meta.story({ args: { state: { kind: "failed" } } });
+
+/** Without a description the facts take the whole width. */
+export const WithoutDescription = meta.story({
+  args: {
+    state: { kind: "loaded", event: { ...stammtisch, description: "" } },
+  },
+});

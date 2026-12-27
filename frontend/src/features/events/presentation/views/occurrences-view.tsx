@@ -27,7 +27,11 @@ import {
 import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
-import { EventPageDetails, type EventPageState } from "./event-page-view";
+import {
+  EventPageDetails,
+  type EventPageState,
+  eventLeading,
+} from "./event-page-view";
 import {
   type EventEditorState,
   EventEditor,
@@ -326,6 +330,7 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
         <OrgRecordPanel
           isOpen={true}
           title={panelTitle(panel.page, messages)}
+          leading={eventLeading(panel.page, messages)}
           recordKey={panel.href}
           closeLabel={messages.events.closeDetail}
           onClose={props.onClosePanel}
@@ -581,7 +586,7 @@ function cancelledBadge(
   }
 }
 
-/** Intern and the Kürzel, which only members see. */
+/** Öffentlich or intern and the Kürzel, which only members see. */
 function memberBadges(
   occurrence: OccurrenceItem,
   canSeeInternal: boolean,
@@ -592,19 +597,19 @@ function memberBadges(
       return [];
     case true:
       return [
-        ...internalBadge(occurrence.visibility, messages),
+        ...visibilityBadge(occurrence.visibility, messages),
         { label: occurrence.abbreviation, tone: "neutral" as const },
       ].filter((badge) => badge.label !== "");
   }
 }
 
-function internalBadge(
+function visibilityBadge(
   visibility: OccurrenceItem["visibility"],
   messages: Messages,
 ): readonly { label: string; tone: BadgeToneRole }[] {
   switch (visibility) {
     case "public":
-      return [];
+      return [{ label: messages.events.publicBadge, tone: "primary" }];
     case "internal":
       return [{ label: messages.occurrences.internalBadge, tone: "neutral" }];
   }
@@ -661,6 +666,7 @@ function calendarContent(
               isAllDay: occurrence.isAllDay,
               isStruck: occurrence.isCancelled,
               isMuted: isFaded(occurrence),
+              isSelected: occurrence.href === openHref(state.panel),
             })),
           }))}
         />
@@ -680,7 +686,7 @@ function holidayNames(
   );
 }
 
-/** "20 c.t. · Kneipsaal" above the title; an all-day entry has no time. */
+/** "20 c.t. · Kneipsaal" below the title; an all-day entry has no time. */
 function chipMeta(
   occurrence: OccurrenceItem,
   words: TimeWords,

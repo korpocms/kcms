@@ -110,6 +110,7 @@ export const eventsMessages = defineCatalog({
         "Leer lassen für das Verbindungshaus. Kalender-Apps zeigen damit eine Karte.",
       house: "Verbindungshaus",
       descriptionField: "Beschreibung",
+      noDescription: "Keine Beschreibung.",
       obligation: "Verbindlichkeit",
       visibility: "Sichtbarkeit",
       internal: "Intern",

@@ -177,7 +177,7 @@ export const Calendar = meta.story({
   args: { state: { ...state, view: "calendar" } },
   play: async ({ canvas }) => {
     const [chip] = canvas.getAllByRole("link", {
-      name: /^19:30 .*Vortrag: Geschichte der Verbindung$/,
+      name: /^Vortrag: Geschichte der Verbindung 19:30/,
     });
     await expect(chip).toHaveAttribute(
       "href",
