@@ -11,6 +11,23 @@ export const chromeHeader: StyleRule = {
   paddingInlineEnd: vars.space.element.regular,
 };
 
+// A leading block, the title, and the glyph buttons share one centred
+// line, so the buttons sit level with a title beside a tall date block.
+export const chromeTitleRow: StyleRule = {
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.regular,
+};
+
+export const chromeTitle: StyleRule = {
+  margin: 0,
+  fontFamily: vars.font.family.text,
+  fontSize: vars.font.size.title,
+  fontWeight: vars.font.weight.title,
+  lineHeight: vars.font.lineHeight.title,
+  letterSpacing: vars.font.letterSpacing.title,
+};
+
 // The hairline keeps the actions apart from content scrolling under them.
 export const chromeFooter: StyleRule = {
   display: "flex",

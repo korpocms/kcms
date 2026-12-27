@@ -1,6 +1,11 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { chromeFooter, chromeHeader } from "./panel-chrome.css.ts";
+import {
+  chromeFooter,
+  chromeHeader,
+  chromeTitle,
+  chromeTitleRow,
+} from "./panel-chrome.css.ts";
 
 // The card fills the slot the app shell keeps beside the page; its body
 // scrolls on its own, so the title and the footer stay in view.
@@ -19,9 +24,7 @@ export const card = style({
 });
 
 export const header = style({
-  display: "flex",
-  alignItems: "flex-start",
-  gap: vars.space.element.regular,
+  ...chromeTitleRow,
   ...chromeHeader,
 });
 
@@ -31,16 +34,10 @@ export const titles = style({
   gap: vars.space.stack.tight,
   flex: 1,
   minInlineSize: 0,
-  paddingBlockStart: vars.space.stack.tight,
 });
 
 export const title = style({
-  margin: 0,
-  fontFamily: vars.font.family.text,
-  fontSize: vars.font.size.title,
-  fontWeight: vars.font.weight.title,
-  lineHeight: vars.font.lineHeight.title,
-  letterSpacing: vars.font.letterSpacing.title,
+  ...chromeTitle,
   outline: "none",
 });
 

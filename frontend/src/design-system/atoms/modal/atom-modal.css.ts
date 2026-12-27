@@ -6,7 +6,12 @@ import {
 } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import { besideTheSidebar } from "../../tokens/media.ts";
-import { chromeFooter, chromeHeader } from "../panel/panel-chrome.css.ts";
+import {
+  chromeFooter,
+  chromeHeader,
+  chromeTitle,
+  chromeTitleRow,
+} from "../panel/panel-chrome.css.ts";
 import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
 
 const fadeIn = keyframes({ from: { opacity: 0 } });
@@ -138,21 +143,12 @@ export const header = style({
   ...chromeHeader,
 });
 
-export const titleRow = style({
-  display: "flex",
-  alignItems: "center",
-  gap: vars.space.element.compact,
-});
+export const titleRow = style(chromeTitleRow);
 
 export const title = style({
+  ...chromeTitle,
   flex: 1,
   minInlineSize: 0,
-  margin: 0,
-  fontFamily: vars.font.family.text,
-  fontSize: vars.font.size.title,
-  fontWeight: vars.font.weight.title,
-  lineHeight: vars.font.lineHeight.title,
-  letterSpacing: vars.font.letterSpacing.title,
 });
 
 export const description = style({
