@@ -14,6 +14,7 @@ import {
   OrgRecordPanel,
   type RecordPanelAction,
 } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import {
   type ItemListItem,
@@ -152,6 +153,7 @@ export function DirectoryInfoPanel(props: DirectoryInfoProps): ReactElement {
         isOpen={true}
         title={props.state.name}
         description={description}
+        leading={{ kind: "glyph", glyph: glyphs.folder }}
         recordKey={props.state.id}
         closeLabel={messages.close}
         onClose={props.onClose}
