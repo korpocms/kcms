@@ -755,9 +755,7 @@ examples("Views", [
     query: "typ:datei Weber",
     scope: MEMBERS,
     kinds: ["member"],
-    problems: [
-      { code: "unknownKeyword", part: "typ:datei" },
-    ],
+    problems: [{ code: "unknownKeyword", part: "typ:datei" }],
     criteria: { kind: "member", groups: [{ words: ["Weber"] }] },
   },
   {
@@ -775,9 +773,7 @@ examples("Views", [
     query: "ordner:Protokolle Januar",
     scope: FILES_IN_VORSTAND,
     kinds: ["file"],
-    problems: [
-      { code: "unknownKeyword", part: "ordner:Protokolle" },
-    ],
+    problems: [{ code: "unknownKeyword", part: "ordner:Protokolle" }],
     criteria: {
       kind: "file",
       groups: [
@@ -843,9 +839,7 @@ examples("Search in Views: Examples", [
     query: "nach:2025",
     scope: MEMBERS,
     kinds: ["member"],
-    problems: [
-      { code: "unknownKeyword", part: "nach:2025" },
-    ],
+    problems: [{ code: "unknownKeyword", part: "nach:2025" }],
   },
   {
     query: "sort:größe-ab format:pdf",
