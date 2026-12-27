@@ -103,6 +103,9 @@ export const photosMessages = defineCatalog({
       ungrouped: "Nicht gruppieren",
       semester: "Semester",
       bySemester: "Nach Semester",
+      photos: "Fotos",
+      withPhotos: "Mit Fotos",
+      withoutPhotos: "Ohne Fotos",
     },
     uploads: {
       button: "Hochladen",

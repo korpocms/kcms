@@ -35,9 +35,9 @@ export type SemesterRow = { readonly id: string; readonly name: string };
 /**
  * The upload panel, the same wherever it opens (PRD 013): closed, or open
  * with the chosen event, none, or still loading; whether the choice of
- * the event lies over the panel, with its search and semester filter,
- * unless semesters are unknown, and the latest events or those the
- * filters find; how many photos are chosen; and whether both are there
+ * the event lies over the panel, with its search, its semester filter,
+ * unless semesters are unknown, and its filter by photos, and the latest
+ * events or those the filters find; how many photos are chosen; and whether both are there
  * for "Hochladen".
  */
 export type UploadPanelState =
@@ -54,6 +54,11 @@ export type UploadPanelState =
             readonly isSet: boolean;
             readonly semesters: readonly SemesterRow[];
           };
+      /** Events with photos, yes, without, no; isSet as for semesters. */
+      readonly photos: {
+        readonly selectedIds: readonly string[];
+        readonly isSet: boolean;
+      };
       readonly choices:
         | { readonly kind: "loading" }
         | { readonly kind: "failed" }
@@ -84,6 +89,9 @@ export type UploadPanelProps = {
   readonly onQueryChange: (query: string) => void;
   readonly onSemesterChange: (semesterIds: readonly string[]) => void;
   readonly onSemesterUnset: () => void;
+  readonly onPhotosChange: (ids: readonly string[]) => void;
+  readonly onPhotosUnset: () => void;
+  readonly onFilterReset: () => void;
   readonly onSelect: (eventId: string) => void;
   /** Opens the choice of the event on top of the panel. */
   readonly onChoose: () => void;
@@ -249,39 +257,61 @@ function eventSearch(
     onQueryChange: props.onQueryChange,
     autoFocus: true,
   };
+  return {
+    search,
+    filter: {
+      ...messages.search.filter,
+      sections: [
+        ...semesterSection(state, props, messages),
+        {
+          kind: "multi",
+          id: "photos",
+          title: messages.filter.photos,
+          selectedIds: state.photos.selectedIds,
+          defaultIds: ["yes", "no"],
+          options: [
+            { id: "yes", label: messages.filter.withPhotos },
+            { id: "no", label: messages.filter.withoutPhotos },
+          ],
+          onChange: props.onPhotosChange,
+          isSet: state.photos.isSet,
+          onUnset: props.onPhotosUnset,
+        },
+      ],
+      reset: {
+        label: messages.search.reset,
+        onReset: props.onFilterReset,
+      },
+    },
+  };
+}
+
+function semesterSection(
+  state: Open,
+  props: UploadPanelProps,
+  messages: Messages,
+): NonNullable<SearchFilterProps["filter"]>["sections"] {
   const semester = state.semester;
   switch (semester.kind) {
     case "unknown":
-      return { search };
-    case "known": {
-      const every = semester.semesters.map((entry) => entry.id);
-      return {
-        search,
-        filter: {
-          ...messages.search.filter,
-          sections: [
-            {
-              kind: "multi",
-              id: "semester",
-              title: messages.filter.semester,
-              selectedIds: semester.selectedIds,
-              defaultIds: every,
-              options: semester.semesters.map((entry) => ({
-                id: entry.id,
-                label: entry.name,
-              })),
-              onChange: props.onSemesterChange,
-              isSet: semester.isSet,
-              onUnset: props.onSemesterUnset,
-            },
-          ],
-          reset: {
-            label: messages.search.reset,
-            onReset: props.onSemesterUnset,
-          },
+      return [];
+    case "known":
+      return [
+        {
+          kind: "multi",
+          id: "semester",
+          title: messages.filter.semester,
+          selectedIds: semester.selectedIds,
+          defaultIds: semester.semesters.map((entry) => entry.id),
+          options: semester.semesters.map((entry) => ({
+            id: entry.id,
+            label: entry.name,
+          })),
+          onChange: props.onSemesterChange,
+          isSet: semester.isSet,
+          onUnset: props.onSemesterUnset,
         },
-      };
-    }
+      ];
   }
 }
 

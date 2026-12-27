@@ -55,6 +55,7 @@ export type KeywordName =
   | "charge"
   | "office"
   | "discharged"
+  | "photos"
   | "folder"
   | "by"
   | "changed-by"
@@ -178,7 +179,7 @@ export type ProblemCode =
   | "unknownKeyword"
   /** typ: with a value that is no type, such as typ:foo. */
   | "unknownType"
-  /** discharged: with a value other than yes or no. */
+  /** discharged: or photos: with a value other than yes or no. */
   | "invalidYesNo"
   /** zeitraum: with a value other than laufend or vergangen. */
   | "unknownPeriod"

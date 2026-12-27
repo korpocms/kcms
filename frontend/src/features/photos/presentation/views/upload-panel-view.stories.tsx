@@ -40,6 +40,7 @@ const form: Extract<UploadPanelState, { kind: "open" }> = {
     isSet: false,
     semesters: STORY_SEMESTERS,
   },
+  photos: { selectedIds: ["yes", "no"], isSet: false },
   selectedId: "e-1",
   selected: { kind: "chosen", event: EVENTS[0] as EventChoiceRow },
   isChoosing: false,
@@ -180,14 +181,40 @@ export const FilteredBySemester = meta.story({
   },
 });
 
-/** Without semesters, such as for a user who may not view them. */
+/**
+ * Without semesters, such as for a user who may not view them: the
+ * filter offers only with and without photos.
+ */
 export const WithoutSemesters = meta.story({
   args: { state: { ...choosing, semester: { kind: "unknown" } } },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.queryAllByRole("button", { name: /^Filter/ })).toEqual(
-      [],
-    );
+    await expect(
+      body.queryAllByRole("button", { name: /^Filter/ }),
+    ).not.toHaveLength(0);
+  },
+});
+
+/**
+ * Opened from the card of events without photos: the filter chooses
+ * them, and its button counts it.
+ */
+export const WithoutPhotosChosen = meta.story({
+  args: {
+    state: {
+      ...choosing,
+      photos: { selectedIds: ["no"], isSet: true },
+      choices: {
+        kind: "loaded",
+        isSuggestion: false,
+        events: EVENTS.filter((event) => event.photoCount === 0),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(body.getAllByText("Fuxenstunde")).not.toHaveLength(0);
+    await expect(body.queryAllByText("Stiftungsfest")).toEqual([]);
   },
 });
 

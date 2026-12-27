@@ -11,7 +11,7 @@ import type {
 
 /** charge: and office: choose the kind; in the criteria they are position:. */
 function filterName(
-  keyword: Exclude<FilterKeyword, "period">,
+  keyword: Exclude<FilterKeyword, "period" | "photos">,
 ): CriteriaFilterName {
   return keyword === "charge" || keyword === "office" ? "position" : keyword;
 }
@@ -50,9 +50,10 @@ export function criteriaFor(query: ParsedQuery, kind: Kind): Criteria[] {
       words: [...group.words],
       phrases: [...group.phrases],
       excluded: [...group.excluded],
-      // zeitraum: is read as the end dates it stands for, never a filter.
+      // zeitraum: is read as the end dates it stands for, never a filter;
+      // fotos: only narrows albums, which the page filters itself.
       filters: group.filters.flatMap((filter) =>
-        filter.keyword === "period"
+        filter.keyword === "period" || filter.keyword === "photos"
           ? []
           : [
               {

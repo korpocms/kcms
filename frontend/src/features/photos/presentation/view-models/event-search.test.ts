@@ -28,7 +28,8 @@ describe("eventsFor", () => {
   });
 
   it("offers every event of a semester, narrowed by the query", () => {
-    const inWinter = (day: string) => day >= "2026-10-01" && day < "2027-04-01";
+    const inWinter = (event: { firstDay: string }) =>
+      event.firstDay >= "2026-10-01" && event.firstDay < "2027-04-01";
     expect(
       eventsFor(events, "", "2026-12-24", inWinter).events.map(
         (event) => event.firstDay,

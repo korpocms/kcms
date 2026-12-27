@@ -22,9 +22,11 @@ describe("the catalogue", () => {
 });
 
 describe("keywordsFor", () => {
-  it("offers every keyword in the global search", () => {
+  it("offers every keyword but those of albums alone globally", () => {
     const keywords = keywordsFor({ kind: "global" });
-    expect(keywords).toHaveLength(KEYWORDS.length);
+    expect(keywords.map((keyword) => keyword.keyword)).toEqual(
+      KEYWORDS.map((spec) => spec.name).filter((name) => name !== "photos"),
+    );
     expect(keywords.find((keyword) => keyword.keyword === "office")).toEqual({
       keyword: "office",
       en: "office",

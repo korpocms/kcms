@@ -2,10 +2,11 @@
 const SHOWN = 8;
 
 /**
- * The events the upload panel offers. inSemester, if given, keeps only
- * the events of one semester. Without a query and without a semester the
- * latest events that have begun, newest first, as suggestions; with a
- * semester alone its events; with a query those whose title or first day
+ * The events the upload panel offers. keeps, if given, keeps only the
+ * events the filters let through, such as those of one semester. Without
+ * a query and without filters the latest events that have begun, newest
+ * first, as suggestions; with filters alone their events; with a query
+ * those whose title or first day
  * contains every word of it, such as "weihnacht 2021". Without the
  * suggestions, at most three times as many are offered.
  * events come newest first.
@@ -16,16 +17,15 @@ export function eventsFor<
   events: readonly T[],
   query: string,
   today: string,
-  inSemester?: (day: string) => boolean,
+  keeps?: (event: T) => boolean,
 ): { readonly events: readonly T[]; readonly isSuggestion: boolean } {
   const words = wordsOf(query);
-  if (inSemester !== undefined) {
+  if (keeps !== undefined) {
     return {
       events: events
         .filter(
           (event) =>
-            inSemester(event.firstDay) &&
-            matches(`${event.title} ${event.firstDay}`, words),
+            keeps(event) && matches(`${event.title} ${event.firstDay}`, words),
         )
         .slice(0, SHOWN * 3),
       isSuggestion: false,

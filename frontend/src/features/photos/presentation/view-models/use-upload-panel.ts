@@ -24,14 +24,21 @@ export type PhotosSemesters = {
 
 /**
  * What the upload panel opens with, from where it was opened: the search,
- * the chosen semesters, null for all, and the event to choose, such as
- * the album's own.
+ * the chosen semesters, null for all, whether events with photos, yes,
+ * or without, no, are chosen, null for both, and the event to choose,
+ * such as the album's own.
  */
 export type UploadPanelPrefill = {
   readonly query: string;
   readonly semesterIds: readonly string[] | null;
+  readonly photos?: readonly PhotosAnswer[] | null;
   readonly eventId: string | null;
 };
+
+/** Events with photos, yes, or without, no. */
+export type PhotosAnswer = "yes" | "no";
+
+const ANSWERS: readonly PhotosAnswer[] = ["yes", "no"];
 
 /** The image types the upload takes, as the picker offers them. */
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -46,13 +53,18 @@ type PickedFile = {
   readonly url: string;
 };
 
+function isAnswer(id: string): id is PhotosAnswer {
+  return id === "yes" || id === "no";
+}
+
 function release(files: readonly PickedFile[]): void {
   for (const picked of files) {
     URL.revokeObjectURL(picked.url);
   }
 }
 
-type Panel = UploadPanelPrefill & {
+type Panel = Omit<UploadPanelPrefill, "photos"> & {
+  readonly photos: readonly PhotosAnswer[] | null;
   readonly files: readonly PickedFile[];
   readonly isChoosing: boolean;
   readonly choosesOnOpen: boolean;
@@ -122,6 +134,10 @@ export function useUploadPanel(
               isSet: panel.semesterIds !== null,
               semesters: semesters.list,
             },
+      photos: {
+        selectedIds: panel.photos ?? ANSWERS,
+        isSet: panel.photos !== null,
+      },
       selectedId: panel.eventId ?? undefined,
       isChoosing: panel.isChoosing,
       fileCount: panel.files.length,
@@ -151,13 +167,25 @@ export function useUploadPanel(
       (event) => event.eventId === panel.eventId,
     );
     const chosen = panel.semesterIds;
+    const photos = panel.photos;
+    const today = todayOf(new Date());
+    const inSemester = (day: string) =>
+      semesters === undefined ||
+      chosen === null ||
+      chosen.includes(semesters.semesterOf(day) ?? "");
+    // An event that has not begun takes no photos yet.
+    const photosPass = (event: { firstDay: string; photoCount: number }) =>
+      photos === null ||
+      (event.photoCount > 0
+        ? photos.includes("yes")
+        : photos.includes("no") && event.firstDay <= today);
     const offered = eventsFor(
       choices.data,
       panel.query,
-      todayOf(new Date()),
-      semesters === undefined || chosen === null
+      today,
+      (semesters === undefined || chosen === null) && photos === null
         ? undefined
-        : (day: string) => chosen.includes(semesters.semesterOf(day) ?? ""),
+        : (event) => inSemester(event.firstDay) && photosPass(event),
     );
     // The chosen event stays in the list, also where the filters would
     // leave it out, such as an album's event from long ago.
@@ -189,6 +217,7 @@ export function useUploadPanel(
     open: (prefill) =>
       setPanel({
         ...prefill,
+        photos: prefill.photos ?? null,
         files: [],
         isChoosing: false,
         choosesOnOpen: prefill.eventId === null,
@@ -199,6 +228,9 @@ export function useUploadPanel(
       // Every semester chosen on purpose stays a choice, shown as Alle.
       onSemesterChange: (semesterIds) => update({ semesterIds }),
       onSemesterUnset: () => update({ semesterIds: null }),
+      onPhotosChange: (ids) => update({ photos: ids.filter(isAnswer) }),
+      onPhotosUnset: () => update({ photos: null }),
+      onFilterReset: () => update({ semesterIds: null, photos: null }),
       onSelect: (eventId) => update({ eventId, isChoosing: false }),
       onChoose: () => update({ isChoosing: true }),
       onChooseCancel: () => update({ isChoosing: false }),
