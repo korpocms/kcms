@@ -419,7 +419,10 @@ Each card shows its first four entries. "Alle anzeigen" opens the
 Veranstaltungen or Fotos page; the other cards, which have no page of
 their own, show it only when they have more entries, and open a panel
 with the full list. A card with nothing to show is left out, except
-"Nächste Termine" and "Geburtstage", which say so.
+"Nächste Termine" and "Geburtstage", which say so. A card whose data
+could not be loaded says so in place. A semester opened from the
+overview leads back to it: its back button reads "‹ Übersicht", opened
+from the management it reads "‹ Semester".
 
 "Zu erledigen" lists only what is still open; each task disappears once
 it is done. Every task has an icon that tells what it is, and a count,
