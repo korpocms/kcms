@@ -62,6 +62,44 @@ export const Open: Story = {
 };
 
 /**
+ * Edited in place: the cursor stands in the values, the panel stays open,
+ * and typing reports the text; Enter closes the tag.
+ */
+export const EditedInPlace: Story = {
+  args: { name: "Status", value: "Fux, Bursch", editLabel: "Status ändern" },
+  render: function Render(args) {
+    const [isOpen, setOpen] = useState(true);
+    const [text, setText] = useState("Fux,Bursch");
+    return (
+      <AtomFilterTag
+        {...args}
+        value={text}
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        text={{ value: text, onChange: setText }}
+      />
+    );
+  },
+  play: async ({ canvas }) => {
+    const [input] = canvas.getAllByRole("textbox", {
+      name: "Status, Status ändern",
+    });
+    if (input === undefined) {
+      throw new Error("The tag shows no text field.");
+    }
+    await expect(input).toHaveFocus();
+    await expect((await screen.findAllByText("Editor"))[0]).toBeVisible();
+    await userEvent.type(input, ",*herr");
+    await expect(input).toHaveValue("Fux,Bursch,*herr");
+    await userEvent.keyboard("{Enter}");
+    const [tag] = canvas.getAllByRole("button", {
+      name: "Status: Fux,Bursch,*herr, Status ändern",
+    });
+    await expect(tag).toBeVisible();
+  },
+};
+
+/**
  * A part that does not apply: red, dashed, and crossed out; a press asks
  * to open what fixes it.
  */

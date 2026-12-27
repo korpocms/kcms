@@ -14,7 +14,9 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
  * section. count, when given, is how many entries an option shows; the
  * menu adds it to the label, a tag does not. isSet says that the user
  * chose the section on purpose, also its default, so it shows as a tag;
- * onUnset then returns it to not chosen, which the tag's × calls.
+ * onUnset then returns it to not chosen, which the tag's × calls. text,
+ * when given, lets a multi section's tag be edited in place as its
+ * values separated by commas; shown then replaces the tag's value.
  */
 export type FilterMenuSection =
   | {
@@ -31,6 +33,11 @@ export type FilterMenuSection =
       readonly onChange: (ids: readonly string[]) => void;
       readonly isSet?: boolean;
       readonly onUnset?: () => void;
+      readonly text?: {
+        readonly value: string;
+        readonly shown?: string;
+        readonly onChange: (text: string) => void;
+      };
     }
   | {
       readonly kind: "single";

@@ -600,11 +600,12 @@ function tagOf(section: FilterMenuSection, all: string | undefined): Tag {
       return {
         section,
         value:
-          all !== undefined &&
+          section.text?.shown ??
+          (all !== undefined &&
           chosen.length > 1 &&
           chosen.length === section.options.length
             ? all
-            : chosen.map((option) => option.label).join(", "),
+            : chosen.map((option) => option.label).join(", ")),
         remove: section.onUnset ?? (() => section.onChange(section.defaultIds)),
       };
     }
@@ -751,6 +752,9 @@ function FilterTag(props: {
       isOpen={props.isOpen}
       onOpenChange={props.onOpenChange}
       onRemove={props.tag.remove}
+      {...(section.kind === "multi" && section.text !== undefined
+        ? { text: section.text }
+        : {})}
     >
       {filterSection(section, filter?.selectAll ?? "", filter?.only ?? "")}
     </AtomFilterTag>

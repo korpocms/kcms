@@ -79,6 +79,20 @@ export const editButton = style({
   paddingBlock: 0,
 });
 
+// The values being typed show the focus ring of a field.
+export const editField = style([
+  editButton,
+  {
+    cursor: "text",
+    selectors: {
+      "&:focus-within": {
+        outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+        outlineOffset: `calc(${vars.focus.width} * -1)`,
+      },
+    },
+  },
+]);
+
 export const name = style({
   flexShrink: 0,
   fontWeight: vars.font.weight.body,
@@ -90,6 +104,20 @@ export const value = style({
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
   fontWeight: vars.font.weight.label,
+});
+
+// As wide as its text, so the tag grows while values are typed.
+export const valueInput = style({
+  minWidth: vars.size.interaction.touch,
+  fieldSizing: "content",
+  margin: 0,
+  padding: 0,
+  border: "none",
+  backgroundColor: "transparent",
+  color: "inherit",
+  font: "inherit",
+  fontWeight: vars.font.weight.label,
+  outline: "none",
 });
 
 export const removeButton = style({
