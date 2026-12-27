@@ -82,6 +82,7 @@ export function OrgAgenda(props: {
           {markerRow(index)}
           <li
             className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.isSelected === true ? selectedEntry : ""}`}
+            aria-current={item.isSelected === true ? "true" : undefined}
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>

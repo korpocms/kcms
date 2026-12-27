@@ -159,6 +159,9 @@ function Group(props: {
   const title = props.group.title;
   const selectedClass = (id: string): string =>
     id === props.selectedId ? selected : "";
+  // Tells assistive technology which person the record panel shows.
+  const currentMark = (id: string): "true" | undefined =>
+    id === props.selectedId ? "true" : undefined;
   const list = (
     <ul className={listClasses[props.layout]} aria-label={title ?? props.label}>
       {props.group.people.map((person) =>
@@ -166,6 +169,7 @@ function Group(props: {
           <li
             key={person.id}
             className={`${props.layout === "row" ? row : listRow} ${selectedClass(person.id)}`}
+            aria-current={currentMark(person.id)}
           >
             <AtomAvatar
               name={person.name}
@@ -180,7 +184,11 @@ function Group(props: {
             </div>
           </li>
         ) : (
-          <li key={person.id} className={`${card} ${selectedClass(person.id)}`}>
+          <li
+            key={person.id}
+            className={`${card} ${selectedClass(person.id)}`}
+            aria-current={currentMark(person.id)}
+          >
             <div className={picture}>
               <AtomAvatar
                 name={person.name}
