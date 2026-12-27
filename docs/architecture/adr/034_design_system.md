@@ -621,7 +621,7 @@ The shadcn/ui counterparts that reviews compare against:
 
 -   Components still missing for the patterns, each built on React Aria
     when it is first needed: data table, menu, side panel, confirm
-    dialog, toast, badge, loading placeholder, page header, breadcrumbs,
+    dialog, toast, badge, loading placeholder, page header,
     pagination, checkbox, switch, radio group, date picker, combo box,
     tabs, and tooltip. React Aria widgets whose parts are not in the
     container list, such as `Table`, `Menu`, and `Tabs`, are wrapped
