@@ -148,6 +148,10 @@ depends on the kind:
   through its folders.
 - A hyphen inside a word is a word boundary: `Lüdenscheidt` finds
   Müller-Lüdenscheidt.
+- In the semester list, common semester spellings find each other:
+  `WiSe`, `Winter`, and `Wintersemester` find `WS`, `SoSe` finds `SS`,
+  and `17/18` finds `2017/2018`. `Winter 18` finds both WS 2017/18 and
+  WS 2018/19, and `2018` also finds WS 2017/18.
 - Text in quotes is a phrase and matches only these words in this
   order.
 

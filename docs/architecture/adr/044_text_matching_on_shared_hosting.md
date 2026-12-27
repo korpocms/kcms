@@ -180,6 +180,29 @@ all kinds match and score alike:
     query then filters by the matching references, so the person names
     stay with Members and need no join across features.
 
+### Semester spellings
+
+Semester names are free text, and clubs write the same semester in
+several ways. The semester search (`SemesterSpellings` in Semesters)
+gives each query word its other spellings, and a name matches if any
+of them matches:
+
+-   **Type:** `WS`, `WiSe`, `Winter`, and `Wintersemester` find each
+    other, as do `SS`, `SoSe`, `Sommer`, and `Sommersemester`. The other
+    spellings must start a word, since `ss` occurs inside
+    `Jubiläumssemester`.
+-   **Year pair:** `17/18`, `2017/18`, and `2017/2018` find each other.
+    Two-digit years below 70 are 20xx, others 19xx. A pair whose
+    second year does not follow the first, such as `12/24`, is no year
+    pair.
+-   **Year:** `2018` also finds the pair that ends in it, such as
+    `WS 2017/18`. A two-digit year such as `18` already occurs in both
+    `2017/18` and `2018/19`, so `Winter 18` finds both winters.
+-   Phrases keep their exact spelling. Each word is scored and
+    highlighted in the spelling the name uses.
+-   Semester names in Chargen und Ämter and in the `semester:` filter
+    do not use the spellings yet.
+
 ### Planned next steps
 
 Each is taken only when the measurements of [ADR 045](./045_performance_measurement.md)
@@ -267,6 +290,10 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Semester search finds   Project stakeholders
+                          other spellings of the
+                          type and year pair
+
   2026-12-27              Filter values resolve   Project stakeholders
                           by NameResolver: exact,
                           prefix, or wildcard;

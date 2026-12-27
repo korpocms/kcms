@@ -10,6 +10,7 @@ use Kcms\Core\TextMatching\PublicApi\WordMatch;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Model\SemesterCriteria;
 use Kcms\Features\Semesters\Domain\Model\SemesterSearchQuery;
+use Kcms\Features\Semesters\Domain\Model\SemesterText;
 use Kcms\Features\Semesters\Domain\Ports\CountSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SearchSemestersFailure as StoreSearchSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
@@ -43,7 +44,12 @@ final readonly class SemesterSearch
         $offset = max(0, $query->offset);
         $limit = max(1, min(self::MAX_LIMIT, $query->limit));
         $texts = self::texts([...$query->words, ...$query->phrases]);
-        $criteria = new SemesterCriteria($texts, self::texts($query->excluded), $query->starts, $query->ends);
+        $criteria = new SemesterCriteria(
+            [...array_map(SemesterSpellings::included(...), self::texts($query->words)), ...array_map(static fn (string $phrase): SemesterText => new SemesterText([], [$phrase]), self::texts($query->phrases))],
+            array_map(SemesterSpellings::excluded(...), self::texts($query->excluded)),
+            $query->starts,
+            $query->ends,
+        );
         $total = $this->store->countSemesters($criteria);
         if ($total instanceof CountSemestersFailure) {
             return SearchSemestersFailure::DatabaseFailed;
@@ -126,19 +132,35 @@ final readonly class SemesterSearch
     }
 
     /**
-     * The semester the SQL pass found, scored. The database compares more
-     * loosely than WordMatch in rare cases, such as punctuation inside a
-     * word; such a semester still counts, as contained.
+     * The semester the SQL pass found, scored. Each text is scored in the
+     * spelling the name uses (SemesterSpellings). The database compares
+     * more loosely than WordMatch in rare cases, such as punctuation
+     * inside a word; such a semester still counts, as contained.
      *
      * @param list<string> $texts
      */
     private static function matched(Semester $semester, array $texts): FoundSemester
     {
-        $match = WordMatch::of([$semester->displayName], $texts);
+        $match = WordMatch::of([$semester->displayName], array_map(static fn (string $text): string => self::spellingIn($semester->displayName, $text), $texts));
 
         return null === $match
             ? new FoundSemester($semester, new Score(MatchKind::AllContained, 0, $semester->startsOn), [])
             : new FoundSemester($semester, $match->score($semester->startsOn), $match->highlights);
+    }
+
+    /**
+     * The text, or the first of its other spellings that the name contains
+     * when the text itself does not occur in it.
+     */
+    private static function spellingIn(string $name, string $text): string
+    {
+        foreach ([$text, ...SemesterSpellings::included($text)->spellings()] as $spelling) {
+            if (null !== WordMatch::of([$name], [$spelling])) {
+                return $spelling;
+            }
+        }
+
+        return $text;
     }
 
     private static function scoreOf(FoundSemester $found): Score

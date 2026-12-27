@@ -59,18 +59,35 @@ final class SemesterSearchTest extends DatabaseTestCase
     }
 
     /**
-     * `typ:semester 2302`: both semesters with the word, equally good, so
-     * the newer first, with the word highlighted.
+     * `typ:semester 2302`: the semesters with the word and the winter
+     * semester that ends in the year, equally good, so the newer first,
+     * with the word highlighted.
      */
     public function testAWordFindsTheNamesItStartsAWordOfNewestFirst(): void
     {
         $page = $this->search(new SemesterQuery(words: ['2302']));
 
-        self::assertSame(2, $page->total);
-        self::assertSame(['WS 2302/03', 'SS 2302'], self::names($page));
+        self::assertSame(3, $page->total);
+        self::assertSame(['WS 2302/03', 'SS 2302', 'WS 2301/02'], self::names($page));
         self::assertSame(MatchKind::AllWordStarts, $page->semesters[0]->score?->kind);
         self::assertSame([[3, 7]], $page->semesters[0]->highlights);
         self::assertSame([[3, 7]], $page->semesters[1]->highlights);
+        self::assertSame([[8, 10]], $page->semesters[2]->highlights);
+    }
+
+    /**
+     * WS, WiSe, Winter, and Wintersemester mean the same, as do the
+     * summer spellings; a year pair matches in every way of writing it.
+     */
+    public function testSemesterSpellingsFindEachOther(): void
+    {
+        self::assertSame(['WS 2302/03', 'WS 2301/02'], self::names($this->search(new SemesterQuery(words: ['Wintersemester']))));
+        self::assertSame(['SS 2302', 'SS 2301'], self::names($this->search(new SemesterQuery(words: ['SoSe']))), 'Not Jubiläumssemester.');
+        self::assertSame(['WS 2301/02', 'WS 2302/03'], self::names($this->search(new SemesterQuery(words: ['winter', '02']))), 'winter 02 touches two winters; 02 starts a word only in the first.');
+        self::assertSame(['WS 2302/03', 'WS 2301/02'], self::names($this->search(new SemesterQuery(words: ['WiSe', '2302']))));
+        self::assertSame(['WS 2301/02'], self::names($this->search(new SemesterQuery(words: ['2301/2302']))));
+        self::assertSame(['SS 2302'], self::names($this->search(new SemesterQuery(words: ['2302'], excluded: ['Winter']))));
+        self::assertSame([[0, 2]], $this->search(new SemesterQuery(words: ['Winter']))->semesters[0]->highlights);
     }
 
     /**

@@ -19,6 +19,7 @@ use Kcms\Features\Semesters\Domain\Model\ParseHandoverPeriodFailure;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Model\SemesterCriteria;
+use Kcms\Features\Semesters\Domain\Model\SemesterText;
 use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\AssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\CountAssignmentsFailure;
@@ -405,10 +406,10 @@ final readonly class SqlSemesterStore implements SemesterStore
         $conditions = ['1 = 1'];
         $parameters = [];
         foreach ($criteria->texts as $text) {
-            $conditions[] = self::anyLike('s.display_name', LikePatterns::contains($text), $parameters);
+            $conditions[] = self::anyLike('s.display_name', self::semesterPatterns($text), $parameters);
         }
         foreach ($criteria->excluded as $text) {
-            $conditions[] = 'NOT '.self::anyLike('s.display_name', LikePatterns::wordStart($text), $parameters);
+            $conditions[] = 'NOT '.self::anyLike('s.display_name', self::semesterPatterns($text), $parameters);
         }
         foreach ($criteria->starts as $range) {
             $conditions[] = self::inRange('s.starts_on', $range, $parameters);
@@ -425,6 +426,17 @@ final readonly class SqlSemesterStore implements SemesterStore
         }
 
         return [implode(' AND ', $conditions), $parameters];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function semesterPatterns(SemesterText $text): array
+    {
+        return [
+            ...array_merge([], ...array_map(LikePatterns::wordStart(...), $text->wordStarts)),
+            ...array_merge([], ...array_map(LikePatterns::contains(...), $text->contains)),
+        ];
     }
 
     /**
