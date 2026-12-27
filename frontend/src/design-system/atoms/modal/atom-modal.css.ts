@@ -5,6 +5,7 @@ import {
   styleVariants,
 } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { besideTheSidebar } from "../../tokens/media.ts";
 import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
 
 const fadeIn = keyframes({ from: { opacity: 0 } });
@@ -93,7 +94,18 @@ export const modals = styleVariants<Record<ModalPresentationRole, StyleRule>>({
     maxWidth: "100%",
     borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
     selectors: motion(slideIn, slideOut),
-    "@media": reducedMotion,
+    "@media": {
+      ...reducedMotion,
+      // Where the sidebar fits, the panel floats as a card like the record
+      // panel beside the page; on a phone it fills the screen's height.
+      [besideTheSidebar]: {
+        height: `calc(100% - 2 * ${vars.space.element.relaxed})`,
+        margin: vars.space.element.relaxed,
+        maxWidth: `calc(100% - 2 * ${vars.space.element.relaxed})`,
+        border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+        borderRadius: vars.radius.l,
+      },
+    },
   },
   // As large as the screen allows, so a photo shows in its full size.
   media: {
