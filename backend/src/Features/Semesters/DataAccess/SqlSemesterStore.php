@@ -489,7 +489,7 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $alternatives = [
             self::anyLike('p.display_name', $patterns, $parameters),
-            self::anyLike('s.display_name', $patterns, $parameters),
+            self::anyLike('s.display_name', self::semesterPatterns($text->semester), $parameters),
             "COALESCE(p.abbreviation, '') = ?",
         ];
         $parameters[] = $text->text;

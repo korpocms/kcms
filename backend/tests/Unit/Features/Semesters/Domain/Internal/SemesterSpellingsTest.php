@@ -43,4 +43,19 @@ final class SemesterSpellingsTest extends TestCase
         self::assertSame(['2017/2018'], $excluded->wordStarts);
         self::assertSame(['17/18'], $excluded->contains);
     }
+
+    public function testFilterValuesAndNamesMeetInOneWriting(): void
+    {
+        self::assertSame('ws 17/18', SemesterSpellings::canonical('WiSe 17/18'));
+        self::assertSame('ss 2017/2018', SemesterSpellings::canonical('Sommersemester 2017/18'));
+        self::assertSame(['Wintersemester 2017/18', 'ws 2017/2018', 'ws 17/18'], SemesterSpellings::writings('Wintersemester 2017/18'));
+        self::assertSame(['Jubiläum 2017'], SemesterSpellings::writings('Jubiläum 2017'));
+    }
+
+    public function testAWordIsScoredInTheNamesSpelling(): void
+    {
+        self::assertSame('ws', SemesterSpellings::inName('WS 2017/18', 'Winter'));
+        self::assertSame('/18', SemesterSpellings::inName('WS 2017/18', '2018'));
+        self::assertSame('Senior', SemesterSpellings::inName('WS 2017/18', 'Senior'));
+    }
 }

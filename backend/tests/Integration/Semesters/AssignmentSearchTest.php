@@ -124,6 +124,19 @@ final class AssignmentSearchTest extends DatabaseTestCase
     }
 
     /**
+     * Words and the semester filter find the semester in its other
+     * spellings: `Winter 12` touches both winters.
+     */
+    public function testSemesterSpellingsFindEachOther(): void
+    {
+        self::assertSame(['Kassenwart WS 2312/13 Domenik Weber', 'Kassenwart WS 2311/12 Domenik Weber'], self::rows($this->search(new AssignmentQuery(words: ['Kassenwart', 'Winter']))));
+        self::assertSame(3, $this->search(new AssignmentQuery(semesters: [new NameFilter(['WiSe 11/12'])]))->total);
+        self::assertSame(3, $this->search(new AssignmentQuery(semesters: [new NameFilter(['Wintersemester 2311/2312'])]))->total);
+        self::assertSame(5, $this->search(new AssignmentQuery(semesters: [new NameFilter(['Winter 12'])]))->total);
+        self::assertSame(3, $this->search(new AssignmentQuery(semesters: [new NameFilter(['SoSe'])]))->total);
+    }
+
+    /**
      * `typ:amt`: only Ämter, newest semester first.
      */
     public function testTheKindLimitsToAemter(): void
@@ -162,18 +175,19 @@ final class AssignmentSearchTest extends DatabaseTestCase
     }
 
     /**
-     * `Senior 2312`: the words may match different names. Seniors start a
-     * word with "senior", Conseniors only contain it, so they rank lower;
-     * equal matches rank the newer semester first.
+     * `Senior 2312`: the words may match different names; 2312 also
+     * finds WS 2311/12, which ends in it. Seniors start a word with
+     * "senior", Conseniors only contain it, so they rank lower; equal
+     * matches rank the newer semester first.
      */
     public function testWordsMatchAnyNameAndRankByMatch(): void
     {
         $page = $this->search(new AssignmentQuery(words: ['Senior', '2312']));
 
-        self::assertSame(3, $page->total);
-        self::assertSame(['Senior WS 2312/13 Anna Maierhuber', 'Senior SS 2312 Karl Schmidt', 'Consenior SS 2312 Domenik Weber'], self::rows($page));
+        self::assertSame(5, $page->total);
+        self::assertSame(['Senior WS 2312/13 Anna Maierhuber', 'Senior SS 2312 Karl Schmidt', 'Senior WS 2311/12 Domenik Weber', 'Consenior SS 2312 Domenik Weber', 'Consenior WS 2311/12 Karl Schmidt'], self::rows($page));
         self::assertSame(MatchKind::AllWordStarts, $page->assignments[0]->score?->kind);
-        self::assertSame(MatchKind::AllContained, $page->assignments[2]->score?->kind);
+        self::assertSame(MatchKind::AllContained, $page->assignments[3]->score?->kind);
         self::assertSame([[0, 6]], $page->assignments[0]->highlights->positionName);
         self::assertSame([[3, 7]], $page->assignments[0]->highlights->semesterName);
         self::assertSame([], $page->assignments[0]->highlights->memberName);

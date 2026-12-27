@@ -132,8 +132,8 @@ final readonly class SemesterSearch
     }
 
     /**
-     * The semester the SQL pass found, scored. Each text is scored in the
-     * spelling the name uses (SemesterSpellings). The database compares
+     * The semester the SQL pass found, scored, each text in the spelling
+     * the name uses. The database compares
      * more loosely than WordMatch in rare cases, such as punctuation
      * inside a word; such a semester still counts, as contained.
      *
@@ -141,26 +141,11 @@ final readonly class SemesterSearch
      */
     private static function matched(Semester $semester, array $texts): FoundSemester
     {
-        $match = WordMatch::of([$semester->displayName], array_map(static fn (string $text): string => self::spellingIn($semester->displayName, $text), $texts));
+        $match = WordMatch::of([$semester->displayName], array_map(static fn (string $text): string => SemesterSpellings::inName($semester->displayName, $text), $texts));
 
         return null === $match
             ? new FoundSemester($semester, new Score(MatchKind::AllContained, 0, $semester->startsOn), [])
             : new FoundSemester($semester, $match->score($semester->startsOn), $match->highlights);
-    }
-
-    /**
-     * The text, or the first of its other spellings that the name contains
-     * when the text itself does not occur in it.
-     */
-    private static function spellingIn(string $name, string $text): string
-    {
-        foreach ([$text, ...SemesterSpellings::included($text)->spellings()] as $spelling) {
-            if (null !== WordMatch::of([$name], [$spelling])) {
-                return $spelling;
-            }
-        }
-
-        return $text;
     }
 
     private static function scoreOf(FoundSemester $found): Score

@@ -19,6 +19,7 @@ use Kcms\Features\Semesters\Domain\Model\AssignmentSearchQuery;
 use Kcms\Features\Semesters\Domain\Model\AssignmentText;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
+use Kcms\Features\Semesters\Domain\Model\SemesterText;
 use Kcms\Features\Semesters\Domain\Model\ValueFilter;
 use Kcms\Features\Semesters\Domain\Ports\CountAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\SearchAssignmentsFailure as StoreSearchAssignmentsFailure;
@@ -83,10 +84,13 @@ final readonly class AssignmentSearch
         $limit = max(1, min(self::MAX_LIMIT, $query->limit));
         $texts = self::texts([...$query->words, ...$query->phrases]);
         $criteria = new AssignmentCriteria(
-            array_map(static fn (string $text): AssignmentText => new AssignmentText($text, $names->containing($text)), $texts),
-            array_map(static fn (string $text): AssignmentText => new AssignmentText($text, $names->startingWith($text)), self::texts($query->excluded)),
+            [
+                ...array_map(static fn (string $word): AssignmentText => new AssignmentText($word, $names->containing($word), SemesterSpellings::included($word)), self::texts($query->words)),
+                ...array_map(static fn (string $phrase): AssignmentText => new AssignmentText($phrase, $names->containing($phrase), new SemesterText([], [$phrase])), self::texts($query->phrases)),
+            ],
+            array_map(static fn (string $text): AssignmentText => new AssignmentText($text, $names->startingWith($text), SemesterSpellings::excluded($text)), self::texts($query->excluded)),
             array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter($names->named($filter->values), $filter->negated), $query->members),
-            array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter(self::named($filter->values, $semesters, static fn (Semester $semester): array => [$semester->displayName]), $filter->negated), $query->semesters),
+            array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter(self::named(array_map(SemesterSpellings::canonical(...), $filter->values), $semesters, static fn (Semester $semester): array => SemesterSpellings::writings($semester->displayName)), $filter->negated), $query->semesters),
             array_map(static fn (ValueFilter $filter): ValueFilter => new ValueFilter(self::named($filter->values, $positions, static fn (Position $position): array => [$position->displayName, $position->abbreviation ?? '']), $filter->negated), $query->positions),
             $query->isCharge,
             $query->discharged,
@@ -204,6 +208,8 @@ final readonly class AssignmentSearch
             return new FoundAssignment($semester, $position, $assignment, $member, null);
         }
         $abbreviation = $position->abbreviation ?? '';
+        // Scored in the semester name's spelling, so "Winter" ranks a match on "WS" like one on "Winter".
+        $texts = array_map(static fn (string $text): string => SemesterSpellings::inName($semester->displayName, $text), $texts);
         $byPosition = WordMatch::of([$position->displayName, $abbreviation, $semester->displayName, $member], $texts);
         $bySemester = WordMatch::of([$semester->displayName, $position->displayName, $abbreviation, $member], $texts);
         $byMember = WordMatch::of([$member, $position->displayName, $abbreviation, $semester->displayName], $texts);

@@ -200,8 +200,13 @@ of them matches:
     `2017/18` and `2018/19`, so `Winter 18` finds both winters.
 -   Phrases keep their exact spelling. Each word is scored and
     highlighted in the spelling the name uses.
--   Semester names in Chargen und Ämter and in the `semester:` filter
-    do not use the spellings yet.
+-   Chargen und Ämter match the semester name the same way.
+-   **`semester:` filter:** NameResolver compares the value with every
+    type as WS or SS against the name as written, with year pairs in
+    full, and with year pairs in short. A pair in the value keeps the
+    year length it was typed in, so no century is guessed:
+    `semester:"WiSe 17/18"` finds WS 2017/18, and `semester:"Winter 18"`
+    finds WS 2017/18 and WS 2018/19.
 
 ### Planned next steps
 
@@ -290,9 +295,11 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
-  2026-12-27              Semester search finds   Project stakeholders
-                          other spellings of the
-                          type and year pair
+  2026-12-27              Semester search,        Project stakeholders
+                          Chargen und Ämter, and
+                          the semester: filter
+                          find other spellings of
+                          the type and year pair
 
   2026-12-27              Filter values resolve   Project stakeholders
                           by NameResolver: exact,
