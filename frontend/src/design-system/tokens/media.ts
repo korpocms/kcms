@@ -15,6 +15,16 @@ const sidebarAndColumn = `${Number.parseFloat(content.sidebar) + Number.parseFlo
  */
 export const besideTheSidebar = `(min-width: ${sidebarAndColumn})`;
 
+// Beside the sidebar and the side card the page keeps one and a half
+// narrow columns, so a list and its toolbar still read beside the card.
+const sidebarCardAndPage = `${Number.parseFloat(content.sidebar) + Number.parseFloat(content.sideCard) + Number.parseFloat(content.narrow) * 1.5}${content.sidebar.replace(/^[\d.]+/, "")}`;
+
+/**
+ * The media query of the windows wide enough for the side card beside the
+ * page; in narrower ones it lies over the dimmed page instead.
+ */
+export const besideTheSideCard = `(min-width: ${sidebarCardAndPage})`;
+
 /**
  * Whether the window matches the media query, following its changes.
  */

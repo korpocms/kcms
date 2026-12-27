@@ -25,7 +25,9 @@ import {
   ListFilter,
   Lock,
   Mail,
+  Maximize2,
   Menu,
+  Minimize2,
   Minus,
   Phone,
   Plus,
@@ -94,6 +96,8 @@ export const glyphs: {
   readonly sliders: IconGlyph;
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
+  readonly expand: IconGlyph;
+  readonly shrink: IconGlyph;
   readonly clock: IconGlyph;
   readonly folder: IconGlyph;
   readonly document: IconGlyph;
@@ -135,6 +139,8 @@ export const glyphs: {
   sliders: glyph("sliders", SlidersHorizontal),
   menu: glyph("menu", Menu),
   close: glyph("close", X),
+  expand: glyph("expand", Maximize2),
+  shrink: glyph("shrink", Minimize2),
   clock: glyph("clock", Clock),
   folder: glyph("folder", Folder),
   document: glyph("document", File),

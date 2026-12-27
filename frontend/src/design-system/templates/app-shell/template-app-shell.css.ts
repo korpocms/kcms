@@ -1,6 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
-import { besideTheSidebar } from "../../tokens/media.ts";
+import { besideTheSideCard, besideTheSidebar } from "../../tokens/media.ts";
 import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
 
 // On a phone the top bar stands above the content, and together they fill
@@ -12,7 +12,7 @@ export const shell = style({
   display: "flex",
   flexDirection: "column",
   minBlockSize: vars.size.page.minHeight,
-  backgroundColor: vars.color.surfaceRaised,
+  backgroundColor: vars.color.ground,
   vars: {
     [pageTopVar]: `calc(${vars.size.interaction.touch} + ${vars.space.stack.regular} * 2 + ${vars.border.width.regular})`,
   },
@@ -41,7 +41,7 @@ export const topBar = style({
   paddingInlineStart: vars.space.screen.compact,
   paddingInlineEnd: vars.space.stack.regular,
   borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  backgroundColor: vars.color.surfaceRaised,
+  backgroundColor: vars.color.ground,
   "@media": {
     [besideTheSidebar]: { display: "none" },
   },
@@ -104,22 +104,76 @@ export const actions = style({
   marginBlockStart: "auto",
 });
 
-// Beside the sidebar the content draws the edge to it; on a phone the top
-// bar draws the edge above it. The content stacks its layers on its own,
-// so nothing in it, such as a sticky header, paints over the top bar.
-export const content = style({
+// The page and the record panel beside it share the room next to the
+// sidebar; on a phone the page fills the window below the top bar.
+export const page = style({
+  display: "flex",
+  alignItems: "flex-start",
+  gap: vars.space.screen.compact,
   flexGrow: 1,
+  minInlineSize: 0,
+  "@media": {
+    [besideTheSidebar]: {
+      flex: "999 1 0%",
+      minInlineSize: "50%",
+      paddingBlock: vars.space.screen.compact,
+      paddingInlineEnd: vars.space.screen.compact,
+    },
+  },
+});
+
+// Beside the sidebar the page is a card on the ground of the window; on a
+// phone it fills the width below the top bar. The content stacks its
+// layers on its own, so nothing in it, such as a sticky header, paints
+// over the top bar or the record panel.
+export const content = style({
+  flex: 1,
+  minInlineSize: 0,
   isolation: "isolate",
   paddingBlock: vars.space.screen.regular,
   paddingInline: vars.space.screen.regular,
   backgroundColor: vars.color.background,
   "@media": {
     [besideTheSidebar]: {
-      flex: "999 1 0%",
-      minInlineSize: "50%",
-      minBlockSize: vars.size.page.minHeight,
-      borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-      borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+      minBlockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
+      borderRadius: vars.radius.l,
+      boxShadow: `0 0 0 ${vars.border.width.regular} ${vars.color.outlineSubtle}, ${vars.shadow.s}`,
+    },
+  },
+});
+
+// While a record panel takes the page's place, the page stays mounted,
+// so its scroll position, filters, and typed search survive.
+export const contentHidden = style({
+  display: "none",
+});
+
+// The slot of the record panel: empty, it takes no room; holding a panel,
+// it keeps the panel in view at the height of the window while the page
+// scrolls. Only windows wide enough draw a panel into it.
+export const recordSlot = style({
+  display: "none",
+  "@media": {
+    [besideTheSideCard]: {
+      selectors: {
+        "&:not(:empty)": {
+          display: "flex",
+          flex: `0 0 ${vars.size.content.sideCard}`,
+          position: "sticky",
+          insetBlockStart: vars.space.screen.compact,
+          blockSize: `calc(${vars.size.page.minHeight} - 2 * ${vars.space.screen.compact})`,
+        },
+      },
+    },
+  },
+});
+
+export const recordSlotExpanded = style({
+  "@media": {
+    [besideTheSideCard]: {
+      selectors: {
+        "&:not(:empty)": { flex: "1 1 auto", minInlineSize: 0 },
+      },
     },
   },
 });
