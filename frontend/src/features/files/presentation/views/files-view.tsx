@@ -34,6 +34,7 @@ import {
 import type { UploadAreaUploadState } from "../../../../design-system/molecules/upload-area/state/upload-area-state.ts";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolIconLabel } from "../../../../design-system/molecules/icon-label/mol-icon-label.tsx";
+import type { IconLabelTileRole } from "../../../../design-system/molecules/icon-label/roles/icon-label-tile-role.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
@@ -771,6 +772,7 @@ function foundRow(
         glyph={glyph(row)}
         label={row.name}
         iconLabel={kindLabel(row, messages)}
+        tile={tile(row)}
         highlights={row.highlights}
         isGuess={row.isGuess}
         detail={row.location}
@@ -882,6 +884,7 @@ function tableRow(
         glyph={glyph(row)}
         label={row.name}
         iconLabel={kindLabel(row, messages)}
+        tile={tile(row)}
       />,
       <AtomText
         key={CELLS.updatedAt}
@@ -919,6 +922,15 @@ function glyph(row: FileRowItem): IconGlyph {
       return glyphs.folder;
     case "file":
       return glyphs.document;
+  }
+}
+
+function tile(row: FileRowItem): IconLabelTileRole {
+  switch (row.kind) {
+    case "directory":
+      return "accent";
+    case "file":
+      return "quiet";
   }
 }
 

@@ -63,3 +63,16 @@ export const WithGuessedHighlights: Story = {
     }
   },
 };
+
+export const OnAccentTile: Story = {
+  args: { tile: "accent", iconLabel: "Ordner" },
+};
+
+export const OnQuietTile: Story = {
+  args: {
+    glyph: glyphs.document,
+    label: "Protokoll.pdf",
+    iconLabel: "Datei",
+    tile: "quiet",
+  },
+};

@@ -6,7 +6,13 @@ import {
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
-import { highlightedLabel, iconLabel, lines } from "./mol-icon-label.css.ts";
+import {
+  highlightedLabel,
+  iconLabel,
+  lines,
+  tiles,
+} from "./mol-icon-label.css.ts";
+import type { IconLabelTileRole } from "./roles/icon-label-tile-role.ts";
 
 /**
  * A label with an icon before it on one line, such as a name with an icon
@@ -15,7 +21,8 @@ import { highlightedLabel, iconLabel, lines } from "./mol-icon-label.css.ts";
  * highlights emphasise the parts of the label that matched a search, in
  * the guess look when isGuess says the match is only a guess, and detail
  * adds a muted second line under the label, such as where a
- * search result lies.
+ * search result lies. tile sets the icon on a tinted square: accent for
+ * what holds more, such as a folder, quiet for the rest, such as a file.
  */
 export function MolIconLabel(props: {
   glyph: IconGlyph;
@@ -24,6 +31,7 @@ export function MolIconLabel(props: {
   highlights?: readonly HighlightRange[];
   isGuess?: boolean;
   detail?: string;
+  tile?: IconLabelTileRole;
 }): ReactElement {
   const label =
     props.highlights === undefined ? (
@@ -37,14 +45,21 @@ export function MolIconLabel(props: {
         />
       </div>
     );
+  const icon = (
+    <AtomIcon
+      glyph={props.glyph}
+      size="m"
+      color={props.tile === undefined ? "muted" : "inherit"}
+      label={props.iconLabel}
+    />
+  );
   return (
     <div className={iconLabel}>
-      <AtomIcon
-        glyph={props.glyph}
-        size="m"
-        color="muted"
-        label={props.iconLabel}
-      />
+      {props.tile === undefined ? (
+        icon
+      ) : (
+        <div className={tiles[props.tile]}>{icon}</div>
+      )}
       {props.detail === undefined ? (
         label
       ) : (

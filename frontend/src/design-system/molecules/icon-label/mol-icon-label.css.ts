@@ -1,4 +1,4 @@
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // The icon sits before the label on the same line, such as in a table
@@ -26,4 +26,28 @@ export const highlightedLabel = style({
   fontWeight: vars.font.weight.body,
   lineHeight: vars.font.lineHeight.body,
   color: vars.color.onSurface,
+});
+
+const tile = style({
+  display: "flex",
+  flex: "none",
+  alignItems: "center",
+  justifyContent: "center",
+  inlineSize: vars.size.tile,
+  blockSize: vars.size.tile,
+  borderRadius: vars.radius.m,
+});
+
+export const tiles = styleVariants({
+  accent: [
+    tile,
+    { backgroundColor: vars.color.selected, color: vars.color.onSelected },
+  ],
+  quiet: [
+    tile,
+    {
+      backgroundColor: vars.color.surfaceMuted,
+      color: vars.color.onSurfaceMuted,
+    },
+  ],
 });
