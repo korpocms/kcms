@@ -13,23 +13,17 @@ export const cards = style({
 });
 
 // The whole card opens its link, so it answers to the pointer as one
-// large button. Positioned for the link that covers it; clips the picture
-// to its rounded corners.
+// large button, lit like a list row. It has no frame: the rounded cover
+// carries the card. Positioned for the link that covers it.
 export const card = style({
   position: "relative",
   display: "flex",
   flexDirection: "column",
-  overflow: "hidden",
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  padding: vars.space.stack.tight,
   borderRadius: vars.radius.l,
-  backgroundColor: vars.color.surface,
-  boxShadow: vars.shadow.s,
-  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, box-shadow ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:hover": {
-      backgroundColor: vars.color.surfaceHover,
-      boxShadow: vars.shadow.m,
-    },
+    "&:hover": { backgroundColor: vars.color.surfaceHover },
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
@@ -40,6 +34,8 @@ export const card = style({
 export const cover = style({
   aspectRatio: "4 / 3",
   overflow: "hidden",
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surfaceMuted,
 });
 
 // Where the picture would be: a plus with what pressing the card adds.
@@ -61,7 +57,7 @@ export const emptyCover = style({
   justifyContent: "center",
   paddingInline: vars.space.element.relaxed,
   border: `${vars.border.width.regular} dashed ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.l,
+  backgroundColor: "transparent",
   textAlign: "center",
 });
 
@@ -71,8 +67,8 @@ export const text = style({
   alignItems: "flex-start",
   gap: vars.space.stack.tight,
   minWidth: 0,
-  paddingBlock: vars.space.element.regular,
-  paddingInline: vars.space.element.relaxed,
+  paddingBlock: vars.space.stack.regular,
+  paddingInline: vars.space.stack.tight,
 });
 
 // Groups stand apart; a heading stays close to its cards.
