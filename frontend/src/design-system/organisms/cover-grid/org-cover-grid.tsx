@@ -170,7 +170,7 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
         ))}
         {entry.badge !== undefined && (
           <div className={badge}>
-            <AtomIcon glyph={entry.badge.glyph} size="s" />
+            <AtomIcon glyph={entry.badge.glyph} size="s" color="inherit" />
             <AtomText
               text={entry.badge.label}
               font="body-small"
