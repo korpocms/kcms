@@ -299,24 +299,15 @@ function editor(props: Props): ReactNode {
   }
 }
 
-/** "Heute" stands out only while today's month is out of view. */
+// "Heute" stays secondary: "Neuer Termin" is the page's one primary action.
 function todayButton(props: Props, messages: Messages): ReactNode {
   return (
     <AtomButton
       label={messages.occurrences.today}
-      appearance={todayAppearance(props.state.isThisMonth)}
+      appearance="secondary"
       onPress={props.onToday}
     />
   );
-}
-
-function todayAppearance(isThisMonth: boolean): "primary" | "secondary" {
-  switch (isThisMonth) {
-    case true:
-      return "secondary";
-    case false:
-      return "primary";
-  }
 }
 
 /**
