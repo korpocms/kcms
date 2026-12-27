@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class AddressHydrator
 {
-    private const array PROPERTIES = ['label', 'supplement', 'street', 'houseNumber', 'postcode', 'city', 'region', 'countryCode', 'latitude', 'longitude'];
+    private const array PROPERTIES = ['label', 'supplement', 'street', 'houseNumber', 'postcode', 'city', 'region', 'country', 'latitude', 'longitude'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -172,20 +172,20 @@ final class AddressHydrator
             $valid = false;
         }
 
-        $countryCodeValue = null;
-        if (array_key_exists('countryCode', $input)) {
-            if (is_string($input['countryCode'])) {
-                $countryCodeValue = $input['countryCode'];
-                if (mb_strlen($countryCodeValue) > 2) {
-                    $violations[] = new RequestViolation($pointer.'/countryCode', 'must be at most 2 characters long');
+        $countryValue = null;
+        if (array_key_exists('country', $input)) {
+            if (is_string($input['country'])) {
+                $countryValue = $input['country'];
+                if (mb_strlen($countryValue) > 100) {
+                    $violations[] = new RequestViolation($pointer.'/country', 'must be at most 100 characters long');
                     $valid = false;
                 }
             } else {
-                $violations[] = new RequestViolation($pointer.'/countryCode', 'must be a string');
+                $violations[] = new RequestViolation($pointer.'/country', 'must be a string');
                 $valid = false;
             }
         } else {
-            $violations[] = new RequestViolation($pointer.'/countryCode', 'is required');
+            $violations[] = new RequestViolation($pointer.'/country', 'is required');
             $valid = false;
         }
 
@@ -227,7 +227,7 @@ final class AddressHydrator
             postcode: $postcodeValue,
             city: $cityValue,
             region: $regionValue,
-            countryCode: $countryCodeValue,
+            country: $countryValue,
             latitude: $latitudeValue,
             longitude: $longitudeValue,
         );

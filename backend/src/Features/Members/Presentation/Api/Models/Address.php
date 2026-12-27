@@ -19,7 +19,7 @@ final readonly class Address implements \JsonSerializable
         public string $postcode,
         public string $city,
         public ?string $region,
-        public string $countryCode,
+        public string $country,
         public ?float $latitude,
         public ?float $longitude,
     ) {}
@@ -34,7 +34,7 @@ final readonly class Address implements \JsonSerializable
         $data->postcode = $this->postcode;
         $data->city = $this->city;
         $data->region = $this->region;
-        $data->countryCode = $this->countryCode;
+        $data->country = $this->country;
         $data->latitude = $this->latitude;
         $data->longitude = $this->longitude;
 

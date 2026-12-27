@@ -54,8 +54,8 @@ final class ContactsTest extends DatabaseTestCase
     public function testContactsCarryNamesContactDataAndAllAddresses(): void
     {
         $addresses = [
-            new AddressView('Heimatanschrift', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', 'Nordrhein-Westfalen', 'DE', 51.96, 7.62),
-            new AddressView('Semesteranschrift', null, 'Kurze Gasse', '2', '53111', 'Bonn', null, 'DE', null, null),
+            new AddressView('Heimatanschrift', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', 'Nordrhein-Westfalen', 'Deutschland', 51.96, 7.62),
+            new AddressView('Semesteranschrift', null, 'Kurze Gasse', '2', '53111', 'Bonn', null, 'Deutschland', null, null),
             new AddressView('Postadresse', null, 'Postfach', null, '1010', 'Wien', null, 'AT', null, null),
             new AddressView('Zweitwohnsitz', null, 'Am See', '4', '6900', 'Bregenz', 'Vorarlberg', 'AT', null, null),
         ];

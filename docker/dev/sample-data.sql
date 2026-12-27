@@ -260,21 +260,21 @@ INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCA
 -- Profile data of the members with accounts, set only where still empty.
 UPDATE members_member SET nickname = 'Fritz', birth_date = '2005-06-02', birth_place = 'Bielefeld', email = 'felix.neumann@example.test', mobile = '+49 151 1000041',
     vita = 'Studiert **Lehramt** für Mathematik und Sport.\n\n### Im Bund\n- Fux seit diesem Semester\n- Spielt im Verbindungsorchester *Trompete*',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE',
-    address2_label = 'Heimatanschrift', address2_street = 'Am Markt', address2_house_number = '7', address2_postcode = '33602', address2_city = 'Bielefeld', address2_region = 'Nordrhein-Westfalen', address2_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland',
+    address2_label = 'Heimatanschrift', address2_street = 'Am Markt', address2_house_number = '7', address2_postcode = '33602', address2_city = 'Bielefeld', address2_region = 'Nordrhein-Westfalen', address2_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8000-000000000041' AND nickname IS NULL;
 UPDATE members_member SET nickname = 'Bär', birth_date = '2002-11-23', birth_place = 'Osnabrück', email = 'bernd.bauer@example.test', mobile = '+49 151 1000042',
     vita = 'Studiert **Jura** in Münster.\n\n> Wer feiert, muss auch arbeiten.',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8000-000000000042' AND nickname IS NULL;
 UPDATE members_member SET nickname = 'Seidl', birth_date = '2001-04-09', birth_place = 'Wien', email = 'simon.seidel@example.test', mobile = '+43 660 1000043',
     vita = 'Studiert **Maschinenbau**.\n\n1. Fuxenstunde gehalten\n2. Senior im laufenden Semester',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE',
-    address2_label = 'Heimatanschrift', address2_street = 'Praterstraße', address2_house_number = '12', address2_postcode = '1020', address2_city = 'Wien', address2_country_code = 'AT'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland',
+    address2_label = 'Heimatanschrift', address2_street = 'Praterstraße', address2_house_number = '12', address2_postcode = '1020', address2_city = 'Wien', address2_country = 'Österreich'
 WHERE id = '5a3e0000-0000-4000-8000-000000000043' AND nickname IS NULL;
 UPDATE members_member SET nickname = 'Kiste', birth_date = '2003-03-14', birth_place = 'Münster', email = 'moritz.fischer@example.test', mobile = '+49 151 1000044',
     vita = 'Studiert **Maschinenbau** an der FH Münster.\n\n### In der Verbindung\n- Fuchsmajor im laufenden Semester',
-    address1_label = 'Heimatanschrift', address1_supplement = 'c/o Familie Fischer', address1_street = 'Lindenweg', address1_house_number = '12', address1_postcode = '59269', address1_city = 'Beckum', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_supplement = 'c/o Familie Fischer', address1_street = 'Lindenweg', address1_house_number = '12', address1_postcode = '59269', address1_city = 'Beckum', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8000-000000000044' AND nickname IS NULL;
 
 -- The Bierfamilie: Simon Seidel is the Leibbursch of Moritz Fischer and
@@ -294,91 +294,91 @@ INSERT IGNORE INTO notfallkontakte_contact (id, member_ref, sort_order, name, ph
 -- empty. A few birthdays fall in the coming days. Lena Probe stays empty,
 -- as a member nobody has filled in yet.
 UPDATE members_member SET nickname = 'Jonny', birth_date = CURDATE() + INTERVAL 2 DAY - INTERVAL 20 YEAR, birth_place = 'Hamm', email = 'jonas.klein@example.test', mobile = '+49 151 3000100',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000100' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2007-02-11', birth_place = 'Soest', email = 'paul.hartmann@example.test', mobile = '+49 151 3000101',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000101' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Schrödi', birth_date = '2006-07-30', birth_place = 'Lingen', email = 'leon.schroeder@example.test', mobile = '+49 151 3000102',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000102' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = CURDATE() + INTERVAL 9 DAY - INTERVAL 19 YEAR, birth_place = 'Gütersloh', email = 'noah.zimmermann@example.test', mobile = '+49 151 3000103',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000103' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Toni', birth_date = '2004-05-17', birth_place = 'Rheine', email = 'anton.lehmann@example.test', mobile = '+49 151 3000104',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000104' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Krü', birth_date = '2003-12-29', birth_place = 'Coesfeld', email = 'elias.krueger@example.test', mobile = '+49 151 3000105',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000105' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2004-09-03', birth_place = 'Ahlen', email = 'finn.hofmann@example.test', mobile = '+49 151 3000106',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000106' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Schmidtchen', birth_date = '2002-01-21', birth_place = 'Dülmen', email = 'julian.schmitt@example.test', mobile = '+49 151 3000107',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000107' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2001-08-08', birth_place = 'Emsdetten', email = 'tom.werner@example.test', mobile = '+49 151 3000108',
-    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000108' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Hoffi', birth_date = '1999-10-02', birth_place = 'Warendorf', email = 'lukas.hoffmann@example.test', mobile = '+49 151 3000109',
-    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '21', address1_postcode = '48231', address1_city = 'Warendorf', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '21', address1_postcode = '48231', address1_city = 'Warendorf', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000109' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1997-04-26', birth_place = 'Telgte', email = 'niklas.meier@example.test', mobile = '+49 151 3000110',
-    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '23', address1_postcode = '48291', address1_city = 'Telgte', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '23', address1_postcode = '48291', address1_city = 'Telgte', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000110' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Fuchsi', birth_date = CURDATE() + INTERVAL 5 DAY - INTERVAL 26 YEAR, birth_place = 'Greven', email = 'david.fuchs@example.test', mobile = '+49 151 3000111',
-    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '25', address1_postcode = '48268', address1_city = 'Greven', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '25', address1_postcode = '48268', address1_city = 'Greven', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000111' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Heini', birth_date = CURDATE() + INTERVAL 0 DAY - INTERVAL 72 YEAR, birth_place = 'Osnabrück', email = 'heiner.niehaus@example.test', mobile = '+49 151 3000112', phone = '+49 251 40112',
-    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '27', address1_postcode = '49074', address1_city = 'Osnabrück', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '27', address1_postcode = '49074', address1_city = 'Osnabrück', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000112' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1961-06-14', birth_place = 'Paderborn', email = 'klaus.becker@example.test', mobile = '+49 151 3000113', phone = '+49 251 40113',
-    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '29', address1_postcode = '33098', address1_city = 'Paderborn', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '29', address1_postcode = '33098', address1_city = 'Paderborn', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000113' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1944-02-28', birth_place = 'Bremen', email = 'werner.schulz@example.test', mobile = '+49 151 3000114', phone = '+49 251 40114',
-    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '31', address1_postcode = '28195', address1_city = 'Bremen', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '31', address1_postcode = '28195', address1_city = 'Bremen', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000114' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Didi', birth_date = '1968-11-05', birth_place = 'Hamm', email = 'dieter.krause@example.test', mobile = '+49 151 3000115', phone = '+49 251 40115',
-    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '33', address1_postcode = '59065', address1_city = 'Hamm', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '33', address1_postcode = '59065', address1_city = 'Hamm', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000115' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1977-03-19', birth_place = 'Köln', email = 'thomas.braun@example.test', mobile = '+49 151 3000116', phone = '+49 251 40116',
-    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '35', address1_postcode = '50667', address1_city = 'Köln', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '35', address1_postcode = '50667', address1_city = 'Köln', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000116' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Michi', birth_date = CURDATE() + INTERVAL 14 DAY - INTERVAL 46 YEAR, birth_place = 'Bonn', email = 'michael.weiss@example.test', mobile = '+49 151 3000117', phone = '+49 251 40117',
-    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '37', address1_postcode = '53111', address1_city = 'Bonn', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '37', address1_postcode = '53111', address1_city = 'Bonn', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000117' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1983-08-24', birth_place = 'Kassel', email = 'stefan.koch@example.test', mobile = '+49 151 3000118', phone = '+49 251 40118',
-    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '39', address1_postcode = '34117', address1_city = 'Kassel', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '39', address1_postcode = '34117', address1_city = 'Kassel', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000118' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1987-05-09', birth_place = 'Essen', email = 'andreas.richter@example.test', mobile = '+49 151 3000119', phone = '+49 251 40119',
-    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '41', address1_postcode = '45127', address1_city = 'Essen', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '41', address1_postcode = '45127', address1_city = 'Essen', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000119' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Pit', birth_date = '1990-01-30', birth_place = 'Dortmund', email = 'peter.neumann@example.test', mobile = '+49 151 3000120', phone = '+49 251 40120',
-    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '43', address1_postcode = '44135', address1_city = 'Dortmund', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '43', address1_postcode = '44135', address1_city = 'Dortmund', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000120' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1993-09-12', birth_place = 'Hagen', email = 'frank.schwarz@example.test', mobile = '+49 151 3000121', phone = '+49 251 40121',
-    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '45', address1_postcode = '58095', address1_city = 'Hagen', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '45', address1_postcode = '58095', address1_city = 'Hagen', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000121' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '1995-12-07', birth_place = 'Unna', email = 'martin.zimmer@example.test', mobile = '+49 151 3000122', phone = '+49 251 40122',
-    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '47', address1_postcode = '59423', address1_city = 'Unna', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '47', address1_postcode = '59423', address1_city = 'Unna', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000122' AND birth_date IS NULL;
 UPDATE members_member SET nickname = 'Ulle', birth_date = '1940-04-04', birth_place = 'Detmold', email = 'ulrich.wolff@example.test', mobile = '+49 151 3000123', phone = '+49 251 40123',
-    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '49', address1_postcode = '32756', address1_city = 'Detmold', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '49', address1_postcode = '32756', address1_city = 'Detmold', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000123' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2003-06-21', birth_place = 'Münster', email = 'sophie.kraemer@example.test', mobile = '+49 151 3000124',
-    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '51', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '51', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000124' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2004-10-15', birth_place = 'Münster', email = 'marie.lang@example.test', mobile = '+49 151 3000125',
-    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '53', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '53', address1_postcode = '48143', address1_city = 'Münster', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000125' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2002-03-02', birth_place = 'Hiltrup', email = 'anna.vogt@example.test', mobile = '+49 151 3000126',
-    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '55', address1_postcode = '48165', address1_city = 'Hiltrup', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '55', address1_postcode = '48165', address1_city = 'Hiltrup', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000126' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2005-07-07', birth_place = 'Enschede', email = 'tim.wolf@example.test', mobile = '+49 151 3000127',
-    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '57', address1_postcode = '7511', address1_city = 'Enschede', address1_country_code = 'NL'
+    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '57', address1_postcode = '7511', address1_city = 'Enschede', address1_country = 'Niederlande'
 WHERE id = '5a3e0000-0000-4000-8001-000000000127' AND birth_date IS NULL;
 UPDATE members_member SET nickname = NULL, birth_date = '2004-11-11', birth_place = 'Gronau', email = 'ben.scholz@example.test', mobile = '+49 151 3000128',
-    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '59', address1_postcode = '48599', address1_city = 'Gronau', address1_country_code = 'DE'
+    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '59', address1_postcode = '48599', address1_city = 'Gronau', address1_country = 'Deutschland'
 WHERE id = '5a3e0000-0000-4000-8001-000000000128' AND birth_date IS NULL;
 
 -- KV numbers of the Burschen and Alten Herren.

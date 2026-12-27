@@ -31,7 +31,7 @@ const moritz: LoadedProfile = {
       lines: [
         { part: "street", value: "Musterstraße 1" },
         { part: "place", value: "48143 Münster" },
-        { part: "country", value: "DE" },
+        { part: "country", value: "Deutschland" },
       ],
     },
   ],
@@ -111,12 +111,12 @@ const address: ProfileAddressForm = {
   postcode: "59269",
   city: "Beckum",
   region: "",
-  countryCode: "DE",
+  country: "Deutschland",
   labelProblem: "none",
   streetProblem: "none",
   postcodeProblem: "none",
   cityProblem: "none",
-  countryCodeProblem: "none",
+  countryProblem: "none",
 };
 
 const meta = preview.meta({

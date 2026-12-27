@@ -39,7 +39,7 @@ export function vcardOf(
       .filter((part) => part !== null)
       .join(" ");
     lines.push(
-      `ADR;TYPE=${escapeValue(address.label)}:;${escapeValue(address.supplement ?? "")};${escapeValue(street)};${escapeValue(address.city)};${escapeValue(address.region ?? "")};${escapeValue(address.postcode)};${escapeValue(address.countryCode)}`,
+      `ADR;TYPE=${escapeValue(address.label)}:;${escapeValue(address.supplement ?? "")};${escapeValue(street)};${escapeValue(address.city)};${escapeValue(address.region ?? "")};${escapeValue(address.postcode)};${escapeValue(address.country)}`,
     );
   }
   const embedded =

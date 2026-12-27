@@ -62,7 +62,7 @@ final class MembersModel
             $profile->mobile,
             $profile->phone,
             array_map(
-                static fn (AddressView $address): Address => new Address($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude),
+                static fn (AddressView $address): Address => new Address($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->country, $address->latitude, $address->longitude),
                 $profile->addresses,
             ),
             array_map(static fn (StatusHistoryEntryView $entry): StatusHistoryEntry => new StatusHistoryEntry($entry->statusName, $entry->since), $profile->statusHistory),
@@ -76,7 +76,7 @@ final class MembersModel
      */
     public static function addressView(Address $address): AddressView
     {
-        return new AddressView($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude);
+        return new AddressView($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->country, $address->latitude, $address->longitude);
     }
 
     /**

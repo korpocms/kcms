@@ -129,8 +129,8 @@ export type MemberProfileView = {
 
 /**
  * One of up to four addresses, split into the parts geocoders return;
- * label is free text such as Heimatanschrift, countryCode ISO 3166-1
- * alpha-2 such as DE.
+ * label is free text such as Heimatanschrift, country its name
+ * such as Deutschland.
  */
 export type MemberAddressView = {
   readonly label: string;
@@ -140,7 +140,7 @@ export type MemberAddressView = {
   readonly postcode: string;
   readonly city: string;
   readonly region: string | null;
-  readonly countryCode: string;
+  readonly country: string;
   readonly latitude: number | null;
   readonly longitude: number | null;
 };

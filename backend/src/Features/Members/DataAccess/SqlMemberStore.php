@@ -83,7 +83,7 @@ final readonly class SqlMemberStore implements MemberStore
     private const int ADDRESS_SLOTS = 4;
 
     /** The columns of one address slot, after the prefix address<slot>_. */
-    private const array ADDRESS_PARTS = ['label', 'supplement', 'street', 'house_number', 'postcode', 'city', 'region', 'country_code', 'latitude', 'longitude'];
+    private const array ADDRESS_PARTS = ['label', 'supplement', 'street', 'house_number', 'postcode', 'city', 'region', 'country', 'latitude', 'longitude'];
 
     public function __construct(
         private Persistence $persistence,
@@ -327,7 +327,7 @@ final readonly class SqlMemberStore implements MemberStore
                 $address?->postcode,
                 $address?->city,
                 $address?->region,
-                $address?->countryCode,
+                $address?->country,
                 null === $address?->latitude ? null : (string) $address->latitude,
                 null === $address?->longitude ? null : (string) $address->longitude,
             );
@@ -682,7 +682,7 @@ final readonly class SqlMemberStore implements MemberStore
                     self::optional($row, "address{$slot}_postcode") ?? '',
                     self::optional($row, "address{$slot}_city") ?? '',
                     self::optional($row, "address{$slot}_region"),
-                    self::optional($row, "address{$slot}_country_code") ?? '',
+                    self::optional($row, "address{$slot}_country") ?? '',
                     null === $latitude ? null : (float) $latitude,
                     null === $longitude ? null : (float) $longitude,
                 );

@@ -7,7 +7,7 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 /**
  * One of up to four addresses of a member, split into the parts that
  * geocoders such as Photon, OpenCage, Mapbox, and Google return. label is
- * free text, such as Heimatanschrift; countryCode is ISO 3166-1 alpha-2.
+ * free text, such as Heimatanschrift; country is its name, such as Deutschland.
  */
 final readonly class AddressView
 {
@@ -19,7 +19,7 @@ final readonly class AddressView
         public string $postcode,
         public string $city,
         public ?string $region,
-        public string $countryCode,
+        public string $country,
         public ?float $latitude,
         public ?float $longitude,
     ) {}

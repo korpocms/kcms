@@ -122,7 +122,7 @@ final class ContactsSyncTest extends DatabaseTestCase
     public function testAnAppleDeviceFindsTheAddressBookAndLoadsTheCards(): void
     {
         $annaId = $this->member('Änne');
-        $this->saveProfile($annaId, '+49 170 1', [new AddressView('Zuhause', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', null, 'DE', null, null)]);
+        $this->saveProfile($annaId, '+49 170 1', [new AddressView('Zuhause', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', null, 'Deutschland', null, null)]);
 
         $root = $this->sync('PROPFIND', '/dav/', self::APPLE_PRINCIPAL, '0');
         self::assertSame('/dav/me/', self::text($root, '//d:current-user-principal/d:href'));
@@ -141,7 +141,7 @@ final class ContactsSyncTest extends DatabaseTestCase
         self::assertSame($etags[$this->path($annaId)], self::text($loaded, '//d:getetag'));
         $card = self::text($loaded, '//card:address-data');
         self::assertStringContainsString("FN:Änne Kontakt\r\n", $card);
-        self::assertStringContainsString("item1.ADR:;Hinterhaus;Lange Straße 1a;Münster;;48143;DE\r\n", $card);
+        self::assertStringContainsString("item1.ADR:;Hinterhaus;Lange Straße 1a;Münster;;48143;Deutschland\r\n", $card);
         self::assertStringContainsString("item1.X-ABLabel:Zuhause\r\n", $card);
     }
 

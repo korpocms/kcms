@@ -111,7 +111,7 @@ final readonly class ContactCard
             self::text($address->city),
             self::text($address->region ?? ''),
             self::text($address->postcode),
-            self::text($address->countryCode),
+            self::text($address->country),
         ];
     }
 

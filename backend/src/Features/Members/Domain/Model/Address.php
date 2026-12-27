@@ -7,7 +7,7 @@ namespace Kcms\Features\Members\Domain\Model;
 /**
  * One of up to four addresses of a member, split into the parts that
  * geocoders return. label is free text, such as Heimatanschrift;
- * countryCode is ISO 3166-1 alpha-2, such as DE.
+ * country is its name, such as Deutschland.
  */
 final readonly class Address
 {
@@ -19,7 +19,7 @@ final readonly class Address
         public string $postcode,
         public string $city,
         public ?string $region,
-        public string $countryCode,
+        public string $country,
         public ?float $latitude,
         public ?float $longitude,
     ) {}
