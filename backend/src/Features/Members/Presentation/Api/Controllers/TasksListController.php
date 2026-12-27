@@ -62,6 +62,7 @@ final readonly class TasksListController implements OperationHandler
                 $task->addressIndex,
                 $task->addressLabel,
                 $task->addressText,
+                $task->email,
             ),
             $tasks->tasks,
         )));

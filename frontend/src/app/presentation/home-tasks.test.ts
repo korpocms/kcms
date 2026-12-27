@@ -90,6 +90,9 @@ describe("taskItemsOf", () => {
     expect(address?.accessibleLabel).toBe(
       "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimat)",
     );
-    expect(address?.action).toMatchObject({ label: "Bestätigen" });
+    expect(address?.action).toMatchObject({
+      label: "Bestätigen",
+      alternative: { label: "Ändern", href: "/app/profile" },
+    });
   });
 });

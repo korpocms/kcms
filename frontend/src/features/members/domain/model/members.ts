@@ -270,7 +270,7 @@ export type ProfileTask =
       readonly addressLabel: string;
       readonly addressText: string;
     }
-  | { readonly kind: "confirm-email" };
+  | { readonly kind: "confirm-email"; readonly email: string };
 
 /** The caller's own member, null without one, and its open tasks. */
 export type ProfileTasks = {

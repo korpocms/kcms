@@ -1008,7 +1008,7 @@ components:
     MemberTask:
       type: object
       description: >-
-        One open task of the caller's own profile. addressIndex, addressLabel and addressText name the address of confirm-address, and are null for the other kinds.
+        One open task of the caller's own profile. addressIndex, addressLabel and addressText name the address of confirm-address, email the e-mail address of confirm-email; each is null for the other kinds.
       properties:
         kind:
           type: string
@@ -1032,11 +1032,16 @@ components:
             - string
             - "null"
           description: Street and house number, postcode and city, such as "Hauptstraße 1, 12345 Musterstadt".
+        email:
+          type:
+            - string
+            - "null"
       required:
         - kind
         - addressIndex
         - addressLabel
         - addressText
+        - email
       additionalProperties: false
     AddressReference:
       type: object

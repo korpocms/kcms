@@ -794,7 +794,7 @@ export interface components {
       readonly leftAt: components["schemas"]["OptionalDate"];
       readonly diedAt: components["schemas"]["OptionalDate"];
     };
-    /** @description One open task of the caller's own profile. addressIndex, addressLabel and addressText name the address of confirm-address, and are null for the other kinds. */
+    /** @description One open task of the caller's own profile. addressIndex, addressLabel and addressText name the address of confirm-address, email the e-mail address of confirm-email; each is null for the other kinds. */
     readonly MemberTask: {
       /** @enum {string} */
       readonly kind:
@@ -808,6 +808,7 @@ export interface components {
       readonly addressLabel: string | null;
       /** @description Street and house number, postcode and city, such as "Hauptstraße 1, 12345 Musterstadt". */
       readonly addressText: string | null;
+      readonly email: string | null;
     };
     /** @description The caller's own member and the open tasks of their profile. */
     readonly MemberTaskList: {

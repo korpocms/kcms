@@ -41,7 +41,11 @@ const meta = {
         accessibleLabel:
           "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
         detail: "Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
-        action: { label: "Bestätigen", onPress: fn() },
+        action: {
+          label: "Bestätigen",
+          onPress: fn(),
+          alternative: { label: "Ändern", href: "#profil" },
+        },
       },
     ],
   },
@@ -74,6 +78,8 @@ export const LinksAndButtons: Story = {
       name: "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
     });
     await expect(row).toBeDefined();
+    const [change] = canvas.getAllByRole("link", { name: "Ändern" });
+    await expect(change).toHaveAttribute("href", "#profil");
     const [confirm] = canvas.getAllByRole("button", { name: "Bestätigen" });
     if (confirm !== undefined) {
       await userEvent.click(confirm);

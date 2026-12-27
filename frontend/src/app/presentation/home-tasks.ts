@@ -137,7 +137,7 @@ function profileTask(
           detail,
         ),
         detail,
-        action: { label: messages.confirm, onPress: () => confirm(task) },
+        action: confirmOrChange(task, confirm, messages),
       };
     }
     case "confirm-email":
@@ -145,10 +145,27 @@ function profileTask(
         id: task.kind,
         glyph: glyphs.mailCheck,
         label: messages.confirmEmail,
-        accessibleLabel: messages.confirmEmail,
-        action: { label: messages.confirm, onPress: () => confirm(task) },
+        accessibleLabel: messages.taskWithDetail(
+          messages.confirmEmail,
+          task.email,
+        ),
+        detail: task.email,
+        action: confirmOrChange(task, confirm, messages),
       };
   }
+}
+
+// Wrong data is changed in the profile, where it counts as confirmed.
+function confirmOrChange(
+  task: ConfirmTask,
+  confirm: (task: ConfirmTask) => void,
+  messages: Messages,
+): TaskListItem["action"] {
+  return {
+    label: messages.confirm,
+    onPress: () => confirm(task),
+    alternative: { label: messages.change, href: OWN_PROFILE },
+  };
 }
 
 // ponytail: leads to the own profile, not into the section's editing;

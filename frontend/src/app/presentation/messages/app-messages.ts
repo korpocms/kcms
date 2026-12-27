@@ -129,6 +129,7 @@ export const appMessages = defineCatalog({
       addressWithLabel: (address: string, label: string): string =>
         `${address} (${label})`,
       confirm: "Bestätigen",
+      change: "Ändern",
       confirmFailed:
         "Die Bestätigung hat nicht geklappt. Bitte versuche es erneut.",
       birthdays: "Geburtstage",

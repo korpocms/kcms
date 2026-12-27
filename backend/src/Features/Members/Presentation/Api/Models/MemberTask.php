@@ -16,6 +16,7 @@ final readonly class MemberTask implements \JsonSerializable
         public ?int $addressIndex,
         public ?string $addressLabel,
         public ?string $addressText,
+        public ?string $email,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -25,6 +26,7 @@ final readonly class MemberTask implements \JsonSerializable
         $data->addressIndex = $this->addressIndex;
         $data->addressLabel = $this->addressLabel;
         $data->addressText = $this->addressText;
+        $data->email = $this->email;
 
         return $data;
     }

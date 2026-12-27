@@ -65,7 +65,7 @@ final class ProfileTasks
             }
         }
         if (null !== $data->email && self::isDue($data->emailConfirmedOn, $data->createdOn, $today)) {
-            $tasks[] = new ProfileTask(ProfileTaskKind::ConfirmEmail);
+            $tasks[] = new ProfileTask(ProfileTaskKind::ConfirmEmail, email: $data->email);
         }
 
         return $tasks;

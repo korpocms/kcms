@@ -83,7 +83,11 @@ const CARDS: readonly OverviewCard[] = [
         accessibleLabel:
           "Adresse bestätigen: Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
         detail: "Hauptstraße 1, 12345 Musterstadt (Heimatanschrift)",
-        action: { label: "Bestätigen", onPress: fn() },
+        action: {
+          label: "Bestätigen",
+          onPress: fn(),
+          alternative: { label: "Ändern", href: "#profil" },
+        },
       },
       {
         id: "photo-missing",

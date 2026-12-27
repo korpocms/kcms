@@ -185,17 +185,21 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
       );
       return {
         memberId: result.memberId,
-        tasks: result.tasks.map(
-          (task): ProfileTask =>
-            task.kind === "confirm-address"
-              ? {
-                  kind: task.kind,
-                  addressIndex: task.addressIndex ?? 0,
-                  addressLabel: task.addressLabel ?? "",
-                  addressText: task.addressText ?? "",
-                }
-              : { kind: task.kind },
-        ),
+        tasks: result.tasks.map((task): ProfileTask => {
+          switch (task.kind) {
+            case "confirm-address":
+              return {
+                kind: task.kind,
+                addressIndex: task.addressIndex ?? 0,
+                addressLabel: task.addressLabel ?? "",
+                addressText: task.addressText ?? "",
+              };
+            case "confirm-email":
+              return { kind: task.kind, email: task.email ?? "" };
+            default:
+              return { kind: task.kind };
+          }
+        }),
       };
     },
     confirmAddress(memberId, index) {

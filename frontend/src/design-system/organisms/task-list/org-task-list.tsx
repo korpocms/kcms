@@ -20,7 +20,9 @@ import { group, item, list, texts } from "./org-task-list.css.ts";
  * done, an address, or onPress, such as a panel that opens. An action
  * with its own label, such as "Bestätigen", is a button at the end of
  * the row instead, for a task done right there; the row then is a group
- * of that name, so the button is told apart from the others.
+ * of that name, so the button is told apart from the others. Such a row
+ * can lead elsewhere too, with a link before the button, such as
+ * "Ändern" for what turns out wrong.
  */
 export type TaskListItem = {
   readonly id: string;
@@ -31,7 +33,14 @@ export type TaskListItem = {
   readonly detail?: string;
   readonly action:
     | { readonly href: string }
-    | { readonly onPress: () => void; readonly label?: string };
+    | {
+        readonly onPress: () => void;
+        readonly label?: string;
+        readonly alternative?: {
+          readonly label: string;
+          readonly href: string;
+        };
+      };
 };
 
 /**
@@ -67,12 +76,19 @@ function Row(props: { task: TaskListItem }): ReactElement {
       {task.count !== undefined && (
         <AtomCount count={task.count} tone="primary" />
       )}
+      {button?.alternative !== undefined && (
+        <AtomLink
+          label={button.alternative.label}
+          href={button.alternative.href}
+          appearance="button"
+        />
+      )}
       {button === undefined ? (
         <AtomIcon glyph={glyphs.chevronRight} size="s" color="muted" />
       ) : (
         <AtomButton
           label={button.label}
-          appearance="secondary"
+          appearance="primary"
           onPress={button.onPress}
         />
       )}
@@ -87,11 +103,19 @@ function Row(props: { task: TaskListItem }): ReactElement {
   );
 }
 
-function buttonOf(
-  action: TaskListItem["action"],
-): { readonly label: string; readonly onPress: () => void } | undefined {
+function buttonOf(action: TaskListItem["action"]):
+  | {
+      readonly label: string;
+      readonly onPress: () => void;
+      readonly alternative?: { readonly label: string; readonly href: string };
+    }
+  | undefined {
   return "label" in action && action.label !== undefined
-    ? { label: action.label, onPress: action.onPress }
+    ? {
+        label: action.label,
+        onPress: action.onPress,
+        alternative: action.alternative,
+      }
     : undefined;
 }
 
