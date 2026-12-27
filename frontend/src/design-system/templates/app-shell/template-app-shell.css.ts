@@ -47,12 +47,17 @@ export const topBar = style({
   },
 });
 
-// The search and the menu button share the end of the top bar.
 export const topBarEnd = style({
   display: "flex",
   flexShrink: 0,
   alignItems: "center",
-  gap: vars.space.stack.tight,
+});
+
+// The search's button gives way to the menu, which shows it, but keeps
+// listening for its keyboard shortcut; what it opens is drawn over the
+// page, outside this element.
+export const hiddenSearch = style({
+  display: "none",
 });
 
 export const search = style({

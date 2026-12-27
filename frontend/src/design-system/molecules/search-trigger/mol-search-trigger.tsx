@@ -7,15 +7,13 @@ import {
   type ShortcutLabels,
 } from "../../atoms/key-hint/platform.ts";
 import { glyphs } from "../../icons/glyphs.ts";
-import { onPhone, onWide } from "./mol-search-trigger.css.ts";
 import type { TriggerAppearanceRole } from "./roles/trigger-appearance-role.ts";
 
 /**
  * A button that opens a search, such as in the sidebar of the app. It
  * looks like a search field with a magnifier, its label, and the hint of
  * its keyboard shortcut, but pressing it calls onPress, which opens the
- * search elsewhere. As a field it turns into an icon button on a phone;
- * as an icon it is the icon button everywhere.
+ * search elsewhere. As an icon it is an icon button.
  *
  * It also owns the keyboard shortcut, everywhere on the page: Command+K
  * on Apple systems, Ctrl+K on all others, and "/" while the focus is not
@@ -62,27 +60,20 @@ export function MolSearchTrigger(props: {
       return icon;
     case "field":
       return (
-        <>
-          <div className={onWide}>
-            <AtomFieldButton
-              label={props.label}
-              glyph={glyphs.search}
-              keyShortcuts={isApple ? "Meta+K /" : "Control+K /"}
-              end={
-                <AtomKeyHint
-                  keys={
-                    isApple
-                      ? props.shortcutLabel.apple
-                      : props.shortcutLabel.other
-                  }
-                  isDecorative
-                />
+        <AtomFieldButton
+          label={props.label}
+          glyph={glyphs.search}
+          keyShortcuts={isApple ? "Meta+K /" : "Control+K /"}
+          end={
+            <AtomKeyHint
+              keys={
+                isApple ? props.shortcutLabel.apple : props.shortcutLabel.other
               }
-              onPress={props.onPress}
+              isDecorative
             />
-          </div>
-          <div className={onPhone}>{icon}</div>
-        </>
+          }
+          onPress={props.onPress}
+        />
       );
   }
 }

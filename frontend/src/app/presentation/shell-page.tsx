@@ -17,10 +17,10 @@ import { homeHref } from "./navigation";
  * leading to the app's start page, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
- * content. search, the global search, sits in the sidebar between the
- * name and the navigation, and in the top bar on a phone. On a phone the
- * navigation and the account sit in a menu; menuBadgeLabel names its
- * button while something waits in it.
+ * content. search, the global search, sits between the name and the
+ * navigation, in the sidebar or, on a phone, in the menu that also holds
+ * the navigation and the account; menuBadgeLabel names its button while
+ * something waits in it.
  */
 export function ShellPage(props: {
   brandName: string;

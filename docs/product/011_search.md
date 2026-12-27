@@ -107,8 +107,10 @@ On a computer, a search field sits in the sidebar of the shell,
 between the name of the association and the navigation, and shows its
 shortcut. Choosing it opens the global search over the current page.
 `⌘K` on a Mac and `Strg+K` elsewhere open it from anywhere, and so does
-`/` while no text field has the focus. On a phone, a search button in
-the top bar opens the global search over the whole screen.
+`/` while no text field has the focus. On a phone, and in any window
+too narrow for the sidebar, the search field sits at the top of the
+menu instead, above the navigation, and opens the global search over
+the whole screen; the shortcuts still work while the menu is closed.
 
 ### A table lists every Charge and Amt
 

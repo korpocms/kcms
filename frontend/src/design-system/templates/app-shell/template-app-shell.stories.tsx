@@ -3,6 +3,7 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { MolSearchTrigger } from "../../molecules/search-trigger/mol-search-trigger.tsx";
+import { besideTheSidebar } from "../../tokens/media.ts";
 import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
 import { OrgNavigationList } from "../../organisms/navigation-list/org-navigation-list.tsx";
 import { TemplateAppShell } from "./template-app-shell.tsx";
@@ -63,9 +64,16 @@ export const WithNavigation: Story = {
 };
 
 // On a phone the top bar replaces the sidebar; its menu holds the
-// navigation and the actions.
+// search, the navigation, and the actions.
 export const PhoneMenuOpen: Story = {
   args: {
+    search: (
+      <MolSearchTrigger
+        label="Suchen"
+        shortcutLabel={{ apple: "⌘K", other: "Strg K" }}
+        onPress={fn()}
+      />
+    ),
     menu: {
       label: "Menü",
       closeLabel: "Menü schließen",
@@ -86,6 +94,7 @@ export const PhoneMenuOpen: Story = {
     }
     await waitFor(() => expect(menu).toBeVisible());
     const inMenu = within(menu);
+    await expect(inMenu.getByRole("button", { name: "Suchen" })).toBeVisible();
     await expect(inMenu.getByRole("list", { name: "Bereiche" })).toBeVisible();
     await expect(
       inMenu.getByRole("button", { name: "Abmelden" }),
@@ -100,9 +109,8 @@ export const PhoneMenuOpen: Story = {
   },
 };
 
-// A search sits in the sidebar between the name and the navigation, and
-// on a phone in the top bar before the menu button. It is rendered once,
-// in the place that fits the width of the window.
+// A search sits between the name and the navigation, in the sidebar or
+// in the opened menu. It is rendered once.
 export const WithSearch: Story = {
   args: {
     search: (
@@ -114,11 +122,20 @@ export const WithSearch: Story = {
     ),
   },
   play: async ({ canvas }) => {
-    // One trigger per theme.
-    const buttons = canvas.getAllByRole("button", { name: "Suchen" });
+    // One trigger per theme: in the sidebar, or on a phone hidden in the
+    // top bar, where it keeps its shortcut until the menu shows it.
+    const buttons = canvas.getAllByRole("button", {
+      name: "Suchen",
+      hidden: true,
+    });
     await expect(buttons).toHaveLength(2);
+    const isBesideTheSidebar = window.matchMedia(besideTheSidebar).matches;
     for (const button of buttons) {
-      await expect(button).toBeVisible();
+      if (isBesideTheSidebar) {
+        await expect(button).toBeVisible();
+      } else {
+        await expect(button).not.toBeVisible();
+      }
     }
   },
 };

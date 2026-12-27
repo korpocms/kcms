@@ -5,6 +5,7 @@ import {
   actions,
   brand,
   content,
+  hiddenSearch,
   search,
   shell,
   sidebar,
@@ -22,10 +23,10 @@ import {
  * the navigation and the actions. menu names the button and the menu,
  * with badgeLabel when something waits in it, and controls whether it is
  * open; it closes when a link in it is pressed. search, such as a button
- * that opens a search, sits in the sidebar between the name and the
- * navigation, and on a phone in the top bar before the menu button. It
- * is rendered once, in the place that fits the width of the window, so
- * what it opens, such as a dialog, exists only once.
+ * that opens a search, sits between the name and the navigation, in the
+ * sidebar or in the opened menu. It is rendered once, so what it opens,
+ * such as a dialog, exists only once; while the menu is closed it stays
+ * rendered but hidden, so its keyboard shortcut still works.
  */
 export function TemplateAppShell(props: {
   brand: ReactNode;
@@ -42,6 +43,7 @@ export function TemplateAppShell(props: {
   };
 }): ReactElement {
   const isBesideTheSidebar = useMediaQuery(besideTheSidebar);
+  const isSearchInMenu = !isBesideTheSidebar && props.menu.isOpen;
   const searchSlot =
     props.search === undefined ? null : (
       <div className={search}>{props.search}</div>
@@ -51,7 +53,9 @@ export function TemplateAppShell(props: {
       <div className={topBar}>
         <div className={brand}>{props.brand}</div>
         <div className={topBarEnd}>
-          {isBesideTheSidebar ? null : searchSlot}
+          {isBesideTheSidebar || isSearchInMenu ? null : (
+            <div className={hiddenSearch}>{searchSlot}</div>
+          )}
           <AtomFullScreenPanel
             label={props.menu.label}
             closeLabel={props.menu.closeLabel}
@@ -61,6 +65,7 @@ export function TemplateAppShell(props: {
             header={props.brand}
             footer={props.actions}
           >
+            {isSearchInMenu ? searchSlot : null}
             {props.navigation}
           </AtomFullScreenPanel>
         </div>
