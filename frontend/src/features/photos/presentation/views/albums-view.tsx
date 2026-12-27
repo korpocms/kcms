@@ -34,12 +34,12 @@ import { photosMessages } from "../messages/photos-messages";
 import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 
 /**
- * A card on the page "Fotos", for an event: its title, first day in the
+ * A card on the page "Fotos" for an event: its title, first day in the
  * form YYYY-MM-DD, and the parts of the title that matched the search.
  * An album has the number of its photos, its address, and the address of
  * its cover; an event without photos opens the upload panel with it.
  */
-export type AlbumCardRow = {
+export type EventCardRow = {
   readonly eventId: string;
   readonly title: string;
   readonly firstDay: string;
@@ -53,6 +53,20 @@ export type AlbumCardRow = {
     }
   | { readonly kind: "add"; readonly onAdd: () => void }
 );
+
+/**
+ * A card on the page "Fotos": an event's, or one for the count of events
+ * without photos in an older semester, which opens the upload panel with
+ * the semester chosen.
+ */
+export type AlbumCardRow =
+  | EventCardRow
+  | {
+      readonly kind: "more";
+      readonly id: string;
+      readonly count: number;
+      readonly onAdd: () => void;
+    };
 
 /**
  * The cards of one semester, which may have none, those before the
@@ -293,7 +307,6 @@ function coverCard(
   messages: Messages,
   format: Format,
 ): CoverGridCard | CoverGridAddCard {
-  const day = format.date(dayOf(card.firstDay), "long");
   switch (card.kind) {
     case "album":
       return {
@@ -302,7 +315,10 @@ function coverCard(
         highlights: card.highlights,
         href: card.href,
         coverUrl: card.coverUrl,
-        details: [day, messages.albums.count(card.photoCount)],
+        details: [
+          format.date(dayOf(card.firstDay), "long"),
+          messages.albums.count(card.photoCount),
+        ],
       };
     case "add":
       return {
@@ -311,7 +327,16 @@ function coverCard(
         highlights: card.highlights,
         addLabel: messages.albums.add,
         onPress: card.onAdd,
-        details: [day],
+        details: [format.date(dayOf(card.firstDay), "long")],
+      };
+    case "more":
+      return {
+        id: card.id,
+        title: messages.albums.moreTitle,
+        highlights: [],
+        addLabel: messages.albums.add,
+        onPress: card.onAdd,
+        details: [messages.albums.withoutPhotos(card.count)],
       };
   }
 }

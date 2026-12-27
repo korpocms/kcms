@@ -20,6 +20,11 @@ export const photosMessages = defineCatalog({
       noSemester: "Vor dem ersten Semester",
       emptySemester: "Keine Fotos in diesem Semester.",
       add: "Fotos hinzufügen",
+      moreTitle: "Weitere Veranstaltungen",
+      withoutPhotos: (count: number) =>
+        count === 1
+          ? "1 Veranstaltung ohne Fotos"
+          : `${count} Veranstaltungen ohne Fotos`,
       retry: "Erneut versuchen",
       count: (count: number) => (count === 1 ? "1 Foto" : `${count} Fotos`),
       eventCount: (count: number) =>

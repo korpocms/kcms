@@ -3,6 +3,7 @@ import preview from "../../../../../.storybook/preview";
 import {
   type AlbumCardRow,
   type AlbumsState,
+  type EventCardRow,
   AlbumsView,
   type QuerySection,
 } from "./albums-view";
@@ -26,7 +27,7 @@ function singleSection(
   };
 }
 
-const ALBUMS: readonly AlbumCardRow[] = [
+const ALBUMS: readonly EventCardRow[] = [
   {
     kind: "album",
     eventId: "e-1",
@@ -79,6 +80,14 @@ const ADD: AlbumCardRow = {
   onAdd: fn(),
 };
 
+/** The events without photos of an older semester, as one card. */
+const MORE: AlbumCardRow = {
+  kind: "more",
+  id: "more-ws21",
+  count: 7,
+  onAdd: fn(),
+};
+
 const SEMESTER_IDS = STORY_SEMESTERS.map((semester) => semester.id);
 
 /** The semester section with the chosen IDs, as the query search builds it. */
@@ -114,7 +123,7 @@ const loaded: AlbumsState = {
       {
         id: "ws21",
         heading: { kind: "semester", name: "WS 2021/22" },
-        cards: ALBUMS.slice(3),
+        cards: [...ALBUMS.slice(3), MORE],
       },
     ],
     count: 4,
@@ -151,8 +160,9 @@ const meta = preview.meta({
 });
 
 /**
- * Grouped by semester, newest first: an event without photos as a card
- * to add them, and a semester without albums that says so.
+ * Grouped by semester, newest first: in the current semester an event
+ * without photos as a card to add them, in an older one a card for all
+ * of them, and a semester without albums that says so.
  */
 export const Loaded = meta.story({
   play: async ({ args, canvas }) => {
@@ -167,6 +177,14 @@ export const Loaded = meta.story({
     });
     await userEvent.click(add);
     await expect(ADD.kind === "add" && ADD.onAdd).toHaveBeenCalled();
+    const [more] = canvas.getAllByRole("button", {
+      name: "Weitere Veranstaltungen: Fotos hinzufügen",
+    });
+    await userEvent.click(more);
+    await expect(MORE.kind === "more" && MORE.onAdd).toHaveBeenCalled();
+    await expect(
+      canvas.getAllByText("7 Veranstaltungen ohne Fotos"),
+    ).not.toHaveLength(0);
     await expect(
       canvas.getAllByRole("link", { name: "Stiftungsfest" }),
     ).toHaveLength(2);
@@ -229,8 +247,8 @@ export const Searched = meta.story({
             id: "all",
             heading: { kind: "none" },
             cards: [
-              { ...(ALBUMS[0] as AlbumCardRow), highlights: [[10, 16]] },
-              { ...(ALBUMS[2] as AlbumCardRow), highlights: [[8, 14]] },
+              { ...(ALBUMS[0] as EventCardRow), highlights: [[10, 16]] },
+              { ...(ALBUMS[2] as EventCardRow), highlights: [[8, 14]] },
             ],
           },
         ],

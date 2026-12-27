@@ -18,6 +18,7 @@ import type {
 import type {
   AlbumCardRow,
   AlbumGroupRow,
+  EventCardRow,
   AlbumsState,
   Suggestion,
 } from "../views/albums-view";
@@ -54,7 +55,9 @@ export type PhotosAddress = {
  * scrolls, and grouped, a semester without albums still shows. A search
  * by words loads them all at once, since it looks through every title.
  * For a user who may upload, an event without photos that has begun is
- * a card that opens the upload panel with it chosen.
+ * a card that opens the upload panel with it chosen, in the current
+ * semester and in a search; an older semester has one card for all of
+ * them, which opens the panel with the semester chosen.
  * semestersPending says that the semesters are still loading.
  */
 export function useAlbumsViewModel(
@@ -122,7 +125,7 @@ export function useAlbumsViewModel(
   const canUpload = loaded[0]?.canUpload === true;
   const today = todayOf(new Date());
 
-  const albumRow = (album: AlbumCard): AlbumCardRow => ({
+  const albumRow = (album: AlbumCard): EventCardRow => ({
     kind: "album",
     eventId: album.eventId,
     title: album.title,
@@ -132,7 +135,7 @@ export function useAlbumsViewModel(
     coverUrl: facade.photoUrl(album.coverPhotoId, "thumb", album.title, false),
     highlights: rangesOf(album.title, settled.words),
   });
-  const addRow = (event: EventChoice): AlbumCardRow => ({
+  const addRow = (event: EventChoice): EventCardRow => ({
     kind: "add",
     eventId: event.eventId,
     title: event.title,
@@ -143,7 +146,7 @@ export function useAlbumsViewModel(
   });
   // Albums and events without photos together, newest first; an event
   // that has not begun takes no photos yet.
-  const cardsOf = (list: AlbumList): readonly AlbumCardRow[] =>
+  const eventCardsOf = (list: AlbumList): readonly EventCardRow[] =>
     [
       ...list.albums
         .filter((album) => settled.matches(album, semesterName(album.firstDay)))
@@ -156,9 +159,38 @@ export function useAlbumsViewModel(
         )
         .map(addRow),
     ].sort((a, b) => b.firstDay.localeCompare(a.firstDay));
+  const currentSemester = semesterOf(today);
+  // Only the current semester asks for photos event by event; an older
+  // one gathers its events without photos in one card, which opens the
+  // upload panel with the semester chosen.
+  const cardsOf = (list: AlbumList, page: Page): readonly AlbumCardRow[] => {
+    const cards = eventCardsOf(list);
+    if (page.id === currentSemester) {
+      return cards;
+    }
+    const without = cards.filter((card) => card.kind === "add").length;
+    const albums = cards.filter((card) => card.kind === "album");
+    if (without === 0) {
+      return albums;
+    }
+    return [
+      ...albums,
+      {
+        kind: "more",
+        id: `more-${page.id}`,
+        count: without,
+        onAdd: () =>
+          panel.open({
+            query: "",
+            semesterIds: page.id === "before" ? null : [page.id],
+            eventId: null,
+          }),
+      },
+    ];
+  };
 
   const searchedGroups = (
-    cards: readonly AlbumCardRow[],
+    cards: readonly EventCardRow[],
   ): readonly AlbumGroupRow[] => {
     if (!grouped || semesters === undefined) {
       return [{ id: "all", heading: { kind: "none" }, cards }];
@@ -191,7 +223,7 @@ export function useAlbumsViewModel(
             (list, index): AlbumGroupRow => ({
               id: pages[index].id,
               heading: pages[index].heading,
-              cards: cardsOf(list),
+              cards: cardsOf(list, pages[index]),
             }),
           )
           .filter(
@@ -202,7 +234,7 @@ export function useAlbumsViewModel(
           {
             id: `all-${loaded.length}`,
             heading: { kind: "none" },
-            cards: loaded.flatMap(cardsOf),
+            cards: loaded.flatMap((list, index) => cardsOf(list, pages[index])),
           },
         ];
 
@@ -222,7 +254,7 @@ export function useAlbumsViewModel(
       return { kind: "failed" };
     }
     const complete = !paged || !semesterPages.hasNextPage;
-    const cards = loaded.flatMap(cardsOf);
+    const cards = loaded.flatMap(eventCardsOf);
     const albumCount = cards.filter((card) => card.kind === "album").length;
     if (complete && cards.length === 0) {
       return settled.isEmpty
