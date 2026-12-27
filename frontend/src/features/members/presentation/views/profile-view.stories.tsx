@@ -160,9 +160,6 @@ export const Loaded = meta.story({
     await expect(
       canvas.getAllByRole("heading", { level: 1, name: "Moritz Fischer" })[0],
     ).toBeVisible();
-    await expect(
-      canvas.getAllByRole("link", { name: "E-Mail schreiben" })[0],
-    ).toHaveAttribute("href", "mailto:moritz.fischer@example.org");
     await expect(canvas.getAllByText("Maschinenbau")[0]).toBeVisible();
     await expect(canvas.getAllByText("Consenior")[0]).toBeVisible();
     await userEvent.click(

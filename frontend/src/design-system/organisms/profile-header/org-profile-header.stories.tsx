@@ -12,10 +12,6 @@ const meta = {
       { label: "Bursch", tone: "primary" },
       { label: "Consenior WS 2026/27", tone: "success" },
     ],
-    links: [
-      { label: "E-Mail schreiben", href: "mailto:moritz@example.org" },
-      { label: "Anrufen", href: "tel:+491512345678" },
-    ],
     pictureAction: { label: "Foto ändern", onPress: fn() },
     backAction: { label: "Zurück zu Personen", onPress: fn() },
     shareAction: { label: "Teilen", onPress: fn() },
@@ -44,7 +40,6 @@ export const Minimal: Story = {
   args: {
     nickname: undefined,
     badges: [],
-    links: [],
     pictureAction: undefined,
     backAction: undefined,
     shareAction: undefined,

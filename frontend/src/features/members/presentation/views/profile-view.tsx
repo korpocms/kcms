@@ -456,9 +456,6 @@ function werdegangFilter(
   };
 }
 
-const MAILTO = "mailto:";
-const TEL = "tel:";
-
 function header(
   state: LoadedProfile,
   props: Props,
@@ -476,11 +473,6 @@ function header(
         closeLabel: messages.closePhoto,
       }}
       badges={[...state.badges, ...birthdayBadge(state.birthday, messages)]}
-      links={[
-        ...link(state.email, messages.writeEmail, MAILTO),
-        ...link(state.mobile, messages.callMobile, TEL),
-        ...link(state.phone, messages.callPhone, TEL),
-      ]}
       pictureAction={photoAction(state.canEdit, messages, () =>
         props.onEdit("photo"),
       )}
@@ -953,19 +945,6 @@ function text(value: OptionalText, messages: ProfileMessages): string {
       return messages.emptyValue;
     case "text":
       return value.text;
-  }
-}
-
-function link(
-  value: OptionalText,
-  label: string,
-  scheme: string,
-): readonly { label: string; href: string }[] {
-  switch (value.kind) {
-    case "empty":
-      return [];
-    case "text":
-      return [{ label, href: `${scheme}${value.text.replace(/\s/g, "")}` }];
   }
 }
 

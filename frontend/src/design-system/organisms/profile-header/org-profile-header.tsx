@@ -4,11 +4,9 @@ import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
-import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
-  actions,
   badges,
   card,
   frame,
@@ -21,8 +19,7 @@ import {
 /**
  * The top of a page about one person: a large picture, or the initials
  * without one, the name as the page's only first-level heading, an
- * optional nickname, badges such as offices, links that leave the page,
- * such as writing an e-mail. With pictureViewer, pressing the picture
+ * optional nickname and badges such as offices. With pictureViewer, pressing the picture
  * opens it large, titled with the name: src, such as the whole photo
  * when the picture is a cut of it, or else the picture until src is
  * known; onOpen lets the caller load src only then. pictureAction, such as changing the photo,
@@ -34,7 +31,6 @@ export function OrgProfileHeader(props: {
   nickname?: string;
   pictureUrl?: string;
   badges: readonly { readonly label: string; readonly tone: BadgeToneRole }[];
-  links: readonly { readonly label: string; readonly href: string }[];
   pictureViewer?: {
     src?: string;
     openLabel: string;
@@ -104,18 +100,6 @@ export function OrgProfileHeader(props: {
             </div>
           )}
         </div>
-        {props.links.length > 0 && (
-          <div className={actions}>
-            {props.links.map((link) => (
-              <AtomLink
-                key={link.href}
-                label={link.label}
-                href={link.href}
-                appearance="button"
-              />
-            ))}
-          </div>
-        )}
         {props.shareAction !== undefined && (
           <div className={share}>
             <AtomButton

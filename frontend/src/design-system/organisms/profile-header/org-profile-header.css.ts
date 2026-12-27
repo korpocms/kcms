@@ -47,12 +47,6 @@ export const badges = style({
   gap: vars.space.stack.regular,
 });
 
-export const actions = style({
-  display: "flex",
-  flexWrap: "wrap",
-  gap: vars.space.stack.regular,
-});
-
 // The photo takes the room the modal leaves between its header and footer.
 export const large = style({
   display: "flex",
