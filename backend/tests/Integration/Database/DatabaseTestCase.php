@@ -26,9 +26,10 @@ use Psr\Log\NullLogger;
 abstract class DatabaseTestCase extends TestCase
 {
     /**
-     * The tables with users and what belongs to them, parents first.
+     * The tables with users and what belongs to them, parents first, and
+     * the association, whose name would otherwise name every mail.
      */
-    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_device', 'access_login_attempt', 'access_group_permission', 'registration_request'];
+    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_device', 'access_login_attempt', 'access_group_permission', 'registration_request', 'association'];
 
     /**
      * Prefix of the tables that hold the set-aside rows during a test.
@@ -127,9 +128,10 @@ abstract class DatabaseTestCase extends TestCase
     }
 
     /**
-     * Removes the users, sessions, and login attempts of the development
-     * database for the test and keeps them for restoreAccessRows(), so a
-     * test can start without users and the developer's account survives.
+     * Removes the users, sessions, login attempts, and the association of
+     * the development database for the test and keeps them for
+     * restoreAccessRows(), so a test starts as a new installation and the
+     * developer's account survives.
      * The rows survive an interrupted run, and a second run at the same
      * time waits until this one has restored them.
      */

@@ -45,9 +45,6 @@ final class AssociationApiTest extends DatabaseTestCase
     /** @var list<Kernel> */
     private array $kernels = [];
 
-    /** @var list<array<string, mixed>> */
-    private array $association = [];
-
     private int $lastSendLogId = 0;
 
     protected function setUp(): void
@@ -56,8 +53,6 @@ final class AssociationApiTest extends DatabaseTestCase
         $this->migrateCore();
         $this->setAsideAccessRows();
         $connection = $this->persistence->connection();
-        $this->association = $connection->fetchAllAssociative('SELECT * FROM association');
-        $connection->executeStatement('DELETE FROM association');
         $lastSendLogId = $connection->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
         $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->data = new TemporaryDirectory();
@@ -76,10 +71,6 @@ final class AssociationApiTest extends DatabaseTestCase
             $kernel->persistence()?->connection()->close();
         }
         $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
-        $connection->executeStatement('DELETE FROM association');
-        foreach ($this->association as $row) {
-            $connection->insert('association', $row);
-        }
         $this->restoreAccessRows();
         $this->data->remove();
         parent::tearDown();
