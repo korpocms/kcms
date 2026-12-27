@@ -403,7 +403,9 @@ Files are kebab-case, components PascalCase.
     folder's info, opens in `OrgRecordPanel`. Where the window keeps the
     sidebar, the panel, and one and a half narrow columns of page side
     by side, it stands beside the page as a second card, and the page
-    stays usable, so the next record is one press away. In a narrower
+    stays usable, so the next record is one press away. Like the page
+    header, its title can lead with a date block or a glyph tile. In a
+    narrower
     window it lies over the dimmed page; on a phone it fills the
     screen. Its title row holds a menu for actions such as Duplizieren
     and Löschen, an expand button where the record has a page of its
@@ -693,6 +695,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              List the header         Project stakeholders
+                          options; leading date
+                          or glyph beside titles
   2026-12-27              Restyle: tinted greys,  Project stakeholders
                           the page as a card on a
                           tinted ground, flat

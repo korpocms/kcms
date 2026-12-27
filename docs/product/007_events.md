@@ -103,9 +103,11 @@ today is marked. Those who see internal events also see each event's
 Verbindlichkeit. Choosing an event shows its details without leaving
 the page: on a wide screen in a panel beside the calendar or list, which
 stays usable, so the next event is one press away; on a narrow screen
-over the dimmed page. The panel grows into the event's own page, and
-those who manage events edit it from its footer and duplicate or delete
-it from its menu. On the website, visitors who are
+over the dimmed page. The open event is marked in the calendar and the
+list. The panel grows into the event's own page, which shows the
+description beside the facts on a wide screen, and those who manage
+events edit it from its footer and duplicate or delete it from its
+menu. On the website, visitors who are
 not logged in will not be able to go back before the start of the
 current semester.
 
