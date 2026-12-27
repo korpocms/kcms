@@ -25,7 +25,7 @@ const shell = getRouteApi("/shell");
 
 /**
  * The start page at /app/, inside the app shell, in the view the address
- * names: the timeline, the default, or the overview of what is next. The
+ * names: the overview of what is next, the default, or the timeline. The
  * switch of the views stands in the header of both.
  */
 export function HomeRoute(): ReactElement {

@@ -23,12 +23,14 @@ import { profileHref } from "./navigation";
 import { photosAlbumHref } from "./photos-route";
 import { addDays, isoDay } from "./use-home-timeline";
 import { usePhotosSemesters } from "./use-photos-semesters";
+import { useSemesterJubilees } from "./use-semester-jubilees";
 
 const EVENTS_AHEAD_DAYS = 90;
-const MAX_EVENTS = 3;
 const BIRTHDAYS_AHEAD_DAYS = 60;
-const MAX_BIRTHDAYS = 5;
-const OVERVIEW = "ueberblick";
+/** As many entries as every card of the overview shows at the same height. */
+export const CARD_ENTRIES = 4;
+const TIMELINE = "zeitstrahl";
+const ALL_BIRTHDAYS = "alle";
 const OWN_PROFILE = "/app/profile";
 
 /** Which birthdays the overview shows: the milestones, the default, or all. */
@@ -53,24 +55,36 @@ export const HOME_VIEWS = {
 export type OverviewUser = {
   readonly displayName: string;
   readonly seesPhotos: boolean;
+  readonly managesPhotos: boolean;
   readonly managesRegistrations: boolean;
   readonly managesSemesters: boolean;
 };
 
 /**
- * The views of the start page: the timeline, the default, or the
- * overview of what is next.
+ * The views of the start page: the overview of what is next, the
+ * default, or the timeline.
  */
-export type HomeView = "timeline" | "overview";
+export type HomeView = "overview" | "timeline";
 
-/** The start page's address search: ?ansicht=ueberblick for the overview. */
-export type HomeSearch = { readonly ansicht?: typeof OVERVIEW };
+/**
+ * The start page's address search: ?ansicht=zeitstrahl for the timeline,
+ * ?geburtstage=alle for all birthdays instead of the milestones.
+ */
+export type HomeSearch = {
+  readonly ansicht?: typeof TIMELINE;
+  readonly geburtstage?: typeof ALL_BIRTHDAYS;
+};
 
-/** Reads the start page's view from the address; anything else is the timeline. */
+/** Reads the start page's search from the address; anything else is the default. */
 export function validateHomeSearch(
   search: Record<string, unknown>,
 ): HomeSearch {
-  return search.ansicht === OVERVIEW ? { ansicht: OVERVIEW } : {};
+  return {
+    ...(search.ansicht === TIMELINE ? { ansicht: TIMELINE } : {}),
+    ...(search.geburtstage === ALL_BIRTHDAYS
+      ? { geburtstage: ALL_BIRTHDAYS }
+      : {}),
+  };
 }
 
 /** The view of the start page in the address, and the switch between them. */
@@ -81,13 +95,13 @@ export function useHomeView(): {
   const navigate = useNavigate();
   const ansicht = useSearch({ strict: false }).ansicht;
   return {
-    view: ansicht === OVERVIEW ? "overview" : "timeline",
+    view: ansicht === TIMELINE ? "timeline" : "overview",
     onViewChange: (view) => {
       void navigate({
         to: "/",
         search: (previous) => ({
           ...previous,
-          ansicht: view === "overview" ? OVERVIEW : undefined,
+          ansicht: view === "timeline" ? TIMELINE : undefined,
         }),
       });
     },
@@ -95,10 +109,13 @@ export function useHomeView(): {
 }
 
 /**
- * A card of the overview. Cards with nothing to show are left out,
- * except the next events and the birthdays, which say so.
+ * A card of the overview, with all of its entries; the card shows the
+ * first CARD_ENTRIES of them. showAll opens all of them: the page of the
+ * events or the photos, or a panel for the others, which have no page,
+ * when they have more. Cards with nothing to show are left out, except
+ * the next events and the birthdays, which say so.
  */
-export type OverviewCard =
+export type OverviewCard = (
   | {
       readonly kind: "events";
       readonly id: string;
@@ -116,12 +133,35 @@ export type OverviewCard =
       readonly id: string;
       readonly entries: readonly AgendaEntry[];
       readonly filter: BirthdayKind;
-      readonly onFilterChange: (filter: string) => void;
+      readonly onFilterChange: (filter: BirthdayKind) => void;
+    }
+  | {
+      readonly kind: "jubilees";
+      readonly id: string;
+      readonly entries: readonly AgendaEntry[];
     }
   | {
       readonly kind: "photos";
       readonly id: string;
       readonly album: CoverGridCard;
+    }
+) & {
+  readonly showAll?: { readonly label: string; readonly onPress: () => void };
+};
+
+/** A card of the overview whose entries all open in a panel. */
+export type PanelCard = Extract<
+  OverviewCard,
+  { kind: "tasks" | "birthdays" | "jubilees" }
+>;
+
+/** The panel with all entries of a card, or none. */
+export type OverviewPanel =
+  | { readonly kind: "closed" }
+  | {
+      readonly kind: "open";
+      readonly card: PanelCard;
+      readonly onClose: () => void;
     };
 
 /**
@@ -134,6 +174,7 @@ export function useHomeOverview(user: OverviewUser): {
   readonly greeting: string;
   readonly semesterName: string | undefined;
   readonly cards: readonly OverviewCard[];
+  readonly panel: OverviewPanel;
   readonly uploadPanel: ReactElement;
 } {
   const messages = useMessages(appMessages).home;
@@ -142,8 +183,11 @@ export function useHomeOverview(user: OverviewUser): {
   const today = isoDay(now);
   const own = useOwnMember(user.displayName);
   const semesters = useSemesters() ?? [];
-  const [birthdayFilter, setBirthdayFilter] =
-    useState<BirthdayKind>("milestones");
+  const navigate = useNavigate();
+  const birthdayFilter: BirthdayKind =
+    useSearch({ strict: false }).geburtstage === ALL_BIRTHDAYS
+      ? "all"
+      : "milestones";
   const occurrences =
     useOccurrences(today, addDays(today, EVENTS_AHEAD_DAYS)) ?? [];
   const birthdays =
@@ -151,12 +195,14 @@ export function useHomeOverview(user: OverviewUser): {
     [];
   const photos = usePhotosOverview(user.seesPhotos, usePhotosSemesters());
   const tasks = useTasks(user, photos);
+  const jubilees = useSemesterJubilees() ?? [];
+  const [openKind, setOpenKind] = useState<PanelCard["kind"] | null>(null);
 
   const cards: OverviewCard[] = [
     {
       kind: "events",
       id: "events",
-      entries: occurrences.slice(0, MAX_EVENTS).map((occurrence) => ({
+      entries: occurrences.map((occurrence) => ({
         ...dayBlock(occurrence.date, format),
         id: `${occurrence.eventId}|${occurrence.date}`,
         title: occurrence.title,
@@ -184,7 +230,7 @@ export function useHomeOverview(user: OverviewUser): {
   cards.push({
     kind: "birthdays",
     id: "birthdays",
-    entries: birthdays.slice(0, MAX_BIRTHDAYS).map((birthday) => ({
+    entries: birthdays.map((birthday) => ({
       ...dayBlock(birthday.date, format),
       id: `${birthday.memberId}|${birthday.date}`,
       title: birthday.name,
@@ -192,9 +238,35 @@ export function useHomeOverview(user: OverviewUser): {
       lines: [messages.turns(birthday.age)],
     })),
     filter: birthdayFilter,
-    onFilterChange: (filter) =>
-      setBirthdayFilter(filter === "all" ? "all" : "milestones"),
+    onFilterChange: (filter) => {
+      void navigate({
+        to: "/",
+        search: (previous) => ({
+          ...previous,
+          geburtstage: filter === "all" ? ALL_BIRTHDAYS : undefined,
+        }),
+      });
+    },
   });
+  if (jubilees.length > 0) {
+    cards.push({
+      kind: "jubilees",
+      id: "jubilees",
+      entries: jubilees.map((jubilee) => ({
+        id: `${jubilee.memberId}|${jubilee.semesterCount}`,
+        weekday: messages.semesters,
+        day: `${jubilee.semesterCount}.`,
+        title: jubilee.name,
+        href: profileHref(jubilee.memberId),
+        lines: [
+          messages.jubilee(
+            format.number(jubilee.semesterCount),
+            jubilee.semesterName,
+          ),
+        ],
+      })),
+    });
+  }
   const album = photos.newest;
   if (album !== undefined) {
     cards.push({
@@ -214,11 +286,42 @@ export function useHomeOverview(user: OverviewUser): {
     });
   }
 
+  const showAll = (onPress: () => void) => ({
+    label: messages.seeAll,
+    onPress,
+  });
+  const showAllOf = (card: OverviewCard) => {
+    switch (card.kind) {
+      case "events":
+        return showAll(() => void navigate({ to: "/events" }));
+      case "photos":
+        return showAll(() => void navigate({ to: "/fotos" }));
+      case "tasks":
+        return card.items.length > CARD_ENTRIES
+          ? showAll(() => setOpenKind(card.kind))
+          : undefined;
+      case "birthdays":
+      case "jubilees":
+        return card.entries.length > CARD_ENTRIES
+          ? showAll(() => setOpenKind(card.kind))
+          : undefined;
+    }
+  };
+  const shown: readonly OverviewCard[] = cards.map((card) => ({
+    ...card,
+    showAll: showAllOf(card),
+  }));
+  const open = shown.find((card): card is PanelCard => card.kind === openKind);
+
   return {
     greeting: greetingOf(now.getHours(), messages)(own.callName),
     semesterName: semesters.find((semester) => semester.startsOn <= today)
       ?.displayName,
-    cards,
+    cards: shown,
+    panel:
+      open === undefined
+        ? { kind: "closed" }
+        : { kind: "open", card: open, onClose: () => setOpenKind(null) },
     uploadPanel: photos.uploadPanel,
   };
 }
@@ -249,14 +352,19 @@ function useTasks(
       ? [
           {
             id: "requests",
+            glyph: glyphs.userPlus,
             label: messages.requests,
-            count: format.number(requests),
+            count: {
+              value: requests,
+              label: messages.requestCount(format.number(requests)),
+            },
             action: { href: "/app/manage/registrations" },
           },
         ]
       : [],
     semesters.withoutChargen.map((semester) => ({
       id: `chargen-${semester.id}`,
+      glyph: glyphs.briefcase,
       label: messages.enterChargen,
       detail: semester.displayName,
       action: { href: semesterHref(semester.displayName) },
@@ -266,20 +374,30 @@ function useTasks(
       : [
           {
             id: "discharge",
+            glyph: glyphs.check,
             label: messages.discharge,
-            count: format.number(semesters.undischarged.count),
+            count: {
+              value: semesters.undischarged.count,
+              label: messages.dischargeCount(
+                format.number(semesters.undischarged.count),
+              ),
+            },
             detail: semesters.undischarged.semester.displayName,
             action: {
               href: semesterHref(semesters.undischarged.semester.displayName),
             },
           },
         ],
-    photos.missingCount > 0
+    user.managesPhotos && photos.missingCount > 0
       ? [
           {
             id: "photos",
+            glyph: glyphs.images,
             label: messages.eventsWithoutPhotos,
-            count: format.number(photos.missingCount),
+            count: {
+              value: photos.missingCount,
+              label: messages.photosCount(format.number(photos.missingCount)),
+            },
             action: { onPress: photos.openUploadForMissing },
           },
         ]
@@ -287,6 +405,7 @@ function useTasks(
     profile.tasks.map((task) => profileTask(task, profile.confirm, messages)),
     bierfamilie.map((task) => ({
       id: task.kind,
+      glyph: glyphs.people,
       label: messages.leibburschMissing,
       action: { href: OWN_PROFILE },
     })),
@@ -315,14 +434,15 @@ function profileTask(
 ): TaskListItem {
   switch (task.kind) {
     case "address-missing":
-      return missing(task.kind, messages.addressMissing);
+      return missing(task.kind, glyphs.mapPin, messages.addressMissing);
     case "photo-missing":
-      return missing(task.kind, messages.photoMissing);
+      return missing(task.kind, glyphs.camera, messages.photoMissing);
     case "contact-missing":
-      return missing(task.kind, messages.contactMissing);
+      return missing(task.kind, glyphs.phone, messages.contactMissing);
     case "confirm-address":
       return {
         id: `${task.kind}-${task.addressIndex}`,
+        glyph: glyphs.mapPinHouse,
         label: messages.confirmAddress,
         detail: task.addressLabel || undefined,
         action: { label: messages.confirm, onPress: () => confirm(task) },
@@ -330,6 +450,7 @@ function profileTask(
     case "confirm-email":
       return {
         id: task.kind,
+        glyph: glyphs.mailCheck,
         label: messages.confirmEmail,
         action: { label: messages.confirm, onPress: () => confirm(task) },
       };
@@ -338,8 +459,12 @@ function profileTask(
 
 // ponytail: leads to the own profile, not into the section's editing;
 // a deep link needs the profile page to open a section from its address.
-function missing(id: string, label: string): TaskListItem {
-  return { id, label, action: { href: OWN_PROFILE } };
+function missing(
+  id: string,
+  glyph: TaskListItem["glyph"],
+  label: string,
+): TaskListItem {
+  return { id, glyph, label, action: { href: OWN_PROFILE } };
 }
 
 /** "So., 20.12." split into the weekday and the day with its month. */

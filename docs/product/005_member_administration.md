@@ -400,13 +400,29 @@ The Kartellverband section lets a member enter their optional KV number.
 
 ### The start page lists what a member's profile lacks
 
-The start page shows the signed-in member a card "Zu erledigen" with the
-open tasks of their own data, each derived from the data alone:
+The start page opens on its overview ("Überblick"); the timeline is
+the other view, at `?ansicht=zeitstrahl`. The overview shows cards of
+equal height: the next events, what is left to do, the birthdays, the
+semester jubilees and the newest photos. Each card shows its first four
+entries; "Alle anzeigen" opens the events or photos page, or a panel
+with all entries of the other cards when they have more. The birthday
+card has the same filter button as the lists, kept in the address as
+`?geburtstage=alle`.
 
-- **Adresse fehlt:** the profile has no address.
-- **Foto fehlt:** the profile has no photo.
-- **Kontakt fehlt:** neither a mobile nor a landline number.
-- **Leibbursch fehlt:** no Leibbursch is recorded (Bierfamilie feature).
+Every task has an icon that tells what it is, and a count, such as the
+open registrations, stands in a circle at the end of its row. The task
+"Veranstaltungen ohne Fotos" shows only to those who may manage all
+photos.
+
+The card "Zu erledigen" shows the signed-in member the open tasks of
+their own data, each derived from the data alone:
+
+- **Adresse im Profil eintragen:** the profile has no address.
+- **Foto im Profil hochladen:** the profile has no photo.
+- **Telefonnummer im Profil eintragen:** neither a mobile nor a landline
+  number.
+- **Leibbursch im Profil eintragen:** no Leibbursch is recorded
+  (Bierfamilie feature).
 - **Bestätige deine Adresse / deine E-Mail-Adresse:** an address or the
   e-mail address was last confirmed a year ago or longer.
 
