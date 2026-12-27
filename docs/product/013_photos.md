@@ -44,8 +44,9 @@ its photos.
 ### "Fotos" lists the albums
 
 The page "Fotos" lists every event that has photos and that the user
-may see, newest first, as cards with a cover photo, the title, the
-date, and the number of photos, grouped by semester with the newest
+may see, newest first, as cards with a cover of up to three of its
+photos, one large and two small, the number of photos on the cover, the
+title, and the date, grouped by semester with the newest
 semester first; events before the first recorded semester come last,
 under "Vor dem ersten Semester". A semester without albums still shows
 its heading, with "Keine Fotos in diesem Semester." The albums load one
@@ -98,7 +99,12 @@ groups by Sichtbarkeit or not at all; grouped by Sichtbarkeit is the
 default. Photos are internal unless made public, so only public photos
 carry a badge for their Sichtbarkeit: a globe with "öffentlich". The
 user's own photos carry a badge with a person and "von mir".
-Choosing a photo opens it large, with the same badges. Buttons at the
+Choosing a photo marks it and opens "Infos zum Foto" in a panel beside
+the album, over it on a narrow screen: the photo, "Foto 2 von 11", its
+Sichtbarkeit, the event, when it was taken and uploaded and by whom,
+"Herunterladen", and "Öffentlich machen" or "Intern machen" for those
+who may. The panel's expand button, or a press on the photo in it,
+opens the photo large, with the same badges. Buttons at the
 top right, each with a hint, step to the previous and next photo,
 download it, open the info sidebar, and close the view. The file name
 is not shown. The info button, an "i" as in Apple and Google Photos,
@@ -146,7 +152,7 @@ accepted. New photos are always internal.
 ### Photos are changed and deleted together
 
 An album shows its photos without checkboxes, since most visitors come
-to look at them; pressing a photo opens it large. Its header offers, top
+to look at them; pressing a photo opens its panel. Its header offers, top
 right as on every page, "Auswählen", also disabled while the album is
 empty, and "Hochladen" for those who may upload. Everyone who may see
 an album can select photos: "Auswählen" turns on selection mode, in which every photo has a
