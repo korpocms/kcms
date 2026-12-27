@@ -13,28 +13,32 @@ const meta = {
       {
         id: "requests",
         glyph: glyphs.userPlus,
-        count: { value: 2, label: "Registrierungen freigeben: 2 offen" },
+        count: 2,
         label: "Registrierungen freigeben",
+        accessibleLabel: "Registrierungen freigeben: 2 offen",
         action: { href: "#registrierungen" },
       },
       {
         id: "photos",
         glyph: glyphs.images,
-        count: { value: 5, label: "Veranstaltungen ohne Fotos: 5" },
+        count: 5,
         label: "Veranstaltungen ohne Fotos",
+        accessibleLabel: "Veranstaltungen ohne Fotos: 5",
         action: { onPress: fn() },
       },
       {
         id: "chargen",
         glyph: glyphs.briefcase,
         label: "Chargen eintragen",
+        accessibleLabel: "Chargen eintragen: SS 2027",
         detail: "SS 2027",
         action: { href: "#semester" },
       },
       {
         id: "address",
         glyph: glyphs.mapPinHouse,
-        label: "Bestätige deine Adresse",
+        label: "Adresse bestätigen",
+        accessibleLabel: "Adresse bestätigen: Heimatanschrift",
         detail: "Heimatanschrift",
         action: { label: "Bestätigen", onPress: fn() },
       },
@@ -58,9 +62,17 @@ export const LinksAndButtons: Story = {
     if (button !== undefined) {
       await userEvent.click(button);
     }
+    const [chargen] = canvas.getAllByRole("link", {
+      name: "Chargen eintragen: SS 2027",
+    });
+    await expect(chargen).toHaveAttribute("href", "#semester");
     await expect(
-      canvas.queryAllByRole("button", { name: "Bestätige deine Adresse" }),
+      canvas.queryAllByRole("button", { name: "Adresse bestätigen" }),
     ).toEqual([]);
+    const [row] = canvas.getAllByRole("group", {
+      name: "Adresse bestätigen: Heimatanschrift",
+    });
+    await expect(row).toBeDefined();
     const [confirm] = canvas.getAllByRole("button", { name: "Bestätigen" });
     if (confirm !== undefined) {
       await userEvent.click(confirm);

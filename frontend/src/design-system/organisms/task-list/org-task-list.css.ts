@@ -27,6 +27,14 @@ export const item = style({
   },
 });
 
+// A row with a button of its own groups it under the row's name, without
+// the frame and the width a fieldset brings.
+export const group = style({
+  minInlineSize: 0,
+  margin: 0,
+  border: "none",
+});
+
 export const texts = style({
   display: "flex",
   flexDirection: "column",
