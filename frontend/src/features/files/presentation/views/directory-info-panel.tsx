@@ -5,13 +5,12 @@ import {
   useFormat,
 } from "../../../../core/i18n/public-api/format";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolSearchField } from "../../../../design-system/molecules/search-field/mol-search-field.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import {
   type ItemListItem,
@@ -133,9 +132,9 @@ type FilesMessages = (typeof filesMessages)["de-DE"];
 type OpenEditor = Extract<DirectoryInfoState["editor"], { kind: "open" }>;
 
 /**
- * The side panel "Ordnerinfo": who has access to the directory and what
- * it holds, and for those who may change the access, the editor that
- * adds and removes positions and statuses and sets their level.
+ * The record "Ordnerinfo": who has access to the directory and what it
+ * holds, and for those who may change the access, the editor over it
+ * that adds and removes positions and statuses and sets their level.
  */
 export function DirectoryInfoPanel(props: DirectoryInfoProps): ReactElement {
   const messages = useMessages(directoryInfoMessages);
@@ -143,7 +142,31 @@ export function DirectoryInfoPanel(props: DirectoryInfoProps): ReactElement {
   const format = useFormat();
   const editor = props.state.editor;
   const description = location(props.state, messages);
+  return (
+    <>
+      <OrgRecordPanel
+        isOpen={true}
+        title={props.state.name}
+        description={description}
+        closeLabel={messages.close}
+        onClose={props.onClose}
+      >
+        {content(props, messages, sizes, format)}
+      </OrgRecordPanel>
+      {editorDialog(editor, description, props, messages)}
+    </>
+  );
+}
+
+function editorDialog(
+  editor: DirectoryInfoState["editor"],
+  description: string,
+  props: DirectoryInfoProps,
+  messages: Messages,
+): ReactNode {
   switch (editor.kind) {
+    case "closed":
+      return null;
     case "open":
       return (
         <OrgEditDialog
@@ -159,25 +182,6 @@ export function DirectoryInfoPanel(props: DirectoryInfoProps): ReactElement {
           onSubmit={props.onSave}
           onClose={props.onEditorClose}
         />
-      );
-    case "closed":
-      return (
-        <AtomModal
-          isOpen={true}
-          presentation="side-panel"
-          title={props.state.name}
-          description={description}
-          footer={
-            <AtomButton
-              label={messages.close}
-              appearance="secondary"
-              onPress={props.onClose}
-            />
-          }
-          onClose={props.onClose}
-        >
-          {content(props, messages, sizes, format)}
-        </AtomModal>
       );
   }
 }
