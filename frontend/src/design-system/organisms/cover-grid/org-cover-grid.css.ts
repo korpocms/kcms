@@ -38,6 +38,48 @@ export const cover = style({
   backgroundColor: vars.color.surfaceMuted,
 });
 
+// One large picture with up to two small ones beside it; with fewer, the
+// pictures there are fill the cover. Positioned for the badge on it.
+export const mosaic = style({
+  position: "relative",
+  display: "grid",
+  gridTemplateColumns: "2fr 1fr",
+  gridTemplateRows: "1fr 1fr",
+  gap: vars.space.stack.tight,
+  backgroundColor: "transparent",
+});
+
+// The pictures are the cover's only divs (the badge is a span), so the
+// type selectors count them alone.
+export const tile = style({
+  minWidth: 0,
+  minHeight: 0,
+  overflow: "hidden",
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surfaceMuted,
+  selectors: {
+    "&:first-of-type": { gridRow: "1 / -1" },
+    "&:only-of-type": { gridColumn: "1 / -1" },
+    "&:nth-of-type(2):last-of-type": { gridRow: "1 / -1" },
+  },
+});
+
+// A dark pill, so its text stays legible on any photo.
+export const badge = style({
+  position: "absolute",
+  insetBlockEnd: vars.space.element.compact,
+  insetInlineStart: vars.space.element.compact,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
+  paddingBlock: vars.space.stack.tight,
+  paddingInline: vars.space.element.compact,
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.color.overlay,
+  color: vars.color.onScrim,
+  pointerEvents: "none",
+});
+
 // Where the picture would be: a plus with what pressing the card adds.
 export const addCover = style({
   display: "flex",

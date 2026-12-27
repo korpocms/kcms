@@ -10,21 +10,27 @@ import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
+import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   addCover,
+  badge,
   card,
   cards,
   cover,
   emptyCover,
   group,
   groups,
+  mosaic,
+  tile,
   text,
 } from "./org-cover-grid.css.ts";
 
 /**
- * One card of a cover grid: the picture that stands for a collection, its
+ * One card of a cover grid: the pictures that stand for a collection, its
  * title linking to it from anywhere on the card, and muted details below,
- * such as a date and a count. highlights are the parts of the title that
+ * such as a date. coverUrls are one to three pictures: the first large,
+ * the others small beside it. badge sits on the cover, such as the count
+ * "48 Fotos" with a glyph. highlights are the parts of the title that
  * matched a search.
  */
 export type CoverGridCard = {
@@ -32,7 +38,8 @@ export type CoverGridCard = {
   readonly title: string;
   readonly highlights?: readonly HighlightRange[];
   readonly href: string;
-  readonly coverUrl: string;
+  readonly coverUrls: readonly string[];
+  readonly badge?: { readonly label: string; readonly glyph: IconGlyph };
   readonly details: readonly string[];
 };
 
@@ -151,8 +158,22 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
   const entry = props.entry;
   return (
     <>
-      <div className={cover}>
-        <AtomImage src={entry.coverUrl} alt="" />
+      <div className={`${cover} ${mosaic}`}>
+        {entry.coverUrls.slice(0, 3).map((url) => (
+          <div key={url} className={tile}>
+            <AtomImage src={url} alt="" />
+          </div>
+        ))}
+        {entry.badge !== undefined && (
+          <span className={badge}>
+            <AtomIcon glyph={entry.badge.glyph} size="s" />
+            <AtomText
+              text={entry.badge.label}
+              font="body-small"
+              color="inherit"
+            />
+          </span>
+        )}
       </div>
       <div className={text}>
         <AtomLink

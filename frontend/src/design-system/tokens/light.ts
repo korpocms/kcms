@@ -52,6 +52,7 @@ export const light: ThemeValues = {
     focusRing: purple[600],
     scrim: scrim.soft,
     onScrim: neutral[0],
+    overlay: scrim.strong,
     qrModule: neutral[950],
     qrBackground: neutral[0],
   },

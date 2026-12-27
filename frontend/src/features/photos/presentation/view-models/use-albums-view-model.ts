@@ -136,7 +136,9 @@ export function useAlbumsViewModel(
     firstDay: album.firstDay,
     photoCount: album.photoCount,
     href: navigation.albumHref(album.eventId),
-    coverUrl: facade.photoUrl(album.coverPhotoId, "thumb", album.title, false),
+    coverUrls: album.previewPhotoIds.map((id) =>
+      facade.photoUrl(id, "thumb", album.title, false),
+    ),
     highlights: rangesOf(album.title, settled.words),
   });
   const albumsOf = (list: AlbumList): readonly AlbumRow[] =>

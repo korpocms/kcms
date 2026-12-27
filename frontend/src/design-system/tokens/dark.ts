@@ -53,6 +53,7 @@ export const dark: ThemeValues = {
     focusRing: purple[300],
     scrim: scrim.strong,
     onScrim: neutral[0],
+    overlay: scrim.strong,
     qrModule: neutral[950],
     qrBackground: neutral[0],
   },

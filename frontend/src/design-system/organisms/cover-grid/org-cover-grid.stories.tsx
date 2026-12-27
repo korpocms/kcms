@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { type CoverGridCard, OrgCoverGrid } from "./org-cover-grid.tsx";
 
 /** Pictures drawn for the stories, each a landscape in its own colours. */
@@ -12,22 +13,29 @@ const CARDS: CoverGridCard[] = [
     id: "1",
     title: "Weihnachtskneipe",
     href: "#weihnachtskneipe",
-    coverUrl: picture("87a9c9", "5d8a5b"),
-    details: ["Sa., 12. Dezember 2026", "48 Fotos"],
+    coverUrls: [
+      picture("87a9c9", "5d8a5b"),
+      picture("d6c3a0", "8f6f4f"),
+      picture("a0c9d6", "4f8f7f"),
+    ],
+    badge: { label: "48 Fotos", glyph: glyphs.images },
+    details: ["Sa., 12. Dezember 2026"],
   },
   {
     id: "2",
     title: "Stiftungsfest mit Festkommers und Ball im großen Saal",
     href: "#stiftungsfest",
-    coverUrl: picture("c98787", "8a6a5b"),
-    details: ["Fr., 20. November 2026", "132 Fotos"],
+    coverUrls: [picture("c98787", "8a6a5b"), picture("c9c087", "6a8a5b")],
+    badge: { label: "2 Fotos", glyph: glyphs.images },
+    details: ["Fr., 20. November 2026"],
   },
   {
     id: "3",
     title: "Antrittskneipe",
     href: "#antrittskneipe",
-    coverUrl: picture("b7a0d6", "4f6f8f"),
-    details: ["Sa., 24. Oktober 2026", "1 Foto"],
+    coverUrls: [picture("b7a0d6", "4f6f8f")],
+    badge: { label: "1 Foto", glyph: glyphs.images },
+    details: ["Sa., 24. Oktober 2026"],
   },
 ];
 
@@ -44,6 +52,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** Covers of three, two, and one picture, each with its count on it. */
 export const Default: Story = {
   play: async ({ canvas }) => {
     for (const link of canvas.getAllByRole("link", {
@@ -51,7 +60,7 @@ export const Default: Story = {
     })) {
       await expect(link).toHaveAttribute("href", "#weihnachtskneipe");
     }
-    await expect(canvas.getAllByText("132 Fotos")).toHaveLength(2);
+    await expect(canvas.getAllByText("48 Fotos")).toHaveLength(2);
   },
 };
 

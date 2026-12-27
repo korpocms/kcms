@@ -35,7 +35,8 @@ import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 /**
  * An album on the page "Fotos": the event's title and first day, in the
  * form YYYY-MM-DD, the parts of the title that matched the search, the
- * number of its photos, its address, and the address of its cover.
+ * number of its photos, its address, and the addresses of the pictures of
+ * its cover.
  */
 export type AlbumRow = {
   readonly kind: "album";
@@ -45,7 +46,7 @@ export type AlbumRow = {
   readonly highlights: readonly HighlightRange[];
   readonly photoCount: number;
   readonly href: string;
-  readonly coverUrl: string;
+  readonly coverUrls: readonly string[];
 };
 
 /**
@@ -305,11 +306,12 @@ function coverCard(
         title: card.title,
         highlights: card.highlights,
         href: card.href,
-        coverUrl: card.coverUrl,
-        details: [
-          format.date(dayOf(card.firstDay), "long"),
-          messages.albums.count(card.photoCount),
-        ],
+        coverUrls: card.coverUrls,
+        badge: {
+          label: messages.albums.count(card.photoCount),
+          glyph: glyphs.images,
+        },
+        details: [format.date(dayOf(card.firstDay), "long")],
       };
     case "add":
       return {

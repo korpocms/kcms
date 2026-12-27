@@ -36,7 +36,7 @@ const ALBUMS: readonly AlbumRow[] = [
     photoCount: 48,
     highlights: [],
     href: "#e-1",
-    coverUrl: storyPicture(0),
+    coverUrls: [storyPicture(0), storyPicture(1), storyPicture(2)],
   },
   {
     kind: "album",
@@ -46,7 +46,7 @@ const ALBUMS: readonly AlbumRow[] = [
     photoCount: 132,
     highlights: [],
     href: "#e-2",
-    coverUrl: storyPicture(1),
+    coverUrls: [storyPicture(1), storyPicture(3), storyPicture(0)],
   },
   {
     kind: "album",
@@ -56,7 +56,7 @@ const ALBUMS: readonly AlbumRow[] = [
     photoCount: 1,
     highlights: [],
     href: "#e-3",
-    coverUrl: storyPicture(2),
+    coverUrls: [storyPicture(2)],
   },
   {
     kind: "album",
@@ -66,7 +66,7 @@ const ALBUMS: readonly AlbumRow[] = [
     photoCount: 24,
     highlights: [],
     href: "#e-4",
-    coverUrl: storyPicture(3),
+    coverUrls: [storyPicture(3), storyPicture(0)],
   },
 ];
 

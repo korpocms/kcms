@@ -1,13 +1,14 @@
 /**
  * An event with photos: its first day in the instance's time zone, in the
- * form YYYY-MM-DD, how many photos it has, and the first one taken.
+ * form YYYY-MM-DD, how many photos it has, and up to three of the first
+ * ones taken, in order.
  */
 export type AlbumCard = {
   readonly eventId: string;
   readonly title: string;
   readonly firstDay: string;
   readonly photoCount: number;
-  readonly coverPhotoId: string;
+  readonly previewPhotoIds: readonly string[];
 };
 
 /**

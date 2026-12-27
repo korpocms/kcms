@@ -33,6 +33,8 @@ const surfaces = [
  * component draws a colour on a background that is not listed yet.
  * outlineSubtle and scrim are deliberately not listed: they only decorate,
  * and every control they surround has an edge, text, or icon of its own.
+ * overlay is translucent, so no ratio of its own exists: onScrim on it
+ * over a white photo, its brightest ground, is about 7:1.
  */
 export const contrastPairs: readonly ContrastPair[] = [
   ...surfaces.flatMap((background) => [
