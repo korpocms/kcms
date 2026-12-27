@@ -385,6 +385,28 @@ sees the photo.
 
 The Kartellverband section lets a member enter their optional KV number.
 
+### The start page lists what a member's profile lacks
+
+The start page shows the signed-in member a card "Zu erledigen" with the
+open tasks of their own data, each derived from the data alone:
+
+- **Adresse fehlt:** the profile has no address.
+- **Foto fehlt:** the profile has no photo.
+- **Kontakt fehlt:** neither a mobile nor a landline number.
+- **Leibbursch fehlt:** no Leibbursch is recorded (Bierfamilie feature).
+- **Bestätige deine Adresse / deine E-Mail-Adresse:** an address or the
+  e-mail address was last confirmed a year ago or longer.
+
+Each address and the e-mail address keep the day they were last
+confirmed. Changing one counts as confirming it; an unchanged one keeps
+its day when the profile is saved. Confirming only sets the day to
+today. Data that was never confirmed, such as data from before
+confirmations existed, counts from the day the member was recorded.
+Only members who may change their own profile, or set their own
+Leibbursch, get the tasks of that data, so the statuses that grant
+these rights decide who is asked; which statuses expect a Leibbursch is
+not configured separately.
+
 ### Members sync contacts to their devices
 
 Members with the permission "Kontakte synchronisieren" can have the
