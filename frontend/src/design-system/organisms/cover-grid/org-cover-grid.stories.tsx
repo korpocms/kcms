@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { type CoverGridCard, OrgCoverGrid } from "./org-cover-grid.tsx";
 
 /** Pictures drawn for the stories, each a landscape in its own colours. */
@@ -73,6 +73,52 @@ export const Grouped: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("heading", { name: "WS 2026/27 (2)" }),
+    ).toHaveLength(2);
+  },
+};
+
+/**
+ * An add card for an event without photos, counted apart from the albums,
+ * and a group without cards that says so.
+ */
+export const WithAddCard: Story = {
+  args: {
+    groups: [
+      {
+        id: "ws26",
+        title: "WS 2026/27",
+        cards: [
+          {
+            id: "4",
+            title: "Stammtisch",
+            addLabel: "Fotos hinzufügen",
+            onPress: fn(),
+            details: ["Do., 7. Januar 2027"],
+          },
+          ...CARDS.slice(0, 1),
+        ],
+      },
+      {
+        id: "ss26",
+        title: "SS 2026",
+        cards: [],
+        emptyText: "Keine Alben in diesem Semester.",
+      },
+    ],
+  },
+  play: async ({ canvas, args }) => {
+    await expect(
+      canvas.getAllByRole("heading", { name: "WS 2026/27 (1)" }),
+    ).toHaveLength(2);
+    await userEvent.click(
+      canvas.getAllByRole("button", {
+        name: "Stammtisch: Fotos hinzufügen",
+      })[0],
+    );
+    const add = args.groups[0].cards[0];
+    await expect("onPress" in add && add.onPress).toHaveBeenCalledOnce();
+    await expect(
+      canvas.getAllByText("Keine Alben in diesem Semester."),
     ).toHaveLength(2);
   },
 };

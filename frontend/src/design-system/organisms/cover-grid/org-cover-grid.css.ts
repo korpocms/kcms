@@ -1,11 +1,11 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-// As many columns as fit cards about as wide as a sidebar, at least two
-// on a phone.
+// As many columns as fit cards about as wide as a sidebar; a phone shows
+// one, as two would leave the covers and titles too small.
 export const cards = style({
   display: "grid",
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(45%, ${vars.size.content.sidebar}), 1fr))`,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${vars.size.content.sidebar}), 1fr))`,
   gap: vars.space.stack.loose,
   margin: 0,
   padding: 0,
@@ -40,6 +40,17 @@ export const card = style({
 export const cover = style({
   aspectRatio: "4 / 3",
   overflow: "hidden",
+});
+
+// Where the picture would be: a plus with what pressing the card adds.
+export const addCover = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: vars.space.stack.tight,
+  backgroundColor: vars.color.surfaceMuted,
+  color: vars.color.onSurfaceMuted,
 });
 
 export const text = style({

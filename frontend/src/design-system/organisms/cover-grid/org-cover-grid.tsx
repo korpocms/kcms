@@ -3,11 +3,15 @@ import {
   AtomHighlightedText,
   type HighlightRange,
 } from "../../atoms/highlighted-text/atom-highlighted-text.tsx";
+import { AtomCardButton } from "../../atoms/card-button/atom-card-button.tsx";
+import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { glyphs } from "../../icons/glyphs.ts";
 import {
+  addCover,
   card,
   cards,
   cover,
@@ -32,13 +36,31 @@ export type CoverGridCard = {
 };
 
 /**
- * The cards under one heading, with their count, such as the albums of a
- * semester. Without a title, the cards stand on their own.
+ * A card in the shape of the others that adds to a collection that is
+ * still empty, such as photos to an event: a plus with addLabel where
+ * the picture would be, the title and details below, and onPress on the
+ * whole card.
+ */
+export type CoverGridAddCard = {
+  readonly id: string;
+  readonly title: string;
+  readonly highlights?: readonly HighlightRange[];
+  readonly addLabel: string;
+  readonly onPress: () => void;
+  readonly details: readonly string[];
+};
+
+/**
+ * The cards under one heading, with the count of those that are not add
+ * cards, such as the albums of a semester. Without a title, the cards
+ * stand on their own.
  */
 export type CoverGridGroup = {
   readonly id: string;
   readonly title?: string;
-  readonly cards: readonly CoverGridCard[];
+  readonly cards: readonly (CoverGridCard | CoverGridAddCard)[];
+  /** Says that the group has no cards, such as a semester without events. */
+  readonly emptyText?: string;
 };
 
 const placeholders = [0, 1, 2, 3] as const;
@@ -86,40 +108,92 @@ function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
     <div className={group}>
       {title !== undefined && (
         <AtomText
-          text={`${title} (${props.group.cards.length})`}
+          text={`${title} (${props.group.cards.filter((entry) => !("onPress" in entry)).length})`}
           font="title"
           element="h2"
         />
       )}
-      <ul className={cards} aria-label={title ?? props.label}>
-        {props.group.cards.map((entry) => (
-          <li key={entry.id} className={card}>
-            <div className={cover}>
-              <AtomImage src={entry.coverUrl} alt="" />
-            </div>
-            <div className={text}>
-              <AtomLink
-                label={
-                  <AtomHighlightedText
-                    text={entry.title}
-                    highlights={entry.highlights ?? []}
-                  />
-                }
-                href={entry.href}
-                appearance="card"
-              />
-              {entry.details.map((detail) => (
-                <AtomText
-                  key={detail}
-                  text={detail}
-                  font="body-small"
-                  color="muted"
-                />
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {props.group.cards.length === 0 ? (
+        props.group.emptyText !== undefined && (
+          <AtomText
+            text={props.group.emptyText}
+            font="body"
+            color="muted"
+            element="p"
+          />
+        )
+      ) : (
+        <ul className={cards} aria-label={title ?? props.label}>
+          {props.group.cards.map((entry) => (
+            <li key={entry.id} className={card}>
+              {"onPress" in entry ? (
+                <AddCard entry={entry} />
+              ) : (
+                <LinkCard entry={entry} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
+  );
+}
+
+function LinkCard(props: { entry: CoverGridCard }): ReactElement {
+  const entry = props.entry;
+  return (
+    <>
+      <div className={cover}>
+        <AtomImage src={entry.coverUrl} alt="" />
+      </div>
+      <div className={text}>
+        <AtomLink
+          label={
+            <AtomHighlightedText
+              text={entry.title}
+              highlights={entry.highlights ?? []}
+            />
+          }
+          href={entry.href}
+          appearance="card"
+        />
+        <Details details={entry.details} />
+      </div>
+    </>
+  );
+}
+
+function AddCard(props: { entry: CoverGridAddCard }): ReactElement {
+  const entry = props.entry;
+  return (
+    <>
+      <div className={`${cover} ${addCover}`}>
+        <AtomIcon glyph={glyphs.plus} size="l" />
+        <AtomText text={entry.addLabel} font="body-small" />
+      </div>
+      <div className={text}>
+        <AtomCardButton
+          label={
+            <AtomHighlightedText
+              text={entry.title}
+              highlights={entry.highlights ?? []}
+            />
+          }
+          accessibleLabel={`${entry.title}: ${entry.addLabel}`}
+          onPress={entry.onPress}
+        />
+        <Details details={entry.details} />
+      </div>
+    </>
+  );
+}
+
+function Details(props: { details: readonly string[] }): ReactElement {
+  return (
+    <>
+      {props.details.map((detail) => (
+        <AtomText key={detail} text={detail} font="body-small" color="muted" />
+      ))}
+    </>
   );
 }
