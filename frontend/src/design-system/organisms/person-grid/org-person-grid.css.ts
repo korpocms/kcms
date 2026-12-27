@@ -34,7 +34,7 @@ export const card = style({
   minBlockSize: vars.size.avatarLarge,
   overflow: "hidden",
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
+  borderRadius: vars.radius.card,
   backgroundColor: vars.color.surface,
   boxShadow: vars.shadow.s,
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, box-shadow ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
@@ -49,14 +49,14 @@ export const card = style({
   },
 });
 
-// The picture fills the card's width as a square on top, so faces are
-// the first thing a card shows.
+// The picture is a band across the top, so faces are the first thing a
+// card shows while a row of cards stays short enough to scan.
 export const picture = style({
   position: "relative",
   display: "flex",
   flex: "none",
   inlineSize: "100%",
-  aspectRatio: "1",
+  blockSize: vars.size.avatarLarge,
   backgroundColor: vars.color.surfaceMuted,
 });
 
@@ -77,6 +77,12 @@ export const cardText = style({
   gap: vars.space.stack.tight,
   minWidth: 0,
   padding: vars.space.element.regular,
+});
+
+export const badges = style({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.stack.tight,
 });
 
 export const highlight = style({

@@ -244,7 +244,6 @@ export const membersMessages = defineCatalog({
       diedOn: (date: string): string => `† ${date}`,
       birthdayToday: "Heute",
       birthday: "Geburtstag",
-      charge: "Charge",
     },
     statuses: {
       title: "Mitgliedsstatus",

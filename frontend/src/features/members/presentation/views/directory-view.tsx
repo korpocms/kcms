@@ -461,11 +461,12 @@ function gridGroup(
         nickname: maybe(person.nickname),
         pictureUrl: maybe(person.picture),
         href: props.personHref(person.id),
-        detail: detail(person, heading.kind, props.state.filter, messages),
+        detail: detail(person, heading.kind, messages),
         highlights: highlights(person, messages, format),
         match: gridMatch(person.match),
       },
       person.mark,
+      person.chargen.map((name) => ({ label: name, tone: "primary" })),
       messages,
       format,
     ),
@@ -510,40 +511,18 @@ function gridMatch(match: PersonMatch): PersonGridMatch | undefined {
   }
 }
 
-// Ungrouped cards name the status, sorted by entry they name the year.
+// Ungrouped cards also name the status, which grouped ones show as
+// their heading.
 function detail(
   person: DirectoryGroup["people"][number],
   grouping: DirectoryGroup["heading"]["kind"],
-  filter: DirectoryFilter,
   messages: Messages,
 ): string {
-  const status = statusName(person.status, messages);
-  switch (filter.sort) {
-    case "joined":
-      return joinedText(person.joined, status, grouping, messages);
-    case "lastName":
-    case "firstName":
-      switch (grouping) {
-        case "none":
-        case "former":
-          return status;
-        case "status":
-          return "";
-      }
-  }
-}
-
-function joinedText(
-  joined: DirectoryGroup["people"][number]["joined"],
-  status: string,
-  grouping: DirectoryGroup["heading"]["kind"],
-  messages: Messages,
-): string {
-  const since = joinedSince(joined, messages);
+  const since = joinedSince(person.joined, messages);
   switch (grouping) {
     case "none":
     case "former":
-      return `${status} · ${since}`;
+      return `${statusName(person.status, messages)} · ${since}`;
     case "status":
       return since;
   }
@@ -566,40 +545,30 @@ function highlights(
   messages: Messages,
   format: Format,
 ): readonly PersonGridHighlight[] {
-  const chargen = person.chargen.map((name) => ({
-    id: `charge-${name}`,
-    glyph: glyphs.star,
-    glyphLabel: messages.charge,
-    tone: "primary" as const,
-    text: name,
-  }));
   const birthday = person.birthday;
   switch (birthday.kind) {
     case "none":
-      return chargen;
+      return [];
     case "today":
-      return [
-        ...chargen,
-        {
-          id: "birthday",
-          glyph: glyphs.cake,
-          glyphLabel: messages.birthday,
-          tone: "warning",
-          text: messages.birthdayToday,
-        },
-      ];
+      return [birthdayHighlight(messages.birthdayToday, messages)];
     case "on":
       return [
-        ...chargen,
-        {
-          id: "birthday",
-          glyph: glyphs.cake,
-          glyphLabel: messages.birthday,
-          tone: "warning",
-          text: format.date(day(birthday.day), "weekday"),
-        },
+        birthdayHighlight(format.date(day(birthday.day), "weekday"), messages),
       ];
   }
+}
+
+function birthdayHighlight(
+  text: string,
+  messages: Messages,
+): PersonGridHighlight {
+  return {
+    id: "birthday",
+    glyph: glyphs.cake,
+    glyphLabel: messages.birthday,
+    tone: "warning",
+    text,
+  };
 }
 
 function maybe(value: MaybeText): string | undefined {
@@ -611,18 +580,21 @@ function maybe(value: MaybeText): string | undefined {
   }
 }
 
+// A Charge shows as a badge before what the mark adds.
 function withBadge(
   person: PersonGridPerson,
   mark: PersonMark,
+  chargen: NonNullable<PersonGridPerson["badges"]>,
   messages: Messages,
   format: Format,
 ): PersonGridPerson {
   switch (mark.kind) {
     case "none":
-      return person;
+      return { ...person, badges: chargen };
     case "own":
       return {
         ...person,
+        badges: chargen,
         pictureBadge: {
           label: messages.own,
           glyph: glyphs.user,
@@ -632,18 +604,24 @@ function withBadge(
     case "left":
       return {
         ...person,
-        badge: {
-          label: messages.leftOn(format.date(day(mark.on), "short")),
-          tone: "warning",
-        },
+        badges: [
+          ...chargen,
+          {
+            label: messages.leftOn(format.date(day(mark.on), "short")),
+            tone: "warning",
+          },
+        ],
       };
     case "died":
       return {
         ...person,
-        badge: {
-          label: messages.diedOn(format.date(day(mark.on), "short")),
-          tone: "neutral",
-        },
+        badges: [
+          ...chargen,
+          {
+            label: messages.diedOn(format.date(day(mark.on), "short")),
+            tone: "neutral",
+          },
+        ],
       };
   }
 }

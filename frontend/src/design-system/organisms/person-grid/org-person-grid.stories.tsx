@@ -19,15 +19,9 @@ const meta = {
             name: "Anna Berg",
             nickname: "„Bergziege“",
             href: "#anna",
-            detail: "Aktive",
+            detail: "Aktive · seit 2021",
+            badges: [{ label: "Senior", tone: "primary" }],
             highlights: [
-              {
-                id: "charge",
-                glyph: glyphs.star,
-                glyphLabel: "Charge",
-                tone: "primary",
-                text: "Senior",
-              },
               {
                 id: "birthday",
                 glyph: glyphs.cake,
@@ -61,7 +55,7 @@ const meta = {
             name: "Hermann Vogel",
             href: "#hermann",
             detail: "Alter Herr",
-            badge: { label: "† 12.03.2024", tone: "neutral" },
+            badges: [{ label: "† 12.03.2024", tone: "neutral" }],
           },
         ],
       },

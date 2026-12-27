@@ -13,6 +13,7 @@ import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
+  badges,
   card,
   cards,
   cardText,
@@ -32,10 +33,10 @@ import {
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page from anywhere on the card or row, an optional nickname, an optional muted
- * detail below, highlights such as a Charge or a coming birthday, and an
- * optional
- * badge, such as a date the person left, and an optional pictureBadge,
+ * linking to the person's page from anywhere on the card or row, an
+ * optional nickname, an optional muted detail below, highlights such as
+ * a coming birthday, badges, such as a Charge or a date the person left,
+ * and an optional pictureBadge,
  * which a card shows filled on its picture's bottom start corner and a
  * row beside the name, such as "Du" for the signed-in member. match emphasises the parts of
  * the name and nickname that matched a search, in the guess look when
@@ -49,7 +50,10 @@ export type PersonGridPerson = {
   readonly detail?: string;
   readonly pictureUrl?: string;
   readonly highlights?: readonly PersonGridHighlight[];
-  readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
+  readonly badges?: readonly {
+    readonly label: string;
+    readonly tone: BadgeToneRole;
+  }[];
   readonly pictureBadge?: PersonGridBadge;
   readonly match?: PersonGridMatch;
 };
@@ -277,8 +281,16 @@ function Details(props: { person: PersonGridPerson }): ReactElement {
           />
         </div>
       ))}
-      {person.badge !== undefined && (
-        <AtomBadge label={person.badge.label} tone={person.badge.tone} />
+      {person.badges !== undefined && person.badges.length > 0 && (
+        <div className={badges}>
+          {person.badges.map((entry) => (
+            <AtomBadge
+              key={entry.label}
+              label={entry.label}
+              tone={entry.tone}
+            />
+          ))}
+        </div>
       )}
     </>
   );
