@@ -11,12 +11,13 @@ import { chartColorsLight } from "./chart-colors.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
 
 /**
- * The light theme: white content on a white page, set apart by thin, light
- * edges and soft shadows rather than by colour.
+ * The light theme: white cards on a ground of the palest tint of the
+ * primary colour, set apart by thin, light edges and soft shadows.
  */
 export const light: ThemeValues = {
   ...themeIndependentValues,
   color: {
+    ground: neutral[50],
     background: neutral[0],
     surface: neutral[0],
     surfaceRaised: neutral[0],

@@ -4,9 +4,9 @@
  * shadow must be denser to be seen at all.
  */
 export const shadowLight = {
-  small: "0 1px 2px 0 #1A1D220F",
-  medium: "0 1px 3px 0 #1A1D2214, 0 4px 10px -2px #1A1D2214",
-  large: "0 4px 8px -2px #1A1D221A, 0 18px 36px -8px #1A1D2229",
+  small: "0 1px 2px 0 #1C1C220D",
+  medium: "0 1px 2px 0 #1C1C220F, 0 8px 24px -6px #1C1C221F",
+  large: "0 2px 6px -1px #1C1C2214, 0 24px 48px -12px #1C1C2238",
 } as const;
 
 export const shadowDark = {

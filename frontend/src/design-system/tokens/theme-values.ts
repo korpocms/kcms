@@ -8,6 +8,7 @@ import {
   fontSizes,
   fontStacks,
   fontWeights,
+  letterSpacings,
   lineHeights,
 } from "../primitives/typography.ts";
 
@@ -18,7 +19,12 @@ import {
  */
 export type ThemeValues = {
   readonly color: {
-    /** The page behind everything. */
+    /**
+     * The ground of the window: behind the navigation and around the
+     * cards that hold the page and its side card.
+     */
+    readonly ground: string;
+    /** The page behind its content: the main card and the side card. */
     readonly background: string;
     /** Content areas and controls such as inputs and secondary buttons. */
     readonly surface: string;
@@ -101,6 +107,7 @@ export type ThemeValues = {
     readonly size: FontRoleValues;
     readonly weight: FontRoleValues;
     readonly lineHeight: FontRoleValues;
+    readonly letterSpacing: FontRoleValues;
   };
   readonly space: {
     readonly screen: {
@@ -154,6 +161,8 @@ export type ThemeValues = {
       readonly wide: string;
       /** The width of the navigation beside the content. */
       readonly sidebar: string;
+      /** The width of the side card beside the page, such as a record. */
+      readonly sideCard: string;
     };
     /** The smallest width of a menu, so short menus do not look cramped. */
     readonly menu: { readonly minWidth: string; readonly width: string };
@@ -230,7 +239,7 @@ export const themeIndependentValues: Omit<
     },
     weight: {
       display: fontWeights.bold,
-      heading: fontWeights.semibold,
+      heading: fontWeights.bold,
       title: fontWeights.semibold,
       body: fontWeights.regular,
       bodySmall: fontWeights.regular,
@@ -246,6 +255,15 @@ export const themeIndependentValues: Omit<
       label: lineHeights.regular,
       eyebrow: lineHeights.snug,
     },
+    letterSpacing: {
+      display: letterSpacings.tight,
+      heading: letterSpacings.tight,
+      title: letterSpacings.snug,
+      body: letterSpacings.normal,
+      bodySmall: letterSpacings.normal,
+      label: letterSpacings.normal,
+      eyebrow: letterSpacings.normal,
+    },
   },
   space: {
     screen: { compact: space[16], regular: space[24], expanded: space[48] },
@@ -257,19 +275,20 @@ export const themeIndependentValues: Omit<
     },
     stack: { tight: space[4], regular: space[8], loose: space[16] },
   },
-  // One small radius for controls, cards, and notices (m); s for small
-  // inner parts, l for overlays.
-  radius: { s: radius[4], m: radius[6], l: radius[8], full: radius.full },
+  // A soft radius for controls, cards, and notices (m); s for small inner
+  // parts, l for the cards of the page and for overlays.
+  radius: { s: radius[6], m: radius[10], l: radius[16], full: radius.full },
   border: { width: { regular: borderWidth[1], strong: borderWidth[2] } },
   focus: { width: borderWidth[2], offset: borderWidth[2] },
   size: {
     icon: { s: size[16], m: size[20], l: size[24] },
-    interaction: { compact: size[32], regular: size[36], touch: size[44] },
+    interaction: { compact: size[32], regular: size[40], touch: size[44] },
     content: {
       narrow: size[400],
       regular: size[768],
       wide: size[1536],
       sidebar: size[240],
+      sideCard: size[420],
     },
     menu: { minWidth: size[160], width: size[320] },
     avatar: size[64],

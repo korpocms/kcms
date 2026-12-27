@@ -17,6 +17,7 @@ const fontRoles = {
  */
 export const vars = createThemeContract({
   color: {
+    ground: null,
     background: null,
     surface: null,
     surfaceRaised: null,
@@ -79,6 +80,7 @@ export const vars = createThemeContract({
     size: fontRoles,
     weight: fontRoles,
     lineHeight: fontRoles,
+    letterSpacing: fontRoles,
   },
   space: {
     screen: { compact: null, regular: null, expanded: null },
@@ -91,7 +93,13 @@ export const vars = createThemeContract({
   size: {
     icon: { s: null, m: null, l: null },
     interaction: { compact: null, regular: null, touch: null },
-    content: { narrow: null, regular: null, wide: null, sidebar: null },
+    content: {
+      narrow: null,
+      regular: null,
+      wide: null,
+      sidebar: null,
+      sideCard: null,
+    },
     menu: { minWidth: null, width: null },
     avatar: null,
     avatarLarge: null,

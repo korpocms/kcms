@@ -13,6 +13,7 @@ function font(role: keyof typeof vars.font.size): StyleRule {
     fontSize: vars.font.size[role],
     fontWeight: vars.font.weight[role],
     lineHeight: vars.font.lineHeight[role],
+    letterSpacing: vars.font.letterSpacing[role],
   };
 }
 

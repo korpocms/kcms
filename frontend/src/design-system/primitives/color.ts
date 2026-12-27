@@ -21,27 +21,27 @@ export const purple = {
 } as const;
 
 /**
- * A cool, almost colourless grey, for backgrounds, surfaces, text, and
- * outlines. Its slight blue tint keeps large surfaces calm next to the
- * purple primary colour.
+ * An almost colourless grey, for backgrounds, surfaces, text, and
+ * outlines. It carries a trace of the primary colour's hue, so large
+ * surfaces belong to the purple instead of standing beside it.
  */
 export const neutral = {
   0: "#FFFFFF",
-  50: "#F7F8FA",
-  100: "#EFF1F4",
-  150: "#E7EAEE",
-  200: "#DFE2E7",
-  300: "#C8CDD5",
-  400: "#A2A9B4",
-  450: "#838A96",
-  500: "#767D89",
-  600: "#5A616C",
-  700: "#414750",
-  800: "#2A2E35",
-  850: "#21252B",
-  900: "#1A1D22",
-  925: "#15171B",
-  950: "#0F1114",
+  50: "#F8F7FC",
+  100: "#F0F0F5",
+  150: "#E9E9EE",
+  200: "#E1E1E7",
+  300: "#CCCCD5",
+  400: "#A7A7B2",
+  450: "#898893",
+  500: "#7C7B86",
+  600: "#605F69",
+  700: "#46454F",
+  800: "#2D2D35",
+  850: "#24242B",
+  900: "#1C1C22",
+  925: "#17161B",
+  950: "#111014",
 } as const;
 
 /**

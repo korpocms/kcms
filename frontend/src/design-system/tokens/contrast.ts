@@ -17,6 +17,7 @@ export type ContrastPair = {
 };
 
 const surfaces = [
+  "ground",
   "background",
   "surface",
   "surfaceRaised",

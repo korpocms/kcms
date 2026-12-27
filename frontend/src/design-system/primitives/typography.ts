@@ -34,6 +34,16 @@ export const fontWeights = {
   bold: "700",
 } as const;
 
+/**
+ * Letter spacings: normal for running text, tighter for large type, which
+ * reads loose at the spacing made for body text.
+ */
+export const letterSpacings = {
+  normal: "0",
+  snug: "-0.01em",
+  tight: "-0.02em",
+} as const;
+
 export const lineHeights = {
   tight: "1.2",
   snug: "1.35",

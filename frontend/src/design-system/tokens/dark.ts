@@ -11,17 +11,19 @@ import { chartColorsDark } from "./chart-colors.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
 
 /**
- * The dark theme: a near-black page, layers that rise in small steps of
- * lighter grey, off-white text, and colours toned down so nothing glows.
+ * The dark theme: a near-black ground, cards and layers that rise from it
+ * in small steps of lighter grey, off-white text, and colours toned down
+ * so nothing glows.
  */
 export const dark: ThemeValues = {
   ...themeIndependentValues,
   color: {
-    background: neutral[950],
-    surface: neutral[950],
-    surfaceRaised: neutral[925],
+    ground: neutral[950],
+    background: neutral[925],
+    surface: neutral[925],
+    surfaceRaised: neutral[900],
     surfaceOverlay: neutral[900],
-    surfaceMuted: neutral[925],
+    surfaceMuted: neutral[900],
     surfaceHover: neutral[850],
     onSurface: neutral[100],
     onSurfaceMuted: neutral[400],
