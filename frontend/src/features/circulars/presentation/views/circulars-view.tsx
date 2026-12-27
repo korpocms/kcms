@@ -15,7 +15,6 @@ import { MolAttachmentChip } from "../../../../design-system/molecules/attachmen
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgStickyAside } from "../../../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { circularsMessages } from "../messages/circulars-messages";
@@ -197,12 +196,7 @@ export function CircularsView(props: Props): ReactElement {
   const format = useFormat();
   return (
     <TemplateFeed
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-        />
-      }
+      header={{ title: messages.title, description: messages.description }}
       content={
         <>
           {content(props, messages, format)}

@@ -20,7 +20,6 @@ import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/o
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgHeatmapChart } from "../../../../design-system/organisms/heatmap-chart/org-heatmap-chart.tsx";
 import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   OrgSeriesList,
   type SeriesListItem,
@@ -367,16 +366,14 @@ export function HealthView(props: Props): ReactElement {
   const format = useFormat();
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-          primaryAction={workerLimitAction(props, messages)}
-          secondaryActions={[
-            { label: messages.refresh, onPress: props.onRefresh },
-          ]}
-        />
-      }
+      header={{
+        title: messages.title,
+        description: messages.description,
+        primaryAction: workerLimitAction(props, messages),
+        secondaryActions: [
+          { label: messages.refresh, onPress: props.onRefresh },
+        ],
+      }}
       toolbar={
         <AtomSelect
           label={messages.range}

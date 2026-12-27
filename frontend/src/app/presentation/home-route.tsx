@@ -3,7 +3,6 @@ import { OrgDataSection } from "../../design-system/organisms/data-section/org-d
 import { OrgEndlessScroll } from "../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
 import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
-import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
 import { useNavigate } from "@tanstack/react-router";
@@ -33,12 +32,7 @@ export function HomeRoute(): ReactElement {
   return (
     <TemplateFeed
       isHeaderSticky={true}
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={timeline.description}
-        />
-      }
+      header={{ title: messages.title, description: timeline.description }}
       content={
         <OrgEndlessScroll
           sections={timeline.sections.map((section) => ({

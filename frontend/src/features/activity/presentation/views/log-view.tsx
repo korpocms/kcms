@@ -20,7 +20,6 @@ import {
 } from "../../../../design-system/organisms/description-list/org-description-list.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgTimeRangePicker } from "../../../../design-system/organisms/time-range-picker/org-time-range-picker.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { activityMessages } from "../messages/activity-messages";
@@ -273,19 +272,17 @@ export function LogView(props: Props): ReactElement {
   const format = useFormat();
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.title}
-          description={messages.description}
-          primaryAction={{
-            label: messages.export.open,
-            onPress: props.onExportOpen,
-          }}
-          secondaryActions={[
-            { label: messages.refresh, onPress: props.onRefresh },
-          ]}
-        />
-      }
+      header={{
+        title: messages.title,
+        description: messages.description,
+        primaryAction: {
+          label: messages.export.open,
+          onPress: props.onExportOpen,
+        },
+        secondaryActions: [
+          { label: messages.refresh, onPress: props.onRefresh },
+        ],
+      }}
       toolbar={filterBar(props, messages, format, search)}
       content={
         <>
