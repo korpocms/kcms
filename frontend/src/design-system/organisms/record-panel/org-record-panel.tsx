@@ -6,6 +6,7 @@ import { AtomMenu } from "../../atoms/menu/atom-menu.tsx";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomPanel } from "../../atoms/panel/atom-panel.tsx";
 import { InPanelContext } from "../../atoms/panel/panel-context.ts";
+import { AtomTooltip } from "../../atoms/tooltip/atom-tooltip.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import {
   OrgTitleLeading,
@@ -98,19 +99,25 @@ export function OrgRecordPanel(props: {
         />
       )}
       {props.expand !== undefined && (
-        <AtomButton
-          label={props.expand.label}
-          glyph={glyphs.expand}
-          appearance="quiet"
-          onPress={props.expand.onExpand}
-        />
+        // The glyphs show their names as hints, as a glyph alone may not
+        // say what it does.
+        <AtomTooltip text={props.expand.label}>
+          <AtomButton
+            label={props.expand.label}
+            glyph={glyphs.expand}
+            appearance="quiet"
+            onPress={props.expand.onExpand}
+          />
+        </AtomTooltip>
       )}
-      <AtomButton
-        label={props.closeLabel}
-        glyph={glyphs.close}
-        appearance="quiet"
-        onPress={props.onClose}
-      />
+      <AtomTooltip text={props.closeLabel}>
+        <AtomButton
+          label={props.closeLabel}
+          glyph={glyphs.close}
+          appearance="quiet"
+          onPress={props.onClose}
+        />
+      </AtomTooltip>
     </>
   );
   const footer = footerOf(props.primaryAction, props.secondaryActions ?? []);

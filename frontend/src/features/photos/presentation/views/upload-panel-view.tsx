@@ -8,6 +8,7 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
+import { AtomTooltip } from "../../../../design-system/atoms/tooltip/atom-tooltip.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -201,12 +202,14 @@ function eventChoice(
           onClose={props.onChooseCancel}
           onPressOutside={props.onClose}
           actions={
-            <AtomButton
-              label={messages.picker.close}
-              glyph={glyphs.close}
-              appearance="quiet"
-              onPress={props.onChooseCancel}
-            />
+            <AtomTooltip text={messages.picker.close}>
+              <AtomButton
+                label={messages.picker.close}
+                glyph={glyphs.close}
+                appearance="quiet"
+                onPress={props.onChooseCancel}
+              />
+            </AtomTooltip>
           }
         >
           <OrgSearchFilter {...eventSearch(state, props, messages)} />
