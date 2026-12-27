@@ -1,3 +1,4 @@
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
@@ -28,11 +29,10 @@ import {
   labelledSections,
   type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
-import {
-  OrgSearchFilter,
-  type SearchFilterFilter,
-  type SearchFilterCompletion,
-  type SearchFilterProblem,
+import type {
+  SearchFilterFilter,
+  SearchFilterCompletion,
+  SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
@@ -394,8 +394,8 @@ export function MembersView(props: Props): ReactElement {
           onPress: props.onCreate,
         },
       }}
-      toolbar={
-        <OrgSearchFilter
+      listToolbar={
+        <OrgListToolbar
           search={{
             label: messages.members.search,
             shortcutLabels: messages.search.shortcut,
@@ -418,7 +418,6 @@ export function MembersView(props: Props): ReactElement {
           filter={memberFilter(props, messages)}
         />
       }
-      isToolbarSticky
       content={
         <>
           {pageNotice(props.state, messages)}

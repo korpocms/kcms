@@ -1,3 +1,4 @@
+import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
@@ -38,12 +39,11 @@ import {
 } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
-import {
-  OrgSearchFilter,
-  type SearchFilterFilter,
-  type SearchFilterResult,
-  type SearchFilterCompletion,
-  type SearchFilterProblem,
+import type {
+  SearchFilterFilter,
+  SearchFilterResult,
+  SearchFilterCompletion,
+  SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
@@ -318,8 +318,8 @@ export function SemestersView(props: Props): ReactElement {
           onPress: props.onCreate,
         },
       }}
-      toolbar={
-        <OrgSearchFilter
+      listToolbar={
+        <OrgListToolbar
           search={{
             label: messages.semesters.search,
             shortcutLabels: messages.search.shortcut,
@@ -340,7 +340,6 @@ export function SemestersView(props: Props): ReactElement {
           result={semesterResult(props.state.list, messages)}
         />
       }
-      isToolbarSticky
       content={
         <>
           {pageNotice(props.state, messages)}
