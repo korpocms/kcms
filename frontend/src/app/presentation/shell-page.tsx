@@ -1,4 +1,4 @@
-import { AtomLink } from "../../design-system/atoms/link/atom-link.tsx";
+import { MolBrand } from "../../design-system/molecules/brand/mol-brand.tsx";
 import { MolAccountMenu } from "../../design-system/molecules/account-menu/mol-account-menu.tsx";
 import {
   type NavigationListGroup,
@@ -13,8 +13,9 @@ import { homeHref } from "./navigation";
 
 /**
  * The frame of every page for signed-in users: brandName, the name of
- * the association or the app's own, cut off with an ellipsis when long and
- * leading to the app's start page, the
+ * the association or the app's own, beside its first letter and above the
+ * app's own name, cut off with an ellipsis when long and leading to the
+ * app's start page, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
  * content. search, the global search, sits between the name and the
@@ -48,7 +49,11 @@ export function ShellPage(props: {
   return (
     <TemplateAppShell
       brand={
-        <AtomLink label={props.brandName} href={homeHref} appearance="brand" />
+        <MolBrand
+          name={props.brandName}
+          href={homeHref}
+          detail={messages.productName}
+        />
       }
       search={props.search}
       navigation={

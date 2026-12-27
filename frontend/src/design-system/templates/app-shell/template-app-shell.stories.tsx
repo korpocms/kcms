@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
-import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { MolBrand } from "../../molecules/brand/mol-brand.tsx";
 import { MolSearchTrigger } from "../../molecules/search-trigger/mol-search-trigger.tsx";
 import { besideTheSidebar } from "../../tokens/media.ts";
 import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
@@ -16,7 +16,7 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    brand: <AtomText text="Corps Beispiel" font="label" />,
+    brand: <MolBrand name="Corps Beispiel" href="#uebersicht" detail="KCMS" />,
     navigation: (
       <OrgNavigationList
         label="Bereiche"
