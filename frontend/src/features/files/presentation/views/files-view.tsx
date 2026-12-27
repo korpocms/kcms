@@ -4,7 +4,6 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
-import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import {
   type FilterMenuSection,
@@ -48,7 +47,6 @@ import type {
   SearchFilterCompletion,
   SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { filesMessages } from "../messages/files-messages";
 import { BYTES_PER_MEGABYTE, fileSize, round } from "./file-size";
@@ -191,14 +189,6 @@ export type FilesFilter = {
 };
 
 /**
- * A directory on the path to the listed one, with the address of its list.
- */
-export type FileCrumbItem = {
-  readonly name: string;
-  readonly href: string;
-};
-
-/**
  * The column the list is sorted by, and in which direction. Directories
  * always come before files.
  */
@@ -255,14 +245,19 @@ export type NameProblem =
   | "failed";
 
 /**
+ * The parent of a directory: none for an Ablage, which lies at the top.
+ */
+export type DirectoryParent =
+  | { readonly kind: "ablage" }
+  | { readonly kind: "directory"; readonly id: string; readonly name: string };
+
+/**
  * What the Dateiablage shows: the Ablagen the user may read, at the top,
- * or a directory with its ID, path, and parent's name (null for an Ablage), whether the user may write in it, the
- * largest file the host accepts, and the uploads into it. home is the
- * address of the top, href that of the directory; list says whether there
- * are rows.
+ * or a directory with its ID, its parent (null for an Ablage), whether
+ * the user may write in it, the largest file the host accepts, and the
+ * uploads into it; list says whether there are rows.
  */
 export type FilesState = {
-  readonly home: string;
   readonly page:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -276,9 +271,7 @@ export type FilesState = {
         readonly kind: "directory";
         readonly id: string;
         readonly name: string;
-        readonly href: string;
-        readonly path: readonly FileCrumbItem[];
-        readonly parent: string | null;
+        readonly parent: DirectoryParent;
         readonly access: "write" | "read";
         readonly uploadLimit: number;
         readonly list: "empty" | "loaded";
@@ -343,7 +336,8 @@ type Props = {
   onFilterReset: () => void;
   onLoadMore: () => void;
   onShowInFolder: (id: string) => void;
-  onOpenDirectory: (id: string) => void;
+  /** Opens the directory, or the Ablagen at the top for null. */
+  onOpenDirectory: (id: string | null) => void;
   onViewFile: (id: string) => void;
   onDownloadFile: (id: string) => void;
   info: InfoPanel;
@@ -383,7 +377,7 @@ export function FilesView(props: Props): ReactElement {
     case "loading":
       return (
         <TemplateCollection
-          header={<OrgPageHeader title={messages.title} />}
+          header={{ title: messages.title }}
           content={
             <OrgDataTable
               label={messages.title}
@@ -399,19 +393,17 @@ export function FilesView(props: Props): ReactElement {
     case "failed":
       return (
         <TemplateCollection
-          header={<OrgPageHeader title={messages.title} />}
+          header={{ title: messages.title }}
           content={<MolNotice tone="danger" text={messages.loadFailed} />}
         />
       );
     case "roots":
       return (
         <TemplateCollection
-          header={
-            <OrgPageHeader
-              title={messages.title}
-              primaryAction={rootAction(page.create, props, messages)}
-            />
-          }
+          header={{
+            title: messages.title,
+            primaryAction: rootAction(page.create, props, messages),
+          }}
           listToolbar={searchBar(props, messages)}
           content={
             <>
@@ -441,35 +433,30 @@ export function FilesView(props: Props): ReactElement {
       const limit = megabytes(page.uploadLimit, format);
       return (
         <TemplateCollection
-          header={
-            <OrgPageHeader
-              title={page.name}
-              breadcrumbs={{
-                label: messages.path,
-                items: crumbs(props.state.home, page, messages),
-              }}
-              controls={
-                <>
-                  <AtomButton
-                    label={messages.info}
-                    appearance="secondary"
-                    onPress={() =>
-                      props.onShowInfo({
-                        id: page.id,
-                        name: page.name,
-                        parent: page.parent,
-                      })
-                    }
-                  />
-                  {whileListing(
-                    props.state.results,
-                    () => writeControls(page, props, messages),
-                    () => null,
-                  )}
-                </>
-              }
-            />
-          }
+          header={{
+            title: page.name,
+            back: back(page.parent, props, messages),
+            controls: (
+              <>
+                <AtomButton
+                  label={messages.info}
+                  appearance="secondary"
+                  onPress={() =>
+                    props.onShowInfo({
+                      id: page.id,
+                      name: page.name,
+                      parent: parentName(page.parent),
+                    })
+                  }
+                />
+                {whileListing(
+                  props.state.results,
+                  () => writeControls(page, props, messages),
+                  () => null,
+                )}
+              </>
+            ),
+          }}
           listToolbar={searchBar(props, messages)}
           actionBar={whileListing(
             props.state.results,
@@ -1175,20 +1162,36 @@ function size(row: FileRowItem, messages: Messages, format: Format): string {
   }
 }
 
-function megabytes(bytes: number, format: Format): string {
-  return format.number(round(bytes / BYTES_PER_MEGABYTE, 0));
+function back(
+  parent: DirectoryParent,
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } {
+  switch (parent.kind) {
+    case "ablage":
+      return {
+        label: messages.title,
+        onPress: () => props.onOpenDirectory(null),
+      };
+    case "directory":
+      return {
+        label: parent.name,
+        onPress: () => props.onOpenDirectory(parent.id),
+      };
+  }
 }
 
-function crumbs(
-  home: string,
-  page: Extract<FilesState["page"], { kind: "directory" }>,
-  messages: Messages,
-): readonly BreadcrumbsItem[] {
-  return [
-    { label: messages.title, href: home },
-    ...page.path.map((crumb) => ({ label: crumb.name, href: crumb.href })),
-    { label: page.name, href: page.href },
-  ];
+function parentName(parent: DirectoryParent): string | null {
+  switch (parent.kind) {
+    case "ablage":
+      return null;
+    case "directory":
+      return parent.name;
+  }
+}
+
+function megabytes(bytes: number, format: Format): string {
+  return format.number(round(bytes / BYTES_PER_MEGABYTE, 0));
 }
 
 function rootAction(

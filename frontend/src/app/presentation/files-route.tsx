@@ -7,7 +7,6 @@ import {
 import type { ReactElement } from "react";
 import { FilesScreen } from "../../features/files/presentation/entry/files-screen";
 import { useMemberNames } from "../../features/members/presentation/entry/use-member-names";
-import { filesHref } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
@@ -33,7 +32,9 @@ export function FilesRoute(): ReactElement {
       people={people}
       canCreateRoot={user.managesFiles}
       navigation={{
-        href: filesHref,
+        openTop: () => {
+          void navigate({ to: "/dateiablage" });
+        },
         openDirectory: (id) => {
           void navigate({
             to: "/dateiablage/$directoryId",

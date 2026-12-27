@@ -150,14 +150,11 @@ const roots: readonly FileRowItem[] = [
 ];
 
 const directory: FilesState = {
-  home: "/app/dateiablage",
   page: {
     kind: "directory",
     id: "d-2026",
     name: "2026",
-    href: "/app/dateiablage/d-2026",
-    path: [{ name: "Bierwart", href: "/app/dateiablage/r-1" }],
-    parent: "Bierwart",
+    parent: { kind: "directory", id: "r-1", name: "Bierwart" },
     access: "write",
     uploadLimit: 64 * 1024 * 1024,
     list: "loaded",
@@ -297,10 +294,9 @@ export const Directory = meta.story({
     const [start] = canvas.getAllByRole("button", { name: "Auswählen" });
     await userEvent.click(start as HTMLElement);
     await expect(args.changes.onStartSelecting).toHaveBeenCalled();
-    const [trail] = canvas.getAllByRole("list", { name: "Pfad" });
-    await expect(
-      within(trail).getByRole("link", { name: "Dateiablage" }),
-    ).toHaveAttribute("href", "/app/dateiablage");
+    const [back] = canvas.getAllByRole("button", { name: "Bierwart" });
+    await userEvent.click(back as HTMLElement);
+    await expect(args.onOpenDirectory).toHaveBeenCalledWith("r-1");
     const [size] = canvas.getAllByRole("columnheader", { name: /Größe/ });
     await userEvent.click(size);
     await expect(args.onSortChange).toHaveBeenCalledWith({
@@ -734,7 +730,9 @@ export const Roots = meta.story({
     await expect(
       canvas.queryAllByRole("button", { name: "Neue Ablage" }),
     ).toEqual([]);
-    await expect(canvas.queryAllByRole("list", { name: "Pfad" })).toEqual([]);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Dateiablage" }),
+    ).toEqual([]);
   },
 });
 

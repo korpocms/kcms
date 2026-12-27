@@ -28,6 +28,7 @@ import type {
 } from "../../domain/public-api/files-facade";
 import type {
   ConflictDecision,
+  DirectoryParent,
   FileRowItem,
   FileSuggestion,
   FilesSearchField,
@@ -106,11 +107,11 @@ export type FilesQueryChange = "typing" | "control";
 
 /**
  * Where the Dateiablage leads and what it takes from its address: the
- * address of a directory's list, or of the top for null, the move to a
- * directory, and the query of the search field with its change.
+ * move to the Ablagen at the top or to a directory, and the query of the
+ * search field with its change.
  */
 export type FilesNavigation = {
-  readonly href: (directoryId: string | null) => string;
+  readonly openTop: () => void;
   readonly openDirectory: (directoryId: string) => void;
   readonly query: string;
   readonly onQueryChange: (query: string, change: FilesQueryChange) => void;
@@ -154,7 +155,7 @@ export function useFilesViewModel(
       readonly onFilterReset: () => void;
       readonly onLoadMore: () => void;
       readonly onShowInFolder: (id: string) => void;
-      readonly onOpenDirectory: (id: string) => void;
+      readonly onOpenDirectory: (id: string | null) => void;
       readonly onViewFile: (id: string) => void;
       readonly onDownloadFile: (id: string) => void;
       readonly onUpload: (files: readonly File[]) => void;
@@ -395,7 +396,6 @@ export function useFilesViewModel(
 
   return {
     state: {
-      home: navigation.href(null),
       page: page(
         listing,
         data,
@@ -403,7 +403,6 @@ export function useFilesViewModel(
         uploads,
         canCreateRoot,
         facade,
-        navigation,
       ),
       sort,
       search: searchField(query),
@@ -451,7 +450,8 @@ export function useFilesViewModel(
         navigation.openDirectory(hit.directoryId);
       }
     },
-    onOpenDirectory: navigation.openDirectory,
+    onOpenDirectory: (id) =>
+      id === null ? navigation.openTop() : navigation.openDirectory(id),
     onViewFile: (id) => openFile(id, "open"),
     onDownloadFile: (id) => openFile(id, "download"),
     onUpload: (files) => add(files, "ask"),
@@ -592,6 +592,14 @@ function conflictState(
   };
 }
 
+function parentOf(
+  crumb: { readonly id: string; readonly name: string } | undefined,
+): DirectoryParent {
+  return crumb === undefined
+    ? { kind: "ablage" }
+    : { kind: "directory", id: crumb.id, name: crumb.name };
+}
+
 /** Names are the same when they are equal without regard to letter case. */
 function nameKey(name: string): string {
   return name.normalize("NFC").toLowerCase();
@@ -604,7 +612,6 @@ function page(
   uploads: readonly UploadItem[],
   canCreateRoot: boolean,
   facade: FilesFacade,
-  navigation: FilesNavigation,
 ): FilesState["page"] {
   if (listing.isError) {
     return { kind: "failed" };
@@ -626,12 +633,7 @@ function page(
     kind: "directory",
     id: data.directory.id,
     name: data.directory.name,
-    href: navigation.href(data.directory.id),
-    path: data.directory.path.map((crumb) => ({
-      name: crumb.name,
-      href: navigation.href(crumb.id),
-    })),
-    parent: data.directory.path.at(-1)?.name ?? null,
+    parent: parentOf(data.directory.path.at(-1)),
     access: data.directory.canWrite ? "write" : "read",
     uploadLimit: data.uploadLimit,
     list,

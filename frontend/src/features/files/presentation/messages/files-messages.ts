@@ -8,7 +8,6 @@ export const filesMessages = defineCatalog({
   "de-DE": {
     search: searchLabels["de-DE"],
     title: "Dateiablage",
-    path: "Pfad",
     loading: "Wird geladen …",
     loadFailed: "Die Dateiablage konnte nicht geladen werden.",
     contents: (name: string) => `Inhalt von ${name}`,
