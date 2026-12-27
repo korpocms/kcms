@@ -390,8 +390,11 @@ Files are kebab-case, components PascalCase.
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
 -   Every template takes its header as data (`PageHeaderProps`: title,
-    description, back, primary and secondary actions, controls) and
-    draws it, so every page has the same top. Pages in the main
+    an optional count after it, description, badges, a leading date
+    block or glyph tile, back, primary and secondary actions, which may
+    be uploads, and controls) and draws it, so every page has the same
+    top. `TemplateProfile` adds a person slot for a profile's card and
+    an aside beside the sections. Pages in the main
     navigation have no back button; every page reached from another
     page has one above its title, named after the page it returns to,
     such as "‹ Personen" or the parent folder's name. There are no
