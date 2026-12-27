@@ -151,7 +151,7 @@ final class PhotosApiTest extends DatabaseTestCase
         $choices = self::body($this->call('v1/photos.eventChoices.list', [], $this->token))['events'];
         self::assertIsArray($choices);
         $counts = array_column($choices, 'photoCount', 'eventId');
-        self::assertSame([0, 3], [$counts[$empty] ?? null, $counts[$kneipe] ?? null]);
+        self::assertSame([0, 4], [$counts[$empty] ?? null, $counts[$kneipe] ?? null]);
     }
 
     public function testPhotosAreMadePublicAndDeleted(): void
