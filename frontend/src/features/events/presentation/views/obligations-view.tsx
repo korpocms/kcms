@@ -1,8 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
@@ -13,7 +12,6 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { eventsMessages } from "../messages/events-messages";
 import {
@@ -94,16 +92,14 @@ export function ObligationsView(props: Props): ReactElement {
   const messages = useMessages(eventsMessages);
   return (
     <TemplateCollection
-      header={
-        <OrgPageHeader
-          title={messages.obligations.title}
-          description={messages.obligations.description}
-          primaryAction={{
-            label: messages.obligations.create,
-            onPress: props.onCreate,
-          }}
-        />
-      }
+      header={{
+        title: messages.obligations.title,
+        description: messages.obligations.description,
+        primaryAction: {
+          label: messages.obligations.create,
+          onPress: props.onCreate,
+        },
+      }}
       content={
         <>
           {listNotice(props, messages)}
@@ -182,18 +178,12 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
     case "existing": {
       const obligation = state.detail.obligation;
       return (
-        <AtomModal
+        <OrgRecordPanel
           isOpen={true}
           title={obligation.displayName}
-          presentation="side-panel"
+          recordKey={obligation.id}
+          closeLabel={messages.events.closeDetail}
           onClose={props.onDetailClose}
-          footer={
-            <AtomButton
-              label={messages.events.closeDetail}
-              appearance="secondary"
-              onPress={props.onDetailClose}
-            />
-          }
         >
           {pageNotice(state, messages)}
           <OrgDataSection
@@ -224,7 +214,7 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
               },
             ]}
           />
-        </AtomModal>
+        </OrgRecordPanel>
       );
     }
   }

@@ -83,6 +83,8 @@ export const eventsMessages = defineCatalog({
     events: {
       title: "Termine",
       closeDetail: "Schließen",
+      expandDetail: "Erweitern",
+      shrinkDetail: "Verkleinern",
       description:
         "Das Semesterprogramm: Kneipen, Convente, Stammtische und alles andere.",
       create: "Neuer Termin",
@@ -146,7 +148,6 @@ export const eventsMessages = defineCatalog({
       internalBadge: "intern",
       noSemester: "Kein Semester",
       empty: "Keine Veranstaltungen.",
-      back: "Zurück zu den Veranstaltungen",
     },
     obligations: {
       title: "Verbindlichkeiten",

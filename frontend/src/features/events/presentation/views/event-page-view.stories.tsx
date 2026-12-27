@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { type EventPageItem, EventPageView } from "./event-page-view";
 
@@ -24,11 +24,11 @@ const meta = preview.meta({
     layout: "fullscreen",
     screenshot: { widths: [390, 1280] },
   },
-  args: { state: { kind: "loaded", event: stammtisch } },
+  args: { state: { kind: "loaded", event: stammtisch }, onBack: fn() },
 });
 
 export const Internal = meta.story({
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args }) => {
     await expect(
       canvas.getAllByRole("heading", { level: 1, name: "Stammtisch" })[0],
     ).toBeVisible();
@@ -38,9 +38,10 @@ export const Internal = meta.story({
     ]) {
       await expect(canvas.getAllByText(value)[0]).toBeVisible();
     }
-    await expect(
-      canvas.getAllByRole("link", { name: "Zurück zu den Veranstaltungen" })[0],
-    ).toHaveAttribute("href", "/app/events");
+    await userEvent.click(
+      canvas.getAllByRole("button", { name: "Veranstaltungen" })[0],
+    );
+    await expect(args.onBack).toHaveBeenCalled();
   },
 });
 

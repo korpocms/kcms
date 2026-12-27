@@ -17,10 +17,10 @@ import {
 } from "../../../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { germanHolidays } from "./german-holidays.ts";
 import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
+import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
-import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
@@ -183,59 +183,53 @@ export function OccurrencesView(props: Props): ReactElement {
   const messages = useMessages(eventsMessages);
   const occurrences = messages.occurrences;
   return (
-    <TemplateCollection
-      header={null}
-      isToolbarSticky={true}
-      toolbar={
-        <OrgPageHeader
-          title={occurrences.title}
-          description={semesterLine(props.state, messages)}
-          controls={
-            <>
-              {newEventButton(props, messages)}
-              {todayButton(props, messages)}
-              <MolMonthPicker
-                label={messages.events.monthTitle(
-                  props.state.currentMonth,
-                  props.state.currentYear,
-                )}
-                labelChoices={messages.time.monthsShort.map((_, index) =>
-                  messages.events.monthTitle(
-                    index + 1,
-                    props.state.currentYear,
-                  ),
-                )}
-                year={props.state.currentYear}
-                month={props.state.currentMonth}
-                monthNames={messages.time.monthsShort}
-                previousYearLabel={occurrences.previousYear}
-                nextYearLabel={occurrences.nextYear}
-                appearance="secondary"
-                first={props.state.firstMonth}
-                last={props.state.lastMonth}
-                onSelect={props.onPickMonth}
-              />
-              <AtomToggleGroup
-                label={occurrences.views}
-                options={[
-                  {
-                    id: VIEWS.calendar,
-                    label: occurrences.calendar,
-                    glyph: glyphs.calendar,
-                  },
-                  {
-                    id: VIEWS.list,
-                    label: occurrences.list,
-                    glyph: glyphs.list,
-                  },
-                ]}
-                selectedId={props.state.view}
-                onChange={props.onViewChange}
-              />
-            </>
-          }
-        />
-      }
+    <TemplateFeed
+      isHeaderSticky={true}
+      header={{
+        title: occurrences.title,
+        description: semesterLine(props.state, messages),
+        primaryAction: newEventAction(props, messages),
+        controls: (
+          <>
+            {todayButton(props, messages)}
+            <MolMonthPicker
+              label={messages.events.monthTitle(
+                props.state.currentMonth,
+                props.state.currentYear,
+              )}
+              labelChoices={messages.time.monthsShort.map((_, index) =>
+                messages.events.monthTitle(index + 1, props.state.currentYear),
+              )}
+              year={props.state.currentYear}
+              month={props.state.currentMonth}
+              monthNames={messages.time.monthsShort}
+              previousYearLabel={occurrences.previousYear}
+              nextYearLabel={occurrences.nextYear}
+              appearance="secondary"
+              first={props.state.firstMonth}
+              last={props.state.lastMonth}
+              onSelect={props.onPickMonth}
+            />
+            <AtomToggleGroup
+              label={occurrences.views}
+              options={[
+                {
+                  id: VIEWS.calendar,
+                  label: occurrences.calendar,
+                  glyph: glyphs.calendar,
+                },
+                {
+                  id: VIEWS.list,
+                  label: occurrences.list,
+                  glyph: glyphs.list,
+                },
+              ]}
+              selectedId={props.state.view}
+              onChange={props.onViewChange}
+            />
+          </>
+        ),
+      }}
       content={
         <>
           <OrgEndlessScroll
@@ -275,18 +269,15 @@ function semesterLine(state: OccurrencesState, messages: Messages): string {
 }
 
 /** Creating events is offered only to those who manage them. */
-function newEventButton(props: Props, messages: Messages): ReactNode {
+function newEventAction(
+  props: Props,
+  messages: Messages,
+): PageHeaderAction | undefined {
   switch (props.state.canManage) {
     case false:
-      return null;
+      return undefined;
     case true:
-      return (
-        <AtomButton
-          label={messages.events.create}
-          glyph={glyphs.plus}
-          onPress={props.onCreate}
-        />
-      );
+      return { label: messages.events.create, onPress: props.onCreate };
   }
 }
 
@@ -339,28 +330,30 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
       return null;
     case "open":
       return (
-        <AtomModal
+        <OrgRecordPanel
           isOpen={true}
           title={panelTitle(panel.page, messages)}
-          presentation="side-panel"
+          recordKey={panel.href}
+          closeLabel={messages.events.closeDetail}
           onClose={props.onClosePanel}
+          actions={panelMenu(panel.management, props)}
+          expansion={{
+            kind: "in-place",
+            expandLabel: messages.events.expandDetail,
+            shrinkLabel: messages.events.shrinkDetail,
+          }}
           footer={
             <>
               <AtomLink
                 label={messages.occurrences.openPage}
                 href={panel.href}
               />
-              {panelMenu(panel.management, props)}
-              <AtomButton
-                label={messages.events.closeDetail}
-                appearance="secondary"
-                onPress={props.onClosePanel}
-              />
+              {editButton(panel.management, props, messages)}
             </>
           }
         >
-          {panelContent(panel.page, panel.management, props, messages)}
-        </AtomModal>
+          {panelContent(panel.page, panel.management, props)}
+        </OrgRecordPanel>
       );
   }
 }
@@ -374,7 +367,6 @@ function panelContent(
   page: EventPageState,
   management: Management,
   props: Props,
-  messages: Messages,
 ): ReactNode {
   switch (management.kind) {
     case "none":
@@ -382,12 +374,28 @@ function panelContent(
     case "manage":
       return (
         <>
-          <EventPageDetails
-            state={page}
-            action={{ label: messages.common.edit, onPress: props.onEdit }}
-          />
+          <EventPageDetails state={page} />
           <EventManagement {...managementProps(management.event, props)} />
         </>
+      );
+  }
+}
+
+function editButton(
+  management: Management,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (management.kind) {
+    case "none":
+      return null;
+    case "manage":
+      return (
+        <AtomButton
+          label={messages.common.edit}
+          appearance="primary"
+          onPress={props.onEdit}
+        />
       );
   }
 }

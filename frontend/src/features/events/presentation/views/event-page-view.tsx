@@ -1,12 +1,11 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
-import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
-import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
+import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { eventsMessages } from "../messages/events-messages";
 import { whenText } from "./event-time";
 import type { Place } from "./events-view";
@@ -41,23 +40,20 @@ export type EventPageState =
 
 type Messages = (typeof eventsMessages)["de-DE"];
 
-/** Where the back link leads. */
-const OVERVIEW = "/app/events";
-
 /**
- * The page of one event with when, where, and what it is (PRD 007).
+ * The page of one event with when, where, and what it is (PRD 007);
+ * onBack leads to the events.
  */
-export function EventPageView(props: { state: EventPageState }): ReactElement {
+export function EventPageView(props: {
+  state: EventPageState;
+  onBack: () => void;
+}): ReactElement {
   const messages = useMessages(eventsMessages);
   return (
-    <TemplateCollection
-      header={
-        <>
-          <AtomLink label={messages.occurrences.back} href={OVERVIEW} />
-          {title(props.state, messages)}
-        </>
-      }
-      content={content(props.state, messages)}
+    <TemplateProfile
+      back={{ label: messages.occurrences.title, onPress: props.onBack }}
+      header={title(props.state, messages)}
+      sections={content(props.state, messages)}
     />
   );
 }
@@ -82,22 +78,16 @@ function title(state: EventPageState, messages: Messages): ReactNode {
 }
 
 /**
- * The details of an event, such as in a side panel; with action, its
- * section offers that action, such as changing the event.
+ * The details of an event, such as in a side panel.
  */
 export function EventPageDetails(props: {
   state: EventPageState;
-  action?: { label: string; onPress: () => void };
 }): ReactElement {
   const messages = useMessages(eventsMessages);
-  return <>{content(props.state, messages, props.action)}</>;
+  return <>{content(props.state, messages)}</>;
 }
 
-function content(
-  state: EventPageState,
-  messages: Messages,
-  action?: { label: string; onPress: () => void },
-): ReactNode {
+function content(state: EventPageState, messages: Messages): ReactNode {
   switch (state.kind) {
     case "loading":
       return <AtomSkeleton shape="block" />;
@@ -108,7 +98,6 @@ function content(
         <OrgDataSection
           title={messages.events.details}
           rows={rows(state.event, messages)}
-          action={action}
         />
       );
   }

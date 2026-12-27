@@ -19,6 +19,9 @@ export function EventRoute(): ReactElement {
   return (
     <EventPageScreen
       slug={slug}
+      onBack={() => {
+        void navigate({ to: "/events" });
+      }}
       missing={
         <ProblemPage
           problem="not-found"
