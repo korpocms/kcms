@@ -338,10 +338,16 @@ Files are kebab-case, components PascalCase.
     code, stories, or messages, so the app neither uses nor credits it.
 -   Our own token values aim at the qualities that make such kits look
     calm and readable:
-    -   a cool neutral grey ramp for surfaces, borders, and secondary
-        text;
+    -   a neutral grey ramp for surfaces, borders, and secondary text
+        that carries a trace of the primary colour's hue;
+    -   a pale, tinted ground behind the navigation, on which the page
+        and its record panel stand as white cards (dark theme: the
+        same in steps of dark grey);
     -   thin borders and soft, low shadows instead of strong outlines;
-    -   a small, uniform corner radius;
+    -   a soft, uniform corner radius, larger for the cards of the page
+        than for controls;
+    -   flat sections: a heading row and label and value rows divided by
+        hairlines, without a box of their own;
     -   a compact type scale for app screens, with a muted tone for
         secondary text;
     -   a dense, regular spacing scale.
@@ -354,7 +360,9 @@ Files are kebab-case, components PascalCase.
     template together with the organisms that fill it. The templates are:
     -   `TemplateAppShell`: the frame with the navigation around every
         logged-in screen. From the width of the sidebar and a narrow
-        column of content on, the sidebar stands beside the content. Below that, on a phone, a sticky top
+        column of content on, the sidebar stands beside the content,
+        which is a card on the ground of the window, with a slot for a
+        record panel beside it. Below that, on a phone, a sticky top
         bar shows the brand and a menu button that opens the navigation
         and the account over the whole screen.
     -   `TemplateCenteredContent`: one task on its own, such as login or
@@ -375,11 +383,31 @@ Files are kebab-case, components PascalCase.
         timeline of the start page. A header, then content that scrolls
         on without end; parts of it, such as a card beside each
         semester, stick to the top of the screen while it scrolls.
-    -   `TemplateProfile`: a page about one person. A header with the
-        name, then the sections about them, each placed by the feature
-        it belongs to with its own edit button (ADR 036).
+    -   `TemplateProfile`: a page about one person or thing, such as a
+        profile or a veranstaltung. A header with the name, then the
+        sections about them, each placed by the feature it belongs to
+        with its own edit button (ADR 036).
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
+-   Every template takes its header as data (`PageHeaderProps`: title,
+    description, back, primary and secondary actions, controls) and
+    draws it, so every page has the same top. Pages in the main
+    navigation have no back button; every page reached from another
+    page has one above its title, named after the page it returns to,
+    such as "‹ Personen" or the parent folder's name. There are no
+    breadcrumbs.
+-   A record picked on a page, such as a person, a veranstaltung, or a
+    folder's info, opens in `OrgRecordPanel`. Where the window keeps the
+    sidebar, the panel, and one and a half narrow columns of page side
+    by side, it stands beside the page as a second card, and the page
+    stays usable, so the next record is one press away. In a narrower
+    window it lies over the dimmed page; on a phone it fills the
+    screen. Its title row holds a menu for actions such as Duplizieren
+    and Löschen, an expand button where the record has a page of its
+    own, which opens that page, and the close button, the panel's only
+    close. Bearbeiten is the primary button of its footer. Forms that
+    change the record open over it as a modal, so a press elsewhere
+    never drops what was typed.
 -   Within the patterns, these interactions are the same on every
     screen:
     -   **Editing:** a dialog for up to about six fields, a side panel
@@ -584,6 +612,7 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateFeed` | Activity feed of the Dashboard example |
 | `TemplateProfile` | Card stack of the Cards example |
 | `TemplateSettings` | Forms example |
+| `OrgRecordPanel` | Sheet, beside the page where it fits |
 | Editing in a dialog or side panel | Dialog, Sheet, Field |
 | Destructive actions | Alert Dialog |
 | Feedback | Sonner, Alert |
@@ -661,6 +690,13 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Restyle: tinted greys,  Project stakeholders
+                          the page as a card on a
+                          tinted ground, flat
+                          sections; headers as
+                          data with one back rule;
+                          record panels beside the
+                          page
   2026-12-27              Remove                  Project stakeholders
                           TemplateMasterDetail;
                           records open in a
