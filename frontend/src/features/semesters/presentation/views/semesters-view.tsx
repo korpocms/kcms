@@ -199,9 +199,9 @@ export type SemesterDetailState =
         readonly id: string;
         readonly position: KnownName;
         readonly member: KnownName;
-        /** An Amt has none; a Charge is pending until discharged. */
-        readonly charge: "none" | "pending" | "discharged";
-        /** Whether the caller may discharge the Charge or take that back. */
+        /** An Amt has none; a Charge is open until the Convent decides. */
+        readonly charge: "none" | "open" | "discharged" | "not-discharged";
+        /** Whether the caller may decide or take the decision back. */
         readonly canDischarge: boolean;
       }[];
     };
@@ -280,7 +280,8 @@ type Props = {
   onDelete: () => void;
   onAssign: () => void;
   onRemoveAssignment: (assignmentId: string) => void;
-  onDischarge: (assignmentId: string, isDischarged: boolean) => void;
+  /** Null takes the decision back. */
+  onDischarge: (assignmentId: string, isDischarged: boolean | null) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
   onPositionChange: (positionId: string) => void;
@@ -855,6 +856,28 @@ function assignmentItem(
     onAction: () => props.onRemoveAssignment(assignment.id),
     appearance: "danger",
   };
+  const decided = (
+    badge: string,
+    tone: "success" | "danger",
+  ): ItemListItem => ({
+    id: assignment.id,
+    label,
+    badges: [{ label: badge, tone }],
+    actions: {
+      label: messages.semesters.assignmentActions(label),
+      groups: [
+        [
+          {
+            id: "undo-decision",
+            label: messages.semesters.undoDecision,
+            onAction: () => props.onDischarge(assignment.id, null),
+            isDisabled: !assignment.canDischarge,
+          },
+        ],
+        [remove],
+      ],
+    },
+  });
   switch (assignment.charge) {
     case "none":
       return {
@@ -865,11 +888,11 @@ function assignmentItem(
           groups: [[remove]],
         },
       };
-    case "pending":
+    case "open":
       return {
         id: assignment.id,
         label,
-        badges: [{ label: messages.semesters.notDischarged, tone: "warning" }],
+        badges: [{ label: messages.semesters.undecided, tone: "warning" }],
         actions: {
           label: messages.semesters.assignmentActions(label),
           groups: [
@@ -880,23 +903,9 @@ function assignmentItem(
                 onAction: () => props.onDischarge(assignment.id, true),
                 isDisabled: !assignment.canDischarge,
               },
-            ],
-            [remove],
-          ],
-        },
-      };
-    case "discharged":
-      return {
-        id: assignment.id,
-        label,
-        badges: [{ label: messages.semesters.discharged, tone: "success" }],
-        actions: {
-          label: messages.semesters.assignmentActions(label),
-          groups: [
-            [
               {
-                id: "undo-discharge",
-                label: messages.semesters.undoDischarge,
+                id: "refuse-discharge",
+                label: messages.semesters.refuseDischarge,
                 onAction: () => props.onDischarge(assignment.id, false),
                 isDisabled: !assignment.canDischarge,
               },
@@ -905,6 +914,10 @@ function assignmentItem(
           ],
         },
       };
+    case "discharged":
+      return decided(messages.semesters.discharged, "success");
+    case "not-discharged":
+      return decided(messages.semesters.notDischarged, "danger");
   }
 }
 

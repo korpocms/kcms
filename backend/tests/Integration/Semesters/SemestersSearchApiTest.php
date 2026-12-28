@@ -105,7 +105,7 @@ final class SemestersSearchApiTest extends DatabaseTestCase
             'semesters' => [],
             'positions' => [['values' => ['X'], 'negated' => false]],
             'kinds' => ['charge'],
-            'discharged' => true,
+            'discharged' => ['yes'],
             'starts' => [['from' => '2321-01-01', 'to' => '2321-12-31']],
             'sort' => ['field' => 'relevance', 'direction' => 'desc'],
             'offset' => 0,

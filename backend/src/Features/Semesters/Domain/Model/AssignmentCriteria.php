@@ -19,7 +19,7 @@ final readonly class AssignmentCriteria
      * @param list<ValueFilter>    $semesters  semester IDs
      * @param list<ValueFilter>    $positions  position IDs
      * @param ?bool                $isCharge   only Chargen, only Ämter, or both (null)
-     * @param ?bool                $discharged only Chargen discharged or not, or any (null)
+     * @param list<?bool>          $discharged only Chargen discharged (true), not discharged (false) or undecided (null), or any (empty)
      * @param list<DayRange>       $starts     the semester's start
      */
     public function __construct(
@@ -29,7 +29,7 @@ final readonly class AssignmentCriteria
         public array $semesters = [],
         public array $positions = [],
         public ?bool $isCharge = null,
-        public ?bool $discharged = null,
+        public array $discharged = [],
         public array $starts = [],
     ) {}
 }

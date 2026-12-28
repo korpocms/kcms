@@ -19,20 +19,21 @@ namespace Kcms\Features\Semesters\Domain\PublicApi;
  *   or whose Kürzel is the value, ignoring case.
  *
  * Kinds limit the result to Chargen or Ämter; empty means both.
- * Discharged, if not null, limits it to Chargen that are or are not
- * discharged. The semester's start must lie in every start range. The
+ * Discharged, if not empty, limits it to Chargen in one of its states:
+ * discharged (true), not discharged (false) or undecided (null). The semester's start must lie in every start range. The
  * direction applies to the field sorts only.
  */
 final readonly class AssignmentQuery
 {
     /**
      * @param list<string>       $words
-     * @param list<string>       $phrases   texts that must occur as a whole, in this order
-     * @param list<string>       $excluded  words and phrases
+     * @param list<string>       $phrases    texts that must occur as a whole, in this order
+     * @param list<string>       $excluded   words and phrases
      * @param list<NameFilter>   $members
      * @param list<NameFilter>   $semesters
      * @param list<NameFilter>   $positions
      * @param list<PositionKind> $kinds
+     * @param list<?bool>        $discharged
      * @param list<DateRange>    $starts
      */
     public function __construct(
@@ -43,7 +44,7 @@ final readonly class AssignmentQuery
         public array $semesters = [],
         public array $positions = [],
         public array $kinds = [],
-        public ?bool $discharged = null,
+        public array $discharged = [],
         public array $starts = [],
         public AssignmentSort $sort = AssignmentSort::Relevance,
         public SortDirection $direction = SortDirection::Descending,

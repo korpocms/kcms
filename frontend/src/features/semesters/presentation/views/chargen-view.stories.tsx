@@ -20,12 +20,13 @@ function dischargedSection(
     kind: "multi",
     id: "discharged",
     selectedIds,
-    defaultIds: ["yes", "no"],
-    isSet: selectedIds.length !== 2,
+    defaultIds: ["yes", "no", "open"],
+    isSet: selectedIds.length !== 3,
     onUnset: onDischargedUnset,
     options: [
       { id: "yes", label: "ja" },
       { id: "no", label: "nein" },
+      { id: "open", label: "offen" },
       ...(custom === undefined ? [] : [{ id: "custom", label: custom }]),
     ],
     onChange: onDischargedChange,
@@ -101,7 +102,7 @@ const loaded: ChargenState = {
     completions: [],
   },
   suggestions: [],
-  sections: [TYPE_SECTION, dischargedSection(["yes", "no"])],
+  sections: [TYPE_SECTION, dischargedSection(["yes", "no", "open"])],
   dateSections: [],
   sort: { column: "semester", direction: "descending" },
   table: {
@@ -461,7 +462,7 @@ export const WrongValue = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText("dechargiert: erwartet ja oder nein.").length,
+      canvas.getAllByText("dechargiert: erwartet ja, nein oder offen.").length,
     ).toBeGreaterThan(0);
   },
 });

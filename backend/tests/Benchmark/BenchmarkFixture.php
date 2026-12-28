@@ -188,7 +188,7 @@ final class BenchmarkFixture
             $position = intdiv($index, self::SEMESTERS) % count($positions);
             // Two members join per semester and are active for about eight.
             $member = max(0, min(self::MEMBERS - 1, 2 * $semester - ($position * 3) % 16));
-            $rows[] = [$semesters[$semester], $positions[$position][0], $members[$member], 1 === $positions[$position][4] && 0 === ($semester + $position) % 23 ? 1 : 0];
+            $rows[] = [$semesters[$semester], $positions[$position][0], $members[$member], 1 === $positions[$position][4] && 0 === ($semester + $position) % 23 ? 1 : null];
         }
         self::insert($connection, 'semesters_assignment', ['semester_id', 'position_id', 'member_ref', 'is_discharged'], $rows);
     }

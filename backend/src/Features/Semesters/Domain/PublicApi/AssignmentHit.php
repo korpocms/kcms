@@ -10,7 +10,8 @@ use Kcms\Core\TextMatching\PublicApi\Score;
  * An assignment a search found: the member held the position in the
  * semester. The start is in the form YYYY-MM-DD. The member's name is
  * empty if the member is gone. The score says how well the names matched
- * the words (ADR 044), null when the query has none.
+ * the words (ADR 044), null when the query has none. isDischarged is null
+ * while the Convent has not decided.
  */
 final readonly class AssignmentHit
 {
@@ -24,7 +25,7 @@ final readonly class AssignmentHit
         public bool $isCharge,
         public string $memberId,
         public string $memberName,
-        public bool $isDischarged,
+        public ?bool $isDischarged,
         public ?Score $score,
         public AssignmentHighlights $highlights,
     ) {}

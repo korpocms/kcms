@@ -35,7 +35,7 @@ use Psr\Log\NullLogger;
  *
  * | Semester   | Senior (x)            | Consenior (xx)        | Kassenwart (Amt) |
  * |------------|-----------------------|-----------------------|------------------|
- * | WS 2311/12 | Weber, discharged     | Schmidt               | Weber            |
+ * | WS 2311/12 | Weber, discharged     | Schmidt, not dischgd. | Weber            |
  * | SS 2312    | Schmidt               | Weber, discharged     | Maierhuber       |
  * | WS 2312/13 | Maierhuber            |                       | Weber            |
  *
@@ -71,9 +71,9 @@ final class AssignmentSearchTest extends DatabaseTestCase
             ('as-test-senior', 'Senior', 0, 'x', 1), ('as-test-consenior', 'Consenior', 1, 'xx', 1), ('as-test-kassenwart', 'Kassenwart', 2, NULL, 0)");
         $connection->executeStatement(
             "INSERT INTO semesters_assignment (semester_id, position_id, member_ref, is_discharged) VALUES
-            ('as-test-ws11', 'as-test-senior', ?, 1), ('as-test-ws11', 'as-test-consenior', ?, 0), ('as-test-ws11', 'as-test-kassenwart', ?, 0),
-            ('as-test-ss12', 'as-test-senior', ?, 0), ('as-test-ss12', 'as-test-consenior', ?, 1), ('as-test-ss12', 'as-test-kassenwart', ?, 0),
-            ('as-test-ws12', 'as-test-senior', ?, 0), ('as-test-ws12', 'as-test-kassenwart', ?, 0)",
+            ('as-test-ws11', 'as-test-senior', ?, 1), ('as-test-ws11', 'as-test-consenior', ?, 0), ('as-test-ws11', 'as-test-kassenwart', ?, NULL),
+            ('as-test-ss12', 'as-test-senior', ?, NULL), ('as-test-ss12', 'as-test-consenior', ?, 1), ('as-test-ss12', 'as-test-kassenwart', ?, NULL),
+            ('as-test-ws12', 'as-test-senior', ?, NULL), ('as-test-ws12', 'as-test-kassenwart', ?, NULL)",
             [$this->weber, $this->schmidt, $this->weber, $this->schmidt, $this->weber, $this->maierhuber, $this->maierhuber, $this->weber],
         );
     }
@@ -86,18 +86,28 @@ final class AssignmentSearchTest extends DatabaseTestCase
     }
 
     /**
-     * `charge:x dechargiert:nein`: Seniors not yet discharged; the Kürzel
+     * `charge:x dechargiert:offen`: Seniors not decided yet; the Kürzel
      * matches exactly, so Conseniors (xx) stay out.
      */
-    public function testAKuerzelFilterFindsChargenNotYetDischarged(): void
+    public function testAKuerzelFilterFindsChargenNotYetDecided(): void
     {
-        $page = $this->search(new AssignmentQuery(positions: [new NameFilter(['x'])], kinds: [PositionKind::Charge], discharged: false));
+        $page = $this->search(new AssignmentQuery(positions: [new NameFilter(['x'])], kinds: [PositionKind::Charge], discharged: [null]));
 
         self::assertSame(2, $page->total);
         self::assertSame(['Senior WS 2312/13 Anna Maierhuber', 'Senior SS 2312 Karl Schmidt'], self::rows($page));
         $hit = $page->assignments[0];
-        self::assertSame(['as-test-ws12', '2312-10-01', 'as-test-senior', 'x', true, $this->maierhuber, false], [$hit->semesterId, $hit->startsOn, $hit->positionId, $hit->abbreviation, $hit->isCharge, $hit->memberId, $hit->isDischarged]);
+        self::assertSame(['as-test-ws12', '2312-10-01', 'as-test-senior', 'x', true, $this->maierhuber, null], [$hit->semesterId, $hit->startsOn, $hit->positionId, $hit->abbreviation, $hit->isCharge, $hit->memberId, $hit->isDischarged]);
         self::assertNull($hit->score, 'Without words there is no score.');
+    }
+
+    /**
+     * `dechargiert:nein` finds the Chargen recorded as not discharged,
+     * `dechargiert:nein,offen` also those not decided yet; never an Amt.
+     */
+    public function testDischargedFindsEachStateListed(): void
+    {
+        self::assertSame(['Consenior WS 2311/12 Karl Schmidt'], self::rows($this->search(new AssignmentQuery(discharged: [false]))));
+        self::assertSame(['Senior WS 2312/13 Anna Maierhuber', 'Senior SS 2312 Karl Schmidt', 'Consenior WS 2311/12 Karl Schmidt'], self::rows($this->search(new AssignmentQuery(discharged: [false, null]))));
     }
 
     /**

@@ -62,9 +62,9 @@ interface SemesterStore
 
     /**
      * Every position the member held in any semester, with whether the
-     * assignment is discharged.
+     * assignment is discharged, null while undecided.
      *
-     * @return list<array{Semester, Position, bool}>|PositionsOfMemberFailure ordered by the semester's start, then by sort order and display name
+     * @return list<array{Semester, Position, ?bool}>|PositionsOfMemberFailure ordered by the semester's start, then by sort order and display name
      */
     #[\NoDiscard]
     public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure;
@@ -136,7 +136,7 @@ interface SemesterStore
     public function removeAssignment(string $semesterId, Assignment $assignment): ?RemoveAssignmentFailure;
 
     /**
-     * Stores whether the held assignment is discharged.
+     * Stores whether the held assignment is discharged, or undecided (null).
      */
     #[\NoDiscard]
     public function setDischarged(string $semesterId, Assignment $assignment): ?SetDischargedFailure;

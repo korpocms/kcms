@@ -58,7 +58,7 @@ export type ChargenRow = {
         readonly kind: "known";
         readonly id: string;
       });
-  readonly discharged: "office" | "yes" | "no";
+  readonly discharged: "office" | ChargenAnswer;
 };
 
 /**
@@ -96,6 +96,9 @@ export type ChargenSection = Omit<
   "title"
 >;
 
+/** Whether a Charge is discharged, not discharged, or not decided yet. */
+export type ChargenAnswer = "yes" | "no" | "open";
+
 /**
  * What the search suggests: a keyword to type as text, or an answer to
  * filter by, which the view names.
@@ -104,7 +107,7 @@ export type ChargenSuggestion = {
   readonly id: string;
   readonly label:
     | { readonly kind: "text"; readonly text: string }
-    | { readonly kind: "answer"; readonly answer: "yes" | "no" };
+    | { readonly kind: "answer"; readonly answer: ChargenAnswer };
   readonly onSelect: () => void;
 };
 
@@ -308,6 +311,8 @@ function dischargedText(row: ChargenRow, messages: Messages): string {
       return messages.chargen.yes;
     case "no":
       return messages.chargen.no;
+    case "open":
+      return messages.chargen.undecided;
   }
 }
 
@@ -375,6 +380,7 @@ function filterSections(
         office: typeLabel("office", messages),
         yes: answerLabel("yes", messages),
         no: answerLabel("no", messages),
+        open: answerLabel("open", messages),
       },
     ),
     ...labelledDateSections(
@@ -394,11 +400,13 @@ function typeLabel(type: "charge" | "office", messages: Messages): string {
   }
 }
 
-function answerLabel(answer: "yes" | "no", messages: Messages): string {
+function answerLabel(answer: ChargenAnswer, messages: Messages): string {
   switch (answer) {
     case "yes":
       return messages.chargen.yes;
     case "no":
       return messages.chargen.no;
+    case "open":
+      return messages.chargen.undecided;
   }
 }

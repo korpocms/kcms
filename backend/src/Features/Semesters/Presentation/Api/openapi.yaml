@@ -351,9 +351,9 @@ paths:
   /v1/semesters.assignments.discharge:
     post:
       operationId: v1/semesters.assignments.discharge
-      summary: Discharge a Charge, or take that back.
+      summary: Record whether a Charge is discharged, or take that back.
       description: >-
-        Records whether the Convent discharged the member from the Charge they hold in the semester. Nobody changes their own. Needs semesters.discharge.
+        Records whether the Convent discharged the member from the Charge they hold in the semester, or null to take the decision back. Nobody changes their own. Needs semesters.discharge.
       requestBody:
         required: true
         content:
@@ -551,7 +551,7 @@ paths:
       operationId: v1/semesters.assignments.search
       summary: Search who held which position.
       description: >-
-        The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen that are or are not discharged, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When none matches and there is no phrase, close names are offered as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
+        The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen discharged, not discharged or not decided yet, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When none matches and there is no phrase, close names are offered as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
       requestBody:
         required: true
         content:
@@ -714,8 +714,10 @@ components:
           type: string
           description: The member's name, or an empty string if it is gone.
         isDischarged:
-          type: boolean
-          description: Whether the Convent discharged this Charge. Always false for an Amt.
+          type:
+            - boolean
+            - "null"
+          description: Whether the Convent discharged this Charge, null while it has not decided. Always null for an Amt.
         canDischarge:
           type: boolean
           description: Whether the caller may discharge this Charge or take that back. False for an Amt and for the caller's own Charge.
@@ -749,7 +751,7 @@ components:
       additionalProperties: false
     DischargeInput:
       type: object
-      description: A Charge held in a semester, and whether it is discharged.
+      description: A Charge held in a semester, and whether it is discharged, or null to take the decision back.
       properties:
         semesterId:
           type: string
@@ -764,7 +766,9 @@ components:
           minLength: 1
           maxLength: 36
         isDischarged:
-          type: boolean
+          type:
+            - boolean
+            - "null"
       required:
         - semesterId
         - positionId
@@ -895,8 +899,10 @@ components:
               isCharge:
                 type: boolean
               isDischarged:
-                type: boolean
-                description: Whether the member was discharged from the position.
+                type:
+                  - boolean
+                  - "null"
+                description: Whether the member was discharged from the position, null while the Convent has not decided.
               isCurrent:
                 type: boolean
                 description: Whether the semester includes today.
@@ -1131,10 +1137,15 @@ components:
               - charge
               - office
         discharged:
-          type:
-            - boolean
-            - "null"
-          description: Only Chargen that are (true) or are not (false) discharged, or any assignment (null).
+          description: Only Chargen discharged (yes), not discharged (no) or not decided yet (open), any listed; every assignment when empty.
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum:
+              - "yes"
+              - "no"
+              - open
         starts:
           description: The semester's start lies in every range.
           type: array
@@ -1218,8 +1229,10 @@ components:
                 type: string
                 description: The member's name, or an empty string if it is gone.
               isDischarged:
-                type: boolean
-                description: Whether the Convent discharged this Charge. Always false for an Amt.
+                type:
+                  - boolean
+                  - "null"
+                description: Whether the Convent discharged this Charge, null while it has not decided. Always null for an Amt.
               score:
                 type:
                   - number

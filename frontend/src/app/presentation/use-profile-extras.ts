@@ -42,7 +42,7 @@ export function useProfileExtras(memberId: string | undefined) {
         category: position.isCharge ? messages.charges : messages.offices,
         kind: position.isCharge ? ("charge" as const) : ("office" as const),
         isCurrent: position.isCurrent,
-        isDischarged: position.isDischarged,
+        isDischarged: position.isDischarged === true,
       })),
       ...leib.map((entry) => ({
         id: entry.id,

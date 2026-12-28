@@ -48,6 +48,9 @@ use Kcms\Features\Semesters\Domain\PublicApi\SortDirection;
  */
 final readonly class AssignmentsSearchSource implements SearchSource
 {
+    /** The values of discharged: discharged, not discharged, not decided yet. */
+    private const array DISCHARGE_STATES = ['yes' => true, 'no' => false, 'open' => null];
+
     public function __construct(
         private SemestersFacade $semesters,
         private Security $security,
@@ -74,17 +77,10 @@ final readonly class AssignmentsSearchSource implements SearchSource
             $starts[] = new DateRange($date->from, $date->to);
         }
         $filters = ['member' => [], 'semester' => [], 'position' => []];
-        $discharged = null;
+        $discharged = self::DISCHARGE_STATES;
         foreach ($criteria->filters as $filter) {
             if ('discharged' === $filter->name) {
-                $wanted = self::discharged($filter);
-                if (null === $wanted) {
-                    continue;
-                }
-                if ([] === $wanted || (null !== $discharged && $discharged !== $wanted)) {
-                    return new SearchHits([], 0);
-                }
-                $discharged = $wanted;
+                $discharged = array_intersect_key($discharged, self::discharged($filter));
 
                 continue;
             }
@@ -92,6 +88,9 @@ final readonly class AssignmentsSearchSource implements SearchSource
                 return new UnknownFilter($filter->name);
             }
             $filters[$filter->name][] = new NameFilter($filter->values, $filter->negated);
+        }
+        if ([] === $discharged) {
+            return new SearchHits([], 0);
         }
         $page = $this->semesters->searchAssignments(new AssignmentQuery(
             $criteria->words,
@@ -101,7 +100,7 @@ final readonly class AssignmentsSearchSource implements SearchSource
             $filters['semester'],
             $filters['position'],
             [Kind::Charge === $kind ? PositionKind::Charge : PositionKind::Office],
-            null === $discharged ? null : $discharged[0],
+            count(self::DISCHARGE_STATES) === count($discharged) ? [] : array_values($discharged),
             $starts,
             match ($criteria->sort?->field) {
                 'semester' => AssignmentSort::Semester,
@@ -124,7 +123,7 @@ final readonly class AssignmentsSearchSource implements SearchSource
             array_map(static fn (AssignmentHit $hit): SearchHit => new SearchHit(
                 $kind,
                 $hit->positionName.' '.$hit->semesterName,
-                self::details($hit->memberName, $hit->isCharge && $hit->isDischarged),
+                self::details($hit->memberName, $hit->isCharge && true === $hit->isDischarged),
                 [
                     ...$hit->highlights->positionName,
                     ...array_map(
@@ -169,7 +168,7 @@ final readonly class AssignmentsSearchSource implements SearchSource
             static fn (MemberPositionView $position): SearchHit => new SearchHit(
                 $position->isCharge ? Kind::Charge : Kind::Office,
                 $position->positionName.' '.$position->semesterName,
-                self::details($of->title, $position->isCharge && $position->isDischarged),
+                self::details($of->title, $position->isCharge && true === $position->isDischarged),
                 [],
                 new Score(MatchKind::AllWordStarts, 0, $position->startsOn),
                 Target::assignment($position->semesterId, $position->positionId, $memberId),
@@ -179,32 +178,15 @@ final readonly class AssignmentsSearchSource implements SearchSource
     }
 
     /**
-     * Whether the filter wants discharged Chargen: [true], [false], [] for
-     * none, or null when it does not limit them, such as with both values.
+     * The discharge states the filter wants, keyed like DISCHARGE_STATES.
      *
-     * @return null|list<bool>
+     * @return array<string, ?bool>
      */
-    private static function discharged(SearchFilter $filter): ?array
+    private static function discharged(SearchFilter $filter): array
     {
-        $wanted = [];
-        foreach ($filter->values as $value) {
-            $answer = match (strtolower($value)) {
-                'yes' => true,
-                'no' => false,
-                default => null,
-            };
-            if (null !== $answer) {
-                $wanted[$answer ? 1 : 0] = $answer;
-            }
-        }
-        if ($filter->negated) {
-            $wanted = array_diff_key([0 => false, 1 => true], $wanted);
-        }
-        if (2 === count($wanted)) {
-            return null;
-        }
+        $named = array_intersect_key(self::DISCHARGE_STATES, array_flip(array_map(strtolower(...), $filter->values)));
 
-        return array_values($wanted);
+        return $filter->negated ? array_diff_key(self::DISCHARGE_STATES, $named) : $named;
     }
 
     /**

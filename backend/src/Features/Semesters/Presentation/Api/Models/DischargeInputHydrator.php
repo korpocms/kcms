@@ -120,8 +120,8 @@ final class DischargeInputHydrator
         if (array_key_exists('isDischarged', $input)) {
             if (is_bool($input['isDischarged'])) {
                 $isDischargedValue = $input['isDischarged'];
-            } else {
-                $violations[] = new RequestViolation($pointer.'/isDischarged', 'must be a boolean');
+            } elseif (null !== $input['isDischarged']) {
+                $violations[] = new RequestViolation($pointer.'/isDischarged', 'must be a boolean or null');
                 $valid = false;
             }
         } else {

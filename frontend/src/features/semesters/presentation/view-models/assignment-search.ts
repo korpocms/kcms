@@ -10,6 +10,7 @@ import {
 } from "../../../../core/search-query/public-api/search-query";
 import type {
   AssignmentSearch,
+  DischargeState,
   FoundAssignment,
   NameFilter,
 } from "../../domain/public-api/semesters-facade";
@@ -17,12 +18,6 @@ import type { ChargenRow } from "../views/chargen-view";
 
 /** An assignment search without its page. */
 export type AssignmentCriteria = Omit<AssignmentSearch, "offset" | "limit">;
-
-/**
- * What the discharged menu chooses: any assignment, discharged Chargen
- * (dechargiert:ja), or Chargen not discharged (dechargiert:nein).
- */
-export type DischargedChoice = "any" | "yes" | "no";
 
 /** The columns the table can be sorted by. */
 export type AssignmentSortField = "semester" | "position" | "member";
@@ -92,25 +87,26 @@ function namesOf(criteria: Criteria, name: CriteriaFilterName): NameFilter[] {
     .map((filter) => ({ values: filter.values, negated: filter.negated }));
 }
 
+const DISCHARGE_STATES: readonly DischargeState[] = ["yes", "no", "open"];
+
 /**
  * The one discharged filter of the API for those of a query. Values of
  * one filter mean OR, filters together AND, a negated one excludes its
- * values: null when both answers remain, impossible when none does.
+ * values: empty when all states remain, impossible when none does.
  */
 function dischargedOf(
   filters: readonly Criteria["filters"][number][],
-): boolean | null | "impossible" {
-  let remaining = ["yes", "no"];
+): readonly DischargeState[] | "impossible" {
+  let remaining = DISCHARGE_STATES;
   for (const filter of filters) {
     remaining = remaining.filter(
-      (answer) => filter.values.includes(answer) !== filter.negated,
+      (state) => filter.values.includes(state) !== filter.negated,
     );
   }
-  const [answer] = remaining;
-  if (answer === undefined) {
+  if (remaining.length === 0) {
     return "impossible";
   }
-  return remaining.length > 1 ? null : answer === "yes";
+  return remaining.length === DISCHARGE_STATES.length ? [] : remaining;
 }
 
 function sortOf(sort: {
@@ -137,7 +133,7 @@ export function narrowsAssignments(criteria: AssignmentCriteria): boolean {
     criteria.semesters.length > 0 ||
     criteria.positions.length > 0 ||
     criteria.kinds.length === 1 ||
-    criteria.discharged !== null ||
+    criteria.discharged.length > 0 ||
     criteria.starts.length > 0
   );
 }
@@ -202,8 +198,10 @@ export function chargenRowOf(assignment: FoundAssignment): ChargenRow {
           },
     discharged: !assignment.isCharge
       ? "office"
-      : assignment.isDischarged
-        ? "yes"
-        : "no",
+      : assignment.isDischarged === null
+        ? "open"
+        : assignment.isDischarged
+          ? "yes"
+          : "no",
   };
 }

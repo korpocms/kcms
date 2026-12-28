@@ -115,7 +115,8 @@ the whole screen; the shortcuts still work while the menu is closed.
 ### A table lists every Charge and Amt
 
 A new view lists every assignment with semester, position, member, and
-for a Charge whether it is discharged, newest semester first, with
+for a Charge whether it is discharged, not discharged or still open,
+newest semester first, with
 paging. Its search field searches only Chargen and Ämter, so the
 history of one position is the query `charge:Senior`. The view needs
 `semesters.view`, like the semester page that shows the same
@@ -189,7 +190,7 @@ keyword exists in English and German; autocomplete and help show both.
 | `member:` / `mitglied:` | Chargen und Ämter | those of the member |
 | `semester:` | Chargen und Ämter | those of the semester |
 | `position:`, `charge:`, `office:` / `amt:` | Chargen und Ämter | those of the position; a Kürzel matches exactly, ignoring case |
-| `discharged:` / `dechargiert:` | Chargen | discharged (`ja`) or not (`nein`) |
+| `discharged:` / `dechargiert:` | Chargen | discharged (`ja`), not discharged (`nein`), or not decided yet (`offen`) |
 | `folder:` / `ordner:` | files | below every readable folder of that name, or one path such as `Vorstand/Protokolle`; global search only |
 | `by:` / `von:` | files | uploaded by the member; for a folder, created by them |
 | `changed-by:` / `geändert-von:` | files | last changed by the member, the person the file explorer shows under "Geändert von" |
@@ -436,7 +437,7 @@ The existing controls keep their meaning:
 | Semester | Vergangene | `zeitraum:vergangen` (means `endet-vor:heute`) |
 | Semester | Sortieren: Beginn, aufsteigend | `sort:start-auf` |
 | Chargen und Ämter | only Chargen, only Ämter | `typ:charge`, `typ:amt` |
-| Chargen und Ämter | only dechargiert, only not | `dechargiert:ja`, `dechargiert:nein` |
+| Chargen und Ämter | only dechargiert, only not, only open | `dechargiert:ja`, `dechargiert:nein`, `dechargiert:offen` |
 | Chargen und Ämter | a column header | `sort:` with that column |
 | Dateiablage | some formats | `format:bild,pdf` |
 | Dateiablage | a column header | `sort:` with that column |

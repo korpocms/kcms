@@ -182,8 +182,9 @@ Which kind understands which filter:
   `office:` / `amt:` only Ämter. They match the display name and, for
   Chargen, the Kürzel. A Kürzel matches only exactly, so `charge:x`
   finds Seniors but not every name with an "x".
-- `discharged:` / `dechargiert:` takes yes or no (`ja` / `nein`) and
-  narrows Chargen to discharged or not yet discharged ones.
+- `discharged:` / `dechargiert:` takes yes, no or open (`ja` / `nein` /
+  `offen`) and narrows Chargen to discharged, not discharged, or not
+  yet decided ones.
 - `status:` matches a member's current status by name;
   `status:keiner` / `status:none` finds members without a status. It
   has no date.
@@ -430,7 +431,7 @@ inclusive ranges.
 | `typ:charge semester:"WS 2025/26" position:Senior` | type: Charge; semester: `WS 2025/26`; position: `Senior` | same as above |
 | `member:Weber charge:Senior` | type: Charge (inferred); member: `Weber`; position: `Senior` | Weber's Senior semesters, or nothing |
 | `mitglied:Weber semester:"WS 2025/26"` | type: Charge or Amt (inferred); member: `Weber`; semester: `WS 2025/26` | Everything Weber held in WS 2025/26 |
-| `charge:x dechargiert:nein` | type: Charge (inferred); Kürzel: `x`; not discharged | Seniors not yet discharged |
+| `charge:x dechargiert:offen` | type: Charge (inferred); Kürzel: `x`; not decided yet | Seniors not yet discharged |
 | `folder:Vorstand Protokoll` | type: file (inferred); folder: `Vorstand`; text: `Protokoll` | Files and folders named "Protokoll…" below "Vorstand" |
 | `semester:WS 2025/26` | type: Charge or Amt (inferred); semester: `WS`; text: `2025/26` | Without quotes only `WS` is the filter value; the search shows the parsed filter chip, so the user sees the mistake |
 | `typ:datei von:Weber Protokoll` | type: file; uploader: `Weber`; text: `Protokoll` | Minutes Weber uploaded |

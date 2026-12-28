@@ -17,9 +17,9 @@ export type Assignment = {
   readonly positionId: string;
   readonly memberId: string;
   readonly memberName: string;
-  /** Whether the Convent discharged this Charge; false for an Amt. */
-  readonly isDischarged: boolean;
-  /** Whether the caller may discharge this Charge or take that back. */
+  /** Whether the Convent discharged this Charge; null while undecided and for an Amt. */
+  readonly isDischarged: boolean | null;
+  /** Whether the caller may decide this or take the decision back. */
   readonly canDischarge: boolean;
 };
 
@@ -60,7 +60,8 @@ export type MemberPosition = {
   /** The Kürzel of a Charge, such as "x"; null for an Amt. */
   readonly abbreviation: string | null;
   readonly isCharge: boolean;
-  readonly isDischarged: boolean;
+  /** Null while the Convent has not decided. */
+  readonly isDischarged: boolean | null;
   readonly isCurrent: boolean;
 };
 
@@ -170,10 +171,13 @@ export type SemesterPage = {
   readonly total: number;
 };
 
+/** Whether a Charge is discharged, not discharged, or not decided yet. */
+export type DischargeState = "yes" | "no" | "open";
+
 /**
  * A search of who held which position (PRD 011). kinds limits it to
- * Chargen or Ämter, both when empty; discharged to Chargen that are or
- * are not discharged, any for null.
+ * Chargen or Ämter, both when empty; discharged to Chargen discharged
+ * (yes), not discharged (no) or undecided (open), any when empty.
  */
 export type AssignmentSearch = {
   readonly words: readonly string[];
@@ -183,7 +187,7 @@ export type AssignmentSearch = {
   readonly semesters: readonly NameFilter[];
   readonly positions: readonly NameFilter[];
   readonly kinds: readonly ("charge" | "office")[];
-  readonly discharged: boolean | null;
+  readonly discharged: readonly DischargeState[];
   readonly starts: readonly DayRange[];
   readonly sort: {
     readonly field: "relevance" | "semester" | "position" | "member";
@@ -210,7 +214,8 @@ export type FoundAssignment = {
   readonly isCharge: boolean;
   readonly memberId: string;
   readonly memberName: string;
-  readonly isDischarged: boolean;
+  /** Null while the Convent has not decided. */
+  readonly isDischarged: boolean | null;
   readonly guessed: boolean;
   readonly highlights: {
     readonly positionName: readonly MatchedPart[];

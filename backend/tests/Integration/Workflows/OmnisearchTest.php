@@ -64,7 +64,7 @@ final class OmnisearchTest extends DatabaseTestCase
         $connection->executeStatement("INSERT INTO semesters_semester (id, display_name, starts_on) VALUES ('os-test-ws', 'WS 2331/32', '2331-10-01'), ('os-test-ss', 'SS 2332', '2332-04-01')");
         $connection->executeStatement("INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES ('os-test-senior', 'Omnisenior', 0, 'x', 1), ('os-test-kassenwart', 'Omnikassenwart', 1, NULL, 0)");
         $connection->executeStatement(
-            "INSERT INTO semesters_assignment (semester_id, position_id, member_ref, is_discharged) VALUES ('os-test-ws', 'os-test-senior', ?, 1), ('os-test-ss', 'os-test-kassenwart', ?, 0)",
+            "INSERT INTO semesters_assignment (semester_id, position_id, member_ref, is_discharged) VALUES ('os-test-ws', 'os-test-senior', ?, 1), ('os-test-ss', 'os-test-kassenwart', ?, NULL)",
             [$this->member, $this->member],
         );
     }

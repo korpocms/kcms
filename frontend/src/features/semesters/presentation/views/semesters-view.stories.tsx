@@ -92,7 +92,7 @@ const existing: SemestersState = {
         id: "p-1|m-1",
         position: { kind: "known", name: "Senior" },
         member: { kind: "known", name: "Max Muster" },
-        charge: "pending",
+        charge: "open",
         canDischarge: true,
       },
       {
@@ -101,6 +101,13 @@ const existing: SemestersState = {
         member: { kind: "known", name: "Erika Beispiel" },
         charge: "discharged",
         canDischarge: false,
+      },
+      {
+        id: "p-4|m-4",
+        position: { kind: "known", name: "Consenior" },
+        member: { kind: "known", name: "Karl Schmidt" },
+        charge: "not-discharged",
+        canDischarge: true,
       },
       {
         id: "p-2|m-2",
@@ -429,6 +436,9 @@ export const Existing = meta.story({
     let menu = await screen.findByRole("menu", {
       name: "Aktionen für Senior: Max Muster",
     });
+    await expect(
+      within(menu).getByRole("menuitem", { name: "Nicht dechargieren" }),
+    ).toBeVisible();
     await userEvent.click(
       within(menu).getByRole("menuitem", { name: "Dechargieren" }),
     );

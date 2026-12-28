@@ -28,7 +28,7 @@ const details = (
   id: string,
   assignments: readonly {
     positionId: string;
-    isDischarged?: boolean;
+    isDischarged?: boolean | null;
     canDischarge?: boolean;
   }[],
 ): SemesterDetails => ({
@@ -36,7 +36,7 @@ const details = (
   assignments: assignments.map((assignment, index) => ({
     memberId: `m${index}`,
     memberName: `M${index}`,
-    isDischarged: false,
+    isDischarged: null,
     canDischarge: true,
     ...assignment,
   })),
@@ -71,6 +71,7 @@ describe("semesterTasksOf", () => {
       previous: details("SS 2026", [
         { positionId: "senior" },
         { positionId: "senior", isDischarged: true },
+        { positionId: "senior", isDischarged: false },
         { positionId: "senior", canDischarge: false },
         { positionId: "kassenwart" },
       ]),
@@ -81,11 +82,12 @@ describe("semesterTasksOf", () => {
     });
   });
 
-  it("leaves out discharging once every Charge is discharged", () => {
+  it("leaves out discharging once every Charge is decided", () => {
     const tasks = semesterTasksOf(POSITIONS, {
       ...NONE,
       previous: details("SS 2026", [
         { positionId: "senior", isDischarged: true },
+        { positionId: "senior", isDischarged: false },
         { positionId: "kassenwart" },
       ]),
     });

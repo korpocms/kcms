@@ -15,7 +15,7 @@ final readonly class Assignment implements \JsonSerializable
         public string $positionId,
         public string $memberId,
         public string $memberName,
-        public bool $isDischarged,
+        public ?bool $isDischarged,
         public bool $canDischarge,
     ) {}
 

@@ -275,12 +275,14 @@ examples("Filters and Type Inference", [
     },
   },
   {
-    query: "charge:x dechargiert:nein",
+    query: "charge:x dechargiert:offen",
     kinds: ["charge"],
     criteria: {
       kind: "charge",
       groups: [
-        { filters: [filter("position", ["x"]), filter("discharged", ["no"])] },
+        {
+          filters: [filter("position", ["x"]), filter("discharged", ["open"])],
+        },
       ],
     },
   },

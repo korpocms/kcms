@@ -82,8 +82,10 @@ export const semestersMessages = defineCatalog({
       unknown: "Unbekannt",
       discharged: "Dechargiert",
       notDischarged: "Nicht dechargiert",
+      undecided: "Dechargierung offen",
       discharge: "Dechargieren",
-      undoDischarge: "Dechargierung zurücknehmen",
+      refuseDischarge: "Nicht dechargieren",
+      undoDecision: "Entscheidung zurücknehmen",
       assignmentActions: (assignment: string): string =>
         `Aktionen für ${assignment}`,
       addAssignmentTitle: "Funktion besetzen",
@@ -105,6 +107,7 @@ export const semestersMessages = defineCatalog({
       discharged: "Dechargiert",
       yes: "Ja",
       no: "Nein",
+      undecided: "Offen",
       office: "Amt",
       unknown: "Unbekannt",
       abbreviationSuffix: (abbreviation: string): string =>

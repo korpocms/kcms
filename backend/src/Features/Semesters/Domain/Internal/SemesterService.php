@@ -206,7 +206,7 @@ final readonly class SemesterService
     }
 
     /**
-     * @return list<array{Semester, Position, bool}>|PositionsOfMemberFailure
+     * @return list<array{Semester, Position, ?bool}>|PositionsOfMemberFailure
      */
     #[\NoDiscard]
     public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure
@@ -372,11 +372,11 @@ final readonly class SemesterService
     }
 
     /**
-     * Marks a held Charge as discharged by the Convent, or takes that back.
-     * Nobody changes their own.
+     * Records whether the Convent discharged a held Charge, or takes the
+     * decision back (null). Nobody changes their own.
      */
     #[\NoDiscard]
-    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged, bool $own): ?DischargeFailure
+    public function discharge(string $semesterId, string $positionId, string $memberId, ?bool $discharged, bool $own): ?DischargeFailure
     {
         $semester = $this->semester($semesterId);
         if ($semester instanceof SemesterFailure) {

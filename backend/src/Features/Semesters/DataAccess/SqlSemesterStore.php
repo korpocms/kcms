@@ -191,7 +191,7 @@ final readonly class SqlSemesterStore implements SemesterStore
             static fn (array $row): array => [
                 new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::nullableString($row, 'next_starts_on')),
                 self::positionOf($row),
-                '1' === self::string($row, 'is_discharged'),
+                self::discharged($row),
             ],
             $rows,
         );
@@ -249,7 +249,7 @@ final readonly class SqlSemesterStore implements SemesterStore
             static fn (array $row): array => [
                 new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::nullableString($row, 'next_starts_on')),
                 self::positionOf($row),
-                new Assignment(self::string($row, 'id'), self::string($row, 'member_ref'), '1' === self::string($row, 'is_discharged')),
+                new Assignment(self::string($row, 'id'), self::string($row, 'member_ref'), self::discharged($row)),
             ],
             $rows,
         );
@@ -314,7 +314,7 @@ final readonly class SqlSemesterStore implements SemesterStore
         );
 
         return null === $rows ? AssignmentsFailure::DatabaseFailed : array_map(
-            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref'), '1' === self::string($row, 'is_discharged')),
+            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref'), self::discharged($row)),
             $rows,
         );
     }
@@ -349,7 +349,7 @@ final readonly class SqlSemesterStore implements SemesterStore
         $updated = $this->execute(
             'Assignment not discharged',
             'UPDATE semesters_assignment SET is_discharged = ? WHERE semester_id = ? AND position_id = ? AND member_ref = ?',
-            [$assignment->isDischarged ? 1 : 0, $semesterId, $assignment->positionId, $assignment->memberId],
+            [null === $assignment->isDischarged ? null : (int) $assignment->isDischarged, $semesterId, $assignment->positionId, $assignment->memberId],
         );
 
         return $updated ? null : SetDischargedFailure::DatabaseFailed;
@@ -471,8 +471,13 @@ final readonly class SqlSemesterStore implements SemesterStore
         if (null !== $criteria->isCharge) {
             $conditions[] = 'p.is_charge = '.($criteria->isCharge ? '1' : '0');
         }
-        if (null !== $criteria->discharged) {
-            $conditions[] = 'p.is_charge = 1 AND a.is_discharged = '.($criteria->discharged ? '1' : '0');
+        if ([] !== $criteria->discharged) {
+            $states = array_map(static fn (?bool $state): string => match ($state) {
+                true => 'a.is_discharged = 1',
+                false => 'a.is_discharged = 0',
+                null => 'a.is_discharged IS NULL',
+            }, $criteria->discharged);
+            $conditions[] = 'p.is_charge = 1 AND ('.implode(' OR ', $states).')';
         }
         foreach ($criteria->starts as $range) {
             $conditions[] = self::inRange('s.starts_on', $range, $parameters);
@@ -587,6 +592,19 @@ final readonly class SqlSemesterStore implements SemesterStore
         }
 
         return (string) $value;
+    }
+
+    /**
+     * Whether the Convent discharged the selected assignment, or null while
+     * it has not decided.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function discharged(array $row): ?bool
+    {
+        $value = self::nullableString($row, 'is_discharged');
+
+        return null === $value ? null : '1' === $value;
     }
 
     /**

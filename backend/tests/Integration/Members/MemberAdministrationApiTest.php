@@ -124,10 +124,11 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $details = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => false, 'canDischarge' => true]], self::body($details)['assignments']);
+        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => null, 'canDischarge' => true]], self::body($details)['assignments']);
         $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
         self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertFalse(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => false] + $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
+        self::assertSame([null], array_column(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => null] + $discharge, $this->token), 'assignments'), 'isDischarged'), 'Taking the decision back leaves it open.');
         self::assertSame(422, $this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)->status);
 
         self::assertTrue(self::body($this->call('v1/semesters.positions.archive', ['id' => $position, 'isArchived' => true], $this->token))['isArchived'] ?? null);

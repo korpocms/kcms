@@ -19,6 +19,7 @@ final readonly class AssignmentSearchRequest implements \JsonSerializable
      * @param list<AssignmentNameFilter> $semesters
      * @param list<AssignmentNameFilter> $positions
      * @param list<string>               $kinds
+     * @param list<string>               $discharged
      * @param list<SemesterDateRange>    $starts
      */
     public function __construct(
@@ -29,7 +30,7 @@ final readonly class AssignmentSearchRequest implements \JsonSerializable
         public array $semesters,
         public array $positions,
         public array $kinds,
-        public ?bool $discharged,
+        public array $discharged,
         public array $starts,
         public AssignmentSearchRequestSort $sort,
         public int $offset,

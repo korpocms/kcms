@@ -85,7 +85,7 @@ function problemText(problem: SearchProblem): string {
     case "unknownType":
       return `${value} ist keine Art.`;
     case "invalidYesNo":
-      return `${keyword} erwartet ja oder nein.`;
+      return `${keyword} erwartet ja, nein oder offen.`;
     case "unknownPeriod":
       return `${keyword} erwartet laufend oder vergangen.`;
     case "unknownGrouping":

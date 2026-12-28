@@ -55,7 +55,11 @@ final readonly class AssignmentsSearchController implements OperationHandler
             array_map(self::filter(...), $input->semesters),
             array_map(self::filter(...), $input->positions),
             array_map(static fn (string $kind): PositionKind => 'office' === $kind ? PositionKind::Office : PositionKind::Charge, $input->kinds),
-            $input->discharged,
+            array_map(static fn (string $state): ?bool => match ($state) {
+                'yes' => true,
+                'no' => false,
+                default => null,
+            }, $input->discharged),
             array_map(static fn (SemesterDateRange $range): DateRange => new DateRange($range->from, $range->to), $input->starts),
             match ($input->sort->field) {
                 'semester' => AssignmentSort::Semester,

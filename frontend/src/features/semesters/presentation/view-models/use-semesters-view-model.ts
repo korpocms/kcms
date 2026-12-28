@@ -249,7 +249,7 @@ export function useSemestersViewModel(
     onAssign: () => open({ kind: "assign" }),
     onRemoveAssignment: (assignmentId: string) =>
       open({ kind: "remove", assignmentId }),
-    onDischarge: (assignmentId: string, isDischarged: boolean) => {
+    onDischarge: (assignmentId: string, isDischarged: boolean | null) => {
       const [position = "", member = ""] = assignmentId.split(SEPARATOR);
       change.clearNotice();
       change.run(
@@ -360,9 +360,7 @@ function detailState(
         charge:
           position?.isCharge !== true
             ? "none"
-            : assignment.isDischarged
-              ? "discharged"
-              : "pending",
+            : dischargeOf(assignment.isDischarged),
         canDischarge: assignment.canDischarge,
       };
     }),
@@ -455,4 +453,17 @@ function moreOf(pages: SemesterPages): MoreEntries {
     return "loading";
   }
   return pages.hasNextPage ? "available" : "none";
+}
+
+function dischargeOf(
+  isDischarged: boolean | null,
+): "open" | "discharged" | "not-discharged" {
+  switch (isDischarged) {
+    case null:
+      return "open";
+    case true:
+      return "discharged";
+    case false:
+      return "not-discharged";
+  }
 }

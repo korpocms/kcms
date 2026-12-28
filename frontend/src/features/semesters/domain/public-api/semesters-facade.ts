@@ -8,6 +8,7 @@ import {
 import type {
   AssignmentPage,
   AssignmentSearch,
+  DischargeState,
   DayRange,
   FoundAssignment,
   FoundSemester,
@@ -23,6 +24,7 @@ import type {
 export type {
   AssignmentPage,
   AssignmentSearch,
+  DischargeState,
   DayRange,
   FoundAssignment,
   FoundSemester,
@@ -56,7 +58,8 @@ export type SemesterDetails = {
     readonly positionId: string;
     readonly memberId: string;
     readonly memberName: string;
-    readonly isDischarged: boolean;
+    /** Null while the Convent has not decided, and for an Amt. */
+    readonly isDischarged: boolean | null;
     readonly canDischarge: boolean;
   }[];
 };
@@ -90,7 +93,8 @@ export type MemberPositionEntry = {
   /** The Kürzel of a Charge, such as "x"; null for an Amt. */
   readonly abbreviation: string | null;
   readonly isCharge: boolean;
-  readonly isDischarged: boolean;
+  /** Null while the Convent has not decided. */
+  readonly isDischarged: boolean | null;
   readonly isCurrent: boolean;
 };
 
@@ -173,12 +177,12 @@ export type SemestersFacade = {
     positionId: string,
     memberId: string,
   ): Promise<SemestersChangeOutcome>;
-  /** Marks a held Charge as discharged, or takes that back. */
+  /** Records whether a held Charge is discharged, or takes that back (null). */
   discharge(
     semesterId: string,
     positionId: string,
     memberId: string,
-    isDischarged: boolean,
+    isDischarged: boolean | null,
   ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
   /**

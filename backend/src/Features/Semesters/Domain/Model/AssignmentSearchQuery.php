@@ -21,7 +21,7 @@ final readonly class AssignmentSearchQuery
      * @param list<ValueFilter> $semesters  semester names
      * @param list<ValueFilter> $positions  position names or Kürzel
      * @param ?bool             $isCharge   only Chargen, only Ämter, or both (null)
-     * @param ?bool             $discharged only discharged or not discharged Chargen, or any (null)
+     * @param list<?bool>       $discharged only Chargen discharged (true), not discharged (false) or undecided (null), or any (empty)
      * @param list<DayRange>    $starts     the semester's start
      */
     public function __construct(
@@ -32,7 +32,7 @@ final readonly class AssignmentSearchQuery
         public array $semesters = [],
         public array $positions = [],
         public ?bool $isCharge = null,
-        public ?bool $discharged = null,
+        public array $discharged = [],
         public array $starts = [],
         public AssignmentOrder $order = AssignmentOrder::Relevance,
         public bool $descending = true,

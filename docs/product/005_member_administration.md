@@ -174,11 +174,13 @@ order.
 
 ### The Convent discharges Chargen
 
-Each Charge held in a semester is either discharged ("dechargiert") or
-not; an Amt never is. The semester's list of Funktionsträger shows the
-Chargen and the Ämter as two sections, Chargen first. Every
-Charge shows "Dechargiert" or "Nicht dechargiert", and its menu offers
-"Dechargieren" or "Dechargierung zurücknehmen". This needs the
+Each Charge held in a semester is open until the Convent decides, then
+discharged ("dechargiert") or not discharged; an Amt never is. The
+semester's list of Funktionsträger shows the Chargen and the Ämter as
+two sections, Chargen first. Every Charge shows "Dechargierung offen",
+"Dechargiert" or "Nicht dechargiert". The menu of an open Charge offers
+"Dechargieren" and "Nicht dechargieren", that of a decided one
+"Entscheidung zurücknehmen", which makes it open again. This needs the
 permission "Chargen dechargieren", which can be granted like any other,
 for example to the Senior or to an Amt "Dechargierungskommission"
 whose holders then discharge while they hold it. It covers every
@@ -446,8 +448,8 @@ Tasks by permission, each only for those who may act on it:
   who decide on them.
 - **Chargen eintragen:** the current or the next semester has no
   Chargen, for those who manage semesters.
-- **Chargen dechargieren:** Chargen of the previous semester are not yet
-  discharged, for those who manage semesters.
+- **Chargen dechargieren:** Chargen of the previous semester the Convent
+  has not decided on yet, for those who may discharge them.
 - **Veranstaltungen ohne Fotos:** events that have begun and have no
   photos, for those who manage all photos; it opens the upload panel.
   Uploaders see the card on the Fotos page instead (PRD 013).

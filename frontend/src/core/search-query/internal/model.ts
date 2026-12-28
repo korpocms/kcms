@@ -178,7 +178,7 @@ export type ProblemCode =
   | "unknownKeyword"
   /** typ: with a value that is no type, such as typ:foo. */
   | "unknownType"
-  /** discharged: with a value other than yes or no. */
+  /** discharged: with a value other than yes, no or open. */
   | "invalidYesNo"
   /** zeitraum: with a value other than laufend or vergangen. */
   | "unknownPeriod"

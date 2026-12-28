@@ -228,9 +228,11 @@ export const TYPES: readonly (ListedValue & {
   { value: "file", en: "file", de: "datei", kinds: ["file"] },
 ];
 
+/** dechargiert: yes, no, or open while the Convent has not decided. */
 export const YES_NO: readonly ListedValue[] = [
   { value: "yes", en: "yes", de: "ja" },
   { value: "no", en: "no", de: "nein" },
+  { value: "open", en: "open", de: "offen" },
 ];
 
 /** status:keiner, members without a status. */

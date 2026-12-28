@@ -21,7 +21,7 @@ final readonly class AssignmentSearchResultAssignmentsItem implements \JsonSeria
         public bool $isCharge,
         public string $memberId,
         public string $memberName,
-        public bool $isDischarged,
+        public ?bool $isDischarged,
         public ?float $score,
         public bool $guessed,
         public AssignmentSearchResultAssignmentsItemHighlights $highlights,

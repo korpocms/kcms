@@ -231,8 +231,8 @@ export interface paths {
     readonly get?: never;
     readonly put?: never;
     /**
-     * Discharge a Charge, or take that back.
-     * @description Records whether the Convent discharged the member from the Charge they hold in the semester. Nobody changes their own. Needs semesters.discharge.
+     * Record whether a Charge is discharged, or take that back.
+     * @description Records whether the Convent discharged the member from the Charge they hold in the semester, or null to take the decision back. Nobody changes their own. Needs semesters.discharge.
      */
     readonly post: operations["v1/semesters.assignments.discharge"];
     readonly delete?: never;
@@ -372,7 +372,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Search who held which position.
-     * @description The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen that are or are not discharged, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When none matches and there is no phrase, close names are offered as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
+     * @description The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen discharged, not discharged or not decided yet, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When none matches and there is no phrase, close names are offered as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
      */
     readonly post: operations["v1/semesters.assignments.search"];
     readonly delete?: never;
@@ -391,8 +391,8 @@ export interface components {
       readonly memberId: string;
       /** @description The member's name, or an empty string if it is gone. */
       readonly memberName: string;
-      /** @description Whether the Convent discharged this Charge. Always false for an Amt. */
-      readonly isDischarged: boolean;
+      /** @description Whether the Convent discharged this Charge, null while it has not decided. Always null for an Amt. */
+      readonly isDischarged: boolean | null;
       /** @description Whether the caller may discharge this Charge or take that back. False for an Amt and for the caller's own Charge. */
       readonly canDischarge: boolean;
     };
@@ -423,8 +423,8 @@ export interface components {
       readonly positions: readonly components["schemas"]["AssignmentNameFilter"][];
       /** @description Only Chargen, only Ämter, or both when empty or both are listed. */
       readonly kinds: readonly ("charge" | "office")[];
-      /** @description Only Chargen that are (true) or are not (false) discharged, or any assignment (null). */
-      readonly discharged: boolean | null;
+      /** @description Only Chargen discharged (yes), not discharged (no) or not decided yet (open), any listed; every assignment when empty. */
+      readonly discharged: readonly ("yes" | "no" | "open")[];
       /** @description The semester's start lies in every range. */
       readonly starts: readonly components["schemas"]["SemesterDateRange"][];
       readonly sort: {
@@ -457,8 +457,8 @@ export interface components {
         readonly memberId: string;
         /** @description The member's name, or an empty string if it is gone. */
         readonly memberName: string;
-        /** @description Whether the Convent discharged this Charge. Always false for an Amt. */
-        readonly isDischarged: boolean;
+        /** @description Whether the Convent discharged this Charge, null while it has not decided. Always null for an Amt. */
+        readonly isDischarged: boolean | null;
         /** @description How well the names matched the words, higher is better (ADR 044), on the scale of semesters.search. Null without words. */
         readonly score: number | null;
         /** @description Whether the names only resemble the words in spelling or sound (a guess, ADR 044). False without words. */
@@ -476,12 +476,12 @@ export interface components {
       /** @description How many assignments were found in all pages. */
       readonly total: number;
     };
-    /** @description A Charge held in a semester, and whether it is discharged. */
+    /** @description A Charge held in a semester, and whether it is discharged, or null to take the decision back. */
     readonly DischargeInput: {
       readonly semesterId: string;
       readonly positionId: string;
       readonly memberId: string;
-      readonly isDischarged: boolean;
+      readonly isDischarged: boolean | null;
     };
     /** @description A member and the number of semesters they complete. */
     readonly Jubilee: {
@@ -518,8 +518,8 @@ export interface components {
         /** @description The Kürzel of a Charge; null for an Amt. */
         readonly abbreviation: string | null;
         readonly isCharge: boolean;
-        /** @description Whether the member was discharged from the position. */
-        readonly isDischarged: boolean;
+        /** @description Whether the member was discharged from the position, null while the Convent has not decided. */
+        readonly isDischarged: boolean | null;
         /** @description Whether the semester includes today. */
         readonly isCurrent: boolean;
       }[];

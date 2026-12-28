@@ -568,11 +568,12 @@ final class SemestersFacade
     }
 
     /**
-     * Marks a held Charge as discharged by the Convent, or takes that back.
-     * Needs semesters.discharge; nobody changes their own.
+     * Records whether the Convent discharged a held Charge, or takes the
+     * decision back (null). Needs semesters.discharge; nobody changes their
+     * own.
      */
     #[\NoDiscard]
-    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged): DischargeFailure|SemesterDetails
+    public function discharge(string $semesterId, string $positionId, string $memberId, ?bool $discharged): DischargeFailure|SemesterDetails
     {
         $denied = $this->security->require(SemestersPermission::Discharge);
         if (null !== $denied) {

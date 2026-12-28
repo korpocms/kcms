@@ -33,7 +33,7 @@ describe("assignmentCriteriaOf", () => {
       semesters: [],
       positions: [],
       kinds: ["charge", "office"],
-      discharged: null,
+      discharged: [],
       starts: [],
       sort: NEWEST,
     });
@@ -70,13 +70,19 @@ describe("assignmentCriteriaOf", () => {
     expect(assignmentCriteriaOf(parsed("-typ:amt"))?.kinds).toEqual(["charge"]);
   });
 
-  it("maps dechargiert: to a yes, a no, or any", () => {
+  it("maps dechargiert: to the states it leaves, or any", () => {
     const discharged = (text: string) =>
       assignmentCriteriaOf(parsed(text))?.discharged;
-    expect(discharged("dechargiert:ja")).toBe(true);
-    expect(discharged("dechargiert:nein")).toBe(false);
-    expect(discharged("-dechargiert:ja")).toBe(false);
-    expect(discharged("dechargiert:ja dechargiert:nein")).toBeNull();
+    expect(discharged("dechargiert:ja")).toEqual(["yes"]);
+    expect(discharged("dechargiert:offen")).toEqual(["open"]);
+    expect(discharged("-dechargiert:ja")).toEqual(["no", "open"]);
+    expect(discharged("dechargiert:ja dechargiert:nein")).toEqual([
+      "yes",
+      "no",
+    ]);
+    expect(
+      discharged("dechargiert:ja dechargiert:nein dechargiert:offen"),
+    ).toEqual([]);
     expect(assignmentCriteriaOf(parsed("dechargiert:ja"))?.kinds).toEqual([
       "charge",
     ]);
@@ -143,7 +149,7 @@ describe("chargenRowOf", () => {
     isCharge: false,
     memberId: "m-1",
     memberName: "Max Muster",
-    isDischarged: false,
+    isDischarged: null,
     guessed: false,
     highlights: {
       positionName: [[0, 10] as const],

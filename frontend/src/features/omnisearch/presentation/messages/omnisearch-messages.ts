@@ -83,7 +83,8 @@ export const omnisearchMessages = defineCatalog({
       unknownKeyword: (parts) => `Unbekanntes Stichwort „${parts.keyword}“`,
       unknownType: (parts) =>
         `„${parts.value}“ ist keine Art. typ: kennt mitglied, semester, position, charge, amt und datei.`,
-      invalidYesNo: (parts) => `„${parts.keyword}“ erwartet ja oder nein.`,
+      invalidYesNo: (parts) =>
+        `„${parts.keyword}“ erwartet ja, nein oder offen.`,
       unknownPeriod: (parts) =>
         `„${parts.keyword}“ erwartet laufend oder vergangen.`,
       unknownGrouping: (parts) =>

@@ -15,7 +15,7 @@ final readonly class DischargeInput implements \JsonSerializable
         public string $semesterId,
         public string $positionId,
         public string $memberId,
-        public bool $isDischarged,
+        public ?bool $isDischarged,
     ) {}
 
     public function jsonSerialize(): \stdClass

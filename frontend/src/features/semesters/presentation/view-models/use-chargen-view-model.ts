@@ -13,6 +13,7 @@ import type {
   SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
+  ChargenAnswer,
   ChargenColumn,
   ChargenState,
   ChargenSuggestion,
@@ -88,6 +89,7 @@ export function useChargenViewModel(
         values: [
           { id: "yes", value: "yes", spellings: ["ja"], label: "ja" },
           { id: "no", value: "no", spellings: ["nein"], label: "nein" },
+          { id: "open", value: "open", spellings: ["offen"], label: "offen" },
         ],
       },
     ],
@@ -167,7 +169,7 @@ const NOTHING: AssignmentCriteria = {
   semesters: [],
   positions: [],
   kinds: [],
-  discharged: null,
+  discharged: [],
   starts: [],
   sort: { field: "semester", direction: "desc" },
 };
@@ -177,10 +179,8 @@ type AssignmentPages = UseInfiniteQueryResult<
   Error
 >;
 
-type Answer = "yes" | "no";
-
-function isAnswer(id: string): id is Answer {
-  return id === "yes" || id === "no";
+function isAnswer(id: string): id is ChargenAnswer {
+  return id === "yes" || id === "no" || id === "open";
 }
 
 function suggestionOf(suggestion: QuerySuggestion<never>): ChargenSuggestion {

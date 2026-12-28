@@ -280,10 +280,30 @@ final class AssignmentSearchRequestHydrator
 
         $dischargedValue = null;
         if (array_key_exists('discharged', $input)) {
-            if (is_bool($input['discharged'])) {
-                $dischargedValue = $input['discharged'];
-            } elseif (null !== $input['discharged']) {
-                $violations[] = new RequestViolation($pointer.'/discharged', 'must be a boolean or null');
+            if (is_array($input['discharged']) && array_is_list($input['discharged'])) {
+                $dischargedValue = [];
+                foreach ($input['discharged'] as $index8 => $item8) {
+                    $element8 = null;
+                    if (is_string($item8)) {
+                        $element8 = $item8;
+                        if (!in_array($element8, ['yes', 'no', 'open'], true)) {
+                            $violations[] = new RequestViolation($pointer.'/discharged/'.$index8, 'must be one of: yes, no, open');
+                            $valid = false;
+                        }
+                    } else {
+                        $violations[] = new RequestViolation($pointer.'/discharged/'.$index8, 'must be a string');
+                        $valid = false;
+                    }
+                    if (null !== $element8) {
+                        $dischargedValue[] = $element8;
+                    }
+                }
+                if (count($input['discharged']) > 3) {
+                    $violations[] = new RequestViolation($pointer.'/discharged', 'must contain at most 3 items');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/discharged', 'must be an array');
                 $valid = false;
             }
         } else {
@@ -295,14 +315,14 @@ final class AssignmentSearchRequestHydrator
         if (array_key_exists('starts', $input)) {
             if (is_array($input['starts']) && array_is_list($input['starts'])) {
                 $startsValue = [];
-                foreach ($input['starts'] as $index8 => $item8) {
-                    $element8 = null;
-                    $element8 = SemesterDateRangeHydrator::hydrateAt($item8, $pointer.'/starts/'.$index8, $violations);
-                    if (null === $element8) {
+                foreach ($input['starts'] as $index9 => $item9) {
+                    $element9 = null;
+                    $element9 = SemesterDateRangeHydrator::hydrateAt($item9, $pointer.'/starts/'.$index9, $violations);
+                    if (null === $element9) {
                         $valid = false;
                     }
-                    if (null !== $element8) {
-                        $startsValue[] = $element8;
+                    if (null !== $element9) {
+                        $startsValue[] = $element9;
                     }
                 }
                 if (count($input['starts']) > 10) {

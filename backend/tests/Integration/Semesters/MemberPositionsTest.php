@@ -48,7 +48,7 @@ final class MemberPositionsTest extends DatabaseTestCase
         $connection->executeStatement("INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES
             ('mp-test-senior', 'Senior', 0, 'x', 1), ('mp-test-kassenwart', 'Kassenwart', 1, NULL, 0)");
         $connection->executeStatement("INSERT INTO semesters_assignment (semester_id, position_id, member_ref, is_discharged) VALUES
-            ('mp-test-ss', 'mp-test-kassenwart', ?, 0), ('mp-test-ws', 'mp-test-senior', ?, 1), ('mp-test-ws', 'mp-test-kassenwart', 'mp-test-other', 0)", [$this->member, $this->member]);
+            ('mp-test-ss', 'mp-test-kassenwart', ?, NULL), ('mp-test-ws', 'mp-test-senior', ?, 1), ('mp-test-ws', 'mp-test-kassenwart', 'mp-test-other', NULL)", [$this->member, $this->member]);
     }
 
     protected function tearDown(): void

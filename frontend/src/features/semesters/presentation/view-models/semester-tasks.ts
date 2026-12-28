@@ -10,9 +10,9 @@ export type SemesterRef = { readonly id: string; readonly displayName: string };
 /**
  * What is left to do with the semesters: the current and the next
  * semester if no Charge is entered for it, and the Chargen of the
- * previous semester that are not yet discharged and that the caller may
- * discharge, as the server says, with their semester. Nothing is left
- * to do once they are entered or discharged.
+ * previous semester the Convent has not decided on yet and that the
+ * caller may decide, as the server says, with their semester. Nothing is
+ * left to do once they are entered or decided.
  */
 export type SemesterTasks = {
   readonly withoutChargen: readonly SemesterRef[];
@@ -62,7 +62,7 @@ export function semesterTasksOf(
   const undischarged = (details.previous?.assignments ?? []).filter(
     (assignment) =>
       charges.has(assignment.positionId) &&
-      !assignment.isDischarged &&
+      assignment.isDischarged === null &&
       assignment.canDischarge,
   ).length;
   return {

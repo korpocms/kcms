@@ -19,7 +19,7 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
         public string $positionName,
         public ?string $abbreviation,
         public bool $isCharge,
-        public bool $isDischarged,
+        public ?bool $isDischarged,
         public bool $isCurrent,
     ) {}
 
