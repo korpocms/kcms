@@ -10,7 +10,11 @@ const NOTHING: TaskSources = {
   bierfamilie: [],
 };
 
-const ACTIONS = { openUploadForMissing: () => {}, confirm: () => {} };
+const ACTIONS = {
+  openUploadForMissing: () => {},
+  confirm: () => {},
+  semesterHref: (semesterId: string) => `/app/?semester=${semesterId}`,
+};
 
 const items = (sources: Partial<TaskSources>) =>
   taskItemsOf(
@@ -23,6 +27,17 @@ const items = (sources: Partial<TaskSources>) =>
 const SS_2026 = { id: "s1", displayName: "SS 2026" };
 
 describe("taskItemsOf", () => {
+  it("opens the semester of a Chargen task", () => {
+    expect(
+      items({
+        semesters: {
+          withoutChargen: [SS_2026],
+          undischarged: { semester: { id: "s0", displayName: "WS" }, count: 2 },
+        },
+      }).map((item) => item.action),
+    ).toEqual([{ href: "/app/?semester=s1" }, { href: "/app/?semester=s0" }]);
+  });
+
   it("shows nothing when nothing is left to do", () => {
     expect(items({})).toEqual([]);
     expect(

@@ -12,6 +12,7 @@ import { TemplateFeed } from "../../design-system/templates/feed/template-feed.t
 import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { HomeRecordPanels } from "./home-record-panels";
 import { appMessages } from "./messages/app-messages";
 import {
   BIRTHDAY_FILTERS,
@@ -39,13 +40,20 @@ export function HomeOverview(props: {
   controls: ReactNode;
 }): ReactElement {
   const overview = useHomeOverview(props.user);
-  return <HomeOverviewPage {...overview} controls={props.controls} />;
+  return (
+    <HomeOverviewPage
+      {...overview}
+      controls={props.controls}
+      recordPanels={<HomeRecordPanels records={overview.records} />}
+    />
+  );
 }
 
 /**
  * The overview as it shows: the greeting with the semester, the cards,
- * the panel with all entries of a card if one is open, and uploadPanel,
- * the upload panel of the photos.
+ * the panel with all entries of a card if one is open, uploadPanel,
+ * the upload panel of the photos, and recordPanels, the panels of the
+ * records the entries open.
  */
 export function HomeOverviewPage(props: {
   greeting: string;
@@ -53,6 +61,7 @@ export function HomeOverviewPage(props: {
   cards: readonly OverviewCard[];
   panel: OverviewPanel;
   uploadPanel?: ReactNode;
+  recordPanels?: ReactNode;
   controls: ReactNode;
 }): ReactElement {
   const messages = useHomeMessages();
@@ -70,6 +79,7 @@ export function HomeOverviewPage(props: {
           />
           <Panel panel={props.panel} messages={messages} />
           {props.uploadPanel}
+          {props.recordPanels}
         </>
       }
     />

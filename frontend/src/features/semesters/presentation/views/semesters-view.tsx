@@ -1,24 +1,18 @@
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
-import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
-import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
@@ -28,15 +22,7 @@ import {
   labelledSections,
   type SortSectionData,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
-import {
-  type ItemListItem,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import {
-  OrgRecordPanel,
-  type RecordPanelAction,
-  type RecordPanelMenu,
-} from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import type {
@@ -184,50 +170,10 @@ export type SemesterForm = {
   readonly startsOnProblem: FieldProblem;
 };
 
-/**
- * The details: nothing chosen, loading, failed, or the chosen semester
- * with who holds which position.
- */
-export type SemesterDetailState =
-  | { readonly kind: "none" }
-  | { readonly kind: "loading" }
-  | { readonly kind: "failed" }
-  | {
-      readonly kind: "existing";
-      readonly semester: SemesterItem;
-      readonly assignments: readonly {
-        readonly id: string;
-        readonly position: KnownName;
-        readonly member: KnownName;
-        /** An Amt has none; a Charge is open until the Convent decides. */
-        readonly charge: "none" | "open" | "discharged" | "not-discharged";
-        /** Whether the caller may decide or take the decision back. */
-        readonly canDischarge: boolean;
-      }[];
-    };
-
-/**
- * The open dialog: none, creating or editing a semester, filling a
- * position, or confirming that a semester is deleted or an assignment
- * removed.
- */
+/** The open dialog: none, or creating a semester. */
 export type SemesterDialogState =
   | { readonly kind: "none" }
-  | { readonly kind: "create"; readonly form: SemesterForm }
-  | { readonly kind: "edit"; readonly form: SemesterForm }
-  | {
-      readonly kind: "assign";
-      readonly positionOptions: readonly Choice[];
-      readonly memberOptions: readonly Choice[];
-      readonly positionId: string;
-      readonly memberId: string;
-    }
-  | { readonly kind: "delete"; readonly name: string }
-  | {
-      readonly kind: "remove";
-      readonly position: KnownName;
-      readonly member: KnownName;
-    };
+  | { readonly kind: "create"; readonly form: SemesterForm };
 
 /** A section of the period menu, without its title. */
 export type PeriodSection = Omit<
@@ -257,7 +203,6 @@ export type SemestersState = {
   readonly list: SemesterListState;
   readonly filter: SemesterFilter;
   readonly selectedId: string | undefined;
-  readonly detail: SemesterDetailState;
   readonly dialog: SemesterDialogState;
   readonly notice: ChangeNotice;
   readonly toast: DoneToast;
@@ -269,47 +214,25 @@ export type Messages = (typeof semestersMessages)["de-DE"];
 type Props = {
   state: SemestersState;
   onSelect: (id: string) => void;
-  onDetailClose: () => void;
-  /** Opens the page of the chosen semester. */
-  onOpenPage: () => void;
   onQueryChange: (query: string) => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
   onCreate: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onAssign: () => void;
-  onRemoveAssignment: (assignmentId: string) => void;
-  /** Null takes the decision back. */
-  onDischarge: (assignmentId: string, isDischarged: boolean | null) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
-  onPositionChange: (positionId: string) => void;
-  onMemberChange: (memberId: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
+  /** The record panel of the chosen semester. */
+  record: ReactNode;
 };
 
 /**
- * The semesters next to the chosen one: its period, who holds which
- * position, and the dialogs that change them.
+ * The semesters next to the record of the chosen one, and the dialog
+ * that creates one.
  */
 export function SemestersView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
-  const format = useFormat();
-  const endText = (end: SemesterEnd): string => {
-    switch (end.kind) {
-      case "open":
-        return messages.semesters.open;
-      case "day":
-        return format.date(day(end.day), "short");
-    }
-  };
-  const period = (semester: SemesterItem): string =>
-    messages.semesters.periodText(
-      format.date(day(semester.startsOn), "short"),
-      endText(semester.end),
-    );
+  const period = useSemesterPeriod();
   return (
     <TemplateCollection
       header={{
@@ -349,7 +272,7 @@ export function SemestersView(props: Props): ReactElement {
       }
       overlays={
         <>
-          {recordPanel(props, messages, period)}
+          {props.record}
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
@@ -358,54 +281,23 @@ export function SemestersView(props: Props): ReactElement {
   );
 }
 
-function recordPanel(
-  props: Props,
-  messages: Messages,
-  period: (semester: SemesterItem) => string,
-): ReactNode {
-  return (
-    <OrgRecordPanel
-      isOpen={props.state.selectedId !== undefined}
-      title={recordTitle(props.state.detail, messages)}
-      description={recordDescription(props.state.detail, period)}
-      recordKey={recordKey(props.state.selectedId)}
-      closeLabel={messages.common.close}
-      onClose={props.onDetailClose}
-      expand={{
-        label: messages.semesters.expand,
-        onExpand: props.onOpenPage,
-      }}
-      primaryAction={editAction(props, messages)}
-      menu={recordMenu(props, messages)}
-    >
-      {detail(props, messages, period)}
-    </OrgRecordPanel>
-  );
-}
-
-function recordTitle(detail: SemesterDetailState, messages: Messages): string {
-  switch (detail.kind) {
-    case "none":
-    case "loading":
-    case "failed":
-      return messages.semesters.record;
-    case "existing":
-      return detail.semester.displayName;
-  }
-}
-
-function recordDescription(
-  detail: SemesterDetailState,
-  period: (semester: SemesterItem) => string,
-): string | undefined {
-  switch (detail.kind) {
-    case "none":
-    case "loading":
-    case "failed":
-      return undefined;
-    case "existing":
-      return period(detail.semester);
-  }
+/** The period of a semester, as the list and the record show it. */
+export function useSemesterPeriod(): (semester: SemesterItem) => string {
+  const messages = useMessages(semestersMessages);
+  const format = useFormat();
+  const endText = (end: SemesterEnd): string => {
+    switch (end.kind) {
+      case "open":
+        return messages.semesters.open;
+      case "day":
+        return format.date(day(end.day), "short");
+    }
+  };
+  return (semester) =>
+    messages.semesters.periodText(
+      format.date(day(semester.startsOn), "short"),
+      endText(semester.end),
+    );
 }
 
 /** A date of the form YYYY-MM-DD as the start of that day where the reader is. */
@@ -571,96 +463,6 @@ function periodLabel(period: "upcoming" | "past", messages: Messages): string {
   }
 }
 
-/** A semester is changed once it is loaded. */
-function editAction(
-  props: Props,
-  messages: Messages,
-): RecordPanelAction | undefined {
-  switch (props.state.detail.kind) {
-    case "none":
-    case "loading":
-    case "failed":
-      return undefined;
-    case "existing":
-      return { label: messages.common.edit, onPress: props.onEdit };
-  }
-}
-
-function recordMenu(
-  props: Props,
-  messages: Messages,
-): RecordPanelMenu | undefined {
-  const detail = props.state.detail;
-  switch (detail.kind) {
-    case "none":
-    case "loading":
-    case "failed":
-      return undefined;
-    case "existing":
-      return {
-        label: messages.semesters.actions(detail.semester.displayName),
-        actions: [
-          {
-            label: messages.common.delete,
-            onPress: props.onDelete,
-            isDanger: true,
-          },
-        ],
-      };
-  }
-}
-
-function detail(
-  props: Props,
-  messages: Messages,
-  period: (semester: SemesterItem) => string,
-): ReactNode {
-  const state = props.state;
-  switch (state.detail.kind) {
-    case "none":
-      return null;
-    case "loading":
-      return (
-        <>
-          <AtomSkeleton shape="line" label={messages.common.loading} />
-          <AtomSkeleton shape="block" />
-          <AtomSkeleton shape="block" />
-        </>
-      );
-    case "failed":
-      return <MolNotice tone="danger" text={messages.common.loadFailed} />;
-    case "existing": {
-      const semester = state.detail.semester;
-      return (
-        <>
-          <OrgDataSection
-            title={messages.semesters.list}
-            rows={[
-              {
-                label: messages.common.displayName,
-                value: semester.displayName,
-              },
-              {
-                label: messages.semesters.period,
-                value: period(semester),
-              },
-            ]}
-          />
-          <OrgDataSection
-            title={messages.semesters.assignments}
-            rows={[]}
-            action={{
-              label: messages.semesters.addAssignment,
-              onPress: props.onAssign,
-            }}
-          />
-          {assignmentGroups(state.detail.assignments, props, messages)}
-        </>
-      );
-    }
-  }
-}
-
 /** The badge that marks the current semester, with the given text. */
 function currentBadges(
   semester: SemesterItem,
@@ -676,92 +478,33 @@ function currentBadges(
 
 function dialog(props: Props, messages: Messages): ReactNode {
   const state = props.state;
-  const edit = {
-    isOpen: true,
-    notice: changeNotice(state.notice, messages),
-    submitLabel: messages.common.save,
-    cancelLabel: messages.common.cancel,
-    submitState: state.busy,
-    onSubmit: props.onDialogSubmit,
-    onClose: props.onDialogClose,
-  };
-  const confirm = {
-    isOpen: true,
-    cancelLabel: messages.common.cancel,
-    confirmState: state.busy,
-    onConfirm: props.onDialogSubmit,
-    onClose: props.onDialogClose,
-  };
   switch (state.dialog.kind) {
     case "none":
       return null;
     case "create":
       return (
         <OrgEditDialog
-          {...edit}
+          isOpen={true}
+          notice={changeNotice(state.notice, messages)}
+          submitLabel={messages.common.save}
+          cancelLabel={messages.common.cancel}
+          submitState={state.busy}
+          onSubmit={props.onDialogSubmit}
+          onClose={props.onDialogClose}
           title={messages.semesters.newTitle}
           fields={semesterFields(state.dialog.form, props, messages)}
-        />
-      );
-    case "edit":
-      return (
-        <OrgEditDialog
-          {...edit}
-          title={messages.semesters.editTitle}
-          fields={semesterFields(state.dialog.form, props, messages)}
-        />
-      );
-    case "assign":
-      return (
-        <OrgEditDialog
-          {...edit}
-          title={messages.semesters.addAssignmentTitle}
-          submitLabel={messages.semesters.addAssignment}
-          fields={
-            <>
-              <AtomSelect
-                label={messages.semesters.position}
-                value={state.dialog.positionId}
-                options={state.dialog.positionOptions}
-                onChange={props.onPositionChange}
-              />
-              <AtomSelect
-                label={messages.semesters.member}
-                value={state.dialog.memberId}
-                options={state.dialog.memberOptions}
-                onChange={props.onMemberChange}
-              />
-            </>
-          }
-        />
-      );
-    case "delete":
-      return (
-        <OrgConfirmDialog
-          {...confirm}
-          title={messages.semesters.deleteTitle}
-          description={messages.semesters.deleteDescription(state.dialog.name)}
-          confirmLabel={messages.common.delete}
-        />
-      );
-    case "remove":
-      return (
-        <OrgConfirmDialog
-          {...confirm}
-          title={messages.semesters.removeTitle}
-          description={messages.semesters.removeDescription(
-            name(state.dialog.position, messages),
-            name(state.dialog.member, messages),
-          )}
-          confirmLabel={messages.common.remove}
         />
       );
   }
 }
 
-function semesterFields(
+/** The fields of a new or edited semester. */
+export function semesterFields(
   form: SemesterForm,
-  props: Props,
+  props: {
+    readonly onDisplayNameChange: (value: string) => void;
+    readonly onStartsOnChange: (value: string) => void;
+  },
   messages: Messages,
 ): ReactNode {
   return (
@@ -786,138 +529,12 @@ function semesterFields(
   );
 }
 
-function name(knownName: KnownName, messages: Messages): string {
-  switch (knownName.kind) {
-    case "unknown":
-      return messages.semesters.unknown;
-    case "known":
-      return knownName.name;
-  }
-}
-
 function pageNotice(state: SemestersState, messages: Messages): ReactNode {
   switch (state.dialog.kind) {
     case "none":
-    case "delete":
-    case "remove":
       return changeNotice(state.notice, messages);
     case "create":
-    case "edit":
-    case "assign":
       return null;
-  }
-}
-
-/** Chargen first, then Ämter, each under its heading. */
-function assignmentGroups(
-  assignments: readonly AssignmentEntry[],
-  props: Props,
-  messages: Messages,
-): ReactNode {
-  return (
-    <>
-      <AtomText text={messages.semesters.charges} font="label" element="h3" />
-      <OrgItemList
-        label={messages.semesters.charges}
-        emptyText={messages.semesters.chargesEmpty}
-        items={assignments
-          .filter((entry) => entry.charge !== "none")
-          .map((assignment) => assignmentItem(assignment, props, messages))}
-      />
-      <AtomText text={messages.semesters.offices} font="label" element="h3" />
-      <OrgItemList
-        label={messages.semesters.offices}
-        emptyText={messages.semesters.officesEmpty}
-        items={assignments
-          .filter((entry) => entry.charge === "none")
-          .map((assignment) => assignmentItem(assignment, props, messages))}
-      />
-    </>
-  );
-}
-
-type AssignmentEntry = Extract<
-  SemesterDetailState,
-  { kind: "existing" }
->["assignments"][number];
-
-function assignmentItem(
-  assignment: AssignmentEntry,
-  props: Props,
-  messages: Messages,
-): ItemListItem {
-  const label = messages.semesters.assignment(
-    name(assignment.position, messages),
-    name(assignment.member, messages),
-  );
-  const remove: MenuAction = {
-    id: "remove",
-    label: messages.common.remove,
-    onAction: () => props.onRemoveAssignment(assignment.id),
-    appearance: "danger",
-  };
-  const decided = (
-    badge: string,
-    tone: "success" | "danger",
-  ): ItemListItem => ({
-    id: assignment.id,
-    label,
-    badges: [{ label: badge, tone }],
-    actions: {
-      label: messages.semesters.assignmentActions(label),
-      groups: [
-        [
-          {
-            id: "undo-decision",
-            label: messages.semesters.undoDecision,
-            onAction: () => props.onDischarge(assignment.id, null),
-            isDisabled: !assignment.canDischarge,
-          },
-        ],
-        [remove],
-      ],
-    },
-  });
-  switch (assignment.charge) {
-    case "none":
-      return {
-        id: assignment.id,
-        label,
-        actions: {
-          label: messages.semesters.assignmentActions(label),
-          groups: [[remove]],
-        },
-      };
-    case "open":
-      return {
-        id: assignment.id,
-        label,
-        badges: [{ label: messages.semesters.undecided, tone: "warning" }],
-        actions: {
-          label: messages.semesters.assignmentActions(label),
-          groups: [
-            [
-              {
-                id: "discharge",
-                label: messages.semesters.discharge,
-                onAction: () => props.onDischarge(assignment.id, true),
-                isDisabled: !assignment.canDischarge,
-              },
-              {
-                id: "refuse-discharge",
-                label: messages.semesters.refuseDischarge,
-                onAction: () => props.onDischarge(assignment.id, false),
-                isDisabled: !assignment.canDischarge,
-              },
-            ],
-            [remove],
-          ],
-        },
-      };
-    case "discharged":
-      return decided(messages.semesters.discharged, "success");
-    case "not-discharged":
-      return decided(messages.semesters.notDischarged, "danger");
   }
 }
 

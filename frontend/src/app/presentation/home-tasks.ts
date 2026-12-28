@@ -36,12 +36,12 @@ export function taskItemsOf(
   actions: {
     readonly openUploadForMissing: () => void;
     readonly confirm: (task: ConfirmTask) => void;
+    /** The address that opens the record of a semester. */
+    readonly semesterHref: (semesterId: string) => string;
   },
   messages: Messages,
   formatNumber: (value: number) => string,
 ): readonly TaskListItem[] {
-  const semesterHref = (name: string) =>
-    `/app/manage/semesters?q=${encodeURIComponent(name)}`;
   const { undischarged } = sources.semesters;
   const groups: readonly (readonly TaskListItem[])[] = [
     sources.requests > 0
@@ -67,7 +67,7 @@ export function taskItemsOf(
         semester.displayName,
       ),
       detail: semester.displayName,
-      action: { href: semesterHref(semester.displayName) },
+      action: { href: actions.semesterHref(semester.id) },
     })),
     undischarged === undefined || undischarged.count === 0
       ? []
@@ -81,7 +81,7 @@ export function taskItemsOf(
             ),
             count: undischarged.count,
             detail: undischarged.semester.displayName,
-            action: { href: semesterHref(undischarged.semester.displayName) },
+            action: { href: actions.semesterHref(undischarged.semester.id) },
           },
         ],
     sources.missingPhotos > 0

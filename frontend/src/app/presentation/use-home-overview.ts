@@ -21,7 +21,6 @@ import { useSemesterTasks } from "../../features/semesters/presentation/entry/us
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { taskItemsOf } from "./home-tasks";
 import { appMessages } from "./messages/app-messages";
-import { profileHref } from "./navigation";
 import { photosAlbumHref } from "./photos-route";
 import { addDays, isoDay } from "./use-home-timeline";
 import { usePhotosSemesters } from "./use-photos-semesters";
@@ -78,14 +77,33 @@ export type HomeView = "overview" | "timeline";
 
 /**
  * The start page's address search: ?ansicht=zeitstrahl for the timeline,
- * ?geburtstage=alle for all birthdays instead of the milestones, and
+ * ?geburtstage=alle for all birthdays instead of the milestones,
  * ?alle=aufgaben, geburtstage, or jubilaeen for the panel with all
- * entries of that card.
+ * entries of that card, and ?semester=, ?veranstaltung=, or ?person=
+ * for the panel of the semester, event, or person an entry opens.
  */
 export type HomeSearch = {
   readonly ansicht?: typeof TIMELINE;
   readonly geburtstage?: typeof ALL_BIRTHDAYS;
   readonly alle?: PanelName;
+} & RecordSearch;
+
+/** The record an entry of the overview opens in a panel, by its ID or slug. */
+type RecordSearch = {
+  readonly semester?: string;
+  readonly veranstaltung?: string;
+  readonly person?: string;
+};
+
+/**
+ * The records open in a panel of the overview, at most one at a time,
+ * and the action that closes it.
+ */
+export type OverviewRecords = {
+  readonly semesterId: string | undefined;
+  readonly eventSlug: string | undefined;
+  readonly memberId: string | undefined;
+  readonly onClose: () => void;
 };
 
 /** Reads the start page's search from the address; anything else is the default. */
@@ -98,7 +116,18 @@ export function validateHomeSearch(
       ? { geburtstage: ALL_BIRTHDAYS }
       : {}),
     ...(isPanelName(search.alle) ? { alle: search.alle } : {}),
+    ...recordOf(search, "semester"),
+    ...recordOf(search, "veranstaltung"),
+    ...recordOf(search, "person"),
   };
+}
+
+function recordOf(
+  search: Record<string, unknown>,
+  key: keyof RecordSearch,
+): RecordSearch {
+  const value = search[key];
+  return typeof value === "string" && value !== "" ? { [key]: value } : {};
 }
 
 function isPanelName(value: unknown): value is PanelName {
@@ -212,6 +241,7 @@ export function useHomeOverview(user: OverviewUser): {
   readonly cards: readonly OverviewCard[];
   readonly panel: OverviewPanel;
   readonly uploadPanel: ReactElement;
+  readonly records: OverviewRecords;
 } {
   const messages = useMessages(appMessages).home;
   const format = useFormat();
@@ -229,8 +259,21 @@ export function useHomeOverview(user: OverviewUser): {
     useBirthdays(today, addDays(today, BIRTHDAYS_AHEAD_DAYS), birthdayFilter) ??
     [];
   const photos = usePhotosOverview(user.seesPhotos, usePhotosSemesters());
-  const tasks = useTasks(user, photos);
-  const jubilees = jubileesCard(useJubilees(), messages);
+  // An entry opens its record in place of any other panel.
+  const recordHref = (record: RecordSearch): string =>
+    homeHref({
+      ...search,
+      alle: undefined,
+      semester: undefined,
+      veranstaltung: undefined,
+      person: undefined,
+      ...record,
+    });
+  const personHref = (memberId: string) => recordHref({ person: memberId });
+  const tasks = useTasks(user, photos, (semesterId) =>
+    recordHref({ semester: semesterId }),
+  );
+  const jubilees = jubileesCard(useJubilees(), messages, personHref);
 
   const cards: OverviewCard[] = [
     {
@@ -240,7 +283,7 @@ export function useHomeOverview(user: OverviewUser): {
         ...dayBlock(occurrence.date, format),
         id: `${occurrence.eventId}|${occurrence.date}`,
         title: occurrence.title,
-        href: `/app/events/${occurrence.slug}`,
+        href: recordHref({ veranstaltung: occurrence.slug }),
         lines: [
           [
             occurrence.isAllDay
@@ -268,7 +311,7 @@ export function useHomeOverview(user: OverviewUser): {
       ...dayBlock(birthday.date, format),
       id: `${birthday.memberId}|${birthday.date}`,
       title: birthday.name,
-      href: profileHref(birthday.memberId),
+      href: personHref(birthday.memberId),
       lines: [messages.turns(birthday.age)],
     })),
     filter: birthdayFilter,
@@ -337,6 +380,21 @@ export function useHomeOverview(user: OverviewUser): {
         ? { kind: "closed" }
         : { kind: "open", card: open, onClose: () => closePanel(false) },
     uploadPanel: photos.uploadPanel,
+    records: {
+      semesterId: user.managesSemesters ? search.semester : undefined,
+      eventSlug: search.veranstaltung,
+      memberId: search.person,
+      onClose: () =>
+        void navigate({
+          to: "/",
+          search: (previous) => ({
+            ...previous,
+            semester: undefined,
+            veranstaltung: undefined,
+            person: undefined,
+          }),
+        }),
+    },
   };
 }
 
@@ -427,6 +485,7 @@ function homeHref(search: HomeSearch): string {
 function jubileesCard(
   state: JubileesState,
   messages: Messages,
+  personHref: (memberId: string) => string,
 ): Extract<OverviewCard, { kind: "jubilees" }> | undefined {
   switch (state.kind) {
     case "loading":
@@ -451,7 +510,7 @@ function jubileesCard(
                 weekday: messages.semesters,
                 day: `${member.semesterCount}.`,
                 title: member.name,
-                href: profileHref(member.memberId),
+                href: personHref(member.memberId),
                 lines: [],
               })),
             })),
@@ -468,6 +527,7 @@ function jubileesCard(
 function useTasks(
   user: OverviewUser,
   photos: ReturnType<typeof usePhotosOverview>,
+  semesterHref: (semesterId: string) => string,
 ): {
   readonly items: readonly TaskListItem[];
   readonly notices: readonly string[];
@@ -493,6 +553,7 @@ function useTasks(
       {
         openUploadForMissing: photos.openUploadForMissing,
         confirm: profile.confirm,
+        semesterHref,
       },
       messages,
       (value) => format.number(value),

@@ -203,7 +203,7 @@ export function useOccurrencesViewModel(
 }
 
 /** An event the list shows can only be missing if it was just deleted. */
-function pageState(page: {
+export function pageState(page: {
   isPending: boolean;
   isError: boolean;
   data: EventPageEntry | null | undefined;

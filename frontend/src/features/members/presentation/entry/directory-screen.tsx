@@ -1,9 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { useDirectoryViewModel } from "../view-models/use-directory-view-model";
-import type {
-  DirectoryOpenPerson,
-  DirectoryState,
-} from "../views/directory-view";
+import type { DirectoryState } from "../views/directory-view";
+import type { DirectoryOpenPerson } from "../views/person-panel-view";
 import type { QueryChange } from "../view-models/use-members-view-model";
 import { DirectoryView } from "../views/directory-view";
 import { useMembersFacade } from "./members-facade-context";

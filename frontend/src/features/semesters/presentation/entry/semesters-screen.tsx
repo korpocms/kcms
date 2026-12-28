@@ -4,6 +4,7 @@ import {
   useSemestersViewModel,
 } from "../view-models/use-semesters-view-model";
 import { SemestersView } from "../views/semesters-view";
+import { SemesterPanel } from "./semester-panel";
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
@@ -18,15 +19,16 @@ export function SemestersScreen(props: {
   onQueryChange: (query: string, change: QueryChange) => void;
 }): ReactElement {
   const viewModel = useSemestersViewModel(useSemestersFacade(), props);
-  const selectedId = viewModel.state.selectedId;
   return (
     <SemestersView
       {...viewModel}
-      onOpenPage={() => {
-        if (selectedId !== undefined) {
-          props.onOpenPage(selectedId);
-        }
-      }}
+      record={
+        <SemesterPanel
+          semesterId={viewModel.state.selectedId}
+          onClose={viewModel.onDetailClose}
+          onOpenPage={props.onOpenPage}
+        />
+      }
     />
   );
 }

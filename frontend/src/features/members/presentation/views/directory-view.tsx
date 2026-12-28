@@ -12,10 +12,10 @@ import {
   type PersonGridMatch,
   type PersonGridPerson,
 } from "../../../../design-system/organisms/person-grid/org-person-grid.tsx";
-import { OrgRecordPanel } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
+import { type DirectoryOpenPerson, PersonPanelView } from "./person-panel-view";
 import {
   type FilterMenuSection,
   labelledSections,
@@ -55,21 +55,6 @@ export type StatusSection = Omit<
   Extract<FilterMenuSection, { kind: "multi" }>,
   "title"
 >;
-
-/**
- * The person whose profile is open beside the grid, if any: their ID,
- * their name while the grid shows them, and the profile to show.
- */
-export type DirectoryOpenPerson =
-  | { readonly kind: "none" }
-  | {
-      readonly kind: "person";
-      readonly memberId: string;
-      readonly name:
-        | { readonly kind: "listed"; readonly name: string }
-        | { readonly kind: "unlisted" };
-      readonly profile: ReactNode;
-    };
 
 /** What the search suggests: a status to filter by. */
 export type DirectorySuggestion = {
@@ -273,7 +258,13 @@ export function DirectoryView(props: Props): ReactElement {
         messages.common.loading,
         format,
       )}
-      overlays={profilePanel(props, messages.directory)}
+      overlays={
+        <PersonPanelView
+          open={props.open}
+          onClose={props.onClose}
+          onExpand={props.onExpand}
+        />
+      }
     />
   );
 }
@@ -285,43 +276,6 @@ function openId(open: Props["open"]): string | undefined {
       return undefined;
     case "person":
       return open.memberId;
-  }
-}
-
-function profilePanel(props: Props, messages: Messages): ReactNode {
-  const open = props.open;
-  switch (open.kind) {
-    case "none":
-      return null;
-    case "person":
-      return (
-        <OrgRecordPanel
-          isOpen
-          title={personTitle(open.name, messages)}
-          recordKey={open.memberId}
-          closeLabel={messages.close}
-          onClose={props.onClose}
-          expand={{
-            label: messages.expand,
-            onExpand: () => props.onExpand(open.memberId),
-          }}
-        >
-          {open.profile}
-        </OrgRecordPanel>
-      );
-  }
-}
-
-// A person opened by address whom the filter hides is not listed.
-function personTitle(
-  name: Extract<DirectoryOpenPerson, { kind: "person" }>["name"],
-  messages: Messages,
-): string {
-  switch (name.kind) {
-    case "listed":
-      return name.name;
-    case "unlisted":
-      return messages.title;
   }
 }
 

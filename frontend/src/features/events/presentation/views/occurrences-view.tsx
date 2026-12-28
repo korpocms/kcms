@@ -19,19 +19,15 @@ import { germanHolidays } from "./german-holidays.ts";
 import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
 import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
-import {
-  OrgRecordPanel,
-  type RecordPanelAction,
-  type RecordPanelMenu,
+import type {
+  RecordPanelAction,
+  RecordPanelMenu,
 } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
 import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
-import {
-  EventPageDetails,
-  type EventPageState,
-  eventLeading,
-} from "./event-page-view";
+import type { EventPageState } from "./event-page-view";
+import { EventPanelView } from "./event-panel-view";
 import {
   type EventEditorState,
   EventEditor,
@@ -327,22 +323,15 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
       return null;
     case "open":
       return (
-        <OrgRecordPanel
-          isOpen={true}
-          title={panelTitle(panel.page, messages)}
-          leading={eventLeading(panel.page, messages)}
-          recordKey={panel.href}
-          closeLabel={messages.events.closeDetail}
+        <EventPanelView
+          href={panel.href}
+          page={panel.page}
           onClose={props.onClosePanel}
-          expand={{
-            label: messages.occurrences.openPage,
-            onExpand: props.onOpenPage,
-          }}
+          onOpenPage={props.onOpenPage}
           primaryAction={editAction(panel.management, props, messages)}
           menu={panelMenu(panel.management, props, messages)}
-        >
-          {panelContent(panel.page, panel.management, props)}
-        </OrgRecordPanel>
+          management={management(panel.management, props)}
+        />
       );
   }
 }
@@ -352,21 +341,12 @@ type Management = Extract<
   { kind: "open" }
 >["management"];
 
-function panelContent(
-  page: EventPageState,
-  management: Management,
-  props: Props,
-): ReactNode {
+function management(management: Management, props: Props): ReactNode {
   switch (management.kind) {
     case "none":
-      return <EventPageDetails state={page} />;
+      return null;
     case "manage":
-      return (
-        <>
-          <EventPageDetails state={page} />
-          <EventManagement {...managementProps(management.event, props)} />
-        </>
-      );
+      return <EventManagement {...managementProps(management.event, props)} />;
   }
 }
 
@@ -413,17 +393,6 @@ function managementProps(event: ManagedEvent, props: Props) {
     onDuplicate: props.onDuplicate,
     onDelete: props.onDelete,
   };
-}
-
-function panelTitle(page: EventPageState, messages: Messages): string {
-  switch (page.kind) {
-    case "loading":
-      return messages.common.loading;
-    case "failed":
-      return messages.occurrences.title;
-    case "loaded":
-      return page.event.title;
-  }
 }
 
 /** A month as the chosen view shows it. */

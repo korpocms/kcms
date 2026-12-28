@@ -424,9 +424,19 @@ Veranstaltungen or Fotos page; the other cards, which have no page of
 their own, show it only when they have more entries, and open a panel
 with the full list. A card with nothing to show is left out, except
 "Nächste Termine" and "Geburtstage", which say so. A card whose data
-could not be loaded says so in place. A semester opened from the
-overview leads back to it: its back button reads "‹ Übersicht", opened
-from the management it reads "‹ Semester".
+could not be loaded says so in place.
+
+An entry opens its record in a panel over the overview, the same panel
+as on the record's own page: an event as on the Veranstaltungen page,
+without the actions that change it; a person of the birthdays or the
+jubilees with their profile, as on the Personen page; and the semester
+of a Chargen task, as in the semester management, where Chargen are
+entered and discharged and the task's count changes in place. Only one
+panel is open at a time, kept in the address as `?veranstaltung=`,
+`?person=`, or `?semester=`, so the back button closes it. Each panel
+grows into the record's page. A semester opened from the overview leads
+back to it: its back button reads "‹ Übersicht", opened from the
+management it reads "‹ Semester".
 
 "Zu erledigen" lists only what is still open; each task disappears once
 it is done. Every task has an icon that tells what it is, and a count,
