@@ -171,7 +171,7 @@ function Entries(props: {
         <OrgAgenda
           label={title}
           entries={card.entries.slice(0, props.limit)}
-          emptyText={messages.noBirthdays}
+          emptyText={messages.noBirthdays[card.filter]}
           appearance="plain"
         />
       );

@@ -140,7 +140,10 @@ export const appMessages = defineCatalog({
       reset: "Zurücksetzen",
       milestones: "Runde Geburtstage",
       allBirthdays: "Alle Geburtstage",
-      noBirthdays: "In nächster Zeit hat niemand Geburtstag.",
+      noBirthdays: {
+        milestones: "In nächster Zeit hat niemand einen runden Geburtstag.",
+        all: "In nächster Zeit hat niemand Geburtstag.",
+      },
       turns: (age: number): string => `wird ${age}`,
       jubilees: "Semesterjubiläen",
       noJubilees: "Keine Jubiläen",
