@@ -103,7 +103,6 @@ final class BierfamilieFacade
             return match ($refused) {
                 LinkFailure::UnknownMember => SetLeibburschRefused::UnknownMember,
                 LinkFailure::SelfAsLeibbursch => SetLeibburschRefused::SelfAsLeibbursch,
-                LinkFailure::LeibfuxAsLeibbursch => SetLeibburschRefused::LeibfuxAsLeibbursch,
                 LinkFailure::MissingSince => SetLeibburschRefused::MissingSince,
                 LinkFailure::DatabaseFailed => SetLeibburschRefused::DatabaseFailed,
             };

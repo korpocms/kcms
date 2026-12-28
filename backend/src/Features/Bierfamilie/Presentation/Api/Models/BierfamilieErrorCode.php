@@ -14,5 +14,4 @@ enum BierfamilieErrorCode: int
     case UnknownMember = 1;
     case SelfAsLeibbursch = 2;
     case MissingSince = 3;
-    case LeibfuxAsLeibbursch = 4;
 }

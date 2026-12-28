@@ -35,7 +35,6 @@ export type LeibburschProblem =
   | "none"
   | "unknown-member"
   | "self-as-leibbursch"
-  | "leibfux-as-leibbursch"
   | "missing-since"
   | "failed";
 
@@ -286,7 +285,6 @@ function sinceError(
     case "none":
     case "unknown-member":
     case "self-as-leibbursch":
-    case "leibfux-as-leibbursch":
     case "failed":
       return undefined;
     case "missing-since":
@@ -304,10 +302,6 @@ function notice(problem: LeibburschProblem, messages: Messages): ReactNode {
     case "self-as-leibbursch":
       return (
         <MolNotice tone="danger" text={messages.dialog.selfAsLeibbursch} />
-      );
-    case "leibfux-as-leibbursch":
-      return (
-        <MolNotice tone="danger" text={messages.dialog.leibfuxAsLeibbursch} />
       );
     case "failed":
       return <MolNotice tone="danger" text={messages.dialog.failed} />;
