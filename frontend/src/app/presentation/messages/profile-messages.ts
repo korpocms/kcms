@@ -10,8 +10,6 @@ export const profileMessages = defineCatalog({
     bierfamilie: "Bierfamilie",
     charge: "Charge",
     office: "Amt",
-    badge: (position: string, semester: string): string =>
-      `${position} ${semester}`,
     position: (name: string, abbreviation: string | null): string =>
       abbreviation === null ? name : `${name} (${abbreviation})`,
     summerSemester: (year: number): string => `SS ${year}`,

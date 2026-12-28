@@ -29,9 +29,7 @@ export function useProfileExtras(memberId: string | undefined) {
     },
     badges: positions
       .filter((position) => position.isCurrent)
-      .map((position) =>
-        messages.badge(position.positionName, position.semesterName),
-      ),
+      .map((position) => position.positionName),
     werdegang: [
       ...positions.map((position) => ({
         id: `position-${position.positionId}-${position.startsOn}`,
