@@ -335,7 +335,9 @@ profile through "Mein Profil", others through "Personen".
 
 At the top, a header shows the member's photo, or the initials without
 one, the name, the Spitzname, the status, and every Charge or Amt held in
-the current semester as badges. Buttons write an e-mail and call.
+the current semester as badges, named without the semester. A badge
+"Administrator" marks a member whose account administers the CMS.
+Buttons write an e-mail and call.
 "Teilen" in the header's top right corner shares the contact as a vCard
 3.0 file with name, Spitzname, birthday, e-mail, phone numbers,
 addresses, and photo: phones open their share sheet, from which iOS and

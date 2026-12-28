@@ -12,6 +12,8 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvProfileView;
 use Kcms\Features\Kartellverband\Domain\PublicApi\ProfileDenied as KvProfileDenied;
+use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
+use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 use Kcms\Features\Members\Domain\PublicApi\AccountMember;
 use Kcms\Features\Members\Domain\PublicApi\AddressView;
 use Kcms\Features\Members\Domain\PublicApi\Directory;
@@ -89,6 +91,37 @@ final class MemberProfileTest extends DatabaseTestCase
 
         self::assertInstanceOf(MemberProfile::class, $profile);
         self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true], [$profile->id, $profile->name, $profile->status, $profile->isOwn]);
+    }
+
+    public function testTheProfileTellsWhetherTheMembersAccountAdministers(): void
+    {
+        $accounts = new class implements AccountDirectory {
+            public function accounts(): array
+            {
+                return [new DirectoryAccount('u-1', 'Karl', 'karl@example.org'), new DirectoryAccount('u-2', 'Kurt', 'kurt@example.org')];
+            }
+
+            public function needsMember(string $accountId): bool
+            {
+                return false;
+            }
+
+            public function isAdministrator(string $accountId): bool
+            {
+                return 'u-1' === $accountId;
+            }
+        };
+        $members = new MembersFacade($this->persistence, new SystemClock(), $this->admin(), new NullLogger(), accounts: $accounts);
+        self::assertInstanceOf(MemberDetails::class, $members->linkAccount($this->own, 'u-1'));
+        self::assertInstanceOf(MemberDetails::class, $members->linkAccount($this->other, 'u-2'));
+
+        $own = $members->profile($this->own);
+        $other = $members->profile($this->other);
+
+        self::assertInstanceOf(MemberProfile::class, $own);
+        self::assertInstanceOf(MemberProfile::class, $other);
+        self::assertTrue($own->isAdministrator);
+        self::assertFalse($other->isAdministrator);
     }
 
     public function testTheProfileShowsTheStatusInEffectToday(): void

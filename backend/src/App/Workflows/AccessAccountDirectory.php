@@ -9,11 +9,13 @@ use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesFailure;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesUnavailable;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummary;
+use Kcms\Features\Access\Domain\PublicApi\AdministratorFailure as AccessAdministratorFailure;
 use Kcms\Features\Access\Domain\PublicApi\NeedsMemberFailure as AccessNeedsMemberFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
 use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
 use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
+use Kcms\Features\Members\Domain\Extensions\AdministratorFailure;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 use Kcms\Features\Members\Domain\Extensions\NeedsMemberFailure;
 
@@ -49,5 +51,13 @@ final readonly class AccessAccountDirectory implements AccountDirectory
         $needs = $this->access->needsMember($accountId);
 
         return $needs instanceof AccessNeedsMemberFailure ? NeedsMemberFailure::Unavailable : $needs;
+    }
+
+    #[\NoDiscard]
+    public function isAdministrator(string $accountId): AdministratorFailure|bool
+    {
+        $administrator = $this->access->isAdministrator($accountId);
+
+        return $administrator instanceof AccessAdministratorFailure ? AdministratorFailure::Unavailable : $administrator;
     }
 }

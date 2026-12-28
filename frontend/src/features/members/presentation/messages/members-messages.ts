@@ -28,6 +28,7 @@ export const membersMessages = defineCatalog({
     profile: {
       title: "Profil",
       birthdayToday: "Hat heute Geburtstag",
+      administrator: "Administrator",
       noStatus: "Ohne Status",
       back: "Personen",
       notFoundTitle: "Seite nicht gefunden",

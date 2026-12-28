@@ -208,6 +208,7 @@ export type LoadedProfile = {
   readonly mobile: OptionalText;
   readonly phone: OptionalText;
   readonly canEdit: boolean;
+  readonly isAdministrator: boolean;
   readonly vita: string;
   readonly birthDate:
     | { readonly kind: "empty" }
@@ -491,7 +492,11 @@ function person(
         openLabel: messages.showPhoto,
         closeLabel: messages.closePhoto,
       }}
-      badges={[...state.badges, ...birthdayBadge(state.birthday, messages)]}
+      badges={[
+        ...state.badges,
+        ...administratorBadge(state.isAdministrator, messages),
+        ...birthdayBadge(state.birthday, messages),
+      ]}
       pictureAction={photoAction(state.canEdit, messages, () =>
         props.onEdit("photo"),
       )}
@@ -975,6 +980,18 @@ function text(value: OptionalText, messages: ProfileMessages): string {
       return messages.emptyValue;
     case "text":
       return value.text;
+  }
+}
+
+function administratorBadge(
+  isAdministrator: boolean,
+  messages: ProfileMessages,
+): readonly { readonly label: string; readonly tone: "primary" }[] {
+  switch (isAdministrator) {
+    case false:
+      return [];
+    case true:
+      return [{ label: messages.administrator, tone: "primary" }];
   }
 }
 

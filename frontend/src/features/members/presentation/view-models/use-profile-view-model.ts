@@ -464,6 +464,7 @@ function loaded(
     mobile: textOf(profile.mobile),
     phone: textOf(profile.phone),
     canEdit: profile.canEdit,
+    isAdministrator: profile.isAdministrator,
     vita: profile.vita ?? "",
     birthDate:
       profile.birthDate === null

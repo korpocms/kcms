@@ -125,6 +125,8 @@ export type MemberProfileView = {
   readonly hasPhoto: boolean;
   /** Whether the caller may change the profile data; for display only. */
   readonly canEdit: boolean;
+  /** Whether the member's account administers the CMS. */
+  readonly isAdministrator: boolean;
 };
 
 /**

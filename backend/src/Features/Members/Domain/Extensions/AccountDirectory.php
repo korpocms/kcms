@@ -23,4 +23,11 @@ interface AccountDirectory
      */
     #[\NoDiscard]
     public function needsMember(string $accountId): bool|NeedsMemberFailure;
+
+    /**
+     * Whether the account administers the CMS. It checks no permission of
+     * the caller.
+     */
+    #[\NoDiscard]
+    public function isAdministrator(string $accountId): AdministratorFailure|bool;
 }

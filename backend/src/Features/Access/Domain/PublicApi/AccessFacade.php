@@ -292,6 +292,26 @@ final class AccessFacade
     }
 
     /**
+     * Whether the account administers the CMS and is not blocked. An
+     * unknown account is none. Profiles show it to whoever may see the
+     * member, so it checks no permission; it reveals only this.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function isAdministrator(string $userId): AdministratorFailure|bool
+    {
+        $user = $this->assembly()->accounts()->user($userId);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => false,
+                UserFailure::DatabaseFailed => AdministratorFailure::DatabaseFailed,
+            };
+        }
+
+        return null !== $user->adminAt && null === $user->blockedAt;
+    }
+
+    /**
      * Logs a user in and starts a new session. The session the request
      * came with, if any, is ended first.
      *

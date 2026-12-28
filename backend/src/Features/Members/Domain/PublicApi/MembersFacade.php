@@ -12,6 +12,7 @@ use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
 use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
 use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
+use Kcms\Features\Members\Domain\Extensions\AdministratorFailure;
 use Kcms\Features\Members\Domain\Extensions\ContactRelations;
 use Kcms\Features\Members\Domain\Extensions\ContactRelationsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
@@ -700,6 +701,10 @@ final class MembersFacade
         if ($statuses instanceof ServiceStatusesFailure || $data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
             return ProfileRefused::DatabaseFailed;
         }
+        $isAdministrator = null === $member->userRef || null === $this->accounts ? false : $this->accounts->isAdministrator($member->userRef);
+        if ($isAdministrator instanceof AdministratorFailure) {
+            return ProfileRefused::DatabaseFailed;
+        }
         $statusId = $members->statusToday($changes);
         $status = null;
         $names = [];
@@ -726,6 +731,7 @@ final class MembersFacade
             array_map(static fn (StatusChange $change): StatusHistoryEntry => new StatusHistoryEntry($names[$change->statusId] ?? '', $change->since), $changes),
             null !== $data->photoType,
             $principal->holds($isOwn ? MembersPermission::OwnManage : MembersPermission::AllManage),
+            $isAdministrator,
         );
     }
 

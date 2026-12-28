@@ -7,7 +7,8 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 /**
  * A member's profile page (ADR 036): the name, the status today, whether
  * it is the caller's own member, the profile data, the status history
- * oldest first, and whether the caller may change the profile data.
+ * oldest first, whether the caller may change the profile data, and
+ * whether the member's account administers the CMS.
  * birthDate is YYYY-MM-DD; vita is Markdown.
  */
 final readonly class MemberProfile
@@ -32,5 +33,6 @@ final readonly class MemberProfile
         public array $statusHistory = [],
         public bool $hasPhoto = false,
         public bool $canEdit = false,
+        public bool $isAdministrator = false,
     ) {}
 }

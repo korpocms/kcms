@@ -1116,6 +1116,9 @@ components:
         canEdit:
           type: boolean
           description: Whether the caller may change the profile data. For UI visibility only (ADR 027).
+        isAdministrator:
+          type: boolean
+          description: Whether the member's account administers the CMS.
       required:
         - id
         - name
@@ -1132,6 +1135,7 @@ components:
         - statusHistory
         - hasPhoto
         - canEdit
+        - isAdministrator
       additionalProperties: false
     MemberProfileInput:
       type: object

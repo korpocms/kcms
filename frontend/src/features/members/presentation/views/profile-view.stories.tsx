@@ -15,13 +15,14 @@ const moritz: LoadedProfile = {
   originalPicture: { kind: "empty" },
   badges: [
     { label: "Bursch", tone: "primary" },
-    { label: "Consenior WS 2026/27", tone: "success" },
+    { label: "Consenior", tone: "success" },
   ],
   birthday: "none",
   email: { kind: "text", text: "moritz.fischer@example.org" },
   mobile: { kind: "text", text: "+49 151 2345678" },
   phone: { kind: "empty" },
   canEdit: true,
+  isAdministrator: false,
   vita: "Studiert **Maschinenbau** an der FH Münster.\n\n### In der Verbindung\n- Schriftwart im SoSe 2025",
   birthDate: { kind: "day", day: "2003-03-14" },
   birthPlace: { kind: "text", text: "Münster" },
@@ -184,6 +185,14 @@ export const BirthdayToday = meta.story({
   args: { state: { ...moritz, birthday: "today" } },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Hat heute Geburtstag")[0]).toBeVisible();
+  },
+});
+
+/** An administrator's profile says so beside the status. */
+export const Administrator = meta.story({
+  args: { state: { ...moritz, isAdministrator: true } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Administrator")[0]).toBeVisible();
   },
 });
 

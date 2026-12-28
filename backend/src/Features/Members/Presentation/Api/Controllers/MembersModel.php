@@ -68,6 +68,7 @@ final class MembersModel
             array_map(static fn (StatusHistoryEntryView $entry): StatusHistoryEntry => new StatusHistoryEntry($entry->statusName, $entry->since), $profile->statusHistory),
             $profile->hasPhoto,
             $profile->canEdit,
+            $profile->isAdministrator,
         );
     }
 

@@ -720,6 +720,8 @@ export interface components {
       readonly hasPhoto: boolean;
       /** @description Whether the caller may change the profile data. For UI visibility only (ADR 027). */
       readonly canEdit: boolean;
+      /** @description Whether the member's account administers the CMS. */
+      readonly isAdministrator: boolean;
     };
     /** @description The profile data of a member; empty texts clear a field. */
     readonly MemberProfileInput: {

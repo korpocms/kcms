@@ -31,6 +31,7 @@ final readonly class MemberProfile implements \JsonSerializable
         public array $statusHistory,
         public bool $hasPhoto,
         public bool $canEdit,
+        public bool $isAdministrator,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -51,6 +52,7 @@ final readonly class MemberProfile implements \JsonSerializable
         $data->statusHistory = $this->statusHistory;
         $data->hasPhoto = $this->hasPhoto;
         $data->canEdit = $this->canEdit;
+        $data->isAdministrator = $this->isAdministrator;
 
         return $data;
     }
