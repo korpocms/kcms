@@ -115,6 +115,28 @@ revisions, access controls, and previews.
 Plugins do not own public pages or routes. The product does not include
 the full Gutenberg editor or arbitrary SEO metadata fields.
 
+### First version
+
+The first version lets administrators build simple pages:
+
+- **Pages:** a list of all pages with their status: draft, published, or
+  unpublished changes. Creating a page asks for its title and address;
+  the address is suggested from the title.
+- **Editor:** blocks are added, filled in, reordered, and removed, by
+  pointer or keyboard. The first block is a text with an optional
+  heading.
+- **Saving and publishing:** saving never changes what visitors see. A
+  preview in a new tab shows the last saved state. Pages can be published
+  and taken back, and deleted while they are not published.
+- **Two editors:** whoever saves second is told that the page has changed
+  and keeps their text on screen, instead of a lock on the page.
+- **Permissions:** one for editing, which includes previewing and
+  deleting, and one for publishing. All published pages are public.
+
+Later versions add nested layouts, further blocks, changing the address
+of a page, choosing the homepage, the navigation, SEO settings, the
+revision history, locks, page access, and plugin blocks.
+
 ## Deferred to TDD
 
 The technical architecture and implementation contracts are documented

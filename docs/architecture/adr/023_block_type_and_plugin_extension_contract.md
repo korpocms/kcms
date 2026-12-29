@@ -208,6 +208,22 @@ preview using the same implementation.
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
     The first block type is `core/text/v1`.
+-   The editor has no code for single block types. The API delivers each
+    block type with its fields, and the kind of a field decides its
+    control, its value, and its rules. The first kinds are `text`, one
+    line, and `richText`, Markdown. A new kind extends the field types of
+    the backend and the frontend, `PagesField` and `PagesFieldValue` of
+    the API, and the control in the editor; a new block type needs only
+    its definition and its view.
+-   On the wire, a block has a list of values, each with the name of its
+    field and the one property that fits its kind, such as `text`. The
+    editor sends a value for every field in the order of the definition.
+    Refused values are answered with status `400` and a JSON pointer
+    (ADR 032), such as `/blocks/0/values/1`, or `/blocks/0` for a missing
+    value or an unknown type.
+-   The editor shows a block of an unknown type as unavailable and can
+    only remove or move it; the page cannot be saved while it contains
+    one.
 -   Formatted text is stored as Markdown and rendered by
     `MarkdownRenderer` of core `Rendering` (ADR 028).
 -   Validate block types, attributes, and allowed child relationships
@@ -261,6 +277,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the field kinds  Project stakeholders
+                          and the generic editor
   2026-12-29              Record the block        Project stakeholders
                           catalog as built
   2026-12-22              Show internal events to Project stakeholders
