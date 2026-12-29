@@ -22,6 +22,7 @@ const MEMBER: NavigationUser = {
   readsTechnicalLog: false,
   readsHealth: false,
   seesPhotos: false,
+  editsPages: false,
   configures: {},
 };
 

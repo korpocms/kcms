@@ -1,0 +1,533 @@
+import type { ReactElement } from "react";
+import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
+import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
+import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import {
+  type DangerZoneRow,
+  OrgDangerZone,
+} from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
+import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { OrgSortableGroups } from "../../../../design-system/organisms/sortable-groups/org-sortable-groups.tsx";
+import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
+import { pagesMessages } from "../messages/pages-messages";
+import {
+  BlockField,
+  type EditorField,
+  type EditorValue,
+  type FieldError,
+} from "./block-field";
+import { type PageStatus, pageBadges } from "./page-badges";
+import { titleErrorText } from "./pages-view";
+
+/** A block in the editor; one of an unknown type can only be removed. */
+export type EditorBlock =
+  | {
+      readonly kind: "known";
+      readonly id: string;
+      readonly label: string;
+      readonly refused: "yes" | "no";
+      readonly fields: readonly EditorField[];
+    }
+  | { readonly kind: "unknown"; readonly id: string };
+
+/** Why the last action failed. */
+export type EditorNotice =
+  | "none"
+  | "rejected"
+  | "outdated"
+  | "gone"
+  | "homepage"
+  | "save-failed"
+  | "publication-failed"
+  | "still-published"
+  | "delete-failed";
+
+/** The question that waits for an answer. */
+export type EditorDialog =
+  | "none"
+  | "leave"
+  | "discard"
+  | "unpublish"
+  | "delete";
+
+/** What just succeeded; key names one occurrence. */
+export type EditorToast =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "saved" | "published" | "unpublished";
+      readonly key: string;
+    }
+  | {
+      readonly kind: "moved";
+      readonly key: string;
+      readonly position: number;
+      readonly count: number;
+    };
+
+/** The page being edited. pageTitle and status are those saved last. */
+export type EditorForm = {
+  readonly pageTitle: string;
+  /** The path of the page, such as /haus. */
+  readonly address: string;
+  readonly previewHref: string;
+  readonly place: "homepage" | "page";
+  readonly status: PageStatus;
+  readonly title: string;
+  readonly titleError: FieldError;
+  readonly blocks: readonly EditorBlock[];
+  readonly blockTypes: readonly {
+    readonly type: string;
+    readonly label: string;
+  }[];
+  readonly changes: "none" | "unsaved";
+  readonly notice: EditorNotice;
+  readonly saveState: ButtonState;
+  /** Hidden for those who may not publish. */
+  readonly publish: ButtonState | "hidden";
+  readonly unpublish: "hidden" | "enabled" | "homepage";
+  /** Whether the page can be deleted, or why not. */
+  readonly remove: "enabled" | "published" | "homepage";
+};
+
+/** What the page editor shows. */
+export type PageEditorState = {
+  readonly content:
+    | { readonly kind: "loading" }
+    | { readonly kind: "failed" }
+    | { readonly kind: "missing" }
+    | { readonly kind: "loaded"; readonly form: EditorForm };
+  readonly dialog: EditorDialog;
+  readonly dialogState: "enabled" | "pending";
+  readonly toast: EditorToast;
+};
+
+type Messages = (typeof pagesMessages)["de-DE"];
+
+type EditorActions = {
+  onTitleChange: (title: string) => void;
+  onValueChange: (blockId: string, field: string, value: EditorValue) => void;
+  onAddBlock: (type: string) => void;
+  onMoveBlock: (id: string, toIndex: number) => void;
+  onRemoveBlock: (id: string) => void;
+  onSave: () => void;
+  onPublish: () => void;
+  onAsk: (dialog: "discard" | "unpublish" | "delete") => void;
+  onDialogClose: () => void;
+  onDialogConfirm: () => void;
+  onBack: () => void;
+};
+
+/**
+ * The editor of a public page: its title and its blocks as forms, and
+ * saving, previewing, publishing, unpublishing, and deleting it. The
+ * forms come from the fields the API declares for each block.
+ */
+export function PageEditorView(
+  props: EditorActions & { state: PageEditorState },
+): ReactElement {
+  const messages = useMessages(pagesMessages);
+  const { content } = props.state;
+  const back = { label: messages.editor.back, onPress: props.onBack };
+  switch (content.kind) {
+    case "loading":
+      return (
+        <TemplateFeed
+          header={{ title: messages.list.title, back }}
+          content={
+            <AtomText
+              text={messages.editor.loading}
+              font="body"
+              color="muted"
+            />
+          }
+        />
+      );
+    case "failed":
+      return (
+        <TemplateFeed
+          header={{ title: messages.list.title, back }}
+          content={<MolNotice tone="danger" text={messages.editor.failed} />}
+        />
+      );
+    case "missing":
+      return (
+        <TemplateFeed
+          header={{ title: messages.list.title, back }}
+          content={
+            <OrgEmptyState
+              glyph={glyphs.document}
+              title={messages.editor.missing}
+              message={messages.editor.missingMessage}
+            />
+          }
+        />
+      );
+    case "loaded": {
+      const { form } = content;
+      return (
+        <TemplateFeed
+          isHeaderSticky
+          header={{
+            title: form.pageTitle,
+            description: form.address,
+            badges: pageBadges(form.status, form.place, messages),
+            back,
+            controls: (
+              <AtomLink
+                label={messages.editor.preview}
+                accessibleLabel={messages.editor.previewHint}
+                href={form.previewHref}
+                opensInNewTab
+              />
+            ),
+            secondaryActions: publishAction(
+              form.publish,
+              props.onPublish,
+              messages,
+            ),
+            primaryAction: {
+              label: messages.editor.save,
+              onPress: props.onSave,
+              state: form.saveState,
+            },
+          }}
+          content={
+            <>
+              <EditorNoticeBox
+                notice={form.notice}
+                onReload={() => props.onAsk("discard")}
+              />
+              <Unsaved changes={form.changes} />
+              <MolTextField
+                label={messages.editor.title}
+                value={form.title}
+                error={titleErrorText(form.titleError, messages)}
+                isRequired
+                onChange={props.onTitleChange}
+              />
+              <Blocks {...props} form={form} />
+              <OrgDangerZone
+                title={messages.danger.title}
+                rows={dangerRows(form, props.onAsk, messages)}
+              />
+              <Dialog
+                {...props}
+                dialog={props.state.dialog}
+                confirmState={props.state.dialogState}
+                title={form.pageTitle}
+              />
+              <AtomToast state={toastState(props.state.toast, messages)} />
+            </>
+          }
+        />
+      );
+    }
+  }
+}
+
+function publishAction(
+  state: EditorForm["publish"],
+  onPress: () => void,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (state) {
+    case "hidden":
+      return [];
+    case "enabled":
+    case "disabled":
+    case "pending":
+      return [{ label: messages.editor.publish, onPress, state }];
+  }
+}
+
+function Unsaved(props: {
+  changes: EditorForm["changes"];
+}): ReactElement | null {
+  const messages = useMessages(pagesMessages);
+  switch (props.changes) {
+    case "none":
+      return null;
+    case "unsaved":
+      return (
+        <AtomText text={messages.editor.unsaved} font="body" color="muted" />
+      );
+  }
+}
+
+function EditorNoticeBox(props: {
+  notice: EditorNotice;
+  onReload: () => void;
+}): ReactElement | null {
+  const { notices } = useMessages(pagesMessages);
+  const danger = (text: string) => <MolNotice tone="danger" text={text} />;
+  switch (props.notice) {
+    case "none":
+      return null;
+    case "rejected":
+      return danger(notices.rejected);
+    case "outdated":
+      return (
+        <>
+          {danger(notices.outdated)}
+          <AtomButton
+            label={notices.loadCurrent}
+            appearance="secondary"
+            onPress={props.onReload}
+          />
+        </>
+      );
+    case "gone":
+      return danger(notices.gone);
+    case "homepage":
+      return danger(notices.homepage);
+    case "save-failed":
+      return danger(notices.saveFailed);
+    case "publication-failed":
+      return danger(notices.publicationFailed);
+    case "still-published":
+      return danger(notices.stillPublished);
+    case "delete-failed":
+      return danger(notices.deleteFailed);
+  }
+}
+
+function Blocks(props: EditorActions & { form: EditorForm }): ReactElement {
+  const messages = useMessages(pagesMessages);
+  return (
+    <>
+      <AtomText text={messages.editor.blocks} font="title" element="h2" />
+      <BlockList {...props} blocks={props.form.blocks} />
+      <AtomMenu
+        label={messages.editor.addBlock}
+        appearance="button"
+        groups={[
+          props.form.blockTypes.map(({ type, label }) => ({
+            id: type,
+            label,
+            onAction: () => props.onAddBlock(type),
+          })),
+        ]}
+      />
+    </>
+  );
+}
+
+function BlockList(
+  props: EditorActions & { blocks: EditorForm["blocks"] },
+): ReactElement {
+  const messages = useMessages(pagesMessages);
+  return (
+    <OrgSortableGroups
+      label={messages.editor.blocks}
+      emptyText={messages.editor.noBlocks}
+      groups={props.blocks.map((block, index) => {
+        const title = messages.editor.block(
+          blockLabel(block, messages),
+          index + 1,
+        );
+        return {
+          id: block.id,
+          title,
+          fields: (
+            <BlockFields block={block} onValueChange={props.onValueChange} />
+          ),
+          moveUpLabel: messages.editor.moveUp(title),
+          moveDownLabel: messages.editor.moveDown(title),
+          removeLabel: messages.editor.remove(title),
+        };
+      })}
+      onMove={props.onMoveBlock}
+      onRemove={props.onRemoveBlock}
+    />
+  );
+}
+
+function blockLabel(block: EditorBlock, messages: Messages): string {
+  switch (block.kind) {
+    case "known":
+      return block.label;
+    case "unknown":
+      return messages.editor.unknownBlock;
+  }
+}
+
+function BlockFields(props: {
+  block: EditorBlock;
+  onValueChange: EditorActions["onValueChange"];
+}): ReactElement {
+  const messages = useMessages(pagesMessages);
+  const { block } = props;
+  switch (block.kind) {
+    case "unknown":
+      return (
+        <MolNotice tone="danger" text={messages.editor.unknownBlockMessage} />
+      );
+    case "known":
+      return (
+        <>
+          <BlockRefusal refused={block.refused} />
+          {block.fields.map((entry) => (
+            <BlockField
+              key={entry.name}
+              field={entry}
+              onChange={(value) =>
+                props.onValueChange(block.id, entry.name, value)
+              }
+            />
+          ))}
+        </>
+      );
+  }
+}
+
+function BlockRefusal(props: { refused: "yes" | "no" }): ReactElement | null {
+  const messages = useMessages(pagesMessages);
+  switch (props.refused) {
+    case "no":
+      return null;
+    case "yes":
+      return <MolNotice tone="danger" text={messages.editor.blockRefused} />;
+  }
+}
+
+function dangerRows(
+  form: EditorForm,
+  onAsk: EditorActions["onAsk"],
+  messages: Messages,
+): readonly DangerZoneRow[] {
+  const { danger } = messages;
+  const unpublish = (
+    state: Pick<DangerZoneRow["action"], "state" | "disabledReason">,
+  ): DangerZoneRow => ({
+    title: danger.unpublish,
+    description: danger.unpublishDescription,
+    action: {
+      label: danger.unpublishAction,
+      onPress: () => onAsk("unpublish"),
+      ...state,
+    },
+  });
+  const remove = (
+    state: Pick<DangerZoneRow["action"], "state" | "disabledReason">,
+  ): DangerZoneRow => ({
+    title: danger.delete,
+    description: danger.deleteDescription,
+    action: {
+      label: danger.deleteAction,
+      onPress: () => onAsk("delete"),
+      ...state,
+    },
+  });
+  const homepage = {
+    state: "disabled",
+    disabledReason: danger.homepageReason,
+  } as const;
+  const unpublishRows = ((): readonly DangerZoneRow[] => {
+    switch (form.unpublish) {
+      case "hidden":
+        return [];
+      case "enabled":
+        return [unpublish({})];
+      case "homepage":
+        return [unpublish(homepage)];
+    }
+  })();
+  switch (form.remove) {
+    case "enabled":
+      return [...unpublishRows, remove({})];
+    case "published":
+      return [
+        ...unpublishRows,
+        remove({ state: "disabled", disabledReason: danger.publishedReason }),
+      ];
+    case "homepage":
+      return [...unpublishRows, remove(homepage)];
+  }
+}
+
+function Dialog(props: {
+  dialog: EditorDialog;
+  confirmState: ButtonState;
+  title: string;
+  onDialogClose: () => void;
+  onDialogConfirm: () => void;
+}): ReactElement | null {
+  const { dialogs, danger } = useMessages(pagesMessages);
+  const ask = (
+    title: string,
+    description: string,
+    confirmLabel: string,
+    cancelLabel: string = dialogs.cancel,
+  ) => (
+    <OrgConfirmDialog
+      isOpen
+      title={title}
+      description={description}
+      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
+      confirmState={props.confirmState}
+      onConfirm={props.onDialogConfirm}
+      onClose={props.onDialogClose}
+    />
+  );
+  switch (props.dialog) {
+    case "none":
+      return null;
+    case "leave":
+      return ask(
+        dialogs.leaveTitle,
+        dialogs.leaveDescription,
+        dialogs.leave,
+        dialogs.stay,
+      );
+    case "discard":
+      return ask(
+        dialogs.discardTitle,
+        dialogs.discardDescription,
+        dialogs.discard,
+      );
+    case "unpublish":
+      return ask(
+        dialogs.unpublishTitle,
+        dialogs.unpublishDescription(props.title),
+        danger.unpublishAction,
+      );
+    case "delete":
+      return ask(
+        dialogs.deleteTitle,
+        dialogs.deleteDescription(props.title),
+        danger.deleteAction,
+      );
+  }
+}
+
+function toastState(toast: EditorToast, messages: Messages): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "saved":
+    case "published":
+    case "unpublished":
+      return {
+        status: "shown",
+        key: toast.key,
+        message: messages.toasts[toast.kind],
+      };
+    case "moved":
+      return {
+        status: "shown",
+        key: toast.key,
+        message: messages.toasts.moved(toast.position, toast.count),
+      };
+  }
+}

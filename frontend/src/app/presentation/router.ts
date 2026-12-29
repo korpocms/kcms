@@ -16,6 +16,7 @@ import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
 import { FilesRoute } from "./files-route";
+import { PageEditorRoute, PagesRoute } from "./pages-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
@@ -85,6 +86,8 @@ export type AppUser = {
   readonly managesFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
+  /** Whether they may edit the public pages: pages.edit. */
+  readonly editsPages: boolean;
   /** Whether they may manage the photos of every album: photos.all.manage. */
   readonly managesPhotos: boolean;
   /**
@@ -346,6 +349,23 @@ const photoAlbumRoute = createRoute({
 });
 
 /**
+ * The public pages (PRD 001): the list, and the editor of one. The API
+ * checks pages.edit; the navigation only hides the entry from users
+ * without it.
+ */
+const pagesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages",
+  component: PagesRoute,
+});
+
+const pageEditorRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages/$pageId",
+  component: PageEditorRoute,
+});
+
+/**
  * The people of the association, and with /<id> one person's profile
  * beside them, each with the page's query as ?q=….
  */
@@ -525,6 +545,8 @@ const routeTree = rootRoute.addChildren([
     filesDirectoryRoute,
     photosRoute,
     photoAlbumRoute,
+    pagesRoute,
+    pageEditorRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,

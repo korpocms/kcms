@@ -1,0 +1,256 @@
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type {
+  InvalidField,
+  RequestFailure,
+} from "../../../core/result/public-api/request-result";
+import type {
+  Block,
+  Field,
+  NamedValue,
+  Page,
+  RevisionProblem,
+} from "../domain/model/pages";
+import type { PagesGateway } from "../domain/ports/pages-gateway";
+import type { components, operations } from "./pages-api-types";
+
+type Body<Operation extends keyof operations> =
+  operations[Operation]["requestBody"]["content"]["application/json"];
+type Schemas = components["schemas"];
+
+const BAD_REQUEST = 400;
+const UNPROCESSABLE = 422;
+
+/** PagesErrorCode in the spec. */
+const UNKNOWN_PAGE = 1;
+const SLUG_TAKEN = 2;
+const SLUG_RESERVED = 3;
+const OUTDATED_REVISION = 4;
+const STILL_PUBLISHED = 5;
+const IS_HOMEPAGE = 6;
+const UNKNOWN_REVISION = 7;
+
+/** A refused block, and the refused value within it, if it is one. */
+const BLOCK_POINTER = /^\/blocks\/(\d+)(?:\/values\/(\d+))?/;
+
+/**
+ * The PagesGateway on the Pages operations of the API. Refused values
+ * become problems at their fields, and the business errors of an
+ * operation its outcomes; every other failure is passed on.
+ */
+export function createPagesApiGateway(rpc: RpcClient): PagesGateway {
+  return {
+    async pages(signal) {
+      const body: Body<"v1/pages.list"> = {};
+      const result = await rpc.call<Schemas["PagesList"]>(
+        "v1/pages.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? {
+            kind: "success",
+            data: result.data.pages.map((page) => ({
+              ...page,
+              savedAt: new Date(page.savedAt),
+            })),
+          }
+        : result;
+    },
+    async page(id, signal) {
+      const body: Body<"v1/pages.get"> = { pageId: id };
+      const result = await rpc.call<Schemas["PagesPage"]>(
+        "v1/pages.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        return { kind: "success", data: pageOf(result.data) };
+      }
+      return businessCode(result) === UNKNOWN_PAGE
+        ? { kind: "success", data: null }
+        : result;
+    },
+    async create(page) {
+      const body: Body<"v1/pages.create"> = page;
+      const result = await rpc.call<Schemas["PagesPageReference"]>(
+        "v1/pages.create",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "created", pageId: result.data.pageId };
+      }
+      if (isRejected(result)) {
+        return {
+          kind: "rejected",
+          fields: (["title", "slug"] as const).filter((field) =>
+            result.errors.some((error) => error.pointer === `/${field}`),
+          ),
+        };
+      }
+      switch (businessCode(result)) {
+        case SLUG_TAKEN:
+          return { kind: "slugTaken" };
+        case SLUG_RESERVED:
+          return { kind: "slugReserved" };
+        default:
+          return result;
+      }
+    },
+    async save(draft) {
+      const body: Body<"v1/pages.revisions.save"> = {
+        pageId: draft.pageId,
+        baseRevision: draft.baseRevision,
+        title: draft.title,
+        blocks: draft.blocks.map((block) => ({
+          ...block,
+          values: block.values.map(sentValue),
+        })),
+      };
+      const result = await rpc.call<Schemas["PagesSavedRevision"]>(
+        "v1/pages.revisions.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", latestRevision: result.data.latestRevision };
+      }
+      if (isRejected(result)) {
+        return {
+          kind: "rejected",
+          problems: result.errors.map((error) =>
+            problemAt(error, draft.blocks),
+          ),
+        };
+      }
+      switch (businessCode(result)) {
+        case UNKNOWN_PAGE:
+          return { kind: "unknownPage" };
+        case OUTDATED_REVISION:
+          return { kind: "outdated" };
+        default:
+          return result;
+      }
+    },
+    async publish(pageId, revision) {
+      const body: Body<"v1/pages.revisions.publish"> = { pageId, revision };
+      const result = await rpc.call<Schemas["PagesPublication"]>(
+        "v1/pages.revisions.publish",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "changed", ...result.data };
+      }
+      return businessCode(result) === UNKNOWN_REVISION
+        ? { kind: "unknownPage" }
+        : result;
+    },
+    async unpublish(pageId) {
+      const body: Body<"v1/pages.revisions.unpublish"> = { pageId };
+      const result = await rpc.call<Schemas["PagesPublication"]>(
+        "v1/pages.revisions.unpublish",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "changed", ...result.data };
+      }
+      switch (businessCode(result)) {
+        case UNKNOWN_PAGE:
+          return { kind: "unknownPage" };
+        case IS_HOMEPAGE:
+          return { kind: "homepage" };
+        default:
+          return result;
+      }
+    },
+    async delete(pageId) {
+      const body: Body<"v1/pages.delete"> = { pageId };
+      const result = await rpc.call<unknown>("v1/pages.delete", body);
+      if (result.kind === "success") {
+        return { kind: "deleted" };
+      }
+      switch (businessCode(result)) {
+        case UNKNOWN_PAGE:
+          return { kind: "unknownPage" };
+        case STILL_PUBLISHED:
+          return { kind: "stillPublished" };
+        case IS_HOMEPAGE:
+          return { kind: "homepage" };
+        default:
+          return result;
+      }
+    },
+  };
+}
+
+function businessCode(failure: RequestFailure): number | null {
+  return failure.kind === "serverError" && failure.status === UNPROCESSABLE
+    ? failure.code
+    : null;
+}
+
+function isRejected(
+  failure: RequestFailure,
+): failure is Extract<RequestFailure, { kind: "serverError" }> {
+  return failure.kind === "serverError" && failure.status === BAD_REQUEST;
+}
+
+function pageOf(page: Schemas["PagesPage"]): Page {
+  return {
+    ...page,
+    blocks: page.blocks.map((block) => ({
+      ...block,
+      values: block.values.flatMap(receivedValue),
+    })),
+    blockTypes: page.blockTypes.map((type) => ({
+      ...type,
+      fields: type.fields.map(fieldOf),
+    })),
+  };
+}
+
+function fieldOf(field: Schemas["PagesField"]): Field {
+  const { kind, name, label, isRequired } = field;
+  switch (kind) {
+    case "text":
+    case "richText":
+      return { kind, name, label, isRequired, maxLength: field.maxLength };
+  }
+}
+
+/** The value by the one property it has; none for a value without any. */
+function receivedValue(
+  value: Schemas["PagesFieldValue"],
+): readonly NamedValue[] {
+  return value.text === undefined
+    ? []
+    : [{ name: value.name, value: { kind: "text", text: value.text } }];
+}
+
+function sentValue({ name, value }: NamedValue): Schemas["PagesFieldValue"] {
+  switch (value.kind) {
+    case "text":
+      return { name, text: value.text };
+  }
+}
+
+/**
+ * The refused part a JSON pointer names. A pointer deeper into a value
+ * is a problem of its field.
+ */
+function problemAt(
+  error: InvalidField,
+  blocks: readonly Block[],
+): RevisionProblem {
+  if (error.pointer === "/title") {
+    return { kind: "title" };
+  }
+  const match = BLOCK_POINTER.exec(error.pointer);
+  const block = match === null ? undefined : blocks[Number(match[1])];
+  if (match === null || block === undefined) {
+    return { kind: "other" };
+  }
+  const value =
+    match[2] === undefined ? undefined : block.values[Number(match[2])];
+  return value === undefined
+    ? { kind: "block", blockId: block.id }
+    : { kind: "field", blockId: block.id, field: value.name };
+}
