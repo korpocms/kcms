@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   ContactInput,
   ContactsProfileOutcome,
@@ -9,7 +10,10 @@ import type {
  * implements.
  */
 export type NotfallkontakteGateway = {
-  profile(memberId: string): Promise<ContactsProfileOutcome>;
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ContactsProfileOutcome>>;
   saveContacts(
     memberId: string,
     contacts: readonly ContactInput[],
