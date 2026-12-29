@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   PositionEntry,
   SemesterDetails,
 } from "../../domain/public-api/semesters-facade";
-import { positionsQuery, semesterQuery } from "../view-models/semester-queries";
+import { positionsRead, semesterRead } from "../view-models/semester-queries";
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
@@ -49,15 +49,12 @@ export function useSemesterOffices(
   semesterId: string,
 ): SemesterOffices | "missing" | undefined {
   const facade = useSemestersFacade();
-  const details = useQuery({
-    ...semesterQuery(facade, semesterId),
-    retry: false,
-  });
-  const positions = useQuery({ ...positionsQuery(facade), retry: false });
-  if (details.isError || positions.isError) {
+  const details = useRead(semesterRead(facade, semesterId));
+  const positions = useRead(positionsRead(facade));
+  if (details.kind === "failed" || positions.kind === "failed") {
     return "missing";
   }
-  if (details.data === undefined || positions.data === undefined) {
+  if (details.kind !== "loaded" || positions.kind !== "loaded") {
     return undefined;
   }
   const sorted = [...positions.data].sort((a, b) => a.sortOrder - b.sortOrder);

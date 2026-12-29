@@ -1,4 +1,5 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
 import {
   handoverDaysOf,
@@ -8,12 +9,14 @@ import {
 import type {
   AssignmentPage,
   AssignmentSearch,
+  ChangeOutcome,
   DischargeState,
   DayRange,
   FoundAssignment,
   FoundSemester,
   MatchedPart,
   NameFilter,
+  SaveOutcome,
   SemesterJubilees,
   SemesterPage,
   SemesterSearch,
@@ -106,36 +109,37 @@ export type MemberChoiceEntry = {
   readonly name: string;
 };
 
-/**
- * How a change ended.
- */
-export type SemestersChangeOutcome =
-  | "done"
-  | "start-taken"
-  | "own-charge"
-  | "refused";
+/** How a change ended. */
+export type SemestersChangeOutcome = ChangeOutcome;
 
-/**
- * How saving ended: done with the ID of the saved one, or not done.
- */
-export type SemestersSaveOutcome =
-  | { readonly outcome: "done"; readonly id: string }
-  | { readonly outcome: Exclude<SemestersChangeOutcome, "done"> };
+/** How saving ended: done with the ID of the saved one, or not done. */
+export type SemestersSaveOutcome = SaveOutcome;
 
 /**
  * The Semesters feature for the rest of the frontend (PRD 005):
  * semesters, positions, and who holds which position.
  */
 export type SemestersFacade = {
-  semesters(): Promise<readonly SemesterEntry[]>;
-  semester(id: string): Promise<SemesterDetails>;
+  semesters(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly SemesterEntry[]>>;
+  semester(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<SemesterDetails>>;
   /** One page of the semesters a search finds; needs semesters.view. */
-  searchSemesters(search: SemesterSearch): Promise<SemesterPage>;
+  searchSemesters(
+    search: SemesterSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<SemesterPage>>;
   /**
    * One page of who held which position, as a search finds them; needs
    * semesters.view and members.view.
    */
-  searchAssignments(search: AssignmentSearch): Promise<AssignmentPage>;
+  searchAssignments(
+    search: AssignmentSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<AssignmentPage>>;
   /**
    * Creates a semester when id is null, otherwise changes it. It lasts
    * until the next semester starts; no two start on the same day.
@@ -146,7 +150,9 @@ export type SemestersFacade = {
     startsOn: string,
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
-  positions(): Promise<readonly PositionEntry[]>;
+  positions(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly PositionEntry[]>>;
   /**
    * Creates a position at the end when id is null, otherwise changes it.
    * A blank abbreviation means none.
@@ -166,7 +172,10 @@ export type SemestersFacade = {
   ): Promise<SemestersChangeOutcome>;
   deletePosition(id: string): Promise<SemestersChangeOutcome>;
   /** Every position the member held, ordered by the semester's start. */
-  positionsOfMember(memberId: string): Promise<readonly MemberPositionEntry[]>;
+  positionsOfMember(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberPositionEntry[]>>;
   addAssignment(
     semesterId: string,
     positionId: string,
@@ -184,14 +193,18 @@ export type SemestersFacade = {
     memberId: string,
     isDischarged: boolean | null,
   ): Promise<SemestersChangeOutcome>;
-  members(): Promise<readonly MemberChoiceEntry[]>;
+  members(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberChoiceEntry[]>>;
   /**
    * The Semesterjubiläen of the current semester, then of the next if it
    * is recorded (PRD 005); for every logged-in user.
    */
-  jubilees(): Promise<readonly SemesterJubilees[]>;
+  jubilees(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly SemesterJubilees[]>>;
   /** The handover period; needs semesters.manage. */
-  settings(): Promise<SemestersSettings>;
+  settings(signal: AbortSignal): Promise<RequestResult<SemestersSettings>>;
   /** Saves the handover period, 0 to 90 days; needs semesters.manage. */
   saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };
@@ -199,14 +212,16 @@ export type SemestersFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createSemestersFacade(rpc: LegacyRpcClient): SemestersFacade {
+export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
   const assembly = createSemestersAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {
-    semesters: () => gateway().semesters(),
-    semester: (id) => gateway().semester(id),
-    searchSemesters: (search) => gateway().searchSemesters(search),
-    searchAssignments: (search) => gateway().searchAssignments(search),
+    semesters: (signal) => gateway().semesters(signal),
+    semester: (id, signal) => gateway().semester(id, signal),
+    searchSemesters: (search, signal) =>
+      gateway().searchSemesters(search, signal),
+    searchAssignments: (search, signal) =>
+      gateway().searchAssignments(search, signal),
     saveSemester: (id, displayName, startsOn) =>
       gateway().saveSemester({
         id,
@@ -214,7 +229,7 @@ export function createSemestersFacade(rpc: LegacyRpcClient): SemestersFacade {
         startsOn,
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
-    positions: () => gateway().positions(),
+    positions: (signal) => gateway().positions(signal),
     savePosition: (id, displayName, abbreviation, isCharge) =>
       gateway().savePosition({
         id,
@@ -226,16 +241,17 @@ export function createSemestersFacade(rpc: LegacyRpcClient): SemestersFacade {
     archivePosition: (id, isArchived) =>
       gateway().archivePosition({ id, isArchived }),
     deletePosition: (id) => gateway().deletePosition(id),
-    positionsOfMember: (memberId) => gateway().positionsOfMember(memberId),
+    positionsOfMember: (memberId, signal) =>
+      gateway().positionsOfMember(memberId, signal),
     addAssignment: (semesterId, positionId, memberId) =>
       gateway().addAssignment({ semesterId, positionId, memberId }),
     removeAssignment: (semesterId, positionId, memberId) =>
       gateway().removeAssignment({ semesterId, positionId, memberId }),
     discharge: (semesterId, positionId, memberId, isDischarged) =>
       gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
-    members: () => gateway().members(),
-    jubilees: () => gateway().jubilees(),
-    settings: () => gateway().settings(),
+    members: (signal) => gateway().members(signal),
+    jubilees: (signal) => gateway().jubilees(signal),
+    settings: (signal) => gateway().settings(signal),
     saveSettings: (settings) => gateway().saveSettings(settings),
   };
 }

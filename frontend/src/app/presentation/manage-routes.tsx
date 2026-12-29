@@ -24,7 +24,10 @@ import { RequestsScreen } from "../../features/registration/presentation/entry/r
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
-import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
+import {
+  type CopyPermissions,
+  PositionsScreen,
+} from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
@@ -124,6 +127,25 @@ function useCopyPermissions():
   }
 }
 
+/**
+ * The copying with its end as a value, for the positions. Goes away once
+ * useCopyPermissions() returns one, with the results of the Access facade.
+ */
+function reported(
+  copy: ReturnType<typeof useCopyPermissions>,
+): CopyPermissions | undefined {
+  switch (typeof copy) {
+    case "undefined":
+      return undefined;
+    case "function":
+      return (fromGroup, toGroup) =>
+        copy(fromGroup, toGroup).then(
+          () => ({ kind: "done" }),
+          () => ({ kind: "failed" }),
+        );
+  }
+}
+
 /** The membership statuses at /app/configuration/statuses. */
 export function ManageStatusesRoute(): ReactElement {
   return (
@@ -167,7 +189,7 @@ export function ManagePositionsRoute(): ReactElement {
   return (
     <PositionsScreen
       permissionsSection={usePermissionsSection()}
-      copyPermissions={useCopyPermissions()}
+      copyPermissions={reported(useCopyPermissions())}
     />
   );
 }

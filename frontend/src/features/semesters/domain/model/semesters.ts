@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A semester from its first to its last day, both YYYY-MM-DD. It lasts
  * until the next semester starts; the newest one is open and has no end.
@@ -90,17 +92,24 @@ export type MemberChoice = {
 };
 
 /**
- * How a change ended: done, refused because another semester starts on
- * the same day, or refused for another reason.
+ * Why the API refused a change: another semester starts on the same day,
+ * nobody decides about their own Charge, or another reason.
  */
-export type ChangeOutcome = "done" | "start-taken" | "own-charge" | "refused";
+export type ChangeRefusal = "start-taken" | "own-charge" | "refused";
+
+/** How a change ended: done, refused, or a failure of the request. */
+export type ChangeOutcome =
+  | { readonly kind: "done" }
+  | { readonly kind: ChangeRefusal }
+  | RequestFailure;
 
 /**
  * How saving ended: done with the ID of the saved one, or not done.
  */
 export type SaveOutcome =
-  | { readonly outcome: "done"; readonly id: string }
-  | { readonly outcome: Exclude<ChangeOutcome, "done"> };
+  | { readonly kind: "done"; readonly id: string }
+  | { readonly kind: ChangeRefusal }
+  | RequestFailure;
 
 /**
  * The settings of the semesters.
@@ -114,10 +123,13 @@ export type SemestersSettings = {
 };
 
 /**
- * How saving the settings ended: saved, or the backend refused the
- * handover period.
+ * How saving the settings ended: saved, the backend refused the
+ * handover period, or a failure of the request.
  */
-export type SettingsSaveOutcome = "saved" | "rejected";
+export type SettingsSaveOutcome =
+  | { readonly kind: "saved" }
+  | { readonly kind: "rejected" }
+  | RequestFailure;
 
 /**
  * A part of a name that matched the words of a search, from start up to,

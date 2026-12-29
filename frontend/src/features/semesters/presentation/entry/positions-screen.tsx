@@ -1,7 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
-import { usePositionsViewModel } from "../view-models/use-positions-view-model";
+import {
+  type CopyPermissions,
+  usePositionsViewModel,
+} from "../view-models/use-positions-view-model";
 import { PositionsView } from "../views/positions-view";
 import { useSemestersFacade } from "./semesters-facade-context";
+
+export type { CopyPermissions };
 
 /**
  * The group a position stands for, as a section of its permissions gets
@@ -20,11 +25,11 @@ export type PositionGroup = {
  * The administration of positions. With permissionsSection, the chosen
  * position shows the permissions it grants below its data. With
  * copyPermissions, a duplicate gets the permissions of the group it
- * copies; both are group references.
+ * copies; both are group references. If that fails, the page says so.
  */
 export function PositionsScreen(props: {
   permissionsSection?: (group: PositionGroup) => ReactNode;
-  copyPermissions?: (fromGroup: string, toGroup: string) => Promise<void>;
+  copyPermissions?: CopyPermissions;
 }): ReactElement {
   const copy = props.copyPermissions;
   const viewModel = usePositionsViewModel(

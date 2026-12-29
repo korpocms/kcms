@@ -72,7 +72,7 @@ export function composeApp(): ReactElement {
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const bierfamilieFacade = createBierfamilieFacade(rpc);
   const notfallkontakteFacade = createNotfallkontakteFacade(rpc);
-  const semestersFacade = createSemestersFacade(rpc);
+  const semestersFacade = createSemestersFacade(network.rpc);
   const registrationFacade = createRegistrationFacade(rpc);
   const birthdaysFacade = createBirthdaysFacade(network.rpc);
   const eventsFacade = createEventsFacade(network.rpc);

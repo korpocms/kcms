@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { SemesterEntry } from "../../domain/public-api/semesters-facade";
 import {
-  positionsQuery,
-  semesterQuery,
-  semestersQuery,
+  positionsRead,
+  semesterRead,
+  semestersRead,
 } from "../view-models/semester-queries";
 import {
   type SemesterRef,
@@ -23,23 +24,23 @@ export type { SemesterRef, SemesterTasks };
 export function useSemesterTasks(enabled: boolean): SemesterTasks {
   const facade = useSemestersFacade();
   const semesters =
-    useQuery({ ...semestersQuery(facade), enabled, retry: false }).data ?? [];
+    latestData(useRead(enabled ? semestersRead(facade) : null)) ?? [];
   const around = semestersAround(semesters, localDay(new Date()));
   const positions =
-    useQuery({ ...positionsQuery(facade), enabled, retry: false }).data ?? [];
+    latestData(useRead(enabled ? positionsRead(facade) : null)) ?? [];
   return semesterTasksOf(positions, {
-    current: useDetails(around.current, enabled),
-    next: useDetails(around.next, enabled),
-    previous: useDetails(around.previous, enabled),
+    current: useDetails(around.current),
+    next: useDetails(around.next),
+    previous: useDetails(around.previous),
   });
 }
 
-function useDetails(semester: SemesterEntry | undefined, enabled: boolean) {
-  return useQuery({
-    ...semesterQuery(useSemestersFacade(), semester?.id ?? ""),
-    enabled: enabled && semester !== undefined,
-    retry: false,
-  }).data;
+/** The details of a semester; without one, it asks for nothing. */
+function useDetails(semester: SemesterEntry | undefined) {
+  const facade = useSemestersFacade();
+  return latestData(
+    useRead(semester === undefined ? null : semesterRead(facade, semester.id)),
+  );
 }
 
 function localDay(date: Date): string {

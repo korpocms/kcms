@@ -1,7 +1,15 @@
 import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import type {
+  PositionEntry,
+  SemestersFacade,
+} from "../../domain/public-api/semesters-facade";
 import type {
   PositionDialogState,
   PositionForm,
@@ -13,8 +21,17 @@ import {
   POSITION_KINDS,
   POSITION_STATES,
 } from "../views/positions-view";
-import { positionsQuery } from "./semester-queries";
+import { positionsRead } from "./semester-queries";
 import { useChange } from "./use-change";
+
+/**
+ * Gives a copy the permissions of what it copies, and says whether that
+ * worked; the copy comes second.
+ */
+export type CopyPermissions = (
+  from: string,
+  to: string,
+) => Promise<{ readonly kind: "done" } | { readonly kind: "failed" }>;
 
 type Dialog = "none" | "create" | "duplicate" | "rename" | "delete";
 
@@ -33,7 +50,7 @@ const EMPTY_FORM: PositionForm = {
  */
 export function usePositionsViewModel(
   facade: SemestersFacade,
-  copyPermissions?: (fromId: string, toId: string) => Promise<void>,
+  copyPermissions?: CopyPermissions,
 ) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
@@ -59,11 +76,10 @@ export function usePositionsViewModel(
     filter.kinds.length !== DEFAULT_POSITION_FILTER.kinds.length ||
     filter.states.join() !== DEFAULT_POSITION_FILTER.states.join();
   const change = useChange();
-  const queryClient = useQueryClient();
-  const positions = useQuery(positionsQuery(facade));
-  const selected = positions.data?.find(
-    (position) => position.id === selectedId,
-  );
+  const cache = useReadCache();
+  const positions = useRead(positionsRead(facade));
+  const known = latestData(positions) ?? [];
+  const selected = known.find((position) => position.id === selectedId);
 
   const open = (next: Dialog, nextForm: PositionForm): void => {
     setDialog(next);
@@ -79,18 +95,7 @@ export function usePositionsViewModel(
   });
 
   const state: PositionsState = {
-    list: positions.isPending
-      ? { kind: "loading" }
-      : positions.isError
-        ? { kind: "failed" }
-        : positions.data.length === 0
-          ? { kind: "empty" }
-          : {
-              kind: "loaded",
-              positions: positions.data.filter((position) =>
-                matches(position, filter),
-              ),
-            },
+    list: listState(positions, filter),
     filterSections: filters.sections,
     selectedId,
     detail:
@@ -147,9 +152,7 @@ export function usePositionsViewModel(
       ? undefined
       : (id: string, toIndex: number) => {
           // Archived positions take no part in the order.
-          const list = (positions.data ?? []).filter(
-            (position) => !position.isArchived,
-          );
+          const list = known.filter((position) => !position.isArchived);
           const moved = list.find((position) => position.id === id);
           if (moved === undefined) {
             return;
@@ -157,7 +160,7 @@ export function usePositionsViewModel(
           const order = list.filter((position) => position.id !== id);
           order.splice(toIndex, 0, moved);
           // Shown at once; the reload after the change confirms it.
-          queryClient.setQueryData(positionsQuery(facade).queryKey, order);
+          cache.set(positionsRead(facade), order);
           change.run(() =>
             facade.reorderPositions(order.map((position) => position.id)),
           );
@@ -174,16 +177,14 @@ export function usePositionsViewModel(
             return;
           }
           change.run(
-            async () =>
-              (
-                await facade.savePosition(
-                  dialog === "rename" ? (selectedId ?? null) : null,
-                  form.displayName,
-                  // An Amt has no Kürzel, so leaving the Charge clears it.
-                  form.kind === "charge" ? form.abbreviation : "",
-                  form.kind === "charge",
-                )
-              ).outcome,
+            () =>
+              facade.savePosition(
+                dialog === "rename" ? (selectedId ?? null) : null,
+                form.displayName,
+                // An Amt has no Kürzel, so leaving the Charge clears it.
+                form.kind === "charge" ? form.abbreviation : "",
+                form.kind === "charge",
+              ),
             { toast: "saved", onDone: close },
           );
           return;
@@ -203,13 +204,15 @@ export function usePositionsViewModel(
                 form.abbreviation,
                 form.kind === "charge",
               );
-              if (saved.outcome === "done") {
-                copyId = saved.id;
-                if (sourceId !== undefined) {
-                  await copyPermissions?.(sourceId, saved.id);
-                }
+              if (saved.kind !== "done") {
+                return saved;
               }
-              return saved.outcome;
+              copyId = saved.id;
+              const copied =
+                sourceId === undefined
+                  ? undefined
+                  : await copyPermissions?.(sourceId, saved.id);
+              return copied ?? saved;
             },
             {
               toast: "saved",
@@ -234,6 +237,28 @@ export function usePositionsViewModel(
     },
     onDialogClose: close,
   };
+}
+
+function listState(
+  positions: ReadState<readonly PositionEntry[]>,
+  filter: PositionFilter,
+): PositionsState["list"] {
+  switch (positions.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return positions.data.length === 0
+        ? { kind: "empty" }
+        : {
+            kind: "loaded",
+            positions: positions.data.filter((position) =>
+              matches(position, filter),
+            ),
+          };
+  }
 }
 
 function dialogState(

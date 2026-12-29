@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { SemesterJubilees } from "../../domain/public-api/semesters-facade";
-import { jubileesQuery } from "../view-models/semester-queries";
+import { jubileesRead } from "../view-models/semester-queries";
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
@@ -18,13 +18,14 @@ export type JubileesState =
 
 /** The Semesterjubiläen, such as for the start page. */
 export function useJubilees(): JubileesState {
-  const query = useQuery(jubileesQuery(useSemestersFacade()));
-  switch (query.status) {
-    case "pending":
+  const jubilees = useRead(jubileesRead(useSemestersFacade()));
+  switch (jubilees.kind) {
+    case "idle":
+    case "loading":
       return { kind: "loading" };
-    case "error":
+    case "failed":
       return { kind: "failed" };
-    case "success":
-      return { kind: "loaded", semesters: query.data };
+    case "loaded":
+      return { kind: "loaded", semesters: jubilees.data };
   }
 }
