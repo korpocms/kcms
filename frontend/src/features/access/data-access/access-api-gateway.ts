@@ -425,6 +425,7 @@ function sessionOf(session: ApiSession): Session {
           },
     permissions: [...session.permissions],
     timeZone: session.timeZone,
+    parallelRequests: session.parallelRequests,
   };
 }
 
