@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { associationNameQuery } from "../view-models/association-name-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { associationNameRead } from "../view-models/association-name-query";
 import { useAssociationFacade } from "./association-facade-context";
 
 /**
@@ -9,6 +10,5 @@ import { useAssociationFacade } from "./association-facade-context";
  */
 export function useAssociationName(productName: string): string {
   const facade = useAssociationFacade();
-  const name = useQuery(associationNameQuery(facade));
-  return name.data ?? productName;
+  return latestData(useRead(associationNameRead(facade))) ?? productName;
 }

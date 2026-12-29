@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   type AddressIssue,
   type AssociationFacade,
-  type AssociationSaveOutcome,
   type AssociationSettings,
   type AssociationSettingsProblem,
   addressIssues,
@@ -16,9 +18,13 @@ import type {
   GeneralForm,
   GeneralSettingsState,
 } from "../views/general-settings-view";
-import { associationNameKey } from "./association-name-query";
+import { associationNameRead } from "./association-name-query";
 
-const QUERY_KEY = ["association", "settings"] as const;
+const settingsRead = (facade: AssociationFacade) =>
+  defineRead({
+    key: ["association", "settings"],
+    run: (signal) => facade.settings(signal),
+  });
 
 /**
  * The values being edited, until they are saved or the page is left.
@@ -53,7 +59,7 @@ const NOTHING_REFUSED: Refused = {
  * the next request.
  */
 export function useGeneralSettingsViewModel(facade: AssociationFacade) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checked, setChecked] = useState(false);
   const [refused, setRefused] = useState<Refused>(NOTHING_REFUSED);
@@ -61,21 +67,18 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
   const [toast, setToast] = useState<GeneralSettingsState["toast"]>({
     kind: "none",
   });
-  const settings = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: () => facade.settings(),
-  });
+  const settings = useRead(settingsRead(facade));
   const current = facade.currentAddress();
 
-  const save = useMutation({
-    mutationFn: (values: Draft): Promise<AssociationSaveOutcome> =>
+  const save = useChange({
+    run: (values: Draft) =>
       facade.saveSettings({ name: values.name, addresses: listOf(values) }),
-    onSuccess: (outcome) => {
+    onOutcome: (outcome) => {
       switch (outcome.kind) {
         case "saved":
-          queryClient.setQueryData(QUERY_KEY, outcome.settings);
+          cache.set(settingsRead(facade), outcome.settings);
           // The menu shows the new name at once.
-          queryClient.setQueryData(associationNameKey, outcome.settings.name);
+          cache.set(associationNameRead(facade), outcome.settings.name);
           setDraft(null);
           setChecked(false);
           setRefused(NOTHING_REFUSED);
@@ -88,30 +91,40 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
         case "rejected":
           setRefused(refusedOf(outcome.problems));
           setNotice("rejected");
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("save-failed");
+          return;
+        default:
+          outcome satisfies never;
       }
     },
-    onError: () => setNotice("save-failed"),
   });
 
-  const loaded = settings.data;
+  const loaded = latestData(settings);
   const values = draft ?? (loaded === undefined ? null : draftOf(loaded));
 
   const content = ((): GeneralSettingsState["content"] => {
-    if (settings.isPending) {
-      return { kind: "loading" };
+    switch (settings.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return {
+          kind: "loaded",
+          form: formOf(draft ?? draftOf(settings.data), current, {
+            checked,
+            refused,
+            notice,
+            saving: save.isRunning,
+          }),
+        };
     }
-    if (settings.isError || values === null) {
-      return { kind: "failed" };
-    }
-    return {
-      kind: "loaded",
-      form: formOf(values, current, {
-        checked,
-        refused,
-        notice,
-        saving: save.isPending,
-      }),
-    };
   })();
 
   const edit = (change: (current: Draft) => Draft) => {
@@ -153,7 +166,7 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
         ),
       })),
     onSave: () => {
-      if (values === null || save.isPending) {
+      if (values === null || save.isRunning) {
         return;
       }
       setChecked(true);
@@ -161,7 +174,7 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
         setNotice("rejected");
         return;
       }
-      save.mutate(values);
+      save.start(values);
     },
   };
 }

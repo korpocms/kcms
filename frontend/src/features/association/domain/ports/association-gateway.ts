@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   AssociationSaveOutcome,
   AssociationSettings,
@@ -10,8 +11,8 @@ import type {
  */
 export type AssociationGateway = {
   /** The public name of the association, or null while none is set. */
-  name(): Promise<string | null>;
-  settings(): Promise<AssociationSettings>;
+  name(signal: AbortSignal): Promise<RequestResult<string | null>>;
+  settings(signal: AbortSignal): Promise<RequestResult<AssociationSettings>>;
   saveSettings(
     draft: AssociationSettingsDraft,
   ): Promise<AssociationSaveOutcome>;
