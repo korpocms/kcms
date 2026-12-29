@@ -13,7 +13,8 @@
     [030_session_and_login.md](./030_session_and_login.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
     [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
-    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md);
+    [051_client_side_request_queue.md](./051_client_side_request_queue.md)
 
 ## Context
 
@@ -147,6 +148,12 @@ and `detail`. Two extensions are added:
 Messages in `title` and `detail` are for people and never parsed by
 clients.
 
+An error response may carry the header `X-Is-Retryable: true`. It
+promises that the request changed nothing, so sending it again is safe;
+a response without that certainty never carries it. The first-party
+client already understands the header (ADR 051); the backend will send it
+later.
+
 ### Spec
 
 -   Each operation version is one path in the OpenAPI spec (ADR 029),
@@ -238,6 +245,10 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Mark errors that are    Project stakeholders
+                          safe to send again with
+                          `X-Is-Retryable` (ADR
+                          051)
   2026-12-22              Send several files in   Project stakeholders
                           one upload as parts
                           `file0`, `file1`, and so
