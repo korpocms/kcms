@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   CreationOutcome,
   DecisionOutcome,
@@ -14,8 +15,13 @@ import type {
  */
 export type RegistrationGateway = {
   submit(draft: RequestDraft): Promise<SubmitOutcome>;
-  requests(archived: boolean): Promise<readonly RequestRecord[]>;
-  memberChoices(): Promise<MemberChoices | "not-permitted">;
+  requests(
+    archived: boolean,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly RequestRecord[]>>;
+  memberChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<MemberChoices | "not-permitted">>;
   create(
     id: string,
     memberId: string | null,

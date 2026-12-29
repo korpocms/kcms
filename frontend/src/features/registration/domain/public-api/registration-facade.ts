@@ -1,4 +1,8 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../../core/result/public-api/request-result";
 import { createRegistrationAssembly } from "../internal/assembly/registration-assembly";
 
 /**
@@ -6,7 +10,8 @@ import { createRegistrationAssembly } from "../internal/assembly/registration-as
  * request from the login page, deciding on pending requests, and
  * restoring archived ones. A plain
  * object; app/composition creates it and passes it to the feature's
- * screens through RegistrationFacadeProvider.
+ * screens through RegistrationFacadeProvider. A read runs until its
+ * signal cancels it.
  */
 export type RegistrationFacade = {
   /** Sends a request; every visitor may. */
@@ -15,13 +20,18 @@ export type RegistrationFacade = {
    * The open requests, oldest first, or with archived the archived ones,
    * most recently archived first; needs registration.requests.manage.
    */
-  requests(archived: boolean): Promise<readonly RegistrationRequest[]>;
+  requests(
+    archived: boolean,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly RegistrationRequest[]>>;
   /**
    * The members an account can be linked to, and whether accepting a
    * request mails the invitation now; "not-permitted" without the
    * permission to handle requests, so only a new member can be chosen.
    */
-  memberChoices(): Promise<RegistrationMemberChoices | "not-permitted">;
+  memberChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<RegistrationMemberChoices | "not-permitted">>;
   /**
    * Creates an account from the request with a new member, if memberId is
    * null, or linked to that member, then mails the account its
@@ -142,45 +152,48 @@ export type RegistrationInvitation =
 
 /**
  * How creating an account ended: created, with what became of its
- * invitation, or refused like any decision.
+ * invitation, or refused or failed like any decision. It may carry the
+ * link of the invitation, so do not cache it.
  */
 export type RegistrationCreationResult =
   | { readonly kind: "created"; readonly invitation: RegistrationInvitation }
-  | { readonly kind: Exclude<RegistrationDecisionResult, "done"> };
+  | Exclude<RegistrationDecisionResult, { readonly kind: "done" }>;
 
 /**
- * How sending a request ended: received, or refused as invalid.
+ * How sending a request ended: received, refused as invalid, or failed.
  */
-export type RegistrationSubmitResult = "received" | "invalid";
+export type RegistrationSubmitResult =
+  | { readonly kind: "received" }
+  | { readonly kind: "invalid" }
+  | RequestFailure;
 
 /**
  * How a decision ended: done, refused because an account has the
  * address, because the chosen member has an account, because the caller
- * lacks a permission, or for another reason.
+ * lacks a permission, or for another reason, or failed.
  */
 export type RegistrationDecisionResult =
-  | "done"
-  | "email-taken"
-  | "member-has-account"
-  | "not-permitted"
-  | "refused";
+  | { readonly kind: "done" }
+  | { readonly kind: "email-taken" }
+  | { readonly kind: "member-has-account" }
+  | { readonly kind: "not-permitted" }
+  | { readonly kind: "refused" }
+  | RequestFailure;
 
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createRegistrationFacade(
-  rpc: LegacyRpcClient,
-): RegistrationFacade {
+export function createRegistrationFacade(rpc: RpcClient): RegistrationFacade {
   const assembly = createRegistrationAssembly(rpc);
   return {
     submit(draft) {
       return assembly.registrationService().submit(draft);
     },
-    requests(archived) {
-      return assembly.registrationService().requests(archived);
+    requests(archived, signal) {
+      return assembly.registrationService().requests(archived, signal);
     },
-    memberChoices() {
-      return assembly.registrationService().memberChoices();
+    memberChoices(signal) {
+      return assembly.registrationService().memberChoices(signal);
     },
     create(id, memberId, status) {
       return assembly.registrationService().create(id, memberId, status);

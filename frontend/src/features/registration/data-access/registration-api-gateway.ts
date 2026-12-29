@@ -1,13 +1,12 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { RequestFailure } from "../../../core/result/public-api/request-result";
 import type {
   CreationOutcome,
   DecisionOutcome,
   Invitation,
   InvitationMail,
   InvitationProblem,
-  MemberChoices,
-  RequestRecord,
+  SubmitOutcome,
 } from "../domain/model/requests";
 import type { RegistrationGateway } from "../domain/ports/registration-gateway";
 import type { components, operations } from "./registration-api-types";
@@ -30,56 +29,59 @@ const ONCE = { retries: 0 };
 const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
 
 /**
- * The RegistrationGateway on the Registration operations of the API.
+ * The RegistrationGateway on the Registration operations of the API. A
+ * refusal becomes its own kind; every other failure is passed on.
  */
 export function createRegistrationApiGateway(
-  rpc: LegacyRpcClient,
+  rpc: RpcClient,
 ): RegistrationGateway {
   return {
-    async submit(draft) {
+    async submit(draft): Promise<SubmitOutcome> {
       const body: Body<"v1/registration.submit"> = draft;
-      try {
-        await rpc.call<Record<string, never>>(
-          "v1/registration.submit",
-          body,
-          ONCE,
-        );
-        return "received";
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-          return "invalid";
-        }
-        throw error;
+      const result = await rpc.call<unknown>(
+        "v1/registration.submit",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return { kind: "received" };
       }
+      return result.kind === "serverError" && result.status === UNPROCESSABLE
+        ? { kind: "invalid" }
+        : result;
     },
 
-    async requests(archived: boolean): Promise<readonly RequestRecord[]> {
+    async requests(archived, signal) {
       const body: Body<"v1/registration.requests.list"> = { archived };
-      return (
-        await rpc.call<components["schemas"]["RequestList"]>(
-          "v1/registration.requests.list",
-          body,
-        )
-      ).requests;
+      const result = await rpc.call<components["schemas"]["RequestList"]>(
+        "v1/registration.requests.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.requests }
+        : result;
     },
 
-    async memberChoices(): Promise<MemberChoices | "not-permitted"> {
+    async memberChoices(signal) {
       const body: Body<"v1/registration.memberChoices"> = {};
-      try {
-        const choices = await rpc.call<
-          components["schemas"]["LinkableMemberList"]
-        >("v1/registration.memberChoices", body);
-        return {
-          members: choices.members,
-          statuses: choices.statuses,
-          invitationMail: invitationMailOf(choices.invitationMail),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
-          return "not-permitted";
-        }
-        throw error;
+      const result = await rpc.call<
+        components["schemas"]["LinkableMemberList"]
+      >("v1/registration.memberChoices", body, { signal });
+      if (result.kind !== "success") {
+        return result.kind === "serverError" && result.status === FORBIDDEN
+          ? { kind: "success", data: "not-permitted" }
+          : result;
       }
+      const { members, statuses, invitationMail } = result.data;
+      return {
+        kind: "success",
+        data: {
+          members,
+          statuses,
+          invitationMail: invitationMailOf(invitationMail),
+        },
+      };
     },
 
     async create(id, memberId, status): Promise<CreationOutcome> {
@@ -88,14 +90,17 @@ export function createRegistrationApiGateway(
         memberId,
         status,
       };
-      try {
-        const { invitation } = await rpc.call<
-          components["schemas"]["RequestCreated"]
-        >("v1/registration.requests.create", body, ONE_MAIL);
-        return { kind: "created", invitation: invitationOf(invitation) };
-      } catch (error) {
-        return { kind: refusal(error) };
-      }
+      const result = await rpc.call<components["schemas"]["RequestCreated"]>(
+        "v1/registration.requests.create",
+        body,
+        ONE_MAIL,
+      );
+      return result.kind === "success"
+        ? {
+            kind: "created",
+            invitation: invitationOf(result.data.invitation),
+          }
+        : refusalOr(result);
     },
 
     archive(id) {
@@ -109,39 +114,36 @@ export function createRegistrationApiGateway(
 }
 
 async function decision<Operation extends keyof operations>(
-  rpc: LegacyRpcClient,
+  rpc: RpcClient,
   operation: Operation,
   body: Body<Operation>,
 ): Promise<DecisionOutcome> {
-  try {
-    await rpc.call<unknown>(operation, body);
-    return "done";
-  } catch (error) {
-    return refusal(error);
-  }
+  const result = await rpc.call<unknown>(operation, body);
+  return result.kind === "success" ? { kind: "done" } : refusalOr(result);
 }
 
-/**
- * The decision outcome of a refused call; rethrows anything else.
- */
-function refusal(error: unknown): Exclude<DecisionOutcome, "done"> {
-  if (!(error instanceof ApiProblem)) {
-    throw error;
+/** Why a decision was refused, or the failure as it is. */
+function refusalOr(
+  failure: RequestFailure,
+): Exclude<DecisionOutcome, { readonly kind: "done" }> {
+  if (failure.kind !== "serverError") {
+    return failure;
   }
-  if (error.status === FORBIDDEN) {
-    return "not-permitted";
+  switch (failure.status) {
+    case FORBIDDEN:
+      return { kind: "not-permitted" };
+    case UNPROCESSABLE:
+      switch (failure.code) {
+        case EMAIL_TAKEN:
+          return { kind: "email-taken" };
+        case MEMBER_HAS_ACCOUNT:
+          return { kind: "member-has-account" };
+        default:
+          return { kind: "refused" };
+      }
+    default:
+      return failure;
   }
-  if (error.status === UNPROCESSABLE) {
-    switch (error.code) {
-      case EMAIL_TAKEN:
-        return "email-taken";
-      case MEMBER_HAS_ACCOUNT:
-        return "member-has-account";
-      default:
-        return "refused";
-    }
-  }
-  throw error;
 }
 
 function invitationOf(
