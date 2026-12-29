@@ -1,5 +1,6 @@
 # Operations of the Association feature: the general information about
-# the association, its name and the addresses of the installation.
+# the association, its name, the addresses of the installation, and its
+# favicon.
 paths:
   /v1/association.name.get:
     post:
@@ -35,7 +36,9 @@ paths:
         The name of the association, which mails carry as their sender
         (ADR 031), and the addresses under which members reach the
         installation (ADR 030). The first address is the main address,
-        which links in mails use. Needs association.settings.manage.
+        which links in mails use. With them comes the version of the
+        favicon, which is delivered at /content/association/favicon
+        (ADR 041). Needs association.settings.manage.
       requestBody:
         required: true
         content:
@@ -94,6 +97,97 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SettingsForbidden"
+  /v1/association.favicon.upload:
+    post:
+      operationId: v1/association.favicon.upload
+      summary: Upload the favicon.
+      description: >-
+        An upload (ADR 032): a multipart/form-data request with the part
+        meta, an empty JSON object, and the part file with the image. It
+        replaces the favicon that browsers show for the app and the
+        public pages. Only a square PNG of at most 256 pixels per side
+        and 200 KB is accepted, detected from the content; the app
+        prepares it from the chosen image. Needs
+        association.settings.manage. A file larger than the host accepts
+        answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/AssociationFaviconUploadMeta"
+                file:
+                  type: string
+                  description: The bytes of the PNG; its name is ignored.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: The settings with the new favicon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssociationSettings"
+        "400":
+          description: >-
+            The request does not match the schema, or the image is refused
+            (/file): it is no PNG, not square, larger than 256 pixels per
+            side, or larger than 200 KB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SettingsForbidden"
+        "413":
+          description: The file is larger than the host accepts in one upload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "415":
+          description: The request is not multipart/form-data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/association.favicon.remove:
+    post:
+      operationId: v1/association.favicon.remove
+      summary: Remove the favicon.
+      description: >-
+        Removes the favicon, so its address answers 404 again. Removing
+        it while none is set succeeds. Needs association.settings.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The settings without a favicon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssociationSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -161,9 +255,24 @@ components:
             installation accepts the origin each request is sent to.
           items:
             type: string
+        favicon:
+          type:
+            - string
+            - "null"
+          description: >-
+            The version of the favicon, a hash of its content, or null
+            while none is set. As the parameter v of the favicon's
+            address it makes a browser load a new favicon.
       required:
         - name
         - addresses
+        - favicon
+      additionalProperties: false
+    AssociationFaviconUploadMeta:
+      type: object
+      description: >-
+        The data that goes with an uploaded favicon, in the part meta;
+        there is none.
       additionalProperties: false
     AssociationSettingsInput:
       type: object

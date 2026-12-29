@@ -33,6 +33,7 @@ final class AssociationSenderIdentityTest extends TestCase
             new FrozenClock(),
             new Security(new NullLogger()),
             new NullLogger(),
+            $paths->storageDirectory().'/core/association',
         );
         $logger = new RecordingLogger();
 

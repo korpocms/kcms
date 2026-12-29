@@ -14,6 +14,7 @@ import type {
   AssociationSettings,
   AssociationSettingsDraft,
   AssociationSettingsProblem,
+  FaviconUploadOutcome,
 } from "../model/association-settings";
 
 export type {
@@ -23,6 +24,7 @@ export type {
   AssociationSettings,
   AssociationSettingsDraft,
   AssociationSettingsProblem,
+  FaviconUploadOutcome,
 };
 export {
   addressIssues,
@@ -34,7 +36,8 @@ export {
 
 /**
  * The Association feature for the rest of the frontend: the name of the
- * association and the addresses of the installation. A plain object;
+ * association, the addresses of the installation, and its favicon. A
+ * plain object;
  * app/composition creates it and passes it to the feature's sections
  * through AssociationFacadeProvider. The name is public; reading and
  * saving the settings need association.settings.manage.
@@ -47,6 +50,12 @@ export type AssociationFacade = {
   saveSettings(
     draft: AssociationSettingsDraft,
   ): Promise<AssociationSaveOutcome>;
+  /** Replaces the favicon with the image, which is saved at once. */
+  uploadFavicon(file: Blob): Promise<FaviconUploadOutcome>;
+  /** Removes the favicon; without one, it succeeds too. */
+  removeFavicon(): Promise<AssociationSettings>;
+  /** The address of the favicon in the version of the settings. */
+  faviconUrl(version: string): string;
   /** The origin this page was opened with, which the addresses must keep. */
   currentAddress(): string;
 };
@@ -64,6 +73,9 @@ export function createAssociationFacade(rpc: RpcClient): AssociationFacade {
         name: draft.name.trim(),
         addresses: draft.addresses.map((address) => address.trim()),
       }),
+    uploadFavicon: (file) => assembly.gateway().uploadFavicon(file),
+    removeFavicon: () => assembly.gateway().removeFavicon(),
+    faviconUrl: (version) => assembly.gateway().faviconUrl(version),
     currentAddress: () => assembly.gateway().currentAddress(),
   };
 }

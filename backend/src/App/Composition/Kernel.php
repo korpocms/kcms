@@ -104,6 +104,7 @@ use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Domain\PublicApi\NameFailure;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
+use Kcms\Features\Association\Presentation\Content\AssociationContentEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
@@ -838,6 +839,7 @@ final class Kernel implements Entry
             $this->clock(),
             $this->security(),
             $this->log()->channel('association'),
+            $this->paths->storageDirectory().'/core/association',
         );
     }
 
@@ -1405,8 +1407,9 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade: the log export of the Activity feature and the files of the
-     * Dateiablage. The router is built after the installed check.
+     * facade: the log export of the Activity feature, the files of the
+     * Dateiablage, the photos, and the association's favicon. The router
+     * is built after the installed check.
      *
      * @return list<ContentEntry>
      */
@@ -1424,6 +1427,10 @@ final class Kernel implements Entry
         $photos = $this->photos();
         if (null !== $photos) {
             $entries[] = new PhotosContentEntry($photos);
+        }
+        $association = $this->association();
+        if (null !== $association) {
+            $entries[] = new AssociationContentEntry($association);
         }
 
         return $entries;

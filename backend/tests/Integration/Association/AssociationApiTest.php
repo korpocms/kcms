@@ -8,6 +8,7 @@ use Kcms\App\Composition\AssociationSenderIdentity;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Http\PublicApi\FormFile;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Mail\PublicApi\Mailer;
@@ -22,11 +23,12 @@ use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Association\Fixtures\Png;
 use Psr\Log\NullLogger;
 
 /**
- * The name and the addresses of the association through the kernel.
- * Every response is checked against the bundled spec.
+ * The name, the addresses, and the favicon of the association through
+ * the kernel. Every API response is checked against the bundled spec.
  *
  * @internal
  *
@@ -110,7 +112,7 @@ final class AssociationApiTest extends DatabaseTestCase
         $response = $this->call('v1/association.settings.get', token: $this->login());
 
         self::assertSame(200, $response->status);
-        self::assertSame(['name' => null, 'addresses' => []], self::body($response));
+        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null], self::body($response));
     }
 
     public function testAnAdministratorSavesTheNameAndTheAddresses(): void
@@ -120,7 +122,7 @@ final class AssociationApiTest extends DatabaseTestCase
         $response = $this->call('v1/association.settings.save', ['name' => ' Corps Beispiel ', 'addresses' => ['HTTPS://KCMS.test:443', 'http://localhost:5173']], $token);
 
         self::assertSame(200, $response->status);
-        $saved = ['name' => 'Corps Beispiel', 'addresses' => ['https://kcms.test', 'http://localhost:5173']];
+        $saved = ['name' => 'Corps Beispiel', 'addresses' => ['https://kcms.test', 'http://localhost:5173'], 'favicon' => null];
         self::assertSame($saved, self::body($response));
         self::assertSame($saved, self::body($this->call('v1/association.settings.get', token: $token)));
         self::assertEquals(new AssociationNameLookup('Corps Beispiel'), $this->kernel()->association()?->name());
@@ -167,7 +169,7 @@ final class AssociationApiTest extends DatabaseTestCase
         $token = $this->login();
         $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN]], $token);
 
-        self::assertSame(['name' => null, 'addresses' => []], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => []], $token)));
+        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => []], $token)));
         self::assertSame(200, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
     }
 
@@ -194,6 +196,109 @@ final class AssociationApiTest extends DatabaseTestCase
         [, $mail] = $transport->sent[0];
         self::assertNull($mail->senderName);
         self::assertStringContainsString("\n-- \nKCMS\n", $mail->body);
+    }
+
+    public function testAnAdministratorUploadsTheFaviconThatAnyoneGets(): void
+    {
+        $request = new Request('GET', '/content/association/favicon', ['host' => 'kcms.test'], remoteAddress: '192.0.2.10');
+        self::assertSame(404, $this->kernel()->respondToContent($request)->status);
+        $token = $this->login();
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token);
+        $png = Png::of(256, 256);
+
+        $uploaded = $this->upload($png, $token);
+
+        self::assertSame(200, $uploaded->status);
+        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => hash('sha256', $png)];
+        self::assertSame($settings, self::body($uploaded));
+        self::assertSame($settings, self::body($this->call('v1/association.settings.get', token: $token)));
+        self::assertSame($settings, self::body($this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token)));
+        $response = $this->kernel()->respondToContent($request);
+        self::assertSame(200, $response->status);
+        self::assertSame('image/png', $response->header('Content-Type'));
+        self::assertSame('no-cache', $response->header('Cache-Control'));
+        self::assertSame('"'.hash('sha256', $png).'"', $response->header('ETag'));
+        self::assertSame($png, file_get_contents($response->file->path ?? ''));
+    }
+
+    public function testUploadingTheFaviconNeedsThePermission(): void
+    {
+        self::assertSame(401, $this->upload(Png::of(32, 32), null)->status);
+
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+
+        self::assertSame(403, $this->upload(Png::of(32, 32), $token)->status);
+        self::assertFileDoesNotExist($this->paths()->storageDirectory().'/core/association/favicon.png');
+    }
+
+    public function testAnAdministratorRemovesTheFavicon(): void
+    {
+        $token = $this->login();
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token);
+        self::assertSame(200, $this->upload(Png::of(32, 32), $token)->status);
+        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => null];
+
+        $removed = $this->call('v1/association.favicon.remove', token: $token);
+
+        self::assertSame(200, $removed->status);
+        self::assertSame($settings, self::body($removed));
+        self::assertSame($settings, self::body($this->call('v1/association.settings.get', token: $token)));
+        $request = new Request('GET', '/content/association/favicon', ['host' => 'kcms.test'], remoteAddress: '192.0.2.10');
+        self::assertSame(404, $this->kernel()->respondToContent($request)->status);
+        self::assertSame($settings, self::body($this->call('v1/association.favicon.remove', token: $token)));
+    }
+
+    public function testRemovingTheFaviconNeedsThePermission(): void
+    {
+        $token = $this->login();
+        self::assertSame(200, $this->upload(Png::of(32, 32), $token)->status);
+
+        self::assertSame(401, $this->call('v1/association.favicon.remove')->status);
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+        self::assertSame(403, $this->call('v1/association.favicon.remove', token: $token)->status);
+        self::assertFileExists($this->paths()->storageDirectory().'/core/association/favicon.png');
+    }
+
+    public function testARefusedFaviconIsReportedAtTheFile(): void
+    {
+        $token = $this->login();
+
+        foreach (['no image', Png::of(64, 32), Png::of(512, 512), Png::of(32, 32).str_repeat("\0", 200 * 1024)] as $bytes) {
+            $response = $this->upload($bytes, $token);
+
+            $problem = self::body($response);
+            self::assertSame(400, $response->status);
+            self::assertIsArray($problem['errors']);
+            self::assertIsArray($problem['errors'][0]);
+            self::assertSame('/file', $problem['errors'][0]['pointer']);
+        }
+    }
+
+    public function testAFaviconLargerThanTheHostAcceptsIsTooLarge(): void
+    {
+        self::assertSame(413, $this->upload('', $this->login(), UPLOAD_ERR_INI_SIZE)->status);
+    }
+
+    private function upload(string $bytes, ?string $token, int $error = UPLOAD_ERR_OK): Response
+    {
+        $path = $this->data->path.'/upload';
+        file_put_contents($path, $bytes);
+        $headers = ['host' => 'kcms.test', 'origin' => self::ORIGIN, 'content-type' => 'multipart/form-data; boundary=kcms'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $response = $this->kernel()->respondToApi(new Request(
+            'POST',
+            '/api/v1/association.favicon.upload',
+            $headers,
+            remoteAddress: '192.0.2.10',
+            formFields: ['meta' => '{}'],
+            formFiles: ['file' => new FormFile('logo.png', $path, strlen($bytes), $error)],
+        ));
+        ApiSpecification::bundled()->assertResponseMatches('v1/association.favicon.upload', $response);
+
+        return $response;
     }
 
     private function mailer(RecordingTransport $transport): Mailer

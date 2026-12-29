@@ -11,7 +11,10 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Association\Domain\Internal\Assembly\AssociationAssembly;
 use Kcms\Features\Association\Domain\Internal\NameFailure as InternalNameFailure;
+use Kcms\Features\Association\Domain\Internal\ReadFaviconFailure;
+use Kcms\Features\Association\Domain\Internal\RemoveFaviconFailure as InternalRemoveFaviconFailure;
 use Kcms\Features\Association\Domain\Internal\SaveFailure;
+use Kcms\Features\Association\Domain\Internal\SaveFaviconFailure as InternalSaveFaviconFailure;
 use Kcms\Features\Association\Domain\Internal\SaveRefused;
 use Kcms\Features\Association\Domain\Internal\SettingsFailure as InternalSettingsFailure;
 use Kcms\Features\Association\Domain\Internal\SettingsRejected;
@@ -23,18 +26,24 @@ use Psr\Log\LoggerInterface;
  * The general information about the association: its name, which mails
  * carry as their sender (ADR 031), and the addresses under which members
  * reach the installation, the first of them the main address that links
- * in mails use (ADR 030). Changing them needs association.settings.manage.
+ * in mails use (ADR 030), and the favicon that browsers show for the
+ * installation. Changing them needs association.settings.manage; the name
+ * and the favicon are public.
  */
 final class AssociationFacade
 {
     private ?AssociationAssembly $assembly = null;
 
+    /**
+     * @param string $storageDirectory the feature's directory in persistent storage, with the favicon (ADR 019)
+     */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly InstallationConfiguration $configuration,
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly string $storageDirectory,
     ) {}
 
     /**
@@ -55,6 +64,25 @@ final class AssociationFacade
         return new AssociationNameLookup($name->value);
     }
 
+    /**
+     * The favicon. It is public: browsers show it on the login page and
+     * on every public page.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function favicon(): Favicon|FaviconLookupFailure
+    {
+        $favicon = $this->assembly()->favicons()->favicon();
+        if ($favicon instanceof ReadFaviconFailure) {
+            return match ($favicon) {
+                ReadFaviconFailure::NotSet => FaviconLookupFailure::NotSet,
+                ReadFaviconFailure::StorageFailed => FaviconLookupFailure::StorageFailed,
+            };
+        }
+
+        return new Favicon($favicon->path, $favicon->etag);
+    }
+
     #[\NoDiscard]
     public function settings(): AssociationSettings|SettingsFailure
     {
@@ -67,6 +95,7 @@ final class AssociationFacade
             return match ($settings) {
                 InternalSettingsFailure::DatabaseFailed => SettingsRefused::DatabaseFailed,
                 InternalSettingsFailure::ConfigurationFailed => SettingsRefused::ConfigurationFailed,
+                InternalSettingsFailure::StorageFailed => SettingsRefused::StorageFailed,
             };
         }
 
@@ -95,6 +124,7 @@ final class AssociationFacade
                 $saved instanceof SaveRefused => match ($saved) {
                     SaveRefused::DatabaseFailed => SaveSettingsRefused::DatabaseFailed,
                     SaveRefused::ConfigurationFailed => SaveSettingsRefused::ConfigurationFailed,
+                    SaveRefused::StorageFailed => SaveSettingsRefused::StorageFailed,
                 },
                 $saved instanceof SettingsRejected => new AssociationSettingsRejected(self::problem($saved->problem), $saved->addressIndex),
             };
@@ -103,9 +133,60 @@ final class AssociationFacade
         return self::view($saved);
     }
 
+    /**
+     * Replaces the favicon with a square PNG of at most 256 pixels per
+     * side and 200 KB, which is moved away.
+     *
+     * @param string $sourcePath where the uploaded file is
+     */
+    #[\NoDiscard]
+    public function saveFavicon(string $sourcePath): AssociationSettings|SaveFaviconFailure
+    {
+        $denied = $this->security->require(AssociationPermission::ManageSettings);
+        if (null !== $denied) {
+            return new SaveFaviconDenied($denied->principalIsAnonymous);
+        }
+        $saved = $this->assembly()->association()->saveFavicon($sourcePath);
+        if ($saved instanceof InternalSaveFaviconFailure) {
+            return match ($saved) {
+                InternalSaveFaviconFailure::NotPng => SaveFaviconRefused::NotPng,
+                InternalSaveFaviconFailure::NotSquare => SaveFaviconRefused::NotSquare,
+                InternalSaveFaviconFailure::TooManyPixels => SaveFaviconRefused::TooManyPixels,
+                InternalSaveFaviconFailure::TooManyBytes => SaveFaviconRefused::TooManyBytes,
+                InternalSaveFaviconFailure::StorageFailed => SaveFaviconRefused::StorageFailed,
+                InternalSaveFaviconFailure::DatabaseFailed => SaveFaviconRefused::DatabaseFailed,
+                InternalSaveFaviconFailure::ConfigurationFailed => SaveFaviconRefused::ConfigurationFailed,
+            };
+        }
+
+        return self::view($saved);
+    }
+
+    /**
+     * Removes the favicon; without one, it succeeds too.
+     */
+    #[\NoDiscard]
+    public function removeFavicon(): AssociationSettings|RemoveFaviconFailure
+    {
+        $denied = $this->security->require(AssociationPermission::ManageSettings);
+        if (null !== $denied) {
+            return new RemoveFaviconDenied($denied->principalIsAnonymous);
+        }
+        $settings = $this->assembly()->association()->removeFavicon();
+        if ($settings instanceof InternalRemoveFaviconFailure) {
+            return match ($settings) {
+                InternalRemoveFaviconFailure::DatabaseFailed => RemoveFaviconRefused::DatabaseFailed,
+                InternalRemoveFaviconFailure::ConfigurationFailed => RemoveFaviconRefused::ConfigurationFailed,
+                InternalRemoveFaviconFailure::StorageFailed => RemoveFaviconRefused::StorageFailed,
+            };
+        }
+
+        return self::view($settings);
+    }
+
     private static function view(Association $association): AssociationSettings
     {
-        return new AssociationSettings($association->name, $association->addresses);
+        return new AssociationSettings($association->name, $association->addresses, $association->faviconVersion);
     }
 
     private static function problem(SettingsProblem $problem): AssociationSettingsProblem
@@ -123,6 +204,6 @@ final class AssociationFacade
 
     private function assembly(): AssociationAssembly
     {
-        return $this->assembly ??= new AssociationAssembly($this->persistence, $this->configuration, $this->clock, $this->logger);
+        return $this->assembly ??= new AssociationAssembly($this->persistence, $this->configuration, $this->clock, $this->logger, $this->storageDirectory);
     }
 }

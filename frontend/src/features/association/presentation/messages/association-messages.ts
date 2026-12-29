@@ -8,7 +8,7 @@ export const associationMessages = defineCatalog({
     general: {
       title: "Allgemein",
       description:
-        "Der Name der Verbindung und die Adressen, unter denen die Mitglieder KCMS öffnen.",
+        "Der Name der Verbindung, die Adressen, unter denen die Mitglieder KCMS öffnen, und das Symbol im Browser-Tab.",
       loading: "Die allgemeinen Angaben werden geladen …",
       loadFailed: "Die allgemeinen Angaben konnten nicht geladen werden.",
       name: "Name der Verbindung",
@@ -42,6 +42,26 @@ export const associationMessages = defineCatalog({
       saveFailed: "Das Speichern hat nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",
       saved: "Die allgemeinen Angaben sind gespeichert.",
+    },
+    favicon: {
+      title: "Symbol im Browser-Tab",
+      description:
+        "Änderungen werden sofort gespeichert. Im Tab erscheinen sie, sobald du die Seite neu lädst.",
+      current: "Aktuelles Symbol im Browser-Tab",
+      empty: "Noch kein Symbol.",
+      choose: "Bild auswählen",
+      replace: "Anderes Bild auswählen",
+      uploading: "Wird hochgeladen …",
+      remove: "Symbol entfernen",
+      removing: "Wird entfernt …",
+      unreadable:
+        "Das Bild konnte nicht gelesen werden. Bitte wähle ein JPEG-, PNG- oder WebP-Bild.",
+      uploadFailed:
+        "Das Hochladen hat nicht geklappt. Bitte versuche es erneut.",
+      removeFailed:
+        "Das Entfernen hat nicht geklappt. Bitte versuche es erneut.",
+      saved: "Das Symbol ist gespeichert.",
+      removed: "Das Symbol ist entfernt.",
     },
   },
 });

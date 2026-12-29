@@ -11,4 +11,7 @@ enum SaveRefused implements SaveFailure
 
     /** config/instance.php cannot be read or written; the failure is logged. */
     case ConfigurationFailed;
+
+    /** The favicon could not be read; the error is logged. */
+    case StorageFailed;
 }

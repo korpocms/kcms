@@ -213,6 +213,12 @@ uploaded HTML or SVG file from running as part of the app.
 -   The first entry is `FilesContentEntry` with the prefix `files`
     (ADR 040). A query parameter `download` forces an attachment; the
     request exposes the query through `Request::hasQueryParameter()`.
+-   `AssociationContentEntry` delivers the favicon of the installation
+    at `/content/association/favicon`, for anonymous callers too, or
+    `404` while none is set. The address is fixed, so the response sends
+    `Cache-Control: no-cache` and browsers revalidate it by its `ETag`.
+    Administrators replace or remove it in Konfiguration › Allgemein, whose preview
+    adds the content hash as `?v=` to show a new favicon at once.
 
 ## Security Considerations
 
@@ -243,6 +249,8 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the favicon      Project stakeholders
+                          entry of Association
   2026-12-22              Add the rule for        Project stakeholders
                           content entries with
                           the Files entry

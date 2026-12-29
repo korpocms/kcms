@@ -17,8 +17,10 @@ import type {
   GeneralSettingsState,
 } from "../views/general-settings-view";
 import { associationNameKey } from "./association-name-query";
-
-const QUERY_KEY = ["association", "settings"] as const;
+import {
+  associationSettingsKey,
+  associationSettingsQuery,
+} from "./association-settings-query";
 
 /**
  * The values being edited, until they are saved or the page is left.
@@ -61,10 +63,7 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
   const [toast, setToast] = useState<GeneralSettingsState["toast"]>({
     kind: "none",
   });
-  const settings = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: () => facade.settings(),
-  });
+  const settings = useQuery(associationSettingsQuery(facade));
   const current = facade.currentAddress();
 
   const save = useMutation({
@@ -73,7 +72,7 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
     onSuccess: (outcome) => {
       switch (outcome.kind) {
         case "saved":
-          queryClient.setQueryData(QUERY_KEY, outcome.settings);
+          queryClient.setQueryData(associationSettingsKey, outcome.settings);
           // The menu shows the new name at once.
           queryClient.setQueryData(associationNameKey, outcome.settings.name);
           setDraft(null);

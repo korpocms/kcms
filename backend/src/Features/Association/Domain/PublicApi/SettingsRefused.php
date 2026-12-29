@@ -11,4 +11,7 @@ enum SettingsRefused implements SettingsFailure
 
     /** config/instance.php cannot be read; the failure is logged. */
     case ConfigurationFailed;
+
+    /** The favicon could not be read; the error is logged. */
+    case StorageFailed;
 }

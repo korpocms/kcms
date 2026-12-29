@@ -16,6 +16,6 @@ final class SettingsModel
 
     public static function of(SettingsView $settings): AssociationSettings
     {
-        return new AssociationSettings($settings->name, $settings->addresses);
+        return new AssociationSettings($settings->name, $settings->addresses, $settings->faviconVersion);
     }
 }

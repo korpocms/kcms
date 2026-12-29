@@ -17,7 +17,8 @@ use Kcms\Features\Association\Presentation\Api\Models\HydrateSettingsGetRequestF
 use Kcms\Features\Association\Presentation\Api\Models\SettingsGetRequestHydrator;
 
 /**
- * v1/association.settings.get: reports the name and the addresses.
+ * v1/association.settings.get: reports the name, the
+ * addresses, and the version of the favicon.
  */
 final readonly class SettingsGetController implements OperationHandler
 {
@@ -38,7 +39,7 @@ final readonly class SettingsGetController implements OperationHandler
             $problem = match (true) {
                 $settings instanceof SettingsDenied => Problem::permissionDenied($settings->principalIsAnonymous),
                 $settings instanceof SettingsRefused => match ($settings) {
-                    SettingsRefused::DatabaseFailed, SettingsRefused::ConfigurationFailed => Problem::internalError(),
+                    SettingsRefused::DatabaseFailed, SettingsRefused::ConfigurationFailed, SettingsRefused::StorageFailed => Problem::internalError(),
                 },
             };
 

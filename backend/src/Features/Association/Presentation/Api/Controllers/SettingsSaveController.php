@@ -45,7 +45,7 @@ final readonly class SettingsSaveController implements OperationHandler
             $problem = match (true) {
                 $settings instanceof SaveSettingsDenied => Problem::permissionDenied($settings->principalIsAnonymous),
                 $settings instanceof SaveSettingsRefused => match ($settings) {
-                    SaveSettingsRefused::DatabaseFailed, SaveSettingsRefused::ConfigurationFailed => Problem::internalError(),
+                    SaveSettingsRefused::DatabaseFailed, SaveSettingsRefused::ConfigurationFailed, SaveSettingsRefused::StorageFailed => Problem::internalError(),
                 },
                 $settings instanceof AssociationSettingsRejected => Problem::fromViolations([self::violation($settings)]),
             };

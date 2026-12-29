@@ -1,12 +1,15 @@
 /**
  * The general settings of the association: its name, which mails carry
  * as their sender, and the addresses under which members reach KCMS. The
- * first address is the main address, which links in mails use.
+ * first address is the main address, which links in mails use. With them
+ * comes the favicon that browsers show for KCMS.
  */
 export type AssociationSettings = {
   /** The name, or null while none is set. */
   readonly name: string | null;
   readonly addresses: readonly string[];
+  /** The version of the favicon, or null while none is set. */
+  readonly favicon: string | null;
 };
 
 /**
@@ -37,3 +40,11 @@ export type AssociationSaveOutcome =
       readonly kind: "rejected";
       readonly problems: readonly AssociationSettingsProblem[];
     };
+
+/**
+ * How uploading a favicon ended: saved, or not sent because the browser
+ * cannot read the file as an image.
+ */
+export type FaviconUploadOutcome =
+  | { readonly kind: "saved"; readonly settings: AssociationSettings }
+  | { readonly kind: "unreadable" };

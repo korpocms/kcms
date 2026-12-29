@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Read the general settings.
-     * @description The name of the association, which mails carry as their sender (ADR 031), and the addresses under which members reach the installation (ADR 030). The first address is the main address, which links in mails use. Needs association.settings.manage.
+     * @description The name of the association, which mails carry as their sender (ADR 031), and the addresses under which members reach the installation (ADR 030). The first address is the main address, which links in mails use. With them comes the version of the favicon, which is delivered at /content/association/favicon (ADR 041). Needs association.settings.manage.
      */
     readonly post: operations["v1/association.settings.get"];
     readonly delete?: never;
@@ -61,10 +61,52 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/association.favicon.upload": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Upload the favicon.
+     * @description An upload (ADR 032): a multipart/form-data request with the part meta, an empty JSON object, and the part file with the image. It replaces the favicon that browsers show for the app and the public pages. Only a square PNG of at most 256 pixels per side and 200 KB is accepted, detected from the content; the app prepares it from the chosen image. Needs association.settings.manage. A file larger than the host accepts answers 413.
+     */
+    readonly post: operations["v1/association.favicon.upload"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/association.favicon.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Remove the favicon.
+     * @description Removes the favicon, so its address answers 404 again. Removing it while none is set succeeds. Needs association.settings.manage.
+     */
+    readonly post: operations["v1/association.favicon.remove"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The data that goes with an uploaded favicon, in the part meta; there is none. */
+    readonly AssociationFaviconUploadMeta: Record<string, never>;
     /** @description The public name of the association. */
     readonly AssociationName: {
       /** @description The name of the association, or null while none is set; then the app shows KCMS instead. */
@@ -76,6 +118,8 @@ export interface components {
       readonly name: string | null;
       /** @description The origins under which members reach the installation, such as https://verein.example. The first is the main address, which links in mails use. Empty while none are set; then the installation accepts the origin each request is sent to. */
       readonly addresses: readonly string[];
+      /** @description The version of the favicon, a hash of its content, or null while none is set. As the parameter v of the favicon's address it makes a browser load a new favicon. */
+      readonly favicon: string | null;
     };
     /** @description The general settings to save. */
     readonly AssociationSettingsInput: {
@@ -234,6 +278,90 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SettingsForbidden"];
+    };
+  };
+  readonly "v1/association.favicon.upload": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "multipart/form-data": {
+          readonly meta: components["schemas"]["AssociationFaviconUploadMeta"];
+          /** @description The bytes of the PNG; its name is ignored. */
+          readonly file: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description The settings with the new favicon. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AssociationSettings"];
+        };
+      };
+      /** @description The request does not match the schema, or the image is refused (/file): it is no PNG, not square, larger than 256 pixels per side, or larger than 200 KB. */
+      readonly 400: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SettingsForbidden"];
+      /** @description The file is larger than the host accepts in one upload. */
+      readonly 413: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description The request is not multipart/form-data. */
+      readonly 415: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/association.favicon.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The settings without a favicon. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AssociationSettings"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SettingsForbidden"];
     };

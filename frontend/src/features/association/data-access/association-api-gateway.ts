@@ -4,15 +4,21 @@ import type {
   AssociationSaveOutcome,
   AssociationSettings,
   AssociationSettingsProblem,
+  FaviconUploadOutcome,
 } from "../domain/model/association-settings";
 import type { AssociationGateway } from "../domain/ports/association-gateway";
 import type { components, operations } from "./association-api-types";
+import { prepareFavicon } from "./favicon-preparation";
 
-type Body<Operation extends keyof operations> =
+type JsonOperation = Exclude<keyof operations, "v1/association.favicon.upload">;
+type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 
 const BAD_REQUEST = 400;
+
+/** The address at which the favicon is delivered (ADR 041). */
+const FAVICON_PATH = "/content/association/favicon";
 
 const ADDRESS_POINTER = /^\/addresses\/(\d+)$/;
 
@@ -62,6 +68,31 @@ export function createAssociationApiGateway(
         }
         throw error;
       }
+    },
+    async uploadFavicon(file): Promise<FaviconUploadOutcome> {
+      const prepared = await prepareFavicon(file);
+      if (prepared === null) {
+        return { kind: "unreadable" };
+      }
+      const meta: Schemas["AssociationFaviconUploadMeta"] = {};
+      return {
+        kind: "saved",
+        settings: await rpc.upload<Schemas["AssociationSettings"]>(
+          "v1/association.favicon.upload",
+          meta,
+          prepared,
+        ),
+      };
+    },
+    removeFavicon(): Promise<AssociationSettings> {
+      const body: Body<"v1/association.favicon.remove"> = {};
+      return rpc.call<Schemas["AssociationSettings"]>(
+        "v1/association.favicon.remove",
+        body,
+      );
+    },
+    faviconUrl(version): string {
+      return `${FAVICON_PATH}?v=${encodeURIComponent(version)}`;
     },
     currentAddress(): string {
       return globalThis.location.origin;

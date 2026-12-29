@@ -142,6 +142,11 @@ would expose its secrets.
     UUID of the item and `<ab>` and `<cd>` are its first two hex pairs,
     so no directory grows large. Names carry no extension and nothing
     from the client.
+-   **Exception, the favicon:** an installation has at most one, so it is
+    no item with an ID but the single fixed file
+    `storage/core/association/favicon.png`; one is set if the file
+    exists. The name comes from the application, never from the client,
+    and the file is always a PNG, checked by its content.
 -   **Variants:** a variant of an item adds a suffix to its name:
     `<id>-<variant>`. The stored original has no suffix. Variant names
     are lower case and the same in every feature: `large` for the large
@@ -290,6 +295,9 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Except the favicon, a   Project stakeholders
+                          single fixed file, from
+                          the file names
   2026-12-25              Name byte stores,       Project stakeholders
                           files, variants, and
                           partial files the same

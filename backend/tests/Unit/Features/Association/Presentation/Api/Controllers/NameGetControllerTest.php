@@ -51,6 +51,7 @@ final class NameGetControllerTest extends TestCase
             new FrozenClock(),
             new Security(new NullLogger()),
             new NullLogger(),
+            $paths->storageDirectory().'/core/association',
         ));
     }
 }

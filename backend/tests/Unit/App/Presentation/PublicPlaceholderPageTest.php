@@ -35,4 +35,11 @@ final class PublicPlaceholderPageTest extends TestCase
 
         self::assertStringContainsString('<title>KC Management System</title>', $page->body);
     }
+
+    public function testThePageLinksTheFavicon(): void
+    {
+        $page = new PublicPlaceholderPage()->render(null);
+
+        self::assertStringContainsString('<link rel="icon" href="/content/association/favicon">', $page->body);
+    }
 }

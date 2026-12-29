@@ -5,21 +5,27 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Association\Domain\Internal;
 
 use Kcms\Features\Association\Domain\Internal\AssociationService;
+use Kcms\Features\Association\Domain\Internal\RemoveFaviconFailure;
+use Kcms\Features\Association\Domain\Internal\SaveFaviconFailure;
 use Kcms\Features\Association\Domain\Internal\SaveRefused;
 use Kcms\Features\Association\Domain\Internal\SettingsFailure;
 use Kcms\Features\Association\Domain\Internal\SettingsRejected;
 use Kcms\Features\Association\Domain\Model\Association;
 use Kcms\Features\Association\Domain\Model\AssociationName;
 use Kcms\Features\Association\Domain\Model\SettingsProblem;
+use Kcms\Features\Association\Domain\Ports\DeleteFaviconFailure;
+use Kcms\Features\Association\Domain\Ports\WriteFaviconFailure;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryAssociation;
+use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryFavicon;
 use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryInstanceAddresses;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The rules for the name and the addresses of the association.
+ * The rules for the name and the addresses of the association, and its
+ * favicon among the settings.
  *
  * @internal
  *
@@ -33,6 +39,8 @@ final class AssociationServiceTest extends TestCase
 
     private InMemoryInstanceAddresses $addresses;
 
+    private InMemoryFavicon $favicon;
+
     private RecordingLogger $logger;
 
     private AssociationService $service;
@@ -41,8 +49,9 @@ final class AssociationServiceTest extends TestCase
     {
         $this->association = new InMemoryAssociation();
         $this->addresses = new InMemoryInstanceAddresses();
+        $this->favicon = new InMemoryFavicon();
         $this->logger = new RecordingLogger();
-        $this->service = new AssociationService($this->association, $this->addresses, new FrozenClock(), $this->logger);
+        $this->service = new AssociationService($this->association, $this->addresses, $this->favicon, new FrozenClock(), $this->logger);
     }
 
     public function testWithoutAnythingStoredThereIsNoNameAndNoAddress(): void
@@ -52,6 +61,101 @@ final class AssociationServiceTest extends TestCase
         self::assertInstanceOf(Association::class, $settings);
         self::assertNull($settings->name);
         self::assertSame([], $settings->addresses);
+        self::assertNull($settings->faviconVersion);
+    }
+
+    public function testTheSettingsNameTheFavicon(): void
+    {
+        $this->favicon->stored = 'v1';
+
+        self::assertEquals(new Association(null, [], 'v1'), $this->service->settings());
+        self::assertSame('v1', $this->save('Corps Beispiel', [], self::ORIGIN)->faviconVersion);
+    }
+
+    public function testASavedFaviconIsAmongTheSettings(): void
+    {
+        $this->association->storedName = 'Corps Beispiel';
+        $this->addresses->stored = [self::ORIGIN];
+        $this->favicon->stored = 'v1';
+
+        self::assertEquals(new Association('Corps Beispiel', [self::ORIGIN], 'v2'), $this->service->saveFavicon('v2'));
+        self::assertSame('v2', $this->favicon->stored);
+    }
+
+    #[DataProvider('refusedFavicons')]
+    public function testARefusedFaviconSaysWhy(WriteFaviconFailure $refused, SaveFaviconFailure $expected): void
+    {
+        $this->favicon->writeFails = $refused;
+
+        self::assertSame($expected, $this->service->saveFavicon('v2'));
+    }
+
+    /**
+     * @return iterable<string, array{WriteFaviconFailure, SaveFaviconFailure}>
+     */
+    public static function refusedFavicons(): iterable
+    {
+        yield 'no PNG' => [WriteFaviconFailure::NotPng, SaveFaviconFailure::NotPng];
+
+        yield 'not square' => [WriteFaviconFailure::NotSquare, SaveFaviconFailure::NotSquare];
+
+        yield 'too many pixels' => [WriteFaviconFailure::TooManyPixels, SaveFaviconFailure::TooManyPixels];
+
+        yield 'too many bytes' => [WriteFaviconFailure::TooManyBytes, SaveFaviconFailure::TooManyBytes];
+
+        yield 'storage' => [WriteFaviconFailure::StorageFailed, SaveFaviconFailure::StorageFailed];
+    }
+
+    public function testNoFaviconIsWrittenWhileTheSettingsCannotBeRead(): void
+    {
+        $this->association->databaseFails = true;
+        self::assertSame(SaveFaviconFailure::DatabaseFailed, $this->service->saveFavicon('v2'));
+        $this->association->databaseFails = false;
+        $this->addresses->configurationFails = true;
+        self::assertSame(SaveFaviconFailure::ConfigurationFailed, $this->service->saveFavicon('v2'));
+
+        self::assertNull($this->favicon->stored);
+    }
+
+    public function testARemovedFaviconIsNoLongerAmongTheSettings(): void
+    {
+        $this->association->storedName = 'Corps Beispiel';
+        $this->addresses->stored = [self::ORIGIN];
+        $this->favicon->stored = 'v1';
+        $without = new Association('Corps Beispiel', [self::ORIGIN], null);
+
+        self::assertEquals($without, $this->service->removeFavicon());
+        self::assertNull($this->favicon->stored);
+        self::assertEquals($without, $this->service->removeFavicon());
+    }
+
+    public function testAFaviconThatCannotBeRemovedIsAFailure(): void
+    {
+        $this->favicon->stored = 'v1';
+        $this->favicon->deleteFails = DeleteFaviconFailure::StorageFailed;
+
+        self::assertSame(RemoveFaviconFailure::StorageFailed, $this->service->removeFavicon());
+    }
+
+    public function testNoFaviconIsRemovedWhileTheSettingsCannotBeRead(): void
+    {
+        $this->favicon->stored = 'v1';
+        $this->association->databaseFails = true;
+        self::assertSame(RemoveFaviconFailure::DatabaseFailed, $this->service->removeFavicon());
+        $this->association->databaseFails = false;
+        $this->addresses->configurationFails = true;
+        self::assertSame(RemoveFaviconFailure::ConfigurationFailed, $this->service->removeFavicon());
+
+        self::assertSame('v1', $this->favicon->stored);
+    }
+
+    public function testAnUnreadableFaviconIsAFailure(): void
+    {
+        $this->favicon->storageFails = true;
+
+        self::assertSame(SettingsFailure::StorageFailed, $this->service->settings());
+        self::assertSame(SaveRefused::StorageFailed, $this->service->save('Corps Beispiel', [], self::ORIGIN));
+        self::assertSame(0, $this->association->saves);
     }
 
     public function testTheNameIsTrimmed(): void
