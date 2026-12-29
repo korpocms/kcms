@@ -9,6 +9,7 @@ use Doctrine\DBAL\Exception as DbalException;
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\DraftRevision;
@@ -17,7 +18,9 @@ use Kcms\Features\Website\Domain\Model\PageSummary;
 use Kcms\Features\Website\Domain\Model\ParseSlugFailure;
 use Kcms\Features\Website\Domain\Model\PublishedRevision;
 use Kcms\Features\Website\Domain\Model\Revision;
+use Kcms\Features\Website\Domain\Model\Seo;
 use Kcms\Features\Website\Domain\Model\Slug;
+use Kcms\Features\Website\Domain\Ports\ChangeSlugFailure;
 use Kcms\Features\Website\Domain\Ports\DeletePageFailure;
 use Kcms\Features\Website\Domain\Ports\DraftRevisionFailure;
 use Kcms\Features\Website\Domain\Ports\InsertPageFailure;
@@ -45,9 +48,6 @@ final readonly class SqlPageStore implements PageStore
     /** Their error code for a foreign key without its row. */
     private const int MISSING_REFERENCE = 1452;
 
-    /** SEO attributes follow with the site settings; until then a revision has none. */
-    private const string NO_SEO = '{}';
-
     /** The number of the latest revision of the row "page". */
     private const string LATEST = '(SELECT MAX(number) FROM website_revision WHERE page_id = page.id)';
 
@@ -61,7 +61,7 @@ final readonly class SqlPageStore implements PageStore
     {
         $rows = $this->persistence->fetchAll(
             'SELECT page.slug, settings.id IS NOT NULL AS is_homepage,
-                revision.id, revision.page_id, revision.number, revision.author_id, revision.created_at, revision.title, revision.blocks
+                revision.id, revision.page_id, revision.number, revision.author_id, revision.created_at, revision.title, revision.seo, revision.blocks
             FROM website_page page
             JOIN website_revision revision ON revision.id = page.published_revision_id
             LEFT JOIN website_settings settings ON settings.homepage_page_id = page.id
@@ -79,13 +79,14 @@ final readonly class SqlPageStore implements PageStore
         $row = $rows[0];
         $storedSlug = Slug::parse(self::string($row, 'slug'));
         $blocks = BlockJson::decode(self::string($row, 'blocks'));
-        if ($storedSlug instanceof ParseSlugFailure || $blocks instanceof DecodeBlocksFailure) {
-            $this->logger->error('Published page is corrupt', ['failure' => $storedSlug instanceof ParseSlugFailure ? $storedSlug : $blocks, 'revision' => self::string($row, 'id')]);
+        $seo = SeoJson::decode(self::string($row, 'seo'));
+        if ($storedSlug instanceof ParseSlugFailure || $blocks instanceof DecodeBlocksFailure || $seo instanceof DecodeSeoFailure) {
+            $this->logger->error('Published page is corrupt', ['failure' => array_find([$storedSlug, $blocks, $seo], static fn (mixed $part): bool => $part instanceof Failure), 'revision' => self::string($row, 'id')]);
 
             return PublishedRevisionFailure::CorruptRecord;
         }
 
-        return new PublishedRevision($storedSlug, '1' === self::string($row, 'is_homepage'), self::revision($row, $blocks));
+        return new PublishedRevision($storedSlug, '1' === self::string($row, 'is_homepage'), self::revision($row, $blocks, $seo));
     }
 
     #[\NoDiscard]
@@ -123,7 +124,7 @@ final readonly class SqlPageStore implements PageStore
         $key = $page instanceof Slug ? $page->value : $page;
         $rows = $this->persistence->fetchAll(
             'SELECT page.slug, settings.id IS NOT NULL AS is_homepage, published.number AS published_number,
-                revision.id, revision.page_id, revision.number, revision.author_id, revision.created_at, revision.title, revision.blocks
+                revision.id, revision.page_id, revision.number, revision.author_id, revision.created_at, revision.title, revision.seo, revision.blocks
             FROM website_page page
             JOIN website_revision revision ON revision.page_id = page.id AND revision.number = '.self::LATEST.'
             LEFT JOIN website_revision published ON published.id = page.published_revision_id
@@ -142,8 +143,9 @@ final readonly class SqlPageStore implements PageStore
         $row = $rows[0];
         $slug = Slug::parse(self::string($row, 'slug'));
         $blocks = BlockJson::decode(self::string($row, 'blocks'));
-        if ($slug instanceof ParseSlugFailure || $blocks instanceof DecodeBlocksFailure) {
-            $this->logger->error('Draft is corrupt', ['failure' => $slug instanceof ParseSlugFailure ? $slug : $blocks, 'revision' => self::string($row, 'id')]);
+        $seo = SeoJson::decode(self::string($row, 'seo'));
+        if ($slug instanceof ParseSlugFailure || $blocks instanceof DecodeBlocksFailure || $seo instanceof DecodeSeoFailure) {
+            $this->logger->error('Draft is corrupt', ['failure' => array_find([$slug, $blocks, $seo], static fn (mixed $part): bool => $part instanceof Failure), 'revision' => self::string($row, 'id')]);
 
             return DraftRevisionFailure::CorruptRecord;
         }
@@ -152,7 +154,7 @@ final readonly class SqlPageStore implements PageStore
             $slug,
             '1' === self::string($row, 'is_homepage'),
             self::optionalNumber($row, 'published_number'),
-            self::revision($row, $blocks),
+            self::revision($row, $blocks, $seo),
         );
     }
 
@@ -293,17 +295,51 @@ final readonly class SqlPageStore implements PageStore
     #[\NoDiscard]
     public function selectHomepage(string $pageId): ?SelectHomepageFailure
     {
-        $selected = $this->persistence->executeStatement('UPDATE website_settings SET homepage_page_id = ? WHERE id = 1', [$pageId]);
-        if ($selected instanceof ExecuteStatementFailure) {
-            if (self::MISSING_REFERENCE === $selected->errorCode) {
-                return SelectHomepageFailure::UnknownPage;
-            }
-            $this->logger->error('Homepage not selected', ['failure' => $selected, 'page' => $pageId]);
+        $selected = $this->persistence->executeStatement(
+            'UPDATE website_settings SET homepage_page_id = ?
+            WHERE id = 1 AND EXISTS (SELECT 1 FROM website_page WHERE id = ? AND published_revision_id IS NOT NULL)',
+            [$pageId, $pageId],
+        );
+        $rows = 0 === $selected ? $this->pageState($pageId) : [];
+        if ($selected instanceof ExecuteStatementFailure || $rows instanceof FetchAllFailure) {
+            $this->logger->error('Homepage not selected', ['failure' => $selected instanceof ExecuteStatementFailure ? $selected : $rows, 'page' => $pageId]);
 
             return SelectHomepageFailure::DatabaseFailed;
         }
 
-        return null;
+        return match (true) {
+            0 !== $selected => null,
+            [] === $rows => SelectHomepageFailure::UnknownPage,
+            // The homepage stays published, so selecting it again changes nothing.
+            '1' === self::string($rows[0], 'is_homepage') => null,
+            default => SelectHomepageFailure::NotPublished,
+        };
+    }
+
+    #[\NoDiscard]
+    public function changeSlug(string $pageId, Slug $slug, bool $alsoPublished): ?ChangeSlugFailure
+    {
+        $changed = $this->persistence->executeStatement(
+            'UPDATE website_page SET slug = ? WHERE id = ?'.($alsoPublished ? '' : ' AND published_revision_id IS NULL'),
+            [$slug->value, $pageId],
+        );
+        if ($changed instanceof ExecuteStatementFailure && self::DUPLICATE_KEY === $changed->errorCode) {
+            return ChangeSlugFailure::SlugTaken;
+        }
+        $rows = 0 === $changed ? $this->persistence->fetchAll('SELECT slug FROM website_page WHERE id = ?', [$pageId]) : [];
+        if ($changed instanceof ExecuteStatementFailure || $rows instanceof FetchAllFailure) {
+            $this->logger->error('Address of a page not changed', ['failure' => $changed instanceof ExecuteStatementFailure ? $changed : $rows, 'page' => $pageId]);
+
+            return ChangeSlugFailure::DatabaseFailed;
+        }
+
+        return match (true) {
+            0 !== $changed => null,
+            [] === $rows => ChangeSlugFailure::UnknownPage,
+            // An update that changes nothing counts no rows.
+            $slug->value === self::string($rows[0], 'slug') => null,
+            default => ChangeSlugFailure::IsPublished,
+        };
     }
 
     /**
@@ -332,7 +368,7 @@ final readonly class SqlPageStore implements PageStore
                 $revision->authorId,
                 $revision->createdAt->format(self::DATE_TIME),
                 $revision->title,
-                self::NO_SEO,
+                SeoJson::encode($revision->seo),
                 BlockJson::encode($revision->blocks),
             ],
         );
@@ -351,7 +387,7 @@ final readonly class SqlPageStore implements PageStore
      * @param array<string, mixed> $row
      * @param list<Block>          $blocks
      */
-    private static function revision(array $row, array $blocks): Revision
+    private static function revision(array $row, array $blocks, Seo $seo): Revision
     {
         return new Revision(
             self::string($row, 'id'),
@@ -361,6 +397,7 @@ final readonly class SqlPageStore implements PageStore
             self::dateTime($row, 'created_at'),
             self::string($row, 'title'),
             $blocks,
+            $seo,
         );
     }
 

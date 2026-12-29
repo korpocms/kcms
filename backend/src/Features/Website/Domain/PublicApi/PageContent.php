@@ -19,5 +19,6 @@ final readonly class PageContent
         public bool $isHomepage,
         public string $title,
         public array $blocks,
+        public PageSeo $seo = new PageSeo(),
     ) {}
 }

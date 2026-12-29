@@ -7,9 +7,12 @@ namespace Kcms\Features\Website\Presentation\Html\ViewModels;
 use Kcms\Core\Rendering\PublicApi\Html;
 use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\RenderHtmlFailure;
+use Kcms\Features\Website\Domain\PublicApi\NavigationLink;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
 use Kcms\Features\Website\Presentation\Html\Views\LayoutState;
+use Kcms\Features\Website\Presentation\Html\Views\NavigationItem;
 use Kcms\Features\Website\Presentation\Html\Views\NotFoundState;
+use Kcms\Features\Website\Presentation\Html\Views\PageMetadata;
 use Kcms\Features\Website\Presentation\Html\Views\PageState;
 use Psr\Log\LoggerInterface;
 
@@ -26,13 +29,17 @@ final readonly class SiteViews
     private const string UNNAMED_SITE = 'Startseite';
 
     /**
-     * @param null|string $siteName the name of the association, null while none is set
+     * @param null|string          $siteName    the name of the association, null while none is set
+     * @param null|string          $mainAddress such as "https://verein.example", null while none is set
+     * @param list<NavigationLink> $navigation  what every document shows in its header
      */
     public function __construct(
         private HtmlRenderer $renderer,
         private BlockViews $blocks,
         private LoggerInterface $logger,
         private ?string $siteName,
+        private ?string $mainAddress = null,
+        private array $navigation = [],
     ) {}
 
     /**
@@ -66,7 +73,7 @@ final readonly class SiteViews
     #[\NoDiscard]
     public function renderNotFound(?string $loginHref): Html|RenderNotFoundFailure
     {
-        $document = $this->document('not-found.latte', new NotFoundState($loginHref), 'Seite nicht gefunden', isIndexed: false);
+        $document = $this->document('not-found.latte', new NotFoundState($loginHref), $this->titled('Seite nicht gefunden'), isIndexed: false);
 
         return $document instanceof RenderHtmlFailure ? RenderNotFoundFailure::RenderingFailed : $document;
     }
@@ -88,11 +95,43 @@ final readonly class SiteViews
             $blocks[] = $html;
         }
 
-        return $this->document('page.latte', new PageState($page->title, $blocks), $page->title, isIndexed: !$isPreview, isPreview: $isPreview);
+        $path = $page->isHomepage ? '/' : '/'.$page->slug;
+
+        return $this->document(
+            'page.latte',
+            new PageState($page->title, $blocks),
+            // Search engines show the search title as it is written.
+            '' === $page->seo->searchTitle ? $this->titled($page->title) : $page->seo->searchTitle,
+            isIndexed: !$isPreview && $page->seo->isIndexed,
+            isPreview: $isPreview,
+            path: $path,
+            metadata: $isPreview ? null : $this->metadata($page, $path),
+        );
     }
 
+    private function metadata(PageContent $page, string $path): PageMetadata
+    {
+        $seo = $page->seo;
+        $firstSet = static fn (string ...$texts): ?string => array_find($texts, static fn (string $text): bool => '' !== $text);
+
+        return new PageMetadata(
+            $firstSet($seo->description),
+            $firstSet($seo->socialTitle, $seo->searchTitle) ?? $page->title,
+            $firstSet($seo->socialDescription, $seo->description),
+            null === $this->mainAddress ? null : $this->mainAddress.$path,
+        );
+    }
+
+    private function titled(string $title): string
+    {
+        return null === $this->siteName ? $title : $title.' – '.$this->siteName;
+    }
+
+    /**
+     * @param null|string $path the address of the page, null for a document without one
+     */
     #[\NoDiscard]
-    private function document(string $template, object $state, string $title, bool $isIndexed, bool $isPreview = false): Html|RenderHtmlFailure
+    private function document(string $template, object $state, string $documentTitle, bool $isIndexed, bool $isPreview = false, ?string $path = null, ?PageMetadata $metadata = null): Html|RenderHtmlFailure
     {
         $content = $this->renderer->render(self::TEMPLATES.$template, $state);
         if ($content instanceof RenderHtmlFailure) {
@@ -100,11 +139,13 @@ final readonly class SiteViews
         }
 
         return $this->renderer->render(self::TEMPLATES.'layout.latte', new LayoutState(
-            null === $this->siteName ? $title : $title.' – '.$this->siteName,
+            $documentTitle,
             $this->siteName ?? self::UNNAMED_SITE,
             $isIndexed,
             $isPreview,
             $content,
+            array_map(static fn (NavigationLink $link): NavigationItem => new NavigationItem($link->label, $link->href, $link->href === $path), $this->navigation),
+            $metadata,
         ));
     }
 }

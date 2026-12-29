@@ -23,5 +23,6 @@ final readonly class Revision
         public \DateTimeImmutable $createdAt,
         public string $title,
         public array $blocks,
+        public Seo $seo = new Seo(),
     ) {}
 }

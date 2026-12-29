@@ -10,20 +10,24 @@ use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Website\Domain\PublicApi\NavigationLinksFailure;
 use Kcms\Features\Website\Domain\PublicApi\PreviewFailure;
 use Kcms\Features\Website\Domain\PublicApi\PublishedFailure;
+use Kcms\Features\Website\Domain\PublicApi\SitemapFailure;
 use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPageFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPreviewFailure;
+use Kcms\Features\Website\Presentation\Html\ViewModels\SearchEngineFiles;
 use Kcms\Features\Website\Presentation\Html\ViewModels\SiteViews;
 use Psr\Log\LoggerInterface;
 
 /**
  * Answers every address of the public site (ADR 021): the homepage at "/"
  * and each other page at "/<slug>". With ?view=preview, a page shows its
- * latest revision to those who may edit it.
+ * latest revision to those who may edit it. /robots.txt and /sitemap.xml
+ * lead search engines to the pages.
  */
 final readonly class WebsiteHtmlEntry
 {
@@ -32,22 +36,22 @@ final readonly class WebsiteHtmlEntry
     /** The query of a preview (ADR 021). */
     private const string PREVIEW = 'view=preview';
 
-    private SiteViews $views;
-
     /**
-     * @param Security    $security holds the principal of the request, already authenticated
-     * @param null|string $siteName the name of the association, null while none is set
+     * @param Security    $security    holds the principal of the request, already authenticated
+     * @param null|string $siteName    the name of the association, null while none is set
+     * @param null|string $mainAddress the first address of the association settings, such as
+     *                                 "https://verein.example", null while none is set; never taken
+     *                                 from the request, whose Host header anyone can choose
      */
     public function __construct(
         private WebsiteFacade $pages,
         private Security $security,
-        HtmlRenderer $renderer,
-        MarkdownRenderer $markdown,
-        LoggerInterface $logger,
-        ?string $siteName,
-    ) {
-        $this->views = new SiteViews($renderer, new BlockViews($renderer, $markdown), $logger, $siteName);
-    }
+        private HtmlRenderer $renderer,
+        private MarkdownRenderer $markdown,
+        private LoggerInterface $logger,
+        private ?string $siteName,
+        private ?string $mainAddress,
+    ) {}
 
     /**
      * @return null|Response null for "/" while no homepage is published
@@ -56,6 +60,12 @@ final readonly class WebsiteHtmlEntry
     {
         if (!in_array($request->method, ['GET', 'HEAD'], true)) {
             return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
+        }
+        if (SearchEngineFiles::ROBOTS === $request->path) {
+            return new Response(200, [['Content-Type', 'text/plain; charset=utf-8'], ['Cache-Control', 'no-cache']], SearchEngineFiles::robots($this->mainAddress));
+        }
+        if (SearchEngineFiles::SITEMAP === $request->path) {
+            return $this->sitemap($request);
         }
         $slug = '/' === $request->path ? null : substr($request->path, 1);
         if (null !== $slug && self::PREVIEW === $request->query) {
@@ -73,12 +83,42 @@ final readonly class WebsiteHtmlEntry
             // become the homepage, so browsers must not remember it.
             return new Response(302, [['Location', '/'], ['Cache-Control', 'no-store']]);
         }
-        $html = $this->views->renderPage($page);
+        $html = $this->views()->renderPage($page);
 
         // A new revision is visible at once.
         return $html instanceof RenderPageFailure
             ? Problem::internalError()->toResponse()
             : Response::html((string) $html)->withHeader('Cache-Control', 'private, no-cache');
+    }
+
+    private function sitemap(Request $request): Response
+    {
+        if (null === $this->mainAddress) {
+            return $this->notFound($request);
+        }
+        $pages = $this->pages->sitemap();
+
+        return $pages instanceof SitemapFailure
+            ? Problem::internalError()->toResponse()
+            : new Response(200, [['Content-Type', 'application/xml; charset=utf-8'], ['Cache-Control', 'no-cache']], SearchEngineFiles::sitemap($this->mainAddress, $pages));
+    }
+
+    /**
+     * The documents with the current navigation. Without it, which the
+     * feature has logged, visitors still get the page.
+     */
+    private function views(): SiteViews
+    {
+        $navigation = $this->pages->navigationLinks();
+
+        return new SiteViews(
+            $this->renderer,
+            new BlockViews($this->renderer, $this->markdown),
+            $this->logger,
+            $this->siteName,
+            $this->mainAddress,
+            $navigation instanceof NavigationLinksFailure ? [] : $navigation,
+        );
     }
 
     /**
@@ -94,7 +134,7 @@ final readonly class WebsiteHtmlEntry
                 PreviewFailure::ContentUnreadable, PreviewFailure::DatabaseFailed => Problem::internalError()->toResponse(),
             };
         }
-        $html = $this->views->renderPreview($page);
+        $html = $this->views()->renderPreview($page);
 
         return $html instanceof RenderPreviewFailure
             ? Problem::internalError()->toResponse()
@@ -107,7 +147,7 @@ final readonly class WebsiteHtmlEntry
     private function notFound(Request $request): Response
     {
         $isLoggedIn = null !== $this->security->principal()->user;
-        $html = $this->views->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path.(self::PREVIEW === $request->query ? '?'.self::PREVIEW : '')));
+        $html = $this->views()->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path.(self::PREVIEW === $request->query ? '?'.self::PREVIEW : '')));
 
         return $html instanceof RenderNotFoundFailure
             ? Problem::internalError()->toResponse()

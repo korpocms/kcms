@@ -7,9 +7,11 @@ namespace Kcms\Features\Website\Domain\Internal\Assembly;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Website\DataAccess\SqlPageStore;
+use Kcms\Features\Website\DataAccess\SqlSiteStore;
 use Kcms\Features\Website\Domain\Internal\BlockCatalog;
 use Kcms\Features\Website\Domain\Internal\BlockValidator;
 use Kcms\Features\Website\Domain\Internal\PageService;
+use Kcms\Features\Website\Domain\Internal\SiteService;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -18,6 +20,10 @@ use Psr\Log\LoggerInterface;
 final class WebsiteAssembly
 {
     private ?PageService $pages = null;
+
+    private ?SiteService $site = null;
+
+    private ?SqlPageStore $pageStore = null;
 
     public function __construct(
         private readonly Persistence $persistence,
@@ -30,11 +36,21 @@ final class WebsiteAssembly
         $catalog = new BlockCatalog();
 
         return $this->pages ??= new PageService(
-            new SqlPageStore($this->persistence, $this->logger),
+            $this->pageStore(),
             $catalog,
             new BlockValidator($catalog),
             $this->clock,
             $this->logger,
         );
+    }
+
+    public function site(): SiteService
+    {
+        return $this->site ??= new SiteService(new SqlSiteStore($this->persistence, $this->logger), $this->pageStore(), $this->logger);
+    }
+
+    private function pageStore(): SqlPageStore
+    {
+        return $this->pageStore ??= new SqlPageStore($this->persistence, $this->logger);
     }
 }
