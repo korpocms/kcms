@@ -1,3 +1,4 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
 import type { LinkMailProblem } from "./accounts";
 import type { Session } from "./session";
 
@@ -24,8 +25,8 @@ export type PassableLink = {
 /**
  * How issuing a password link ended: shown with its absolute address,
  * mailed, issued but its mail failed, so it is shown instead, refused
- * because links cannot be mailed now, or refused because the account no
- * longer exists.
+ * because links cannot be mailed now, refused because the account no
+ * longer exists, or failed without a link.
  */
 export type LinkIssueOutcome =
   | {
@@ -47,14 +48,16 @@ export type LinkIssueOutcome =
       readonly expiresAt: Date;
     }
   | { readonly kind: "mail-unavailable" }
-  | { readonly kind: "unknown-account" };
+  | { readonly kind: "unknown-account" }
+  | RequestFailure;
 
 /**
  * How sending an invitation ended: mailed, failed after its link was
  * issued, or not mailed because links cannot be mailed now. A failed or
  * unavailable invitation carries its link only for those who may see
  * links. It is refused for accounts with a password, blocked accounts,
- * and accounts that no longer exist.
+ * and accounts that no longer exist. A request failure means that the
+ * server did not say how it ended.
  */
 export type InvitationOutcome =
   | { readonly kind: "sent"; readonly expiresAt: Date }
@@ -65,7 +68,8 @@ export type InvitationOutcome =
     }
   | { readonly kind: "has-password" }
   | { readonly kind: "blocked" }
-  | { readonly kind: "unknown-account" };
+  | { readonly kind: "unknown-account" }
+  | RequestFailure;
 
 /**
  * Whether a password link can be used, and for which account. Unknown,
@@ -82,20 +86,23 @@ export type LinkCheck =
 
 /**
  * How setting a password with a link ended: signed in with a new
- * session, the link is no longer valid, or the password breaks a rule.
+ * session, the link is no longer valid, the password breaks a rule, or
+ * failed.
  */
 export type LinkUseOutcome =
   | { readonly kind: "signed-in"; readonly session: Session }
   | { readonly kind: "invalid-link" }
-  | { readonly kind: "password-rejected" };
+  | { readonly kind: "password-rejected" }
+  | RequestFailure;
 
 /**
  * How asking for a reset link ended: requested, which says nothing about
  * whether the address belongs to an account (ADR 030), refused because
- * links cannot be mailed now, or refused for retryAfterSeconds after too
- * many requests from this client.
+ * links cannot be mailed now, refused for retryAfterSeconds after too
+ * many requests from this client, or failed.
  */
 export type ResetRequestOutcome =
   | { readonly kind: "requested" }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "throttled"; readonly retryAfterSeconds: number };
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number }
+  | RequestFailure;

@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
   Device,
@@ -23,10 +24,10 @@ import type { LoginOutcome, Session } from "../model/session";
  * implements.
  */
 export type AccessGateway = {
-  session(): Promise<Session>;
+  session(signal: AbortSignal): Promise<RequestResult<Session>>;
   login(email: string, password: string): Promise<LoginOutcome>;
-  logout(): Promise<void>;
-  users(): Promise<AccountDirectory>;
+  logout(): Promise<RequestResult<unknown>>;
+  users(signal: AbortSignal): Promise<RequestResult<AccountDirectory>>;
   setAdministrator(
     id: string,
     administrator: boolean,
@@ -38,12 +39,18 @@ export type AccessGateway = {
   ): Promise<LinkIssueOutcome>;
   sendInvitation(id: string): Promise<InvitationOutcome>;
   requestPasswordReset(email: string): Promise<ResetRequestOutcome>;
-  inspectPasswordLink(token: string): Promise<LinkCheck>;
+  inspectPasswordLink(
+    token: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<LinkCheck>>;
   setPasswordWithLink(token: string, password: string): Promise<LinkUseOutcome>;
-  devices(): Promise<readonly Device[]>;
+  devices(signal: AbortSignal): Promise<RequestResult<readonly Device[]>>;
   createDevice(name: string): Promise<DeviceCreationOutcome>;
   revokeDevice(id: string): Promise<DeviceRevocationOutcome>;
-  groupPermissions(group: string): Promise<GroupPermissions>;
+  groupPermissions(
+    group: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<GroupPermissions>>;
   setGroupPermissions(
     group: string,
     permissions: readonly string[],

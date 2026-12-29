@@ -66,7 +66,7 @@ export function composeApp(): ReactElement {
   const network = createNetwork();
   const rpc = createLegacyRpcClient(network.rpc);
   const files = createLegacyFileClient(network.files);
-  const accessFacade = createAccessFacade(rpc);
+  const accessFacade = createAccessFacade(network.rpc);
   const installationFacade = createInstallationFacade(network.rpc);
   const membersFacade = createMembersFacade(rpc);
   const kartellverbandFacade = createKartellverbandFacade(rpc);
@@ -85,13 +85,12 @@ export function composeApp(): ReactElement {
   const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const readCache = createReadCache();
-  const queryClient = readCache.client;
   const router = createAppRouter({
     colorScheme,
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(readCache, installationFacade),
     currentUser: async () => {
-      const session = await currentSession(queryClient, accessFacade);
+      const session = await currentSession(readCache, accessFacade);
       network.setParallelRequests(session.parallelRequests);
       return session.user === null
         ? null
@@ -164,7 +163,7 @@ export function composeApp(): ReactElement {
         await accessFacade.logout();
       } finally {
         // Forget the session and every answer loaded for the user.
-        queryClient.clear();
+        readCache.clear();
         await router.navigate({ to: "/login" });
       }
     },
