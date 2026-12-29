@@ -78,6 +78,18 @@ export type NumberControl = {
   readonly maximum: number | null;
 };
 
+/** One of several options, whose labels are different for each. */
+export type ChoiceControl = {
+  readonly kind: "choice";
+  readonly choice: string;
+  /** Few options are all in view; many, such as icons, open from a select. */
+  readonly appearance: "radios" | "select";
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
+};
+
 /**
  * A field of a block with its value and what is wrong with it. The kind
  * decides the control, so a new kind is a new member here and an arm in
@@ -92,14 +104,7 @@ export type EditorField = {
     | TextControl<"text">
     | TextControl<"richText">
     | NumberControl
-    | {
-        readonly kind: "choice";
-        readonly choice: string;
-        readonly options: readonly {
-          readonly value: string;
-          readonly label: string;
-        }[];
-      }
+    | ChoiceControl
     | ImageControl
     | LinkControl
     | ListControl;
