@@ -118,6 +118,7 @@ final readonly class SiteViews
             $firstSet($seo->description),
             $firstSet($seo->socialTitle, $seo->searchTitle) ?? $page->title,
             $firstSet($seo->socialDescription, $seo->description),
+            $this->siteName,
             null === $this->mainAddress ? null : $this->mainAddress.$path,
         );
     }

@@ -86,6 +86,7 @@ final class SiteViewsTest extends TestCase
 
         self::assertStringContainsString('<title>Über &lt;uns&gt;</title>', $html);
         self::assertStringContainsString('<a href="/">Startseite</a>', $html);
+        self::assertStringNotContainsString('og:site_name', $html);
     }
 
     public function testSharedLinksFallBackToTheTextsOfTheSearch(): void
@@ -102,6 +103,7 @@ final class SiteViewsTest extends TestCase
         self::assertStringContainsString('<title>Haus – Rhenania</title>', $plain);
         self::assertStringContainsString('<meta property="og:title" content="Haus">', $plain);
         self::assertStringContainsString('<link rel="canonical" href="https://verein.example/">', $plain);
+        self::assertStringContainsString('<meta property="og:site_name" content="Rhenania">', $plain);
         self::assertStringNotContainsString('description', $plain);
 
         $search = $head(new PageSeo('Suchtitel', 'Suchtext'));

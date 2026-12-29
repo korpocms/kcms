@@ -11,7 +11,7 @@
     <link n:if="$metadata->canonicalUrl !== null" rel="canonical" href="{$metadata->canonicalUrl}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="de_DE">
-    <meta property="og:site_name" content="{$siteName}">
+    <meta n:if="$metadata->siteName !== null" property="og:site_name" content="{$metadata->siteName}">
     <meta property="og:title" content="{$metadata->socialTitle}">
     <meta n:if="$metadata->socialDescription !== null" property="og:description" content="{$metadata->socialDescription}">
     <meta n:if="$metadata->canonicalUrl !== null" property="og:url" content="{$metadata->canonicalUrl}">
