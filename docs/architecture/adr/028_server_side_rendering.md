@@ -258,10 +258,18 @@ technical contract, not business behavior.
     as its own `RenderFailure` cases after logging the engine's
     explanation (ADR 037). Template paths are fixed by the code, so a
     path outside the template root is a bug. `latte/latte` is a
-    backend Composer dependency. HTML rendering and the block renderer
-    interface follow with public pages.
--   Until the cache is separated per code generation, `TextRenderer`
-    keeps automatic recompilation on, so compiled templates of an older
+    backend Composer dependency. The block renderer interface follows
+    with plugin blocks.
+-   `HtmlRenderer` does the same with Latte's HTML content type and
+    returns `Html`, or its own `RenderHtmlFailure`. Templates print an
+    `Html` value as it is; only core `Rendering` creates one.
+-   `MarkdownRenderer` turns formatted text into `Html` with
+    `league/commonmark`. It supports paragraphs, line breaks, headings,
+    bold, italic, links, lists, and quotes. Raw HTML, images, and code
+    stay plain text, and unsafe link addresses are removed. Headings are
+    rendered two levels lower, below those of the page and the block.
+-   Until the cache is separated per code generation, both renderers
+    keep automatic recompilation on, so compiled templates of an older
     release are never used.
 -   Template files live next to their state class in `Views/`.
 -   Block render failures are caught at the block boundary as ADR 023
@@ -316,6 +324,9 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add HTML and Markdown   Project stakeholders
+                          rendering for public
+                          pages
   2026-12-22              Implement core          Project stakeholders
                           Rendering for text
                           templates used by mail

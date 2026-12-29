@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Pages\Domain\Internal;
+
+use Kcms\Features\Pages\Domain\Model\BlockDefinition;
+use Kcms\Features\Pages\Domain\Model\RichTextField;
+use Kcms\Features\Pages\Domain\Model\TextField;
+
+/**
+ * The block types that authors can place on a page (ADR 023). Each also
+ * has a view in Presentation/Html, chosen by BlockViews.
+ */
+final readonly class BlockCatalog
+{
+    /**
+     * @return list<BlockDefinition> in the order the editor offers them
+     */
+    public function definitions(): array
+    {
+        return [
+            new BlockDefinition('core/text/v1', 'Text', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text', isRequired: true),
+            ]),
+        ];
+    }
+
+    /**
+     * The definition of the type, or null if this release has none.
+     */
+    public function definition(string $type): ?BlockDefinition
+    {
+        return array_find($this->definitions(), static fn (BlockDefinition $definition): bool => $definition->type === $type);
+    }
+}

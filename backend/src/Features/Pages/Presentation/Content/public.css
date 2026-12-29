@@ -1,0 +1,168 @@
+/*
+ * The look of the public pages (ADR 021). The values are those of the
+ * design system's light and dark themes (frontend/src/design-system). The
+ * --kcms-brand-* variables come from the colours of the installation; the
+ * fallbacks are the default violet.
+ */
+:root {
+  color-scheme: light dark;
+  --kcms-font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --kcms-content-width: 48rem;
+  --kcms-color-ground: #F8F7FC;
+  --kcms-color-background: #FFFFFF;
+  --kcms-color-on-surface: #111014;
+  --kcms-color-on-surface-muted: #605F69;
+  --kcms-color-outline-subtle: #E1E1E7;
+  --kcms-color-primary: var(--kcms-brand-700, #452C96);
+  --kcms-color-primary-hover: var(--kcms-brand-800, #39257A);
+  --kcms-color-on-primary: #FFFFFF;
+  --kcms-color-focus-ring: var(--kcms-brand-600, #5438B5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --kcms-color-ground: #111014;
+    --kcms-color-background: #17161B;
+    --kcms-color-on-surface: #F0F0F5;
+    --kcms-color-on-surface-muted: #A7A7B2;
+    --kcms-color-outline-subtle: #2D2D35;
+    --kcms-color-primary: var(--kcms-brand-300, #B3A5EA);
+    --kcms-color-primary-hover: var(--kcms-brand-200, #D3CBF3);
+    --kcms-color-on-primary: var(--kcms-brand-950, #1B1240);
+    --kcms-color-focus-ring: var(--kcms-brand-300, #B3A5EA);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--kcms-color-background);
+  color: var(--kcms-color-on-surface);
+  font-family: var(--kcms-font-family);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.site-header,
+.site-footer {
+  padding: 1rem 1.5rem;
+  background: var(--kcms-color-ground);
+}
+
+.site-header {
+  border-bottom: 1px solid var(--kcms-color-outline-subtle);
+}
+
+.site-header a {
+  color: var(--kcms-color-on-surface);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-footer {
+  border-top: 1px solid var(--kcms-color-outline-subtle);
+  color: var(--kcms-color-on-surface-muted);
+  font-size: 0.875rem;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--kcms-content-width) + 3rem);
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0 0 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 1.875rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+h4,
+h5,
+h6 {
+  font-size: 1rem;
+}
+
+p,
+ul,
+ol,
+blockquote {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--kcms-color-primary);
+}
+
+a:hover {
+  color: var(--kcms-color-primary-hover);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--kcms-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.625rem;
+  background: var(--kcms-color-primary);
+  color: var(--kcms-color-on-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--kcms-color-primary-hover);
+  color: var(--kcms-color-on-primary);
+}
+
+.block + .block {
+  margin-top: 2.5rem;
+}
+
+.rich-text > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-text * + :is(h3, h4, h5, h6) {
+  margin-top: 1.5rem;
+}
+
+.rich-text blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--kcms-color-outline-subtle);
+  color: var(--kcms-color-on-surface-muted);
+}
