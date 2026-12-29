@@ -26,7 +26,9 @@ export type RequestFailure =
  * The status says what went wrong technically; code names a business
  * error (422) the caller handles specially; errors lists the invalid
  * fields of a 400; retryAfterSeconds is the Retry-After header. title and
- * detail are for people and never parsed.
+ * detail are for people and never parsed; a view may show the detail
+ * where the spec says it explains the problem, such as the reason a mail
+ * server gave.
  */
 export type ServerError = {
   readonly kind: "serverError";

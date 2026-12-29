@@ -1,9 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiProblem, ApiUnreachable } from "./api-problem";
-import {
-  createLegacyFileClient,
-  createLegacyRpcClient,
-} from "./legacy-clients";
 import { createNetwork } from "./network";
 import { RequestPriority } from "./request-options";
 
@@ -194,38 +189,5 @@ describe("the file client", () => {
       status: 422,
       code: 2,
     });
-  });
-});
-
-describe("the legacy clients", () => {
-  it("resolve with the data", async () => {
-    send.mockResolvedValue(json({ id: "1" }));
-    const rpc = createLegacyRpcClient(createNetwork().rpc);
-    expect(await rpc.call("v1/a.get", {})).toEqual({ id: "1" });
-  });
-
-  it("reject with ApiProblem for an error response", async () => {
-    send.mockImplementation(async () =>
-      json({ title: "No", detail: "Why", code: 3 }, 422),
-    );
-    const { rpc, files } = createNetwork();
-    for (const request of [
-      createLegacyRpcClient(rpc).call("v1/a.get", {}),
-      createLegacyFileClient(files).download("/content/x"),
-    ]) {
-      const error = await request.catch((reason: unknown) => reason);
-      expect(error).toBeInstanceOf(ApiProblem);
-      expect(error).toMatchObject({ status: 422, code: 3, detail: "Why" });
-    }
-  });
-
-  it("reject with ApiUnreachable for everything else", async () => {
-    const rpc = createLegacyRpcClient(createNetwork().rpc);
-    send.mockResolvedValueOnce(new Response("<html>"));
-    await expect(rpc.call("v1/a.get", {})).rejects.toThrow(ApiUnreachable);
-    send.mockRejectedValueOnce(new TypeError());
-    await expect(rpc.call("v1/a.get", {}, { retries: 0 })).rejects.toThrow(
-      ApiUnreachable,
-    );
   });
 });

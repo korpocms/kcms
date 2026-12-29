@@ -137,6 +137,8 @@ Adopt option 1.
 | 4 to 7 | 2 |
 | 8 to 15 | 3 |
 | 16 to 31 | 4 |
+| 32 to 63 | 5 |
+| 64, the highest worker limit | 6 |
 
 ### Timeouts
 
@@ -190,8 +192,7 @@ A failed request is sent again once, unless its call says otherwise:
 The clients never reject. They return the data or a failure with a
 `kind` (ADR 037): `serverError`, `timeout`, `unreachable`,
 `invalidResponse`, or `cancelled`. The types live in the core module
-`result`, so ports and models can use them. Until every feature takes
-these results, thin wrappers keep the throwing clients.
+`result`, so ports and models can use them.
 
 ## Rationale
 
@@ -261,5 +262,11 @@ signed-in users.
   2026-12-29              Background requests     Project stakeholders
                           do not count for the
                           notice about transfers
+
+  2026-12-29              Every feature takes the Project stakeholders
+                          results, so the
+                          throwing wrappers are
+                          gone; complete the
+                          table of limits
 
   -----------------------------------------------------------------------

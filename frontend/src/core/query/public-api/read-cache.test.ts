@@ -10,6 +10,7 @@ import {
   type ChangeOutcome,
   mutationOptionsOf,
 } from "../internal/change-options";
+import { clientBehind } from "../internal/client-behind";
 import { pagedQueryOptionsOf, queryOptionsOf } from "../internal/read-options";
 import { pagedReadStateOf, readStateOf } from "../internal/read-state";
 import { definePagedRead, defineRead, latestData, type Read } from "./read";
@@ -38,7 +39,7 @@ function heldRead(key: readonly unknown[] = ["a"]) {
 
 /** Follows a read as useRead() does. */
 function follow(cache: ReadCache, read: Read<string>) {
-  const observer = new QueryObserver(cache.client, queryOptionsOf(read));
+  const observer = new QueryObserver(clientBehind(cache), queryOptionsOf(read));
   const stop = observer.subscribe(() => {});
   return {
     stop,
@@ -131,7 +132,7 @@ describe("a paged read", () => {
       next: (_last, pages) => (pages.length < 2 ? pages.length : null),
     });
     const observer = new InfiniteQueryObserver(
-      createReadCache().client,
+      clientBehind(createReadCache()),
       pagedQueryOptionsOf(read),
     );
     observer.subscribe(() => {});
@@ -207,7 +208,7 @@ describe("a change", () => {
     change: ChangeDefinition<Outcome, string>,
   ) =>
     new MutationObserver(
-      createReadCache().client,
+      clientBehind(createReadCache()),
       mutationOptionsOf(change),
     ).mutate("input");
 

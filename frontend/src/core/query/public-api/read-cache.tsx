@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useMemo } from "react";
+import { clientBehind, rememberClient } from "../internal/client-behind";
 import {
   queryOptionsOf,
   type Read,
@@ -28,24 +29,11 @@ export type ReadCache = {
   invalidate(key: ReadKey): Promise<void>;
   /** Forgets all data, such as on signing out, but not that below except. */
   clear(except?: ReadKey): void;
-  /**
-   * The cache of TanStack Query behind it. Features that still use its
-   * hooks share it; everything else goes through this module.
-   */
-  readonly client: QueryClient;
 };
 
 /** Creates the cache; app/composition does so once. */
 export function createReadCache(): ReadCache {
-  return readCacheOn(
-    new QueryClient({
-      defaultOptions: {
-        // The network client already repeats requests where that is safe
-        // (ADR 051); errors it passes on are shown, not repeated.
-        queries: { retry: false },
-      },
-    }),
-  );
+  return readCacheOn(new QueryClient());
 }
 
 /** Provides the cache to the hooks of this module below it. */
@@ -54,7 +42,7 @@ export function ReadCacheProvider(props: {
   children: ReactNode;
 }): ReactElement {
   return (
-    <QueryClientProvider client={props.cache.client}>
+    <QueryClientProvider client={clientBehind(props.cache)}>
       {props.children}
     </QueryClientProvider>
   );
@@ -67,7 +55,7 @@ export function useReadCache(): ReadCache {
 }
 
 function readCacheOn(client: QueryClient): ReadCache {
-  return {
+  const cache: ReadCache = {
     async load<Data>(read: Read<Data>): Promise<Data> {
       for (;;) {
         try {
@@ -94,6 +82,7 @@ function readCacheOn(client: QueryClient): ReadCache {
         predicate: (query) => !partialMatchKey(query.queryKey, except),
       });
     },
-    client,
   };
+  rememberClient(cache, client);
+  return cache;
 }
