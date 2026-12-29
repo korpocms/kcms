@@ -75,6 +75,16 @@ export const vars = createThemeContract({
     level4: null,
     level5: null,
   },
+  swatch: {
+    violet: null,
+    darkred: null,
+    pink: null,
+    lightgreen: null,
+    green: null,
+    blue: null,
+    lightblue: null,
+    graphite: null,
+  },
   shadow: { s: null, m: null, l: null },
   font: {
     family: { text: null, mono: null },

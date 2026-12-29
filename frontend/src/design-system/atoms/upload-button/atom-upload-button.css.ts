@@ -37,8 +37,8 @@ const buttonStyle: StyleRule = {
   },
 };
 
-// Only the primary button is purple, as with the buttons; a transparent
-// border keeps its outline visible in forced colours modes.
+// Only the primary button has the primary colour, as with the buttons; a
+// transparent border keeps its outline visible in forced colours modes.
 const roleStyles: Record<UploadButtonRole, StyleRule> = {
   primary: {
     ...buttonStyle,

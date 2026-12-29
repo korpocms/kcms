@@ -86,7 +86,7 @@ const FILLED_EDGE = {
   boxShadow: vars.shadow.s,
 };
 
-// Only the primary button is purple; further actions stay neutral, so the
+// Only the primary button has the primary colour; further actions stay neutral, so the
 // one main action of a view stands out.
 const roleStyles: Record<ButtonRole, StyleRule> = {
   primary: colors(
