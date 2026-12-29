@@ -5,7 +5,14 @@ import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-f
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { siteMessages } from "../messages/site-messages";
 import { websiteMessages } from "../messages/website-messages";
-import { type FieldError, textError } from "./block-field";
+import { textError } from "./block-field";
+import type {
+  EditorImage,
+  FieldError,
+  FieldResources,
+  ImageControl,
+} from "./editor-field";
+import { ImageField } from "./image-field";
 
 /** A text for search engines or social networks and what is wrong with it. */
 export type SeoText = {
@@ -34,6 +41,9 @@ function indexingOf(isListed: boolean): SeoForm["indexing"] {
 export type SeoForm = {
   readonly texts: Readonly<Record<SeoTextName, SeoText>>;
   readonly indexing: "listed" | "hidden";
+  /** The image of a shared link. */
+  readonly image: ImageControl;
+  readonly imageError: FieldError;
 };
 
 /**
@@ -44,6 +54,8 @@ export function SeoFields(props: {
   form: SeoForm;
   onTextChange: (name: SeoTextName, text: string) => void;
   onIndexingChange: (indexing: SeoForm["indexing"]) => void;
+  onPickImage: FieldResources["onPickImage"];
+  onImageChange: (image: EditorImage) => void;
 }): ReactElement {
   const messages = useMessages(siteMessages).seo;
   const fieldMessages = useMessages(websiteMessages);
@@ -66,6 +78,13 @@ export function SeoFields(props: {
       {field("description")}
       {field("socialTitle", messages.socialHint)}
       {field("socialDescription", messages.socialHint)}
+      <ImageField
+        label={messages.socialImage}
+        image={props.form.image}
+        error={props.form.imageError}
+        onPick={props.onPickImage}
+        onChange={props.onImageChange}
+      />
       <MolCheckboxField
         label={messages.isIndexed}
         isSelected={props.form.indexing === "listed"}

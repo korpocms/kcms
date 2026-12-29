@@ -13,11 +13,15 @@ use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvents;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure as SourceFailure;
+use Kcms\Features\Website\Domain\Internal\AddMediaFailure;
 use Kcms\Features\Website\Domain\Internal\Assembly\WebsiteAssembly;
 use Kcms\Features\Website\Domain\Internal\ChangeAddressFailure;
 use Kcms\Features\Website\Domain\Internal\CreatePageFailure;
 use Kcms\Features\Website\Domain\Internal\DraftInvalid;
+use Kcms\Features\Website\Domain\Internal\ListMediaFailure;
 use Kcms\Features\Website\Domain\Internal\ListPagesFailure;
+use Kcms\Features\Website\Domain\Internal\MediaInUse;
+use Kcms\Features\Website\Domain\Internal\MediaUse;
 use Kcms\Features\Website\Domain\Internal\NavigationInvalid;
 use Kcms\Features\Website\Domain\Internal\NavigationProblem;
 use Kcms\Features\Website\Domain\Internal\NavigationProblemKind;
@@ -26,11 +30,14 @@ use Kcms\Features\Website\Domain\Internal\PublishDraftFailure;
 use Kcms\Features\Website\Domain\Internal\PublishedFailure as InternalPublishedFailure;
 use Kcms\Features\Website\Domain\Internal\ReadDraftFailure;
 use Kcms\Features\Website\Domain\Internal\ReadLinksFailure;
+use Kcms\Features\Website\Domain\Internal\ReadMediaFailure;
 use Kcms\Features\Website\Domain\Internal\ReadNavigationFailure;
 use Kcms\Features\Website\Domain\Internal\ReadPreviewFailure;
 use Kcms\Features\Website\Domain\Internal\ReadSettingsFailure;
 use Kcms\Features\Website\Domain\Internal\ReadSitemapFailure;
+use Kcms\Features\Website\Domain\Internal\RemoveMediaRefused;
 use Kcms\Features\Website\Domain\Internal\RemovePageFailure;
+use Kcms\Features\Website\Domain\Internal\ResolveReferencesFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftRefused;
 use Kcms\Features\Website\Domain\Internal\StoreNavigationRefused;
@@ -42,10 +49,12 @@ use Kcms\Features\Website\Domain\Internal\SubmitThrottled;
 use Kcms\Features\Website\Domain\Internal\WithdrawPageFailure;
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\ListedPage;
+use Kcms\Features\Website\Domain\Model\MediaImage;
 use Kcms\Features\Website\Domain\Model\NavigationEntry;
 use Kcms\Features\Website\Domain\Model\PageSummary;
+use Kcms\Features\Website\Domain\Model\PageUse;
 use Kcms\Features\Website\Domain\Model\Revision;
-use Kcms\Features\Website\Domain\Model\Seo;
+use Kcms\Features\Website\Domain\Model\Slug;
 use Kcms\Features\Website\Domain\Model\VisibleEntry;
 use Psr\Log\LoggerInterface;
 
@@ -67,6 +76,7 @@ final class WebsiteFacade
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly string $mediaDirectory,
         private readonly UpcomingEvents $events,
         private readonly Mailer $mailer,
     ) {}
@@ -88,7 +98,7 @@ final class WebsiteFacade
             };
         }
 
-        return new PageContent($published->slug->value, $published->isHomepage, $published->revision->title, self::blocks($published->revision), PageSeo::of($published->revision->seo));
+        return $this->content($published->slug, $published->isHomepage, $published->revision, includesUnpublished: false) ?? PublishedFailure::DatabaseFailed;
     }
 
     /**
@@ -110,7 +120,7 @@ final class WebsiteFacade
             };
         }
 
-        return new PageContent($draft->slug->value, $draft->isHomepage, $draft->revision->title, self::blocks($draft->revision), PageSeo::of($draft->revision->seo));
+        return $this->content($draft->slug, $draft->isHomepage, $draft->revision, includesUnpublished: true) ?? PreviewFailure::DatabaseFailed;
     }
 
     /**
@@ -264,7 +274,7 @@ final class WebsiteFacade
             $title,
             array_map(static fn (BlockInput $block): Block => new Block($block->id, $block->type, $block->values), $blocks),
             $user->value,
-            null === $seo ? null : new Seo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed),
+            $seo?->toSeo(),
         );
         if ($saved instanceof SaveDraftFailure) {
             return match (true) {
@@ -340,6 +350,105 @@ final class WebsiteFacade
             RemovePageFailure::IsHomepage => DeleteRefused::IsHomepage,
             RemovePageFailure::DatabaseFailed => DeleteRefused::DatabaseFailed,
         };
+    }
+
+    /**
+     * Every image uploaded for the pages, newest first.
+     *
+     * @return list<MediaView>|MediaFailure
+     */
+    #[\NoDiscard]
+    public function media(): array|MediaFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Edit);
+        if (null !== $denied) {
+            return new MediaDenied($denied->principalIsAnonymous);
+        }
+        $images = $this->assembly()->media()->list();
+        if ($images instanceof ListMediaFailure) {
+            return match ($images) {
+                ListMediaFailure::DatabaseFailed => MediaRefused::DatabaseFailed,
+            };
+        }
+
+        return array_map(static fn (MediaUse $use): MediaView => self::mediaView($use->image, $use->pages), $images);
+    }
+
+    /**
+     * Stores an uploaded image without any metadata. From then on, anyone
+     * who knows its address can load it.
+     *
+     * @param string $clientName the name of the uploaded file
+     */
+    #[\NoDiscard]
+    public function uploadMedia(string $clientName, string $temporaryPath): MediaView|UploadMediaFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Edit);
+        if (null !== $denied) {
+            return new UploadMediaDenied($denied->principalIsAnonymous);
+        }
+        $user = $this->security->principal()->user;
+        if (null === $user) {
+            return new UploadMediaDenied(true);
+        }
+        $image = $this->assembly()->media()->add($temporaryPath, $clientName, $user->value);
+        if ($image instanceof AddMediaFailure) {
+            return match ($image) {
+                AddMediaFailure::UnsupportedImage => UploadMediaRefused::UnsupportedImage,
+                AddMediaFailure::TooLarge => UploadMediaRefused::TooLarge,
+                AddMediaFailure::ProcessingUnavailable => UploadMediaRefused::ProcessingUnavailable,
+                AddMediaFailure::RandomnessFailed => UploadMediaRefused::RandomnessFailed,
+                AddMediaFailure::StorageFailed => UploadMediaRefused::StorageFailed,
+                AddMediaFailure::DatabaseFailed => UploadMediaRefused::DatabaseFailed,
+            };
+        }
+
+        return self::mediaView($image, []);
+    }
+
+    /**
+     * Deletes an image that no page shows in its published or latest
+     * revision.
+     */
+    #[\NoDiscard]
+    public function deleteMedia(string $imageId): ?DeleteMediaFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Edit);
+        if (null !== $denied) {
+            return new DeleteMediaDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->media()->remove($imageId);
+        if (null === $failure) {
+            return null;
+        }
+
+        return match (true) {
+            $failure instanceof MediaInUse => new DeleteMediaInUse(array_map(MediaPageView::of(...), $failure->pages)),
+            $failure instanceof RemoveMediaRefused => match ($failure) {
+                RemoveMediaRefused::UnknownImage => DeleteMediaRefused::UnknownImage,
+                RemoveMediaRefused::DatabaseFailed => DeleteMediaRefused::DatabaseFailed,
+            },
+        };
+    }
+
+    /**
+     * The file of an image. It is public, as the pages that show it are;
+     * its ID cannot be guessed.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function mediaFile(string $imageId, MediaSize $size): MediaFile|MediaFileFailure
+    {
+        $library = $this->assembly()->media();
+        $image = $library->find($imageId);
+        if ($image instanceof ReadMediaFailure) {
+            return match ($image) {
+                ReadMediaFailure::UnknownImage => MediaFileFailure::UnknownImage,
+                ReadMediaFailure::DatabaseFailed => MediaFileFailure::DatabaseFailed,
+            };
+        }
+
+        return new MediaFile($library->path($image, $size->imageSize()), $image->mime, $image->id.'-'.$size->value);
     }
 
     /**
@@ -569,6 +678,32 @@ final class WebsiteFacade
     }
 
     /**
+     * @param list<PageUse> $pages
+     */
+    private static function mediaView(MediaImage $image, array $pages): MediaView
+    {
+        return new MediaView($image->id, $image->name, $image->width, $image->height, array_map(MediaPageView::of(...), $pages));
+    }
+
+    /**
+     * @return null|PageContent null if the images and pages it names cannot be read
+     */
+    private function content(Slug $slug, bool $isHomepage, Revision $revision, bool $includesUnpublished): ?PageContent
+    {
+        $resolved = $this->assembly()->references()->resolve($revision, $includesUnpublished);
+
+        return $resolved instanceof ResolveReferencesFailure ? null : new PageContent(
+            $slug->value,
+            $isHomepage,
+            $revision->title,
+            self::blocks($revision),
+            array_map(PageImage::of(...), $resolved->images),
+            $resolved->paths,
+            PageSeo::of($revision->seo),
+        );
+    }
+
+    /**
      * @return list<PageBlock>
      */
     private static function blocks(Revision $revision): array
@@ -592,6 +727,6 @@ final class WebsiteFacade
 
     private function assembly(): WebsiteAssembly
     {
-        return $this->assembly ??= new WebsiteAssembly($this->persistence, $this->clock, $this->logger, $this->mailer);
+        return $this->assembly ??= new WebsiteAssembly($this->persistence, $this->clock, $this->logger, $this->mediaDirectory, $this->mailer);
     }
 }

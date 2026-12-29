@@ -8,7 +8,7 @@ export const associationMessages = defineCatalog({
     general: {
       title: "Allgemein",
       description:
-        "Der Name der Verbindung, die Adressen, unter denen die Mitglieder KCMS öffnen, und das Symbol im Browser-Tab.",
+        "Der Name der Verbindung, die Farbe von KCMS, die Adressen, unter denen die Mitglieder es öffnen, und das Symbol im Browser-Tab.",
       loading: "Die allgemeinen Angaben werden geladen …",
       loadFailed: "Die allgemeinen Angaben konnten nicht geladen werden.",
       name: "Name der Verbindung",
@@ -16,6 +16,19 @@ export const associationMessages = defineCatalog({
       nameEmptyHint:
         "Ohne Namen tragen E-Mails keinen Absendernamen und nennen nur KCMS.",
       nameInvalid: "Höchstens 100 Zeichen in einer Zeile.",
+      theme: "Farbe",
+      themeHint:
+        "Gilt für alle, die KCMS öffnen. Hell oder dunkel richtet sich weiter nach dem Gerät.",
+      themes: {
+        violet: "Violett",
+        darkred: "Dunkelrot",
+        pink: "Pink",
+        lightgreen: "Hellgrün",
+        green: "Grün",
+        blue: "Blau",
+        lightblue: "Hellblau",
+        graphite: "Graphit",
+      },
       mainAddress: "Hauptadresse",
       mainAddressHint:
         "Links in E-Mails führen zu dieser Adresse. Gib die Adresse an, unter der die Mitglieder KCMS öffnen, etwa https://verbindung.example.",

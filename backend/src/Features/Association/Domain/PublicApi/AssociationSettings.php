@@ -18,5 +18,6 @@ final readonly class AssociationSettings
         public ?string $name,
         public array $addresses,
         public ?string $faviconVersion,
+        public AssociationTheme $theme,
     ) {}
 }

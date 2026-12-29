@@ -5,17 +5,26 @@ import {
   type FieldIssue,
   fieldIssue,
   isSlug,
+  MAX_ALT_LENGTH,
+  MAX_LINK_LABEL_LENGTH,
   MAX_SEO_LENGTHS,
   newBlock,
+  newEntry,
   type PageStatus,
   pageStatus,
   seoIssue,
   slugOf,
+  socialImageIssue,
   type TitleIssue,
   titleIssue,
   withAllValues,
 } from "../internal/page-rules";
 import { navigationProblems, trimmedEntry } from "../internal/site-rules";
+import type {
+  DeleteImageOutcome,
+  UploadImageOutcome,
+  WebsiteImage,
+} from "../model/images";
 import type {
   Block,
   BlockType,
@@ -23,6 +32,9 @@ import type {
   DeletePageOutcome,
   Field,
   FieldValue,
+  LinkTarget,
+  ListEntry,
+  NamedValue,
   NewPage,
   Page,
   PageSummary,
@@ -47,10 +59,14 @@ export type {
   Block,
   BlockType,
   CreatePageOutcome,
+  DeleteImageOutcome,
   DeletePageOutcome,
   Field,
   FieldIssue,
   FieldValue,
+  LinkTarget,
+  ListEntry,
+  NamedValue,
   NewPage,
   Page,
   PageStatus,
@@ -69,18 +85,32 @@ export type {
   SeoTextField,
   SiteSettings,
   TitleIssue,
+  UploadImageOutcome,
+  WebsiteImage,
 };
 export {
   fieldIssue,
   isSlug,
+  MAX_ALT_LENGTH,
+  MAX_LINK_LABEL_LENGTH,
   MAX_SEO_LENGTHS,
   navigationProblems,
   newBlock,
+  newEntry,
   pageStatus,
   seoIssue,
   slugOf,
+  socialImageIssue,
   titleIssue,
 };
+
+/**
+ * The address of a small file of an image (ADR 041), for a preview in the
+ * editor.
+ */
+export function imagePreviewUrl(imageId: string): string {
+  return `/content/website/media/${encodeURIComponent(imageId)}/small`;
+}
 
 /**
  * The Website feature for the rest of the frontend: the public pages and
@@ -105,6 +135,12 @@ export type WebsiteFacade = {
   unpublish(pageId: string): Promise<PublicationOutcome>;
   /** Deletes a page with all revisions; it must not be published. */
   delete(pageId: string): Promise<DeletePageOutcome>;
+  /** The images uploaded for the pages, newest first. */
+  images(signal: AbortSignal): Promise<RequestResult<readonly WebsiteImage[]>>;
+  /** Uploads an image, scaled down before; anyone can load it afterwards. */
+  uploadImage(file: File): Promise<UploadImageOutcome>;
+  /** Deletes an image that no page shows. */
+  deleteImage(id: string): Promise<DeleteImageOutcome>;
   /** Moves a page to another address; the old one leads nowhere. */
   changeSlug(pageId: string, slug: string): Promise<ChangeSlugOutcome>;
   navigation(
@@ -138,6 +174,9 @@ export function createWebsiteFacade(rpc: RpcClient): WebsiteFacade {
     publish: (pageId, revision) => assembly.gateway().publish(pageId, revision),
     unpublish: (pageId) => assembly.gateway().unpublish(pageId),
     delete: (pageId) => assembly.gateway().delete(pageId),
+    images: (signal) => assembly.gateway().images(signal),
+    uploadImage: (file) => assembly.gateway().uploadImage(file),
+    deleteImage: (id) => assembly.gateway().deleteImage(id),
     changeSlug: (pageId, slug) =>
       assembly.siteGateway().changeSlug(pageId, slug),
     navigation: (signal) => assembly.siteGateway().navigation(signal),

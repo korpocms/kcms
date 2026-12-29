@@ -20,25 +20,29 @@ use Kcms\Features\Association\Domain\Internal\SettingsFailure as InternalSetting
 use Kcms\Features\Association\Domain\Internal\SettingsRejected;
 use Kcms\Features\Association\Domain\Model\Association;
 use Kcms\Features\Association\Domain\Model\SettingsProblem;
+use Kcms\Features\Association\Domain\Model\Theme;
 use Psr\Log\LoggerInterface;
 
 /**
  * The general information about the association: its name, which mails
- * carry as their sender (ADR 031), and the addresses under which members
+ * carry as their sender (ADR 031), the addresses under which members
  * reach the installation, the first of them the main address that links
- * in mails use (ADR 030), and the favicon that browsers show for the
- * installation. Changing them needs association.settings.manage; the name
- * and the favicon are public.
+ * in mails use (ADR 030), the favicon that browsers show for the
+ * installation, and the colour theme of its pages (ADR 034). Changing
+ * them needs association.settings.manage; the name, the favicon, and the
+ * theme are public.
  */
 final class AssociationFacade
 {
     private ?AssociationAssembly $assembly = null;
 
     /**
-     * @param string $storageDirectory the feature's directory in persistent storage, with the favicon (ADR 019)
+     * @param null|Persistence $persistence      null while no database is configured: then only theme() and favicon()
+     *                                           work, and everything else fails with DatabaseFailed
+     * @param string           $storageDirectory the feature's directory in persistent storage, with the favicon (ADR 019)
      */
     public function __construct(
-        private readonly Persistence $persistence,
+        private readonly ?Persistence $persistence,
         private readonly InstallationConfiguration $configuration,
         private readonly Clock $clock,
         private readonly Security $security,
@@ -83,6 +87,17 @@ final class AssociationFacade
         return new Favicon($favicon->path, $favicon->etag);
     }
 
+    /**
+     * The colour theme. It is public: every page shows it, also before the
+     * setup and without a database. It is violet while none is chosen or
+     * when the configuration cannot be read; that failure is logged.
+     */
+    #[Unprotected]
+    public function theme(): AssociationTheme
+    {
+        return self::externalTheme($this->assembly()->association()->theme());
+    }
+
     #[\NoDiscard]
     public function settings(): AssociationSettings|SettingsFailure
     {
@@ -103,7 +118,7 @@ final class AssociationFacade
     }
 
     /**
-     * Stores the name and the addresses. An empty name removes it; an
+     * Stores the name, the addresses, and the colour theme. An empty name removes it; an
      * empty list of addresses accepts the origin of each request again.
      * A non-empty list must contain the origin of the saving request, so
      * the caller cannot lock themselves out.
@@ -112,13 +127,13 @@ final class AssociationFacade
      * @param string       $requestOrigin the Origin header of the saving request
      */
     #[\NoDiscard]
-    public function saveSettings(?string $name, array $addresses, string $requestOrigin): AssociationSettings|SaveSettingsFailure
+    public function saveSettings(?string $name, array $addresses, AssociationTheme $theme, string $requestOrigin): AssociationSettings|SaveSettingsFailure
     {
         $denied = $this->security->require(AssociationPermission::ManageSettings);
         if (null !== $denied) {
             return new SaveSettingsDenied($denied->principalIsAnonymous);
         }
-        $saved = $this->assembly()->association()->save($name, $addresses, $requestOrigin);
+        $saved = $this->assembly()->association()->save($name, $addresses, self::internalTheme($theme), $requestOrigin);
         if ($saved instanceof SaveFailure) {
             return match (true) {
                 $saved instanceof SaveRefused => match ($saved) {
@@ -186,7 +201,35 @@ final class AssociationFacade
 
     private static function view(Association $association): AssociationSettings
     {
-        return new AssociationSettings($association->name, $association->addresses, $association->faviconVersion);
+        return new AssociationSettings($association->name, $association->addresses, $association->faviconVersion, self::externalTheme($association->theme));
+    }
+
+    private static function externalTheme(Theme $theme): AssociationTheme
+    {
+        return match ($theme) {
+            Theme::Violet => AssociationTheme::Violet,
+            Theme::DarkRed => AssociationTheme::DarkRed,
+            Theme::Pink => AssociationTheme::Pink,
+            Theme::LightGreen => AssociationTheme::LightGreen,
+            Theme::Green => AssociationTheme::Green,
+            Theme::Blue => AssociationTheme::Blue,
+            Theme::LightBlue => AssociationTheme::LightBlue,
+            Theme::Graphite => AssociationTheme::Graphite,
+        };
+    }
+
+    private static function internalTheme(AssociationTheme $theme): Theme
+    {
+        return match ($theme) {
+            AssociationTheme::Violet => Theme::Violet,
+            AssociationTheme::DarkRed => Theme::DarkRed,
+            AssociationTheme::Pink => Theme::Pink,
+            AssociationTheme::LightGreen => Theme::LightGreen,
+            AssociationTheme::Green => Theme::Green,
+            AssociationTheme::Blue => Theme::Blue,
+            AssociationTheme::LightBlue => Theme::LightBlue,
+            AssociationTheme::Graphite => Theme::Graphite,
+        };
     }
 
     private static function problem(SettingsProblem $problem): AssociationSettingsProblem

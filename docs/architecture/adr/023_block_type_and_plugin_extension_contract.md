@@ -211,7 +211,9 @@ preview using the same implementation.
 -   `BlockCatalog` of the website feature holds the block definitions, each
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
-    The first block types are `core/text/v1` and `core/events/v1`.
+    The block types are `core/text/v1`, `core/hero/v1`,
+    `core/image-text/v1`, `core/gallery/v1`, `core/image-cards/v1`,
+    `core/events/v1`, and `core/contact/v1`.
 -   `core/events/v1` has a title, a text, and the number of dates. It lists
     the next dates that are not over, with a cancelled date marked and a
     skipped one left out. Its port is `Domain/Extensions/UpcomingEvents`,
@@ -220,19 +222,31 @@ preview using the same implementation.
     only this block is left out.
 -   The editor has no code for single block types. The API delivers each
     block type with its fields, and the kind of a field decides its
-    control, its value, and its rules. The kinds are `text`, one line,
-    `richText`, Markdown, and `number`, a whole number with a minimum, a
-    maximum, and the default of a new block. A new kind extends the
-    field types of the backend and the frontend, `WebsiteField` and
-    `WebsiteFieldValue` of the API, and the control in the editor; a new
-    block type needs only its definition and its view.
+    control, its value, and its rules. A new kind extends the field types of
+    the backend and the frontend, `WebsiteField` and `WebsiteFieldValue` of
+    the API, and the control in the editor; a new block type needs only
+    its definition and its view.
+-   The kinds of fields are:
+    -   **`text`:** one line.
+    -   **`richText`:** Markdown.
+    -   **`number`:** a whole number with a minimum, a maximum, and the
+        default of a new block.
+    -   **`choice`:** one of the options of the definition.
+    -   **`image`:** a page image (ADR 022) with alternative text, or
+        marked as decorative.
+    -   **`link`:** a label with a page of the website or an `https`,
+        `mailto`, or `tel` address. The server refuses every
+        other scheme.
+    -   **`list`:** a group of fields repeated between a minimum and a
+        maximum number of times. Its entries can be reordered.
 -   On the wire, a block has a list of values, each with the name of its
     field and the one property that fits its kind, such as `text` or
-    `number`; a value that is still empty has neither. The editor sends
-    a value for every field in the order of the definition. Refused
-    values are answered with status `400` and a JSON pointer (ADR 032),
-    such as `/blocks/0/values/1`, or `/blocks/0` for a missing value or
-    an unknown type.
+    `number`; a number that is still empty has none. The editor sends a
+    value for every field in the order of the definition.
+    Refused values are answered with status `400` and a JSON pointer
+    (ADR 032), such as `/blocks/0/values/1`, inside a list
+    `/blocks/0/values/1/list/2/values/0`, or `/blocks/0` for a missing
+    value or an unknown type.
 -   The editor shows a block of an unknown type as unavailable and can
     only remove or move it; the page cannot be saved while it contains
     one.
@@ -308,6 +322,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add images, choices,    Project stakeholders
+                          links, and lists
   2026-12-29              Record the events block Project stakeholders
                           and the number field;
                           internal events need

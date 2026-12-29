@@ -8,10 +8,14 @@ use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure;
 use Kcms\Features\Website\Domain\Internal\BlockCatalog;
+use Kcms\Features\Website\Domain\Model\MediaImage;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
+use Kcms\Features\Website\Domain\PublicApi\ImageValue;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
+use Kcms\Features\Website\Domain\PublicApi\PageImage;
 use Kcms\Features\Website\Domain\PublicApi\PageSeo;
+use Kcms\Features\Website\Presentation\Html\ViewModels\BlockContext;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderBlockFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
@@ -62,7 +66,7 @@ final class SiteViewsTest extends TestCase
     public function testEveryBlockTypeOfTheCatalogHasAView(): void
     {
         foreach (new BlockCatalog()->definitions() as $definition) {
-            self::assertNotInstanceOf(RenderBlockFailure::class, $this->blocks()->render(self::block($definition->type, [])), $definition->type);
+            self::assertNotInstanceOf(RenderBlockFailure::class, $this->blocks()->render(self::block($definition->type, []), new BlockContext()), $definition->type);
         }
     }
 
@@ -93,11 +97,22 @@ final class SiteViewsTest extends TestCase
         self::assertStringNotContainsString('og:site_name', $html);
     }
 
+    public function testEveryDocumentShowsTheColoursOfTheInstallation(): void
+    {
+        $notFound = $this->views(null)->renderNotFound(null);
+        self::assertNotInstanceOf(RenderNotFoundFailure::class, $notFound);
+
+        foreach ([$this->page(null, []), (string) $notFound] as $html) {
+            // The tokens read the theme, and the page the tokens.
+            self::assertSame(1, preg_match('~/content/appearance/theme\.css.*/app/public-site\.css.*/content/website/public\.css~s', $html));
+        }
+    }
+
     public function testSharedLinksFallBackToTheTextsOfTheSearch(): void
     {
         $views = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), 'Rhenania', 'https://verein.example');
         $head = static function (PageSeo $seo, bool $isHomepage = false) use ($views): string {
-            $html = $views->renderPage(new PageContent('haus', $isHomepage, 'Haus', [], $seo));
+            $html = $views->renderPage(new PageContent('haus', $isHomepage, 'Haus', [], seo: $seo));
             self::assertNotInstanceOf(RenderPageFailure::class, $html);
 
             return (string) $html;
@@ -124,12 +139,99 @@ final class SiteViewsTest extends TestCase
         self::assertStringContainsString('<meta name="robots" content="noindex">', $social);
     }
 
+    public function testSharedLinksShowTheirImageWithAnAbsoluteAddress(): void
+    {
+        $page = new PageContent('haus', false, 'Haus', [], [
+            'i1' => PageImage::of(new MediaImage('i1', 'Haus.jpg', 'image/jpeg', 1600, 900, 1, 'a1', new \DateTimeImmutable('2026-12-29'))),
+        ], seo: new PageSeo(image: new ImageValue('i1', 'Das Haus', false)));
+        $head = function (?string $mainAddress) use ($page): string {
+            $html = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), null, $mainAddress)->renderPage($page);
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+
+            return (string) $html;
+        };
+
+        self::assertStringContainsString('<meta property="og:image" content="https://verein.example/content/website/media/i1">', $head('https://verein.example'));
+        self::assertStringContainsString('<meta property="og:image:alt" content="Das Haus">', $head('https://verein.example'));
+        self::assertStringNotContainsString('og:image', $head(null));
+    }
+
     public function testABlockOfAnUnknownTypeIsLeftOut(): void
     {
         $html = $this->page(null, [self::block('publisher/gallery/v1', ['text' => 'Verborgen']), self::block('core/text/v1', ['text' => 'Sichtbar'])]);
 
         self::assertStringContainsString('Sichtbar', $html);
         self::assertStringNotContainsString('Verborgen', $html);
+    }
+
+    public function testAHeroAtTheStartHasTheHeadingOfThePage(): void
+    {
+        $hero = self::block('core/hero/v1', ['title' => 'Willkommen']);
+        $text = self::block('core/text/v1', ['title' => 'Text', 'text' => 'Text']);
+
+        $first = $this->page(null, [$hero, $text, $hero]);
+        self::assertStringContainsString('<h1>Willkommen</h1>', $first);
+        self::assertStringContainsString('<h2>Willkommen</h2>', $first);
+        $second = $this->page(null, [$text, $hero]);
+        self::assertStringContainsString('<h1>Über &lt;uns&gt;</h1>', $second);
+        foreach ([$first, $second] as $html) {
+            self::assertSame(1, substr_count($html, '<h1'));
+        }
+    }
+
+    public function testAHeroAtTheStartLeavesTheTitleOfTheDocument(): void
+    {
+        $blocks = [self::block('core/hero/v1', ['title' => 'Willkommen'])];
+        foreach (['' => 'Haus – Rhenania', 'Studentenhaus in Bonn' => 'Studentenhaus in Bonn'] as $searchTitle => $expected) {
+            $html = $this->views('Rhenania')->renderPage(new PageContent('haus', false, 'Haus', $blocks, seo: new PageSeo($searchTitle)));
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+            self::assertStringContainsString("<title>{$expected}</title>", (string) $html);
+            self::assertStringContainsString('<h1>Willkommen</h1>', (string) $html);
+            self::assertSame(1, substr_count((string) $html, '<h1'));
+        }
+    }
+
+    public function testAHeroShowsItsButtonsAndImage(): void
+    {
+        $html = $this->page(null, [self::block('core/hero/v1', [
+            'layout' => 'imageRight',
+            'title' => 'Willkommen',
+            'primaryLink' => ['label' => 'Über uns', 'pageId' => 'p1', 'url' => null],
+            'secondaryLink' => ['label' => 'Entwurf', 'pageId' => 'p2', 'url' => null],
+            'image' => self::image('i1', 'Das "Haus"'),
+        ])]);
+
+        self::assertStringContainsString('hero-image-right', $html);
+        self::assertStringContainsString('<a class="button" href="/ueber-uns">Über uns</a>', $html);
+        self::assertStringNotContainsString('Entwurf', $html);
+        self::assertStringContainsString('src="/content/website/media/i1" srcset="/content/website/media/i1/small 480w, /content/website/media/i1/medium 960w, /content/website/media/i1/large 1600w"', $html);
+        self::assertStringContainsString('width="1600" height="900" alt="Das &quot;Haus&quot;" loading="eager"', $html);
+    }
+
+    public function testImagesBelowTheFirstBlockLoadLazily(): void
+    {
+        $gallery = self::block('core/gallery/v1', ['images' => [
+            ['image' => self::image('i1', 'Haus')],
+            ['image' => ['id' => 'i1', 'alt' => 'Schmuck', 'isDecorative' => true]],
+            ['image' => self::image('gone', 'Gelöscht')],
+        ]]);
+        $html = $this->page(null, [$gallery, $gallery]);
+
+        self::assertSame([2, 2], [substr_count($html, 'loading="eager"'), substr_count($html, 'loading="lazy"')]);
+        self::assertStringContainsString('gallery-two', $html);
+        self::assertStringContainsString('alt=""', $html);
+        self::assertStringNotContainsString('Schmuck', $html);
+        self::assertStringNotContainsString('Gelöscht', $html);
+    }
+
+    public function testTheTitlesOfCardsFollowTheHeadingOfTheirBlock(): void
+    {
+        $cards = [['image' => self::image('i1', 'Haus'), 'title' => 'Karte', 'text' => '**Fett**']];
+
+        self::assertStringContainsString('<h3>Karte</h3>', $this->page(null, [self::block('core/image-cards/v1', ['title' => 'Karten', 'cards' => $cards])]));
+        $untitled = $this->page(null, [self::block('core/image-cards/v1', ['cards' => $cards])]);
+        self::assertStringContainsString('<h2 class="card-title">Karte</h2>', $untitled);
+        self::assertStringContainsString('<strong>Fett</strong>', $untitled);
     }
 
     public function testTheEventsBlockShowsTheNextDates(): void
@@ -195,7 +297,9 @@ final class SiteViewsTest extends TestCase
      */
     private function page(?string $siteName, array $blocks, FixedUpcomingEvents $events = new FixedUpcomingEvents()): string
     {
-        $html = $this->views($siteName, $events)->renderPage(new PageContent('ueber-uns', false, 'Über <uns>', $blocks));
+        $html = $this->views($siteName, $events)->renderPage(new PageContent('ueber-uns', false, 'Über <uns>', $blocks, [
+            'i1' => PageImage::of(new MediaImage('i1', 'Haus.jpg', 'image/jpeg', 1600, 900, 1, 'a1', new \DateTimeImmutable('2026-12-29'))),
+        ], ['p1' => '/ueber-uns']));
         self::assertNotInstanceOf(RenderPageFailure::class, $html);
 
         return (string) $html;
@@ -219,6 +323,14 @@ final class SiteViewsTest extends TestCase
     private static function event(string $title, string $locationName, string $address, bool $isCancelled = false): UpcomingEvent
     {
         return new UpcomingEvent($title, new \DateTimeImmutable('2027-01-16T19:15:00Z'), new \DateTimeImmutable('2027-01-16T22:00:00Z'), false, $locationName, $address, $isCancelled);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function image(string $id, string $alt): array
+    {
+        return ['id' => $id, 'alt' => $alt, 'isDecorative' => false];
     }
 
     /**

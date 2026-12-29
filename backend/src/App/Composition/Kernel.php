@@ -108,6 +108,7 @@ use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Domain\PublicApi\NameFailure;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
+use Kcms\Features\Association\Presentation\Content\AppearanceContentEntry;
 use Kcms\Features\Association\Presentation\Content\AssociationContentEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
@@ -282,7 +283,7 @@ final class Kernel implements Entry
         }
         $kernel = self::open($installationPaths, getenv(), $documentRoot);
 
-        return $kernel instanceof OpenKernelFailure ? new FailedBoot() : $kernel;
+        return $kernel instanceof OpenKernelFailure ? new FailedBoot($installationPaths) : $kernel;
     }
 
     /**
@@ -632,7 +633,9 @@ final class Kernel implements Entry
     }
 
     /**
-     * The response to a request below /content/: only GET and HEAD, 503
+     * The response to a request below /content/: only GET and HEAD. The
+     * style sheet of the colour theme answers in every state of the
+     * installation, because every page links it (ADR 041). All else: 503
      * during the update pause and until the setup is finished, then the
      * principal from the session cookie as for /api/, then the entry of
      * the path's prefix (ADR 041). GET and HEAD change nothing, so no
@@ -857,16 +860,7 @@ final class Kernel implements Entry
      */
     public function association(): ?AssociationFacade
     {
-        $persistence = $this->persistence();
-
-        return null === $persistence ? null : $this->association ??= new AssociationFacade(
-            $persistence,
-            $this->configuration(),
-            $this->clock(),
-            $this->security(),
-            $this->log()->channel('association'),
-            $this->paths->storageDirectory().'/core/association',
-        );
+        return null === $this->persistence() ? null : $this->associationFacade();
     }
 
     /**
@@ -1117,6 +1111,7 @@ final class Kernel implements Entry
             $this->clock(),
             $this->security(),
             $this->log()->channel('website'),
+            $this->paths->storageDirectory().'/core/website',
             new WebsiteUpcomingEvents($events, $this->clock(), $this->log()->channel('website')),
             $mailer,
         );
@@ -1233,6 +1228,22 @@ final class Kernel implements Entry
             $this->mainAddress(),
             new OriginCheck($this->instanceOrigins),
         )->respond($request);
+    }
+
+    /**
+     * The Association facade, also while no database is configured: the
+     * colour theme does not use it.
+     */
+    private function associationFacade(): AssociationFacade
+    {
+        return $this->association ??= new AssociationFacade(
+            $this->persistence(),
+            $this->configuration(),
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('association'),
+            $this->paths->storageDirectory().'/core/association',
+        );
     }
 
     /**
@@ -1484,6 +1495,10 @@ final class Kernel implements Entry
         if (!in_array($request->method, ['GET', 'HEAD'], true)) {
             return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
         }
+        $appearance = new ContentRouter([new AppearanceContentEntry($this->associationFacade())]);
+        if (null !== $appearance->registeredPrefix($request->path)) {
+            return $appearance->route($request);
+        }
         $pause = $this->configuration->updatePause();
         if ($pause instanceof UpdatePauseFailure) {
             return $this->requestFailed($pause);
@@ -1513,13 +1528,17 @@ final class Kernel implements Entry
      * The content entries of the features (ADR 041), each created with its
      * facade: the log export of the Activity feature, the files of the
      * Dateiablage, the photos, the association's favicon, and the style
-     * sheet of the public pages. The router is built after the installed check.
+     * sheet and images of the public pages. The colour theme has its own
+     * router, which answers before the installed check; this one is built
+     * after it.
      *
      * @return list<ContentEntry>
      */
     private function contentEntries(): array
     {
-        $entries = [];
+        // Answered before the router is built; listed so that the request
+        // log knows its prefix and no other entry can take it.
+        $entries = [new AppearanceContentEntry($this->associationFacade())];
         $activity = $this->activity();
         if (null !== $activity) {
             $entries[] = new ActivityContentEntry($activity);
@@ -1536,7 +1555,7 @@ final class Kernel implements Entry
         if (null !== $association) {
             $entries[] = new AssociationContentEntry($association);
         }
-        $entries[] = new WebsiteContentEntry();
+        $entries[] = new WebsiteContentEntry($this->website());
 
         return $entries;
     }

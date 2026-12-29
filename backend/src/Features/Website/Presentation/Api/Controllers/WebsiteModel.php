@@ -10,7 +10,12 @@ use Kcms\Features\Website\Domain\PublicApi\BlockInput;
 use Kcms\Features\Website\Domain\PublicApi\BlockTypeView;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
 use Kcms\Features\Website\Domain\PublicApi\FieldKind;
+use Kcms\Features\Website\Domain\PublicApi\FieldOptionView;
 use Kcms\Features\Website\Domain\PublicApi\FieldView;
+use Kcms\Features\Website\Domain\PublicApi\ImageValue;
+use Kcms\Features\Website\Domain\PublicApi\LinkValue;
+use Kcms\Features\Website\Domain\PublicApi\MediaPageView;
+use Kcms\Features\Website\Domain\PublicApi\MediaView;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageDraftView;
 use Kcms\Features\Website\Domain\PublicApi\PageSeo;
@@ -21,7 +26,13 @@ use Kcms\Features\Website\Presentation\Api\Models\WebsiteBlock;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteBlockType;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteErrorCode;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteField;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteFieldOption;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteFieldValue;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteImage;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteImagePage;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteImageValue;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteLinkValue;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteListEntry;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePage;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePageListEntry;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteRevisionInput;
@@ -71,7 +82,7 @@ final class WebsiteModel
                 array_map(self::field(...), $type->fields),
             ), $page->blockTypes),
             $page->canPublish,
-            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed),
+            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed, self::imageValue($page->seo->image)),
         );
     }
 
@@ -80,17 +91,12 @@ final class WebsiteModel
      */
     public static function seoInput(?WebsiteSeo $seo): ?PageSeo
     {
-        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed);
+        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed, new ImageValue($seo->image->id, $seo->image->alt, $seo->image->isDecorative));
     }
 
     public static function blockInput(WebsiteBlock $block): BlockInput
     {
-        $values = [];
-        foreach ($block->values as $value) {
-            $values[$value->name] = self::valueOf($value);
-        }
-
-        return new BlockInput($block->id, $block->type, $values);
+        return new BlockInput($block->id, $block->type, self::valuesOf($block->values));
     }
 
     /**
@@ -109,17 +115,62 @@ final class WebsiteModel
             RevisionProblemKind::ValueOfWrongType => 'The value does not fit the kind of the field.',
             RevisionProblemKind::ValueTooLong => 'The text is too long.',
             RevisionProblemKind::ValueNotOneLine => 'The text has more than one line.',
+            RevisionProblemKind::ImageUnknown => 'No image has this ID.',
+            RevisionProblemKind::AltMissing => 'The image needs an alternative text unless it is decorative.',
+            RevisionProblemKind::LinkIncomplete => 'A link needs a label and a target.',
+            RevisionProblemKind::PageUnknown => 'The link leads to a page that does not exist.',
+            RevisionProblemKind::AddressInvalid => 'The address must start with https://, mailto:, or tel:.',
+            RevisionProblemKind::TooFewEntries => 'The list has too few entries.',
+            RevisionProblemKind::TooManyEntries => 'The list has too many entries.',
             RevisionProblemKind::ValueOutOfRange => 'The number is outside the bounds of the field.',
         };
         if (null === $problem->blockIndex) {
             return new RequestViolation('/'.implode('/', $problem->path), $detail);
         }
-        $pointer = "/blocks/{$problem->blockIndex}";
         $values = ($input->blocks[$problem->blockIndex] ?? null)->values ?? [];
-        // ponytail: a path has one step until a list field exists; then follow the entries of its value here.
-        $index = array_find_key($values, static fn (WebsiteFieldValue $value): bool => $value->name === ($problem->path[0] ?? null));
 
-        return new RequestViolation(null === $index ? $pointer : "{$pointer}/values/{$index}", $detail);
+        return new RequestViolation("/blocks/{$problem->blockIndex}".self::pointer($values, $problem->path), $detail);
+    }
+
+    public static function image(MediaView $image): WebsiteImage
+    {
+        return new WebsiteImage(
+            $image->id,
+            $image->name,
+            $image->width,
+            $image->height,
+            array_map(static fn (MediaPageView $page): WebsiteImagePage => new WebsiteImagePage($page->id, $page->title), $image->pages),
+        );
+    }
+
+    public static function unknownImage(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::UnknownImage->value, 'No image has this ID.');
+    }
+
+    /**
+     * @param non-empty-list<MediaPageView> $pages
+     */
+    public static function imageInUse(array $pages): Problem
+    {
+        $titles = implode(', ', array_map(static fn (MediaPageView $page): string => "\"{$page->title}\"", $pages));
+
+        return Problem::businessError(WebsiteErrorCode::ImageInUse->value, "These pages show the image: {$titles}.");
+    }
+
+    public static function unsupportedImage(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::UnsupportedImage->value, 'The file is no JPEG, PNG, or WebP, or cannot be read.');
+    }
+
+    public static function imageTooLarge(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::ImageTooLarge->value, 'A side of the image has more than 4000 pixels.');
+    }
+
+    public static function processingUnavailable(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::ProcessingUnavailable->value, 'The server cannot process images. PHP needs the gd extension.');
     }
 
     public static function unknownPage(): Problem
@@ -167,17 +218,72 @@ final class WebsiteModel
         return Problem::businessError(WebsiteErrorCode::UnknownRevision->value, 'The page does not exist or has no such revision.');
     }
 
+    /**
+     * Leads from the values to the one at the path, as far as the request
+     * has it.
+     *
+     * @param list<WebsiteFieldValue> $values
+     * @param list<int|string>        $path
+     */
+    private static function pointer(array $values, array $path): string
+    {
+        $index = array_find_key($values, static fn (WebsiteFieldValue $value): bool => $value->name === ($path[0] ?? null));
+        if (null === $index) {
+            return '';
+        }
+        $entry = $path[1] ?? null;
+
+        // The path goes on with an entry and one of its fields for a value inside a list.
+        return "/values/{$index}".(is_int($entry) ? "/list/{$entry}".self::pointer(($values[$index]->list[$entry] ?? null)->values ?? [], array_slice($path, 2)) : '');
+    }
+
     private static function field(FieldView $field): WebsiteField
     {
-        return new WebsiteField($field->name, $field->label, self::kind($field->kind), $field->isRequired, $field->maxLength, $field->minimum, $field->maximum, $field->default);
+        return new WebsiteField(
+            $field->name,
+            $field->label,
+            self::kind($field->kind),
+            $field->isRequired,
+            $field->maxLength,
+            $field->minimum,
+            $field->maximum,
+            $field->default,
+            null === $field->options ? null : array_map(static fn (FieldOptionView $option): WebsiteFieldOption => new WebsiteFieldOption($option->value, $option->label), $field->options),
+            $field->entryLabel,
+            null === $field->fields ? null : array_map(self::field(...), $field->fields),
+            $field->minEntries,
+            $field->maxEntries,
+        );
     }
 
     /**
-     * The value a block gets from the API; null does not fit any field.
+     * @param list<WebsiteFieldValue> $values
+     *
+     * @return array<string, mixed> by the name of their field
      */
-    private static function valueOf(WebsiteFieldValue $value): int|string|null
+    private static function valuesOf(array $values): array
     {
-        return $value->text ?? $value->number;
+        $byName = [];
+        foreach ($values as $value) {
+            $byName[$value->name] = self::valueOf($value);
+        }
+
+        return $byName;
+    }
+
+    /**
+     * The value a block gets from the API; null counts as no value.
+     *
+     * @return null|array<mixed>|int|string
+     */
+    private static function valueOf(WebsiteFieldValue $value): array|int|string|null
+    {
+        return match (true) {
+            null !== $value->image => ['id' => $value->image->id, 'alt' => $value->image->alt, 'isDecorative' => $value->image->isDecorative],
+            null !== $value->link => ['label' => $value->link->label, 'pageId' => $value->link->pageId, 'url' => $value->link->url],
+            null !== $value->list => array_map(static fn (WebsiteListEntry $entry): array => self::valuesOf($entry->values), $value->list),
+            default => $value->text ?? $value->choice ?? $value->number,
+        };
     }
 
     /**
@@ -194,18 +300,39 @@ final class WebsiteModel
     {
         return match ($field->kind) {
             FieldKind::Text, FieldKind::RichText => new WebsiteFieldValue($field->name, text: $values->text($field->name)),
+            FieldKind::Choice => new WebsiteFieldValue($field->name, choice: $values->choice($field->name)),
+            FieldKind::Image => new WebsiteFieldValue($field->name, image: self::imageValue($values->image($field->name))),
+            FieldKind::Link => new WebsiteFieldValue($field->name, link: self::linkValue($values->link($field->name))),
+            FieldKind::List => new WebsiteFieldValue($field->name, list: array_map(
+                static fn (BlockValues $entry): WebsiteListEntry => new WebsiteListEntry(self::values($field->fields ?? [], $entry)),
+                $values->entries($field->name),
+            )),
             FieldKind::Number => new WebsiteFieldValue($field->name, number: $values->number($field->name) ?? $field->default),
         };
     }
 
+    private static function imageValue(ImageValue $image): WebsiteImageValue
+    {
+        return new WebsiteImageValue($image->id, $image->alt, $image->isDecorative);
+    }
+
+    private static function linkValue(LinkValue $link): WebsiteLinkValue
+    {
+        return new WebsiteLinkValue($link->label, $link->pageId, $link->url);
+    }
+
     /**
-     * @return 'number'|'richText'|'text'
+     * @return 'choice'|'image'|'link'|'list'|'number'|'richText'|'text'
      */
     private static function kind(FieldKind $kind): string
     {
         return match ($kind) {
             FieldKind::Text => 'text',
             FieldKind::RichText => 'richText',
+            FieldKind::Image => 'image',
+            FieldKind::Choice => 'choice',
+            FieldKind::Link => 'link',
+            FieldKind::List => 'list',
             FieldKind::Number => 'number',
         };
     }

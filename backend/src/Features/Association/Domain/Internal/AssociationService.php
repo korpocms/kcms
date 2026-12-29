@@ -9,6 +9,7 @@ use Kcms\Features\Association\Domain\Model\Association;
 use Kcms\Features\Association\Domain\Model\AssociationName;
 use Kcms\Features\Association\Domain\Model\Favicon;
 use Kcms\Features\Association\Domain\Model\SettingsProblem;
+use Kcms\Features\Association\Domain\Model\Theme;
 use Kcms\Features\Association\Domain\Ports\AddressesFailure;
 use Kcms\Features\Association\Domain\Ports\AssociationRepository;
 use Kcms\Features\Association\Domain\Ports\DeleteFaviconFailure;
@@ -17,13 +18,16 @@ use Kcms\Features\Association\Domain\Ports\FindAssociationNameFailure;
 use Kcms\Features\Association\Domain\Ports\FindFaviconFailure;
 use Kcms\Features\Association\Domain\Ports\InstanceAddresses;
 use Kcms\Features\Association\Domain\Ports\ReplaceAddressesFailure;
+use Kcms\Features\Association\Domain\Ports\ReplaceThemeFailure;
 use Kcms\Features\Association\Domain\Ports\SaveAssociationNameFailure;
+use Kcms\Features\Association\Domain\Ports\ThemeFailure;
+use Kcms\Features\Association\Domain\Ports\ThemeSetting;
 use Kcms\Features\Association\Domain\Ports\WriteFaviconFailure;
 use Psr\Log\LoggerInterface;
 
 /**
- * The name of the association, the addresses of the installation, and
- * the version of its favicon.
+ * The name of the association, the addresses and the colour theme of the
+ * installation, and the version of its favicon.
  *
  * Once addresses are stored, the origin check accepts requests only from
  * them (ADR 030). So a list that leaves out the address of the saving
@@ -39,6 +43,7 @@ final readonly class AssociationService
         private AssociationRepository $association,
         private InstanceAddresses $addresses,
         private FaviconFiles $favicons,
+        private ThemeSetting $theme,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
@@ -54,6 +59,17 @@ final readonly class AssociationService
             },
             $name instanceof AssociationName => $name,
         };
+    }
+
+    /**
+     * The colour theme; violet when it cannot be read, so that pages
+     * always have colours. It never uses the database.
+     */
+    public function theme(): Theme
+    {
+        $theme = $this->theme->theme();
+
+        return $theme instanceof ThemeFailure ? Theme::Violet : $theme;
     }
 
     #[\NoDiscard]
@@ -77,7 +93,14 @@ final readonly class AssociationService
             return SettingsFailure::StorageFailed;
         }
 
-        return new Association($name->value, $addresses, $favicon instanceof Favicon ? $favicon->etag : null);
+        $theme = $this->theme->theme();
+        if ($theme instanceof ThemeFailure) {
+            return match ($theme) {
+                ThemeFailure::ConfigurationFailed => SettingsFailure::ConfigurationFailed,
+            };
+        }
+
+        return new Association($name->value, $addresses, $favicon instanceof Favicon ? $favicon->etag : null, $theme);
     }
 
     /**
@@ -107,7 +130,7 @@ final readonly class AssociationService
         }
         $this->logger->info('Favicon changed');
 
-        return new Association($current->name, $current->addresses, $favicon->etag);
+        return new Association($current->name, $current->addresses, $favicon->etag, $current->theme);
     }
 
     /**
@@ -136,7 +159,7 @@ final readonly class AssociationService
         }
         $this->logger->info('Favicon removed');
 
-        return new Association($current->name, $current->addresses, null);
+        return new Association($current->name, $current->addresses, null, $current->theme);
     }
 
     /**
@@ -144,7 +167,7 @@ final readonly class AssociationService
      * @param string       $requestOrigin the origin of the saving request
      */
     #[\NoDiscard]
-    public function save(?string $name, array $addresses, string $requestOrigin): Association|SaveFailure
+    public function save(?string $name, array $addresses, Theme $theme, string $requestOrigin): Association|SaveFailure
     {
         $name = self::validName($name);
         if ($name instanceof SettingsRejected) {
@@ -180,8 +203,17 @@ final readonly class AssociationService
             }
             $this->logger->notice('Instance addresses changed', ['addresses' => implode(' ', $addresses)]);
         }
+        if ($theme !== $current->theme) {
+            $replaced = $this->theme->replace($theme);
+            if ($replaced instanceof ReplaceThemeFailure) {
+                return match ($replaced) {
+                    ReplaceThemeFailure::ConfigurationFailed => SaveRefused::ConfigurationFailed,
+                };
+            }
+            $this->logger->info('Colour theme changed', ['theme' => $theme->value]);
+        }
 
-        return new Association($name->value, $addresses, $current->faviconVersion);
+        return new Association($name->value, $addresses, $current->faviconVersion, $theme);
     }
 
     #[\NoDiscard]

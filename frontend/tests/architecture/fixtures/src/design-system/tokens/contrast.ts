@@ -1,7 +1,19 @@
 export const contrastPairs = [
   { foreground: "onSurface", background: "background", minimum: 4.5 },
+  { foreground: "primary", background: "background", minimum: 4.5 },
   { foreground: "outline", background: "background", minimum: 3 },
 ];
+
+const ramps: Readonly<Record<string, string>> = {
+  violet: "#B3A5EA",
+  green: "#13412C",
+};
+
+export const contrastBrands = Object.keys(ramps);
+
+export function resolveColor(color: string, brand: string): string {
+  return color.startsWith("var(--kcms-brand-") ? (ramps[brand] ?? "") : color;
+}
 
 export function contrastRatio(foreground: string, background: string): number {
   const lighter = Math.max(luminance(foreground), luminance(background));

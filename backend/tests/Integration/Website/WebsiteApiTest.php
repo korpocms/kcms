@@ -50,19 +50,19 @@ final class WebsiteApiTest extends WebsiteTestCase
         $page = self::string($this->call('website.pages.create', ['title' => ' Unser Haus ', 'slug' => $slug]), 'pageId');
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
-        $noBounds = ['minimum' => null, 'maximum' => null, 'default' => null];
+        $noRules = ['minimum' => null, 'maximum' => null, 'default' => null, 'options' => null, 'entryLabel' => null, 'fields' => null, 'minEntries' => null, 'maxEntries' => null];
         self::assertIsArray($created['blockTypes']);
         self::assertEquals([
             ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
-                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noBounds,
-                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noBounds,
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noRules,
             ]],
             ['type' => 'core/events/v1', 'label' => 'Nächste Veranstaltungen', 'fields' => [
-                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noBounds,
-                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => false, 'maxLength' => 20000] + $noBounds,
-                ['name' => 'count', 'label' => 'Anzahl der Termine', 'kind' => 'number', 'isRequired' => true, 'maxLength' => null, 'minimum' => 1, 'maximum' => 20, 'default' => 5],
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => false, 'maxLength' => 20000] + $noRules,
+                ['name' => 'count', 'label' => 'Anzahl der Termine', 'kind' => 'number', 'isRequired' => true, 'maxLength' => null, 'minimum' => 1, 'maximum' => 20, 'default' => 5] + $noRules,
             ]],
-        ], array_slice($created['blockTypes'], 0, 2));
+        ], array_values(array_filter($created['blockTypes'], static fn (mixed $type): bool => is_array($type) && in_array($type['type'] ?? null, ['core/text/v1', 'core/events/v1'], true))));
 
         $blocks = [self::text('b1', 'Geschichte', 'Erbaut **1901**.'), self::text('b2', '', 'Mehr')];
         self::assertSame(['latestRevision' => 2], $this->call('website.revisions.save', ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Das Haus', 'blocks' => $blocks]));
@@ -203,7 +203,7 @@ final class WebsiteApiTest extends WebsiteTestCase
         $security = new Security(new NullLogger());
         $security->authenticate($principal);
 
-        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new FixedUpcomingEvents(), MailFixtures::mailer(ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE), new RecordingTransport()));
+        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path, new FixedUpcomingEvents(), MailFixtures::mailer(ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE), new RecordingTransport()));
     }
 
     /**

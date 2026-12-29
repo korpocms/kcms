@@ -2,6 +2,18 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RadioGroup } from "react-aria-components";
 import { expect, userEvent } from "storybook/test";
 import { AtomRadio } from "./atom-radio.tsx";
+import type { SwatchRole } from "./roles/swatch-role.ts";
+
+const swatches: readonly { swatch: SwatchRole; label: string }[] = [
+  { swatch: "violet", label: "Violett" },
+  { swatch: "darkred", label: "Dunkelrot" },
+  { swatch: "pink", label: "Pink" },
+  { swatch: "lightgreen", label: "Hellgrün" },
+  { swatch: "green", label: "Grün" },
+  { swatch: "blue", label: "Blau" },
+  { swatch: "lightblue", label: "Hellblau" },
+  { swatch: "graphite", label: "Graphit" },
+];
 
 /**
  * A radio takes its selection and validity from a radio group, so the
@@ -114,6 +126,24 @@ export const WithDescription: Story = {
       "Nimmt an Veranstaltungen und Conventen teil.",
     )) {
       await expect(text).toBeVisible();
+    }
+  },
+};
+
+export const Swatches: Story = {
+  render: () => (
+    <RadioGroup aria-label="Farbe" defaultValue="green">
+      {swatches.map(({ swatch, label }) => (
+        <AtomRadio key={swatch} value={swatch} label={label} swatch={swatch} />
+      ))}
+    </RadioGroup>
+  ),
+  play: async ({ canvas }) => {
+    // The label names the colour; the swatch adds nothing to it.
+    for (const { label } of swatches) {
+      await expect(canvas.getAllByRole("radio", { name: label })).toHaveLength(
+        2,
+      );
     }
   },
 };

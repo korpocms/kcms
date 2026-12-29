@@ -42,4 +42,12 @@ final class PublicPlaceholderPageTest extends TestCase
 
         self::assertStringContainsString('<link rel="icon" href="/content/association/favicon">', $page->body);
     }
+
+    public function testThePageHasTheColoursOfTheInstallation(): void
+    {
+        $page = new PublicPlaceholderPage()->render(null);
+
+        self::assertStringContainsString('<link rel="stylesheet" href="/content/appearance/theme.css">', $page->body);
+        self::assertStringContainsString('<link rel="stylesheet" href="/app/public-site.css">', $page->body);
+    }
 }

@@ -15,8 +15,16 @@
     <meta property="og:title" content="{$metadata->socialTitle}">
     <meta n:if="$metadata->socialDescription !== null" property="og:description" content="{$metadata->socialDescription}">
     <meta n:if="$metadata->canonicalUrl !== null" property="og:url" content="{$metadata->canonicalUrl}">
+{if $metadata->image !== null}
+    <meta property="og:image" content="{$metadata->image->url}">
+    <meta property="og:image:width" content="{$metadata->image->width}">
+    <meta property="og:image:height" content="{$metadata->image->height}">
+    <meta n:if="$metadata->image->alt !== ''" property="og:image:alt" content="{$metadata->image->alt}">
+{/if}
 {/if}
     <link rel="icon" href="/content/association/favicon">
+    <link rel="stylesheet" href="/content/appearance/theme.css">
+    <link rel="stylesheet" href="/app/public-site.css">
     <link rel="stylesheet" href="/content/website/public.css">
   </head>
   <body>

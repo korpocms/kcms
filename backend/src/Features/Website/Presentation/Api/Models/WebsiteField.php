@@ -11,6 +11,10 @@ namespace Kcms\Features\Website\Presentation\Api\Models;
  */
 final readonly class WebsiteField implements \JsonSerializable
 {
+    /**
+     * @param null|list<WebsiteFieldOption> $options
+     * @param null|list<WebsiteField>       $fields
+     */
     public function __construct(
         public string $name,
         public string $label,
@@ -20,6 +24,11 @@ final readonly class WebsiteField implements \JsonSerializable
         public ?int $minimum,
         public ?int $maximum,
         public ?int $default,
+        public ?array $options,
+        public ?string $entryLabel,
+        public ?array $fields,
+        public ?int $minEntries,
+        public ?int $maxEntries,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -33,6 +42,11 @@ final readonly class WebsiteField implements \JsonSerializable
         $data->minimum = $this->minimum;
         $data->maximum = $this->maximum;
         $data->default = $this->default;
+        $data->options = $this->options;
+        $data->entryLabel = $this->entryLabel;
+        $data->fields = $this->fields;
+        $data->minEntries = $this->minEntries;
+        $data->maxEntries = $this->maxEntries;
 
         return $data;
     }

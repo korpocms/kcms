@@ -94,6 +94,86 @@ export const websiteMessages = defineCatalog({
       outOfRange: (minimum: number | null, maximum: number | null): string =>
         `Gib eine Zahl ${rangeText(minimum, maximum)} ein.`,
       refused: "Dieser Wert wurde abgelehnt.",
+      imageMissing: "Wähle ein Bild.",
+      altMissing: "Beschreibe das Bild, oder markiere es als reinen Schmuck.",
+      linkMissing: "Leg fest, wohin der Link führt.",
+      linkRefused:
+        "Dieser Link wurde abgelehnt. Vielleicht gibt es die Seite nicht mehr.",
+      pageMissing: "Wähle eine Seite.",
+      addressInvalid:
+        "Die Adresse muss mit https://, mailto: oder tel: beginnen.",
+      tooFew: (count: number): string =>
+        count === 1
+          ? "Füge mindestens einen Eintrag hinzu."
+          : `Füge mindestens ${count} Einträge hinzu.`,
+      tooMany: (count: number): string => `Höchstens ${count} Einträge.`,
+    },
+    entries: {
+      empty: "Noch keine Einträge.",
+      entry: (label: string, position: number): string =>
+        `${label} ${position}`,
+      add: (label: string): string => `${label} hinzufügen`,
+    },
+    image: {
+      none: "Kein Bild gewählt.",
+      choose: "Bild wählen",
+      replace: "Anderes Bild wählen",
+      press: "Gewähltes Bild ersetzen",
+      remove: "Bild entfernen",
+      alt: "Beschreibung des Bildes",
+      altHint:
+        "Was ist zu sehen? Den Text lesen Vorleseprogramme und Suchmaschinen.",
+      decorative: "Das Bild ist reiner Schmuck",
+      decorativeHint:
+        "Vorleseprogramme überspringen es. Wähle das nur, wenn das Bild nichts Wichtiges zeigt.",
+    },
+    link: {
+      target: "Ziel",
+      targets: {
+        none: "Kein Link",
+        page: "Seite dieser Website",
+        address: "Andere Adresse",
+      },
+      page: "Seite",
+      address: "Adresse",
+      addressHint:
+        "Etwa https://verein.example, mailto:info@verein.example oder tel:+49301234.",
+      label: "Beschriftung",
+      labelHint: "Was Besucher lesen, etwa „Mehr erfahren“.",
+    },
+    picker: {
+      title: "Bild wählen",
+      description:
+        "Wer die Adresse eines Bildes kennt, kann es ohne Anmeldung ansehen, auch bevor eine Seite es zeigt.",
+      images: "Bilder der Website",
+      empty: "Noch keine Bilder. Lade das erste hoch.",
+      loading: "Die Bilder werden geladen …",
+      failed: "Die Bilder konnten nicht geladen werden.",
+      keyboardHint:
+        "Mit den Pfeiltasten von Bild zu Bild, mit der Leertaste auswählen.",
+      upload: "Bild hochladen",
+      uploading: "Wird hochgeladen …",
+      drop: "Zum Hochladen loslassen",
+      choose: "Übernehmen",
+      delete: "Bild löschen",
+      used: (name: string, pages: readonly string[]): string =>
+        `${name} – verwendet auf: ${pages.join(", ")}`,
+      unused: (name: string): string => `${name} – auf keiner Seite verwendet`,
+      deleteTitle: "Bild löschen?",
+      deleteDescription:
+        "Das Bild wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+      notices: {
+        unreadable:
+          "Diese Datei lässt sich nicht als Bild lesen. Möglich sind JPEG, PNG und WebP.",
+        tooLarge: "Das Bild ist zu groß für diesen Server.",
+        unavailable:
+          "Der Server kann keine Bilder verarbeiten. Ihm fehlt die PHP-Erweiterung gd.",
+        uploadFailed:
+          "Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.",
+        inUse: "Eine Seite verwendet das Bild inzwischen. Es bleibt erhalten.",
+        deleteFailed:
+          "Das Bild konnte nicht gelöscht werden. Versuch es noch einmal.",
+      },
     },
     notices: {
       rejected:

@@ -17,6 +17,7 @@ final readonly class WebsiteSeo implements \JsonSerializable
         public string $socialTitle,
         public string $socialDescription,
         public bool $isIndexed,
+        public WebsiteImageValue $image,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -27,6 +28,7 @@ final readonly class WebsiteSeo implements \JsonSerializable
         $data->socialTitle = $this->socialTitle;
         $data->socialDescription = $this->socialDescription;
         $data->isIndexed = $this->isIndexed;
+        $data->image = $this->image;
 
         return $data;
     }

@@ -18,5 +18,25 @@ enum BlockProblemKind
     case ValueOfWrongType;
     case ValueTooLong;
     case ValueNotOneLine;
+
+    /** No image has the ID, for example because it was deleted. */
+    case ImageUnknown;
+
+    /** An image is neither described nor marked as decorative. */
+    case AltMissing;
+
+    /** A link has a label without a target or a target without a label. */
+    case LinkIncomplete;
+
+    /** A link leads to a page that does not exist, for example because it was deleted. */
+    case PageUnknown;
+
+    /** A link leads to an address that LinkAddress refuses. */
+    case AddressInvalid;
+
+    case TooFewEntries;
+
+    case TooManyEntries;
+
     case ValueOutOfRange;
 }

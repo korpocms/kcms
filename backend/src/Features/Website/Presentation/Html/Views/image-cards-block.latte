@@ -1,0 +1,21 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\ImageCardsBlockState}
+<section class="block block-wide">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <div class="cards">
+    {foreach $cards as $card}
+    <article class="card">
+      {if $card->picture !== null}
+      {include 'picture.latte', picture: $card->picture}
+      {/if}
+      <div class="card-content">
+        {if $title !== null}
+        <h3>{$card->title}</h3>
+        {else}
+        <h2 class="card-title">{$card->title}</h2>
+        {/if}
+        <div n:if="$card->text !== null" class="rich-text">{$card->text}</div>
+      </div>
+    </article>
+    {/foreach}
+  </div>
+</section>

@@ -6,8 +6,8 @@ namespace Kcms\Features\Association\Domain\Model;
 
 /**
  * The general information about the association: its name, the
- * addresses under which members reach this installation, and the version
- * of its favicon.
+ * addresses under which members reach this installation, the version of
+ * its favicon, and its colour theme.
  */
 final readonly class Association
 {
@@ -20,5 +20,6 @@ final readonly class Association
         public ?string $name,
         public array $addresses,
         public ?string $faviconVersion,
+        public Theme $theme,
     ) {}
 }

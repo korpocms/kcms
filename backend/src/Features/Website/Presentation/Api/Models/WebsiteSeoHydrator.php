@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class WebsiteSeoHydrator
 {
-    private const array PROPERTIES = ['searchTitle', 'description', 'socialTitle', 'socialDescription', 'isIndexed'];
+    private const array PROPERTIES = ['searchTitle', 'description', 'socialTitle', 'socialDescription', 'isIndexed', 'image'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -134,6 +134,17 @@ final class WebsiteSeoHydrator
             $valid = false;
         }
 
+        $imageValue = null;
+        if (array_key_exists('image', $input)) {
+            $imageValue = WebsiteImageValueHydrator::hydrateAt($input['image'], $pointer.'/image', $violations);
+            if (null === $imageValue) {
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/image', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -144,6 +155,7 @@ final class WebsiteSeoHydrator
             socialTitle: $socialTitleValue,
             socialDescription: $socialDescriptionValue,
             isIndexed: $isIndexedValue,
+            image: $imageValue,
         );
     }
 }

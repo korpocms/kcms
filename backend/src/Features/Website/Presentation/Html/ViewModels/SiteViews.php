@@ -14,6 +14,7 @@ use Kcms\Features\Website\Presentation\Html\Views\NavigationItem;
 use Kcms\Features\Website\Presentation\Html\Views\NotFoundState;
 use Kcms\Features\Website\Presentation\Html\Views\PageMetadata;
 use Kcms\Features\Website\Presentation\Html\Views\PageState;
+use Kcms\Features\Website\Presentation\Html\Views\SocialImageState;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -86,8 +87,10 @@ final readonly class SiteViews
     private function page(PageContent $page, ?ContactForm $contact, bool $isPreview): Html|RenderHtmlFailure
     {
         $blocks = [];
-        foreach ($page->blocks as $block) {
-            $html = $this->blocks->render($block, $contact);
+        // Every page has one h1: the title of a hero at its start, else its own.
+        $hasHeading = false;
+        foreach ($page->blocks as $index => $block) {
+            $html = $this->blocks->render($block, new BlockContext(0 === $index, $page->images, $page->pagePaths), $contact);
             if ($html instanceof RenderBlockFailure) {
                 $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
                 if ($isPreview) {
@@ -97,13 +100,14 @@ final readonly class SiteViews
                 continue;
             }
             $blocks[] = $html;
+            $hasHeading = $hasHeading || (0 === $index && HeroBlock::TYPE === $block->type);
         }
 
         $path = $page->isHomepage ? '/' : '/'.$page->slug;
 
         return $this->document(
             'page.latte',
-            new PageState($page->title, $blocks),
+            new PageState($hasHeading ? null : $page->title, $blocks),
             // Search engines show the search title as it is written.
             '' === $page->seo->searchTitle ? $this->titled($page->title) : $page->seo->searchTitle,
             isIndexed: !$isPreview && $page->seo->isIndexed,
@@ -124,7 +128,17 @@ final readonly class SiteViews
             $firstSet($seo->socialDescription, $seo->description),
             $this->siteName,
             null === $this->mainAddress ? null : $this->mainAddress.$path,
+            $this->socialImage($page),
         );
+    }
+
+    private function socialImage(PageContent $page): ?SocialImageState
+    {
+        $picture = new BlockContext(images: $page->images)->picture($page->seo->image, '');
+
+        return null === $this->mainAddress || null === $picture
+            ? null
+            : new SocialImageState($this->mainAddress.$picture->src, $picture->width, $picture->height, $picture->alt);
     }
 
     private function titled(string $title): string

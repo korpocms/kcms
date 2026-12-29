@@ -1,55 +1,16 @@
-/**
- * Raw colour values of the design system. Only tokens use them; components
- * use tokens, which give each colour its meaning per theme.
- */
+import { neutral } from "./neutral.ts";
 
 /**
- * A cool, deep purple: the primary colour.
+ * Raw colour values of the design system, except those that follow the
+ * brand: the primary colour in brand.ts and the grey in neutral.ts. Only tokens use them; components use tokens, which
+ * give each colour its meaning per theme.
  */
-export const purple = {
-  50: "#F4F2FC",
-  100: "#E9E5F9",
-  200: "#D3CBF3",
-  300: "#B3A5EA",
-  400: "#8C78DD",
-  500: "#6A52CC",
-  600: "#5438B5",
-  700: "#452C96",
-  800: "#39257A",
-  900: "#2B1D5C",
-  950: "#1B1240",
-} as const;
-
-/**
- * An almost colourless grey, for backgrounds, surfaces, text, and
- * outlines. It carries a trace of the primary colour's hue, so large
- * surfaces belong to the purple instead of standing beside it.
- */
-export const neutral = {
-  0: "#FFFFFF",
-  50: "#F8F7FC",
-  100: "#F0F0F5",
-  150: "#E9E9EE",
-  200: "#E1E1E7",
-  300: "#CCCCD5",
-  400: "#A7A7B2",
-  450: "#898893",
-  500: "#7C7B86",
-  600: "#605F69",
-  700: "#46454F",
-  800: "#2D2D35",
-  850: "#24242B",
-  900: "#1C1C22",
-  925: "#17161B",
-  950: "#111014",
-} as const;
 
 /**
  * Translucent darkenings, for the backdrop behind dialogs and side panels.
- * Hex with alpha in the form #RRGGBBAA.
  */
 export const scrim = {
-  soft: "#0F111466",
+  soft: `color-mix(in srgb, ${neutral[950]} 40%, transparent)`,
   strong: "#000000A6",
 } as const;
 
@@ -96,7 +57,7 @@ export const amber = {
 } as const;
 
 /**
- * Hues that only charts use, beside purple, amber, red, and green, so
+ * Hues that only charts use, beside violet, amber, red, and green, so
  * that eight series can be told apart. Each holds the step for the light
  * theme and the step for the dark theme, from the reference palette of
  * the data visualisation guide (tokens/chart-colors.ts); blue also holds

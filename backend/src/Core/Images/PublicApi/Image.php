@@ -11,6 +11,9 @@ namespace Kcms\Core\Images\PublicApi;
  */
 final readonly class Image
 {
+    /** The longest side of the copy that hasTransparency() looks at. */
+    private const int SAMPLE_SIDE = 256;
+
     private function __construct(private \GdImage $pixels) {}
 
     /**
@@ -71,6 +74,53 @@ final readonly class Image
     }
 
     /**
+     * Writes the image with its transparent parts as a PNG of at most so
+     * many pixels on its longer side. The directory of the target must
+     * exist. For images with transparency only: a photo as PNG is many
+     * times larger than as JPEG.
+     *
+     * @param positive-int $longestSide
+     */
+    #[\NoDiscard]
+    public function writePng(string $target, int $longestSide): ?WritePngFailure
+    {
+        $scaled = $this->scaledWithAlpha($longestSide);
+        if (null === $scaled) {
+            return WritePngFailure::ScalingFailed;
+        }
+        $partial = $target.'.part';
+        if (!@imagepng($scaled, $partial) || !@rename($partial, $target)) {
+            @unlink($partial);
+
+            return WritePngFailure::StorageFailed;
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether parts of the image are transparent and this server can keep
+     * them so. A small copy decides, which blends in transparency of
+     * single pixels until it no longer counts.
+     */
+    public function hasTransparency(): bool
+    {
+        $sample = function_exists('imagepng') ? $this->scaledWithAlpha(self::SAMPLE_SIDE) : null;
+        if (null === $sample) {
+            return false;
+        }
+        for ($y = imagesy($sample) - 1; $y >= 0; --$y) {
+            for ($x = imagesx($sample) - 1; $x >= 0; --$x) {
+                if (((int) imagecolorat($sample, $x, $y) >> 24 & 0x7F) > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The width and height of the image scaled to at most so many pixels
      * on its longer side; smaller images keep their size.
      *
@@ -103,6 +153,25 @@ final readonly class Image
             return null;
         }
         imagefill($scaled, 0, 0, $white);
+        imagecopyresampled($scaled, $this->pixels, 0, 0, 0, 0, $width, $height, imagesx($this->pixels), imagesy($this->pixels));
+
+        return $scaled;
+    }
+
+    /**
+     * @param positive-int $longestSide
+     */
+    private function scaledWithAlpha(int $longestSide): ?\GdImage
+    {
+        [$width, $height] = $this->scaledSize($longestSide);
+        $scaled = imagecreatetruecolor($width, $height);
+        if (false === $scaled) {
+            return null;
+        }
+        // Copies the alpha of each pixel instead of blending it with the
+        // black of the new image.
+        imagealphablending($scaled, false);
+        imagesavealpha($scaled, true);
         imagecopyresampled($scaled, $this->pixels, 0, 0, 0, 0, $width, $height, imagesx($this->pixels), imagesy($this->pixels));
 
         return $scaled;

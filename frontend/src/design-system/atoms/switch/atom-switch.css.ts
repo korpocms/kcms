@@ -4,6 +4,8 @@ import { vars } from "../../tokens/contract.css.ts";
 const transition = `${vars.motion.duration.short} ${vars.motion.easing.standard}`;
 
 export const control = style({
+  // Holds the hidden input, which otherwise makes the document scroll.
+  position: "relative",
   display: "flex",
   alignItems: "flex-start",
   gap: vars.space.element.regular,

@@ -4,7 +4,8 @@ import type { NavigationEntry, NavigationProblem } from "../domain/model/site";
 import type { SiteGateway } from "../domain/ports/site-gateway";
 import type { components, operations } from "./website-api-types";
 
-type Body<Operation extends keyof operations> =
+type JsonOperation = Exclude<keyof operations, "v1/website.media.upload">;
+type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 

@@ -10,6 +10,7 @@ use Kcms\Features\Website\Domain\PublicApi\ContactInput;
 use Kcms\Features\Website\Domain\PublicApi\ContactProblem;
 use Kcms\Features\Website\Domain\PublicApi\OpenContactFormFailure;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
+use Kcms\Features\Website\Presentation\Html\ViewModels\BlockContext;
 use Kcms\Features\Website\Presentation\Html\ViewModels\ContactForm;
 use Kcms\Features\Website\Presentation\Html\ViewModels\ContactReply;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderBlockFailure;
@@ -121,6 +122,7 @@ final class ContactBlockTest extends TestCase
         $renderer = new HtmlRenderer($this->cache->path, (string) realpath(__DIR__.'/../../../../../src'), new NullLogger());
         $html = BlockViewsFixture::create($renderer)->render(
             new PageBlock('b1', 'core/contact/v1', new BlockValues(['title' => 'Schreib <uns>', 'privacy' => 'Wir **löschen** alles.'])),
+            new BlockContext(false, [], []),
             $form,
         );
         self::assertNotInstanceOf(RenderBlockFailure::class, $html);

@@ -1,40 +1,12 @@
 /*
- * The look of the public pages (ADR 021). The values are those of the
- * design system's light and dark themes (frontend/src/design-system). The
- * --kcms-brand-* variables come from the colours of the installation; the
- * fallbacks are the default violet.
+ * The look of the public pages (ADR 021). The design tokens come from
+ * /app/public-site.css, which is generated from the design system and
+ * loaded before this file, and their colours from the theme of the
+ * installation (ADR 034). That file also styles the simple pages of KCMS,
+ * such as the update notice; body, main, h1, and p take that back here.
  */
 :root {
-  color-scheme: light dark;
-  --kcms-font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --kcms-content-width: 48rem;
-  --kcms-color-ground: #F8F7FC;
-  --kcms-color-background: #FFFFFF;
-  --kcms-color-on-surface: #111014;
-  --kcms-color-on-surface-muted: #605F69;
-  --kcms-color-outline: #7C7B86;
-  --kcms-color-outline-subtle: #E1E1E7;
-  --kcms-color-danger: #A32222;
-  --kcms-color-primary: var(--kcms-brand-700, #452C96);
-  --kcms-color-primary-hover: var(--kcms-brand-800, #39257A);
-  --kcms-color-on-primary: #FFFFFF;
-  --kcms-color-focus-ring: var(--kcms-brand-600, #5438B5);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --kcms-color-ground: #111014;
-    --kcms-color-background: #17161B;
-    --kcms-color-on-surface: #F0F0F5;
-    --kcms-color-on-surface-muted: #A7A7B2;
-    --kcms-color-outline: #7C7B86;
-    --kcms-color-outline-subtle: #2D2D35;
-    --kcms-color-danger: #EC7070;
-    --kcms-color-primary: var(--kcms-brand-300, #B3A5EA);
-    --kcms-color-primary-hover: var(--kcms-brand-200, #D3CBF3);
-    --kcms-color-on-primary: var(--kcms-brand-950, #1B1240);
-    --kcms-color-focus-ring: var(--kcms-brand-300, #B3A5EA);
-  }
+  --kcms-wide-width: 61rem;
 }
 
 *,
@@ -47,10 +19,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  margin: 0;
+  padding: 0;
   background: var(--kcms-color-background);
-  color: var(--kcms-color-on-surface);
-  font-family: var(--kcms-font-family);
   font-size: 1rem;
   line-height: 1.6;
   overflow-wrap: break-word;
@@ -127,8 +97,9 @@ main {
   flex: 1;
   width: 100%;
   max-width: calc(var(--kcms-content-width) + 3rem);
-  margin: 0 auto;
   padding: 2.5rem 1.5rem 4rem;
+  border: 0;
+  border-radius: 0;
 }
 
 h1,
@@ -138,6 +109,7 @@ h4,
 h5,
 h6 {
   margin: 0 0 0.75rem;
+  color: inherit;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -169,17 +141,8 @@ blockquote {
   margin: 0 0 1rem;
 }
 
-a {
-  color: var(--kcms-color-primary);
-}
-
-a:hover {
-  color: var(--kcms-color-primary-hover);
-}
-
-a:focus-visible {
-  outline: 2px solid var(--kcms-color-focus-ring);
-  outline-offset: 2px;
+p {
+  color: inherit;
 }
 
 .button {
@@ -272,6 +235,210 @@ a:focus-visible {
   padding-left: 1rem;
   border-left: 3px solid var(--kcms-color-outline-subtle);
   color: var(--kcms-color-on-surface-muted);
+}
+
+/*
+ * Images. Text keeps to the column; heroes, galleries, and cards reach
+ * beyond it on both sides where the window has the room.
+ */
+main img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.block-wide {
+  --width: min(var(--kcms-wide-width), 100vw - 3rem);
+
+  width: var(--width);
+  margin-left: calc(50% - var(--width) / 2);
+}
+
+.button-secondary {
+  background: none;
+  box-shadow: inset 0 0 0 1px currentcolor;
+  color: var(--kcms-color-primary);
+}
+
+.button-secondary:hover {
+  background: var(--kcms-color-ground);
+  color: var(--kcms-color-primary-hover);
+}
+
+.hero {
+  display: grid;
+  gap: 2rem;
+  padding: 1.5rem 0;
+}
+
+.hero :is(h1, h2) {
+  font-size: clamp(2rem, 1.5rem + 2.5vw, 3.25rem);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lead {
+  color: var(--kcms-color-on-surface-muted);
+  font-size: 1.125rem;
+}
+
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+}
+
+.hero-centered,
+.hero-image-below {
+  justify-items: center;
+  text-align: center;
+}
+
+.hero-centered .hero-content,
+.hero-image-below .hero-content {
+  max-width: 40rem;
+}
+
+.hero-centered .hero-links,
+.hero-image-below .hero-links {
+  justify-content: center;
+}
+
+.hero-centered img {
+  order: -1;
+  width: auto;
+  max-width: 12rem;
+  max-height: 7rem;
+  border-radius: 0;
+}
+
+.image-text {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.gallery img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.gallery-one {
+  display: block;
+}
+
+.gallery-one img {
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  aspect-ratio: auto;
+}
+
+.gallery:is(.gallery-three, .gallery-five) img:first-child {
+  grid-column: span 2;
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.card {
+  flex: 1 1 16rem;
+  overflow: hidden;
+  border: 1px solid var(--kcms-color-outline-subtle);
+  border-radius: 0.75rem;
+}
+
+.card img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.card-content {
+  padding: 1.25rem;
+}
+
+.card-content > :last-child {
+  margin-bottom: 0;
+}
+
+.card-title {
+  font-size: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .image-text {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .image-text-right img {
+    order: 1;
+  }
+
+  .card {
+    max-width: calc((var(--kcms-wide-width) - 3rem) / 3);
+  }
+}
+
+@media (min-width: 48rem) {
+  .hero {
+    padding: 2.5rem 0;
+  }
+
+  .hero-image-right {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 3rem;
+  }
+
+  .gallery {
+    gap: 1rem;
+  }
+
+  .gallery:is(.gallery-three, .gallery-five) {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    aspect-ratio: 2 / 1;
+  }
+
+  .gallery-three {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .gallery-five {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gallery:is(.gallery-three, .gallery-five) img {
+    aspect-ratio: auto;
+  }
+
+  .gallery:is(.gallery-three, .gallery-five) img:first-child {
+    grid-row: span 2;
+  }
+
+  .gallery.gallery-three img:first-child {
+    grid-column: span 1;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* The contact form (ADR 023). */

@@ -3,22 +3,29 @@ import type {
   InvalidField,
   RequestFailure,
 } from "../../../core/result/public-api/request-result";
+import type { UploadImageOutcome, WebsiteImage } from "../domain/model/images";
 import type {
   Block,
   Field,
+  FieldValue,
+  ImageValue,
+  LinkTarget,
   NamedValue,
   Page,
   RevisionProblem,
   SeoTextField,
 } from "../domain/model/pages";
 import type { WebsiteGateway } from "../domain/ports/website-gateway";
+import { preparePageImage } from "./page-image-preparation";
 import type { components, operations } from "./website-api-types";
 
-type Body<Operation extends keyof operations> =
+type JsonOperation = Exclude<keyof operations, "v1/website.media.upload">;
+type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 
 const BAD_REQUEST = 400;
+const CONTENT_TOO_LARGE = 413;
 const UNPROCESSABLE = 422;
 
 /** WebsiteErrorCode in the spec. */
@@ -29,17 +36,26 @@ const OUTDATED_REVISION = 4;
 const STILL_PUBLISHED = 5;
 const IS_HOMEPAGE = 6;
 const UNKNOWN_REVISION = 7;
+const UNKNOWN_IMAGE = 9;
+const IMAGE_IN_USE = 10;
+const UNSUPPORTED_IMAGE = 11;
+const IMAGE_TOO_LARGE = 12;
+const PROCESSING_UNAVAILABLE = 13;
 
-/** A refused text for search engines or social networks. */
-const SEO_FIELDS: Readonly<Record<string, SeoTextField>> = {
+/** A refused block, and the way to the refused value within it. */
+const BLOCK_POINTER = /^\/blocks\/(\d+)(.*)$/;
+
+/** A value, and the entry within it if it is a list, and the rest. */
+const VALUE_POINTER = /^\/values\/(\d+)(?:\/list\/(\d+)(.*))?/;
+
+/** A refused value for search engines or social networks. */
+const SEO_FIELDS: Readonly<Record<string, SeoTextField | "image">> = {
   "/seo/searchTitle": "searchTitle",
   "/seo/description": "description",
   "/seo/socialTitle": "socialTitle",
   "/seo/socialDescription": "socialDescription",
+  "/seo/image": "image",
 };
-
-/** A refused block, and the refused value within it, if it is one. */
-const BLOCK_POINTER = /^\/blocks\/(\d+)(?:\/values\/(\d+))?/;
 
 /**
  * The WebsiteGateway on the Website operations of the API. Refused values
@@ -114,7 +130,7 @@ export function createWebsiteApiGateway(rpc: RpcClient): WebsiteGateway {
           ...block,
           values: block.values.map(sentValue),
         })),
-        seo: draft.seo,
+        seo: { ...draft.seo, image: sentImage(draft.seo.image) },
       };
       const result = await rpc.call<Schemas["WebsiteSavedRevision"]>(
         "v1/website.revisions.save",
@@ -188,7 +204,78 @@ export function createWebsiteApiGateway(rpc: RpcClient): WebsiteGateway {
           return result;
       }
     },
+    async images(signal) {
+      const body: Body<"v1/website.media.list"> = {};
+      const result = await rpc.call<Schemas["WebsiteImageList"]>(
+        "v1/website.media.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.images.map(imageOf) }
+        : result;
+    },
+    async uploadImage(file) {
+      const prepared = await preparePageImage(file);
+      if (prepared === null) {
+        return { kind: "unreadable" };
+      }
+      const meta: Schemas["WebsiteImageUploadMeta"] = {};
+      const result = await rpc.upload<Schemas["WebsiteImage"]>(
+        "v1/website.media.upload",
+        meta,
+        prepared,
+        // Trying again could store the image twice.
+        { retries: 0 },
+      );
+      return result.kind === "success"
+        ? { kind: "uploaded", image: imageOf(result.data) }
+        : uploadRefusal(result);
+    },
+    async deleteImage(id) {
+      const body: Body<"v1/website.media.delete"> = { imageId: id };
+      const result = await rpc.call<unknown>("v1/website.media.delete", body);
+      if (result.kind === "success") {
+        return { kind: "deleted" };
+      }
+      switch (businessCode(result)) {
+        case UNKNOWN_IMAGE:
+          return { kind: "unknownImage" };
+        case IMAGE_IN_USE:
+          return { kind: "inUse" };
+        default:
+          return result;
+      }
+    },
   };
+}
+
+function imageOf(image: Schemas["WebsiteImage"]): WebsiteImage {
+  const { id, name, width, height } = image;
+  return {
+    id,
+    name,
+    width,
+    height,
+    usedBy: image.pages.map((page) => page.title),
+  };
+}
+
+/** The outcome of a refused upload, or the failure when it is no refusal. */
+function uploadRefusal(failure: RequestFailure): UploadImageOutcome {
+  if (failure.kind === "serverError" && failure.status === CONTENT_TOO_LARGE) {
+    return { kind: "tooLarge" };
+  }
+  switch (businessCode(failure)) {
+    case UNSUPPORTED_IMAGE:
+      return { kind: "unreadable" };
+    case IMAGE_TOO_LARGE:
+      return { kind: "tooLarge" };
+    case PROCESSING_UNAVAILABLE:
+      return { kind: "unavailable" };
+    default:
+      return failure;
+  }
 }
 
 function businessCode(failure: RequestFailure): number | null {
@@ -206,6 +293,7 @@ function isRejected(
 function pageOf(page: Schemas["WebsitePage"]): Page {
   return {
     ...page,
+    seo: { ...page.seo, image: receivedImage(page.seo.image) },
     blocks: page.blocks.map((block) => ({
       ...block,
       values: block.values.flatMap(receivedValue),
@@ -233,6 +321,22 @@ function fieldOf(field: Schemas["WebsiteField"]): Field {
         maximum: field.maximum,
         default: field.default,
       };
+    case "image":
+    case "link":
+      return { kind, name, label, isRequired };
+    case "choice":
+      return { kind, name, label, isRequired, options: field.options ?? [] };
+    case "list":
+      return {
+        kind,
+        name,
+        label,
+        isRequired,
+        entryLabel: field.entryLabel ?? label,
+        fields: (field.fields ?? []).map(fieldOf),
+        minEntries: field.minEntries ?? 0,
+        maxEntries: field.maxEntries ?? Number.POSITIVE_INFINITY,
+      };
   }
 }
 
@@ -240,13 +344,65 @@ function fieldOf(field: Schemas["WebsiteField"]): Field {
 function receivedValue(
   value: Schemas["WebsiteFieldValue"],
 ): readonly NamedValue[] {
-  const { name, text, number } = value;
-  if (text !== undefined) {
-    return [{ name, value: { kind: "text", text } }];
+  const received = fieldValueOf(value);
+  return received === null ? [] : [{ name: value.name, value: received }];
+}
+
+function fieldValueOf(value: Schemas["WebsiteFieldValue"]): FieldValue | null {
+  if (value.text !== undefined) {
+    return { kind: "text", text: value.text };
   }
-  return number === undefined
-    ? []
-    : [{ name, value: { kind: "number", number } }];
+  if (value.number !== undefined) {
+    return { kind: "number", number: value.number };
+  }
+  if (value.choice !== undefined) {
+    return { kind: "choice", choice: value.choice };
+  }
+  if (value.image !== undefined) {
+    return receivedImage(value.image);
+  }
+  if (value.link !== undefined) {
+    return {
+      kind: "link",
+      label: value.link.label,
+      target: targetOf(value.link),
+    };
+  }
+  if (value.list !== undefined) {
+    return {
+      kind: "list",
+      entries: value.list.map((entry, index) => ({
+        id: String(index),
+        values: entry.values.flatMap(receivedValue),
+      })),
+    };
+  }
+  return null;
+}
+
+function receivedImage({
+  id,
+  alt,
+  isDecorative,
+}: Schemas["WebsiteImageValue"]): ImageValue {
+  return { kind: "image", imageId: id, alt, isDecorative };
+}
+
+function sentImage({
+  imageId,
+  alt,
+  isDecorative,
+}: ImageValue): Schemas["WebsiteImageValue"] {
+  return { id: imageId, alt, isDecorative };
+}
+
+function targetOf(link: Schemas["WebsiteLinkValue"]): LinkTarget {
+  if (link.pageId !== null) {
+    return { kind: "page", pageId: link.pageId };
+  }
+  return link.url === null
+    ? { kind: "none" }
+    : { kind: "address", url: link.url };
 }
 
 function sentValue({ name, value }: NamedValue): Schemas["WebsiteFieldValue"] {
@@ -255,6 +411,33 @@ function sentValue({ name, value }: NamedValue): Schemas["WebsiteFieldValue"] {
       return { name, text: value.text };
     case "number":
       return value.number === null ? { name } : { name, number: value.number };
+    case "choice":
+      return { name, choice: value.choice };
+    case "image":
+      return { name, image: sentImage(value) };
+    case "link":
+      return { name, link: sentLink(value.label, value.target) };
+    case "list":
+      return {
+        name,
+        list: value.entries.map((entry) => ({
+          values: entry.values.map(sentValue),
+        })),
+      };
+  }
+}
+
+function sentLink(
+  label: string,
+  target: LinkTarget,
+): Schemas["WebsiteLinkValue"] {
+  switch (target.kind) {
+    case "none":
+      return { label: "", pageId: null, url: null };
+    case "page":
+      return { label, pageId: target.pageId, url: null };
+    case "address":
+      return { label, pageId: null, url: target.url.trim() };
   }
 }
 
@@ -278,9 +461,27 @@ function problemAt(
   if (match === null || block === undefined) {
     return { kind: "other" };
   }
-  const value =
-    match[2] === undefined ? undefined : block.values[Number(match[2])];
-  return value === undefined
+  const path = pathOf(match[2] ?? "", block.values);
+  return path.length === 0
     ? { kind: "block", blockId: block.id }
-    : { kind: "field", blockId: block.id, field: value.name };
+    : { kind: "field", blockId: block.id, path };
+}
+
+/** The names and entry IDs on the way to a refused value. */
+function pathOf(
+  pointer: string,
+  values: readonly NamedValue[],
+): readonly string[] {
+  const match = VALUE_POINTER.exec(pointer);
+  const named = match === null ? undefined : values[Number(match[1])];
+  if (match === null || named === undefined) {
+    return [];
+  }
+  const entry =
+    named.value.kind === "list" && match[2] !== undefined
+      ? named.value.entries[Number(match[2])]
+      : undefined;
+  return entry === undefined
+    ? [named.name]
+    : [named.name, entry.id, ...pathOf(match[3] ?? "", entry.values)];
 }

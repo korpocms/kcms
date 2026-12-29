@@ -1,6 +1,8 @@
 import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { BlockField, type EditorField } from "./block-field";
+import { BlockField } from "./block-field";
+import type { EditorField } from "./editor-field";
+import { storyImage } from "./image.stories-data";
 
 const heading: EditorField = {
   name: "title",
@@ -25,7 +27,17 @@ const meta = preview.meta({
     layout: "padded",
     screenshot: { widths: [390, 1280] },
   },
-  args: { field: heading, onChange: fn() },
+  args: {
+    field: heading,
+    resources: {
+      pages: [
+        { id: "p-1", name: "Unser Haus (/unser-haus)" },
+        { id: "p-2", name: "Kontakt (/kontakt)" },
+      ],
+      onPickImage: fn(),
+    },
+    onChange: fn(),
+  },
 });
 
 export const Text = meta.story({
@@ -100,5 +112,137 @@ export const OutOfRange = meta.story({
     await expect(
       canvas.getAllByRole("textbox", { name: count.label })[0],
     ).toHaveAccessibleDescription("Gib eine Zahl von 1 bis 20 ein.");
+  },
+});
+
+const picture: EditorField = {
+  name: "image",
+  label: "Bild",
+  isRequired: true,
+  error: "none",
+  control: {
+    kind: "image",
+    imageId: "i-1",
+    alt: "Das Haus im Sommer",
+    isDecorative: false,
+    preview: {
+      kind: "described",
+      src: storyImage(0),
+    },
+    maxLength: 300,
+  },
+};
+
+const noPicture: EditorField = {
+  ...picture,
+  control: {
+    kind: "image",
+    imageId: null,
+    alt: "",
+    isDecorative: false,
+    preview: { kind: "none" },
+    maxLength: 300,
+  },
+};
+
+export const Choice = meta.story({
+  args: {
+    field: {
+      name: "layout",
+      label: "Anordnung",
+      isRequired: true,
+      error: "none",
+      control: {
+        kind: "choice",
+        choice: "imageLeft",
+        options: [
+          { value: "imageLeft", label: "Bild links" },
+          { value: "imageRight", label: "Bild rechts" },
+        ],
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [right] = canvas.getAllByRole("radio", { name: "Bild rechts" });
+    await userEvent.click(right as HTMLElement);
+    await expect(args.onChange).toHaveBeenCalledWith({
+      kind: "choice",
+      choice: "imageRight",
+    });
+    (document.activeElement as HTMLElement).blur();
+  },
+});
+
+export const List = meta.story({
+  args: {
+    field: {
+      name: "images",
+      label: "Bilder",
+      isRequired: true,
+      error: "none",
+      control: {
+        kind: "list",
+        entryLabel: "Bild",
+        minEntries: 1,
+        maxEntries: 30,
+        addState: "enabled",
+        entries: [
+          { id: "0", fields: [picture] },
+          { id: "1", fields: [noPicture] },
+        ],
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const press = async (name: string) => {
+      const [button] = canvas.getAllByRole("button", { name });
+      await userEvent.click(button as HTMLElement);
+    };
+    await press("Bild hinzufügen");
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "list",
+      entries: { kind: "add" },
+    });
+    await press("Bild 2 nach oben");
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "list",
+      entries: { kind: "move", id: "1", toIndex: 0 },
+    });
+    const [decorative] = canvas.getAllByRole("checkbox");
+    await userEvent.click(decorative as HTMLElement);
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "list",
+      entries: {
+        kind: "change",
+        id: "0",
+        field: "image",
+        change: {
+          kind: "image",
+          imageId: "i-1",
+          alt: "Das Haus im Sommer",
+          isDecorative: true,
+        },
+      },
+    });
+    (document.activeElement as HTMLElement).blur();
+  },
+});
+
+export const EmptyList = meta.story({
+  args: {
+    field: {
+      name: "images",
+      label: "Bilder",
+      isRequired: true,
+      error: "too-few",
+      control: {
+        kind: "list",
+        entryLabel: "Bild",
+        minEntries: 1,
+        maxEntries: 30,
+        addState: "enabled",
+        entries: [],
+      },
+    },
   },
 });

@@ -1,0 +1,9 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\GalleryBlockState}
+<section class="block block-wide">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <div class="gallery gallery-{$layout}">
+    {foreach $pictures as $picture}
+    {include 'picture.latte', picture: $picture}
+    {/foreach}
+  </div>
+</section>

@@ -27,8 +27,9 @@ use Kcms\Tests\Unit\Features\Association\Fixtures\Png;
 use Psr\Log\NullLogger;
 
 /**
- * The name, the addresses, and the favicon of the association through
- * the kernel. Every API response is checked against the bundled spec.
+ * The name, the addresses, the favicon, and the colour theme of the
+ * association through the kernel. Every API response is checked against
+ * the bundled spec.
  *
  * @internal
  *
@@ -85,7 +86,7 @@ final class AssociationApiTest extends DatabaseTestCase
         self::assertSame(200, $response->status);
         self::assertSame(['name' => null], self::body($response));
 
-        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $this->login());
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'violet'], $this->login());
 
         self::assertSame(['name' => 'Corps Beispiel'], self::body($this->call('v1/association.name.get')));
     }
@@ -103,7 +104,8 @@ final class AssociationApiTest extends DatabaseTestCase
         $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
 
         self::assertSame(403, $this->call('v1/association.settings.get', token: $token)->status);
-        self::assertSame(403, $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token)->status);
+        self::assertSame(403, $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'violet'], $token)->status);
+        self::assertSame('', $this->kernel()->configuration()->instanceTheme());
         self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM association'));
     }
 
@@ -112,27 +114,41 @@ final class AssociationApiTest extends DatabaseTestCase
         $response = $this->call('v1/association.settings.get', token: $this->login());
 
         self::assertSame(200, $response->status);
-        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null], self::body($response));
+        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null, 'theme' => 'violet'], self::body($response));
     }
 
-    public function testAnAdministratorSavesTheNameAndTheAddresses(): void
+    public function testAnAdministratorSavesTheNameTheAddressesAndTheTheme(): void
     {
         $token = $this->login();
 
-        $response = $this->call('v1/association.settings.save', ['name' => ' Corps Beispiel ', 'addresses' => ['HTTPS://KCMS.test:443', 'http://localhost:5173']], $token);
+        $response = $this->call('v1/association.settings.save', ['name' => ' Corps Beispiel ', 'addresses' => ['HTTPS://KCMS.test:443', 'http://localhost:5173'], 'theme' => 'green'], $token);
 
         self::assertSame(200, $response->status);
-        $saved = ['name' => 'Corps Beispiel', 'addresses' => ['https://kcms.test', 'http://localhost:5173'], 'favicon' => null];
+        $saved = ['name' => 'Corps Beispiel', 'addresses' => ['https://kcms.test', 'http://localhost:5173'], 'favicon' => null, 'theme' => 'green'];
         self::assertSame($saved, self::body($response));
         self::assertSame($saved, self::body($this->call('v1/association.settings.get', token: $token)));
         self::assertEquals(new AssociationNameLookup('Corps Beispiel'), $this->kernel()->association()?->name());
         self::assertSame(['https://kcms.test', 'http://localhost:5173'], $this->kernel()->configuration()->instanceOrigins());
+        self::assertSame('green', $this->kernel()->configuration()->instanceTheme());
+        self::assertStringStartsWith('"green-', $this->kernel()->respondToContent(new Request('GET', '/content/appearance/theme.css'))->header('ETag') ?? '');
+    }
+
+    public function testAnUnknownThemeIsRefusedAtItsField(): void
+    {
+        $response = $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [], 'theme' => 'plaid'], $this->login());
+
+        $problem = self::body($response);
+        self::assertSame(400, $response->status);
+        self::assertIsArray($problem['errors']);
+        self::assertIsArray($problem['errors'][0]);
+        self::assertSame('/theme', $problem['errors'][0]['pointer']);
+        self::assertSame('', $this->kernel()->configuration()->instanceTheme());
     }
 
     public function testOnceAddressesAreStoredOnlyTheyAreAccepted(): void
     {
         $token = $this->login();
-        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN]], $token);
+        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN], 'theme' => 'violet'], $token);
 
         self::assertSame(403, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
         self::assertSame(200, $this->call('v1/association.settings.get', token: $token)->status);
@@ -142,7 +158,7 @@ final class AssociationApiTest extends DatabaseTestCase
     {
         $token = $this->login();
 
-        $response = $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => ['https://verein.example']], $token);
+        $response = $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => ['https://verein.example'], 'theme' => 'violet'], $token);
 
         $problem = self::body($response);
         self::assertSame(400, $response->status);
@@ -155,7 +171,7 @@ final class AssociationApiTest extends DatabaseTestCase
 
     public function testARefusedAddressIsReportedAtItsField(): void
     {
-        $response = $this->call('v1/association.settings.save', ['name' => null, 'addresses' => ['http://verein.example', self::ORIGIN]], $this->login());
+        $response = $this->call('v1/association.settings.save', ['name' => null, 'addresses' => ['http://verein.example', self::ORIGIN], 'theme' => 'violet'], $this->login());
 
         $problem = self::body($response);
         self::assertSame(400, $response->status);
@@ -167,15 +183,15 @@ final class AssociationApiTest extends DatabaseTestCase
     public function testAnEmptyListAcceptsTheRequestOriginAgain(): void
     {
         $token = $this->login();
-        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN]], $token);
+        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN], 'theme' => 'violet'], $token);
 
-        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => []], $token)));
+        self::assertSame(['name' => null, 'addresses' => [], 'favicon' => null, 'theme' => 'violet'], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => [], 'theme' => 'violet'], $token)));
         self::assertSame(200, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
     }
 
     public function testMailsComeFromTheAssociation(): void
     {
-        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $this->login());
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'violet'], $this->login());
         $transport = new RecordingTransport();
 
         $mailer = $this->mailer($transport);
@@ -203,16 +219,16 @@ final class AssociationApiTest extends DatabaseTestCase
         $request = new Request('GET', '/content/association/favicon', ['host' => 'kcms.test'], remoteAddress: '192.0.2.10');
         self::assertSame(404, $this->kernel()->respondToContent($request)->status);
         $token = $this->login();
-        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token);
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'green'], $token);
         $png = Png::of(256, 256);
 
         $uploaded = $this->upload($png, $token);
 
         self::assertSame(200, $uploaded->status);
-        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => hash('sha256', $png)];
+        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => hash('sha256', $png), 'theme' => 'green'];
         self::assertSame($settings, self::body($uploaded));
         self::assertSame($settings, self::body($this->call('v1/association.settings.get', token: $token)));
-        self::assertSame($settings, self::body($this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token)));
+        self::assertSame($settings, self::body($this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'green'], $token)));
         $response = $this->kernel()->respondToContent($request);
         self::assertSame(200, $response->status);
         self::assertSame('image/png', $response->header('Content-Type'));
@@ -235,9 +251,9 @@ final class AssociationApiTest extends DatabaseTestCase
     public function testAnAdministratorRemovesTheFavicon(): void
     {
         $token = $this->login();
-        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token);
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => [], 'theme' => 'green'], $token);
         self::assertSame(200, $this->upload(Png::of(32, 32), $token)->status);
-        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => null];
+        $settings = ['name' => 'Corps Beispiel', 'addresses' => [], 'favicon' => null, 'theme' => 'green'];
 
         $removed = $this->call('v1/association.favicon.remove', token: $token);
 

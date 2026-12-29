@@ -31,12 +31,24 @@ function gatewayWith(result: RequestResult<unknown>) {
 
 const signal = new AbortController().signal;
 
-const seo = {
+const seo: RevisionDraft["seo"] = {
   searchTitle: "Unser Haus",
   description: "",
   socialTitle: "",
   socialDescription: "",
   isIndexed: true,
+  image: {
+    kind: "image",
+    imageId: "i-9",
+    alt: "Das Haus",
+    isDecorative: false,
+  },
+};
+
+/** The SEO attributes as the API carries them. */
+const sentSeo = {
+  ...seo,
+  image: { id: "i-9", alt: "Das Haus", isDecorative: false },
 };
 
 const draft: RevisionDraft = {
@@ -95,7 +107,7 @@ describe("saving", () => {
           values: [{ name: "count", number: 3 }, { name: "empty" }],
         },
       ],
-      seo,
+      seo: sentSeo,
     });
   });
 
@@ -117,8 +129,8 @@ describe("saving", () => {
         { kind: "title" },
         { kind: "seo", field: "description" },
         { kind: "block", blockId: "b1" },
-        { kind: "field", blockId: "b2", field: "text" },
-        { kind: "field", blockId: "b2", field: "text" },
+        { kind: "field", blockId: "b2", path: ["text"] },
+        { kind: "field", blockId: "b2", path: ["text"] },
         { kind: "other" },
         { kind: "other" },
       ],
@@ -158,6 +170,7 @@ describe("a page", () => {
     const { gateway } = gatewayWith({
       kind: "success",
       data: {
+        seo: sentSeo,
         blocks: [
           {
             id: "b1",
@@ -208,5 +221,113 @@ describe("a page", () => {
     await expect(
       gatewayWith(refused(422, 6)).gateway.unpublish("p-1"),
     ).resolves.toEqual({ kind: "homepage" });
+  });
+});
+
+describe("the values of a block", () => {
+  const named: RevisionDraft["blocks"][number]["values"] = [
+    { name: "layout", value: { kind: "choice", choice: "centered" } },
+    {
+      name: "link",
+      value: {
+        kind: "link",
+        label: "Mehr",
+        target: { kind: "address", url: "https://verein.example" },
+      },
+    },
+    {
+      name: "images",
+      value: {
+        kind: "list",
+        entries: [
+          {
+            id: "0",
+            values: [
+              {
+                name: "image",
+                value: {
+                  kind: "image",
+                  imageId: "i-1",
+                  alt: "Haus",
+                  isDecorative: false,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ];
+  const sent = [
+    { name: "layout", choice: "centered" },
+    {
+      name: "link",
+      link: { label: "Mehr", pageId: null, url: "https://verein.example" },
+    },
+    {
+      name: "images",
+      list: [
+        {
+          values: [
+            {
+              name: "image",
+              image: { id: "i-1", alt: "Haus", isDecorative: false },
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const block = { id: "b1", type: "core/x/v1" };
+
+  it("are sent and received in the same form", async () => {
+    const saving = gatewayWith({
+      kind: "success",
+      data: { latestRevision: 4 },
+    });
+    await saving.gateway.save({
+      ...draft,
+      blocks: [{ ...block, values: named }],
+    });
+    expect(saving.call).toHaveBeenCalledWith(
+      "v1/website.revisions.save",
+      expect.objectContaining({ blocks: [{ ...block, values: sent }] }),
+    );
+    const { gateway } = gatewayWith({
+      kind: "success",
+      data: {
+        seo: sentSeo,
+        blocks: [{ ...block, values: sent }],
+        blockTypes: [],
+      },
+    });
+    await expect(gateway.page("p-1", signal)).resolves.toMatchObject({
+      data: { seo, blocks: [{ values: named }] },
+    });
+  });
+
+  it("are named down to the entry of a list", async () => {
+    const { gateway } = gatewayWith(
+      refused(400, null, ["/blocks/0/values/2/list/0/values/0"]),
+    );
+    await expect(
+      gateway.save({ ...draft, blocks: [{ ...block, values: named }] }),
+    ).resolves.toEqual({
+      kind: "rejected",
+      problems: [
+        { kind: "field", blockId: "b1", path: ["images", "0", "image"] },
+      ],
+    });
+  });
+});
+
+describe("an image", () => {
+  it("stays while pages show it", async () => {
+    const remove = (failure: RequestFailure) =>
+      gatewayWith(failure).gateway.deleteImage("i-1");
+    await expect(remove(refused(422, 10))).resolves.toEqual({ kind: "inUse" });
+    await expect(remove(refused(422, 9))).resolves.toEqual({
+      kind: "unknownImage",
+    });
   });
 });

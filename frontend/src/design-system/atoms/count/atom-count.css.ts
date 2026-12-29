@@ -19,7 +19,8 @@ export const badge = style({
 });
 
 // The neutral pill stays visible on the entry's hover and selected
-// backgrounds through its edge, so the purple stays for the selection.
+// backgrounds through its edge, so the primary colour stays for the
+// selection.
 // The primary pill is filled in the primary colour, to stand out on a
 // muted row.
 export const tones = styleVariants({

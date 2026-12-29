@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Core\Images;
 use Kcms\Core\Images\PublicApi\DecodeImageFailure;
 use Kcms\Core\Images\PublicApi\Image;
 use Kcms\Core\Images\PublicApi\WriteJpegFailure;
+use Kcms\Core\Images\PublicApi\WritePngFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,37 @@ final class ImageTest extends TestCase
         self::assertInstanceOf(\GdImage::class, $written);
         self::assertSame(0xFFFFFF, imagecolorat($written, 50, 25));
         self::assertFileDoesNotExist($target.'.part');
+    }
+
+    public function testATransparentImageKeepsItsTransparencyAsPng(): void
+    {
+        $image = Image::decode($this->transparentPng(400, 200), 400);
+        self::assertInstanceOf(Image::class, $image);
+        $target = $this->directory->path.'/target';
+
+        self::assertTrue($image->hasTransparency());
+        self::assertNull($image->writePng($target, 100));
+
+        $info = getimagesize($target);
+        self::assertIsArray($info);
+        self::assertSame([100, 50, 'image/png'], [$info[0], $info[1], $info['mime']]);
+        $written = imagecreatefrompng($target);
+        self::assertInstanceOf(\GdImage::class, $written);
+        self::assertSame(127, (int) imagecolorat($written, 50, 25) >> 24 & 0x7F);
+        self::assertFileDoesNotExist($target.'.part');
+        self::assertSame(WritePngFailure::StorageFailed, $image->writePng($this->directory->path.'/missing/target', 4));
+    }
+
+    public function testAnOpaqueImageHasNoTransparency(): void
+    {
+        $opaque = $this->directory->path.'/opaque.jpg';
+        $photo = Image::decode($this->transparentPng(40, 20), 400);
+        self::assertInstanceOf(Image::class, $photo);
+        self::assertNull($photo->writeJpeg($opaque, 40, 85));
+
+        $image = Image::decode($opaque, 400);
+        self::assertInstanceOf(Image::class, $image);
+        self::assertFalse($image->hasTransparency());
     }
 
     public function testASmallerImageKeepsItsSize(): void

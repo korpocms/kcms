@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class WebsiteFieldValueHydrator
 {
-    private const array PROPERTIES = ['name', 'text', 'number'];
+    private const array PROPERTIES = ['name', 'text', 'number', 'choice', 'image', 'link', 'list'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -90,6 +90,60 @@ final class WebsiteFieldValueHydrator
             }
         }
 
+        $choiceValue = null;
+        if (array_key_exists('choice', $input)) {
+            if (is_string($input['choice'])) {
+                $choiceValue = $input['choice'];
+                if (mb_strlen($choiceValue) > 1000) {
+                    $violations[] = new RequestViolation($pointer.'/choice', 'must be at most 1000 characters long');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/choice', 'must be a string');
+                $valid = false;
+            }
+        }
+
+        $imageValue = null;
+        if (array_key_exists('image', $input)) {
+            $imageValue = WebsiteImageValueHydrator::hydrateAt($input['image'], $pointer.'/image', $violations);
+            if (null === $imageValue) {
+                $valid = false;
+            }
+        }
+
+        $linkValue = null;
+        if (array_key_exists('link', $input)) {
+            $linkValue = WebsiteLinkValueHydrator::hydrateAt($input['link'], $pointer.'/link', $violations);
+            if (null === $linkValue) {
+                $valid = false;
+            }
+        }
+
+        $listValue = null;
+        if (array_key_exists('list', $input)) {
+            if (is_array($input['list']) && array_is_list($input['list'])) {
+                $listValue = [];
+                foreach ($input['list'] as $index1 => $item1) {
+                    $element1 = null;
+                    $element1 = WebsiteListEntryHydrator::hydrateAt($item1, $pointer.'/list/'.$index1, $violations);
+                    if (null === $element1) {
+                        $valid = false;
+                    }
+                    if (null !== $element1) {
+                        $listValue[] = $element1;
+                    }
+                }
+                if (count($input['list']) > 100) {
+                    $violations[] = new RequestViolation($pointer.'/list', 'must contain at most 100 items');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/list', 'must be an array');
+                $valid = false;
+            }
+        }
+
         if (!$valid) {
             return null;
         }
@@ -98,6 +152,10 @@ final class WebsiteFieldValueHydrator
             name: $nameValue,
             text: $textValue,
             number: $numberValue,
+            choice: $choiceValue,
+            image: $imageValue,
+            link: $linkValue,
+            list: $listValue,
         );
     }
 }

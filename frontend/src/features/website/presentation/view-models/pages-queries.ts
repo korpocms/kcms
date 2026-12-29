@@ -18,6 +18,13 @@ export const pageRead = (facade: WebsiteFacade, id: string) =>
     run: (signal) => facade.page(id, signal),
   });
 
+/** The images uploaded for the pages. */
+export const imagesRead = (facade: WebsiteFacade) =>
+  defineRead({
+    key: ["website", "images"],
+    run: (signal) => facade.images(signal),
+  });
+
 /** The entries of the navigation. */
 export const navigationRead = (facade: WebsiteFacade) =>
   defineRead({

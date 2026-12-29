@@ -11,11 +11,12 @@ namespace Kcms\Features\Website\Domain\Model;
 final readonly class Seo
 {
     /**
-     * @param string $searchTitle       takes the place of the title in search results
-     * @param string $description       describes the page in search results
-     * @param string $socialTitle       the title of a shared link
-     * @param string $socialDescription the description of a shared link
-     * @param bool   $isIndexed         whether search engines may list the page
+     * @param string           $searchTitle       takes the place of the title in search results
+     * @param string           $description       describes the page in search results
+     * @param string           $socialTitle       the title of a shared link
+     * @param string           $socialDescription the description of a shared link
+     * @param bool             $isIndexed         whether search engines may list the page
+     * @param null|SocialImage $image             the image of a shared link
      */
     public function __construct(
         public string $searchTitle = '',
@@ -23,5 +24,6 @@ final readonly class Seo
         public string $socialTitle = '',
         public string $socialDescription = '',
         public bool $isIndexed = true,
+        public ?SocialImage $image = null,
     ) {}
 }

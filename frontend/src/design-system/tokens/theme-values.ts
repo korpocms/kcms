@@ -1,4 +1,5 @@
 import { borderWidth } from "../primitives/border.ts";
+import type { BrandName } from "../primitives/brand.ts";
 import type { ChartColorValues } from "./chart-colors.ts";
 import { duration, easing } from "../primitives/motion.ts";
 import { radius } from "../primitives/radius.ts";
@@ -95,6 +96,12 @@ export type ThemeValues = {
   };
   /** The colours of the marks of charts (chart-colors.ts). */
   readonly chart: ChartColorValues;
+  /**
+   * The colour that stands for each brand where one is chosen: what
+   * primary is with that brand in this theme. It does not follow the
+   * brand the document has chosen.
+   */
+  readonly swatch: Readonly<Record<BrandName, string>>;
   /**
    * Elevations: s for controls and cards, m for menus and popovers, l for
    * dialogs and side panels.
@@ -241,7 +248,7 @@ type FontRoleValues = {
  */
 export const themeIndependentValues: Omit<
   ThemeValues,
-  "color" | "chart" | "shadow"
+  "color" | "chart" | "swatch" | "shadow"
 > = {
   font: {
     family: { text: fontStacks.inter, mono: fontStacks.mono },

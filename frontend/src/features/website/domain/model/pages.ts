@@ -40,9 +40,11 @@ export type Seo = {
   readonly socialDescription: string;
   /** Whether search engines may list the page. */
   readonly isIndexed: boolean;
+  /** The image of a shared link. */
+  readonly image: ImageValue;
 };
 
-export type SeoTextField = Exclude<keyof Seo, "isIndexed">;
+export type SeoTextField = Exclude<keyof Seo, "isIndexed" | "image">;
 
 /** What the API declares about a type of block (ADR 023). */
 export type BlockType = {
@@ -75,13 +77,59 @@ type NumberRules = {
 export type Field =
   | FieldOf<"text", TextRules>
   | FieldOf<"richText", TextRules>
-  | FieldOf<"number", NumberRules>;
+  | FieldOf<"number", NumberRules>
+  | FieldOf<"image">
+  | FieldOf<"choice", { readonly options: readonly ChoiceOption[] }>
+  | FieldOf<"link">
+  | FieldOf<"list", ListRules>;
+
+/** One option of a choice; the first of a field is its default. */
+export type ChoiceOption = { readonly value: string; readonly label: string };
+
+type ListRules = {
+  /** The name of one entry, such as "Bild". */
+  readonly entryLabel: string;
+  /** The fields of each entry. */
+  readonly fields: readonly Field[];
+  readonly minEntries: number;
+  readonly maxEntries: number;
+};
 
 /** The value of a field. Fields of several kinds may share one. */
 export type FieldValue =
   | { readonly kind: "text"; readonly text: string }
   /** Null while the input is empty. */
-  | { readonly kind: "number"; readonly number: number | null };
+  | { readonly kind: "number"; readonly number: number | null }
+  | { readonly kind: "choice"; readonly choice: string }
+  | ImageValue
+  | LinkValue
+  | { readonly kind: "list"; readonly entries: readonly ListEntry[] };
+
+/** An uploaded image; a decorative one needs no alternative text. */
+export type ImageValue = {
+  readonly kind: "image";
+  readonly imageId: string | null;
+  readonly alt: string;
+  readonly isDecorative: boolean;
+};
+
+export type LinkValue = {
+  readonly kind: "link";
+  readonly label: string;
+  readonly target: LinkTarget;
+};
+
+/** Where a link leads: nowhere, to a page of the website, or elsewhere. */
+export type LinkTarget =
+  | { readonly kind: "none" }
+  | { readonly kind: "page"; readonly pageId: string | null }
+  | { readonly kind: "address"; readonly url: string };
+
+/** An entry of a list. Its ID exists only in the editor. */
+export type ListEntry = {
+  readonly id: string;
+  readonly values: readonly NamedValue[];
+};
 
 export type NamedValue = {
   readonly name: string;
@@ -112,12 +160,16 @@ export type RevisionDraft = {
 /** A value or block the server refused. */
 export type RevisionProblem =
   | { readonly kind: "title" }
-  | { readonly kind: "seo"; readonly field: SeoTextField }
+  | { readonly kind: "seo"; readonly field: SeoTextField | "image" }
   | { readonly kind: "block"; readonly blockId: string }
   | {
       readonly kind: "field";
       readonly blockId: string;
-      readonly field: string;
+      /**
+       * The name of the field; for a value inside a list, then the ID of
+       * the entry and the name of its field.
+       */
+      readonly path: readonly string[];
     }
   | { readonly kind: "other" };
 

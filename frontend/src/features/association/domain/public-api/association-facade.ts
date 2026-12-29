@@ -10,12 +10,14 @@ import {
   nameIssue,
   normalizeAddress,
 } from "../internal/association-rules";
-import type {
-  AssociationSaveOutcome,
-  AssociationSettings,
-  AssociationSettingsDraft,
-  AssociationSettingsProblem,
-  FaviconUploadOutcome,
+import {
+  ASSOCIATION_THEMES,
+  type AssociationSaveOutcome,
+  type AssociationSettings,
+  type AssociationSettingsDraft,
+  type AssociationSettingsProblem,
+  type AssociationTheme,
+  type FaviconUploadOutcome,
 } from "../model/association-settings";
 
 export type {
@@ -25,9 +27,11 @@ export type {
   AssociationSettings,
   AssociationSettingsDraft,
   AssociationSettingsProblem,
+  AssociationTheme,
   FaviconUploadOutcome,
 };
 export {
+  ASSOCIATION_THEMES,
   addressIssues,
   MAX_ADDRESSES,
   MAX_NAME_LENGTH,
@@ -37,8 +41,8 @@ export {
 
 /**
  * The Association feature for the rest of the frontend: the name of the
- * association, the addresses of the installation, and its favicon. A
- * plain object;
+ * association, the addresses and the colour theme of the installation,
+ * and its favicon. A plain object;
  * app/composition creates it and passes it to the feature's sections
  * through AssociationFacadeProvider. The name is public; reading and
  * saving the settings need association.settings.manage. A read runs until
@@ -48,7 +52,7 @@ export type AssociationFacade = {
   /** The name of the association, or null while none is set. */
   name(signal: AbortSignal): Promise<RequestResult<string | null>>;
   settings(signal: AbortSignal): Promise<RequestResult<AssociationSettings>>;
-  /** Saves the name and the addresses, the main address first. */
+  /** Saves the name, the addresses, the main address first, and the theme. */
   saveSettings(
     draft: AssociationSettingsDraft,
   ): Promise<AssociationSaveOutcome>;
@@ -74,6 +78,7 @@ export function createAssociationFacade(rpc: RpcClient): AssociationFacade {
       assembly.gateway().saveSettings({
         name: draft.name.trim(),
         addresses: draft.addresses.map((address) => address.trim()),
+        theme: draft.theme,
       }),
     uploadFavicon: (file) => assembly.gateway().uploadFavicon(file),
     removeFavicon: () => assembly.gateway().removeFavicon(),

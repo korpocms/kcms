@@ -12,6 +12,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
+use Kcms\Features\Association\Domain\PublicApi\AssociationTheme;
 use Kcms\Features\Association\Domain\PublicApi\NameFailure;
 use Kcms\Features\Association\Domain\PublicApi\RemoveFaviconDenied;
 use Kcms\Features\Association\Domain\PublicApi\RemoveFaviconRefused;
@@ -30,7 +31,8 @@ use Psr\Log\NullLogger;
 
 /**
  * The facade test of ARCH-17: every method but the public name and
- * favicon is protected, and each returns its denied failure for a user without the
+ * The facade test of ARCH-17: every method but the public name, favicon,
+ * and theme is protected, and each returns its denied failure for a user without the
  * feature's permission, before it touches the database or the
  * configuration.
  *
@@ -40,7 +42,7 @@ use Psr\Log\NullLogger;
  */
 final class AssociationFacadeTest extends TestCase
 {
-    public function testEveryMethodButTheNameAndTheFaviconIsProtected(): void
+    public function testEveryMethodButTheNameTheFaviconAndTheThemeIsProtected(): void
     {
         $methods = [];
         $unprotected = [];
@@ -56,7 +58,7 @@ final class AssociationFacadeTest extends TestCase
         }
 
         self::assertSame(array_keys(iterator_to_array(self::protectedCalls())), $methods);
-        self::assertSame(['name', 'favicon'], $unprotected);
+        self::assertSame(['name', 'favicon', 'theme'], $unprotected);
     }
 
     /**
@@ -75,7 +77,7 @@ final class AssociationFacadeTest extends TestCase
     {
         yield 'settings' => [static fn (AssociationFacade $facade): ?bool => ($denied = $facade->settings()) instanceof SettingsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveSettings' => [static fn (AssociationFacade $facade): ?bool => ($denied = $facade->saveSettings('Corps Beispiel', ['https://verein.example'], 'https://verein.example')) instanceof SaveSettingsDenied ? $denied->principalIsAnonymous : null];
+        yield 'saveSettings' => [static fn (AssociationFacade $facade): ?bool => ($denied = $facade->saveSettings('Corps Beispiel', ['https://verein.example'], AssociationTheme::Green, 'https://verein.example')) instanceof SaveSettingsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveFavicon' => [static fn (AssociationFacade $facade): ?bool => ($denied = $facade->saveFavicon('/nonexistent/favicon.png')) instanceof SaveFaviconDenied ? $denied->principalIsAnonymous : null];
 
@@ -86,9 +88,10 @@ final class AssociationFacadeTest extends TestCase
     {
         $facade = self::facade([AssociationPermission::ManageSettings->value]);
 
+        self::assertSame(AssociationTheme::Violet, $facade->theme());
         self::assertSame(NameFailure::DatabaseFailed, $facade->name());
         self::assertSame(SettingsRefused::DatabaseFailed, $facade->settings());
-        self::assertSame(SaveSettingsRefused::DatabaseFailed, $facade->saveSettings('Corps Beispiel', ['https://verein.example'], 'https://verein.example'));
+        self::assertSame(SaveSettingsRefused::DatabaseFailed, $facade->saveSettings('Corps Beispiel', ['https://verein.example'], AssociationTheme::Green, 'https://verein.example'));
         self::assertSame(SaveFaviconRefused::DatabaseFailed, $facade->saveFavicon('/nonexistent/favicon.png'));
         self::assertSame(RemoveFaviconRefused::DatabaseFailed, $facade->removeFavicon());
     }

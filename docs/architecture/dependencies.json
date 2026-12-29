@@ -252,6 +252,7 @@
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
         "query": { "layer": "cross-cutting", "uses": ["result"] },
         "search-query": { "layer": "cross-cutting", "uses": [] },
+        "theme": { "layer": "cross-cutting", "uses": [] },
         "network": { "layer": "data-access", "uses": ["logging", "result"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
         "plugin-loader": {

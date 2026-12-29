@@ -32,6 +32,7 @@ final class BlockViewsFixture
             new FrozenClock(),
             new Security(new NullLogger()),
             new NullLogger(),
+            $directory,
             $events,
             MailFixtures::mailer($paths, new RecordingTransport()),
         );

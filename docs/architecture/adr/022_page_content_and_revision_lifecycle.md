@@ -198,6 +198,15 @@ remain queryable and attributable in the database.
 -   The block tree is a JSON list of
     `{"id", "type", "attributes", "children"}`. `children` is always
     empty until blocks can be nested.
+-   Page images are rows of `website_media` and files in the storage
+    (ADR 019) below `core/website/`. An upload is always re-encoded, so
+    it carries no metadata and no foreign content: as PNG if it has
+    transparency, otherwise as JPEG. Three sizes are kept, at most 480,
+    960, and 1920 pixels on the longer side.
+-   Blocks refer to images and pages by ID. Saving checks that they
+    exist. An image used by the latest or the published revision of a
+    page cannot be deleted; an older revision may refer to an image that
+    is gone, which rendering leaves out.
 -   The first version of the editor covers part of this decision:
     -   **Saving:** each save appends a revision and names the revision
         it is based on. If another one was saved since, the save is
@@ -220,8 +229,9 @@ remain queryable and attributable in the database.
         unpublished page is kept but not shown to visitors, and an entry
         is removed with its page.
     -   **SEO attributes:** the `seo` column of a revision holds the search
-        title, description, social title, social description, and
-        indexing choice (ADR 021). A save that names none keeps those of
+        title, description, social title, social description,
+        social image, and indexing choice (ADR 021). The image counts as
+        used by its page like those of the blocks. A save that names none keeps those of
         the latest revision.
     -   **Permissions:** `website.edit` covers creating, editing,
         previewing, deleting, and changing the slug of an unpublished
@@ -231,8 +241,8 @@ remain queryable and attributable in the database.
         a group (ADR 047).
     -   **Not there yet:** the revision history with authors, summaries,
         comments, comparison, and restoring; deleting single revisions;
-        edit leases; redirect aliases; nested navigation entries; the
-        social image; an audit history; and access policies.
+        edit leases; redirect aliases; nested navigation entries;
+        an audit history; and access policies.
 -   Keep the published revision reference on the page identity record;
     do not put a `published` flag on every revision.
 -   Use a database foreign-key constraint to prevent a page from
@@ -282,6 +292,8 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Add social image    Project stakeholders
+  2026-12-29  Record page images  Project stakeholders
   2026-12-29  Record site settings Project stakeholders
   2026-12-29  Add contact tables  Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders

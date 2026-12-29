@@ -1,5 +1,10 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  DeleteImageOutcome,
+  UploadImageOutcome,
+  WebsiteImage,
+} from "../model/images";
+import type {
   CreatePageOutcome,
   DeletePageOutcome,
   NewPage,
@@ -23,4 +28,7 @@ export type WebsiteGateway = {
   publish(pageId: string, revision: number): Promise<PublicationOutcome>;
   unpublish(pageId: string): Promise<PublicationOutcome>;
   delete(pageId: string): Promise<DeletePageOutcome>;
+  images(signal: AbortSignal): Promise<RequestResult<readonly WebsiteImage[]>>;
+  uploadImage(file: File): Promise<UploadImageOutcome>;
+  deleteImage(id: string): Promise<DeleteImageOutcome>;
 };

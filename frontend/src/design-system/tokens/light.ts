@@ -1,11 +1,6 @@
-import {
-  amber,
-  green,
-  neutral,
-  purple,
-  red,
-  scrim,
-} from "../primitives/color.ts";
+import { brand, everyBrand } from "../primitives/brand.ts";
+import { amber, green, red, scrim } from "../primitives/color.ts";
+import { neutral } from "../primitives/neutral.ts";
 import { shadowLight } from "../primitives/shadow.ts";
 import { chartColorsLight } from "./chart-colors.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
@@ -28,12 +23,12 @@ export const light: ThemeValues = {
     onSurfaceMuted: neutral[600],
     outline: neutral[500],
     outlineSubtle: neutral[200],
-    primary: purple[700],
-    primaryHover: purple[800],
+    primary: brand(700),
+    primaryHover: brand(800),
     onPrimary: neutral[0],
-    selected: purple[50],
-    selectedHover: purple[100],
-    onSelected: purple[800],
+    selected: brand(50),
+    selectedHover: brand(100),
+    onSelected: brand(800),
     danger: red[700],
     dangerHover: red[800],
     onDanger: neutral[0],
@@ -49,7 +44,7 @@ export const light: ThemeValues = {
     onWarning: neutral[0],
     warningContainer: amber[50],
     onWarningContainer: amber[800],
-    focusRing: purple[600],
+    focusRing: brand(600),
     scrim: scrim.soft,
     onScrim: neutral[0],
     overlay: scrim.strong,
@@ -57,6 +52,7 @@ export const light: ThemeValues = {
     qrBackground: neutral[0],
   },
   chart: chartColorsLight,
+  swatch: everyBrand(700),
   shadow: {
     s: shadowLight.small,
     m: shadowLight.medium,

@@ -19,6 +19,14 @@ final readonly class BlockViews
 {
     private TextBlock $text;
 
+    private HeroBlock $hero;
+
+    private ImageTextBlock $imageText;
+
+    private GalleryBlock $gallery;
+
+    private ImageCardsBlock $imageCards;
+
     private EventsBlock $events;
 
     private ContactBlock $contact;
@@ -26,6 +34,10 @@ final readonly class BlockViews
     public function __construct(private HtmlRenderer $renderer, MarkdownRenderer $markdown, WebsiteFacade $website)
     {
         $this->text = new TextBlock($markdown);
+        $this->hero = new HeroBlock($markdown);
+        $this->imageText = new ImageTextBlock($markdown);
+        $this->gallery = new GalleryBlock();
+        $this->imageCards = new ImageCardsBlock($markdown);
         $this->events = new EventsBlock($website, $markdown);
         $this->contact = new ContactBlock($markdown);
     }
@@ -34,10 +46,14 @@ final readonly class BlockViews
      * @param null|ContactForm $contact the form of the contact blocks; null shows none
      */
     #[\NoDiscard]
-    public function render(PageBlock $block, ?ContactForm $contact = null): Html|RenderBlockFailure
+    public function render(PageBlock $block, BlockContext $context, ?ContactForm $contact = null): Html|RenderBlockFailure
     {
         $view = match ($block->type) {
             TextBlock::TYPE => [TextBlock::TEMPLATE, $this->text->state($block->values)],
+            HeroBlock::TYPE => [HeroBlock::TEMPLATE, $this->hero->state($block->values, $context)],
+            ImageTextBlock::TYPE => [ImageTextBlock::TEMPLATE, $this->imageText->state($block->values, $context)],
+            GalleryBlock::TYPE => [GalleryBlock::TEMPLATE, $this->gallery->state($block->values, $context)],
+            ImageCardsBlock::TYPE => [ImageCardsBlock::TEMPLATE, $this->imageCards->state($block->values, $context)],
             EventsBlock::TYPE => [EventsBlock::TEMPLATE, $this->events->state($block->values)],
             ContactBlock::TYPE => [ContactBlock::TEMPLATE, $this->contact->state($block, $contact)],
             default => null,

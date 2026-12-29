@@ -123,8 +123,20 @@ The first version lets administrators build simple pages:
   unpublished changes. Creating a page asks for its title and address;
   the address is suggested from the title.
 - **Editor:** blocks are added, filled in, reordered, and removed, by
-  pointer or keyboard. The first block is a text with an optional
-  heading.
+  pointer or keyboard.
+- **Blocks:** a text with an optional heading; an opener ("Aufmacher")
+  with heading, text, up to two buttons, and an image in one of three
+  layouts; an image with text beside it; a gallery whose layout follows
+  the number of images; and image cards. A page always has exactly one
+  main heading: the heading of an opener at the start replaces the title
+  of the page.
+- **Images:** every image field opens the same picker, which offers the
+  images of the website and uploads new ones. The editor asks for a
+  description of each image unless it is marked as decorative. An image
+  that the latest or the published version of a page shows cannot be
+  deleted; the picker names the pages.
+- **Links:** a button leads to a page of the website or to a web, mail,
+  or phone address. Links to pages that are not published are left out.
 - **Events:** a block shows the next events with date, time, title, and
   place; the author chooses how many. Visitors see public events, members
   with the permission also internal ones. A cancelled event stays in the
@@ -151,7 +163,7 @@ The first version lets administrators build simple pages:
 - **Address of a page:** it can change at any time. The old address then
   leads nowhere, and the editor says so before a published page moves.
 - **Search and sharing:** search title, description, social title, social
-  description, and whether search engines may list the page. They belong to
+  description, social image, and whether search engines may list the page. They belong to
   the revision, so they show once it is published. The site offers a
   sitemap of its published, indexable pages.
 - **Contact form:** visitors write to the association with their name,
@@ -167,7 +179,7 @@ The first version lets administrators build simple pages:
 
 Later versions add nested layouts, further blocks, pages of single
 events, redirects from old addresses, nested navigation entries, the
-social image, the revision history, locks, page access, and plugin
+revision history, locks, page access, and plugin
 blocks.
 
 ## Deferred to TDD

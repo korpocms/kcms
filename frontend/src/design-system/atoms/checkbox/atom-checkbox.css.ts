@@ -2,6 +2,8 @@ import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 export const checkbox = style({
+  // Holds the hidden input, which otherwise makes the document scroll.
+  position: "relative",
   display: "inline-flex",
   alignItems: "flex-start",
   gap: vars.space.element.compact,

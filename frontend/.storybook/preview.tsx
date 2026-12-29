@@ -1,4 +1,9 @@
 import { KcmsUiRoot } from "../src/design-system/root/kcms-ui-root.tsx";
+import {
+  type BrandName,
+  brandRamps,
+} from "../src/design-system/primitives/brand.ts";
+import { brandVariables } from "../src/design-system/primitives/brand-variables.ts";
 import addonA11y from "@storybook/addon-a11y";
 import addonDocs from "@storybook/addon-docs";
 import { definePreview } from "@storybook/react-vite";
@@ -17,13 +22,16 @@ import type { Decorator } from "@storybook/react-vite";
  * toasts, which would otherwise cover the viewport over the other copy.
  * Stories with the parameter overlay: true open a dialog over the page;
  * each copy is then as tall as the viewport, so the dialog has room.
+ * The global brand, chosen in the toolbar or set by a story, gives both
+ * copies the primary colour of an installation (ADR 034).
  */
 const withThemes: Decorator = (Story, context) => {
+  const brand = brandVariables(context.globals.brand as BrandName);
   if (isCapturedAtWidths(context.parameters.screenshot)) {
     const copy =
       context.parameters.overlay === true ? OVERLAY_COPY : STACKED_COPY;
     return (
-      <div data-testid="kcms-story">
+      <div data-testid="kcms-story" style={brand}>
         <div data-testid="kcms-story-light" style={copy}>
           <KcmsUiRoot colorScheme="light" locale="de-DE">
             <Story />
@@ -40,7 +48,7 @@ const withThemes: Decorator = (Story, context) => {
   return (
     <div
       data-testid="kcms-story"
-      style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}
+      style={{ ...brand, display: "grid", gridTemplateColumns: "1fr 1fr" }}
     >
       <KcmsUiRoot colorScheme="light" locale="de-DE">
         <div style={{ padding: "1rem" }}>
@@ -84,6 +92,18 @@ function isCapturedAtWidths(screenshot: unknown): boolean {
 export default definePreview({
   addons: [addonDocs(), addonA11y()],
   decorators: [withThemes],
+  globalTypes: {
+    brand: {
+      description: "The primary colour of the installation",
+      toolbar: {
+        title: "Brand",
+        icon: "paintbrush",
+        items: Object.keys(brandRamps),
+        dynamicTitle: true,
+      },
+    },
+  },
+  initialGlobals: { brand: "violet" satisfies BrandName },
   parameters: {
     a11y: { test: "error" },
     // One screenshot at the natural size; views, pages, and templates

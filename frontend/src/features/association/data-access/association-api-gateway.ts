@@ -52,6 +52,7 @@ export function createAssociationApiGateway(
       const body: Body<"v1/association.settings.save"> = {
         name: draft.name === "" ? null : draft.name,
         addresses: draft.addresses,
+        theme: draft.theme,
       };
       const result = await rpc.call<Schemas["AssociationSettings"]>(
         "v1/association.settings.save",

@@ -24,12 +24,15 @@ import {
   AddressSection,
   type AddressState,
 } from "./address-section";
-import {
-  BlockField,
-  type EditorField,
-  type EditorValue,
-  type FieldError,
-} from "./block-field";
+import { BlockField } from "./block-field";
+import type {
+  EditorChange,
+  EditorField,
+  EditorImage,
+  FieldError,
+  FieldResources,
+} from "./editor-field";
+import { ImagePicker, type ImagePickerProps } from "./image-picker";
 import { type PageStatus, pageBadges } from "./page-badges";
 import { titleErrorText } from "./pages-view";
 import { SeoFields, type SeoForm, type SeoTextName } from "./seo-fields";
@@ -125,21 +128,27 @@ export type PageEditorState = {
 
 type Messages = (typeof websiteMessages)["de-DE"];
 
-type EditorActions = AddressActions & {
-  onSeoTextChange: (name: SeoTextName, text: string) => void;
-  onIndexingChange: (indexing: SeoForm["indexing"]) => void;
-  onTitleChange: (title: string) => void;
-  onValueChange: (blockId: string, field: string, value: EditorValue) => void;
-  onAddBlock: (type: string) => void;
-  onMoveBlock: (id: string, toIndex: number) => void;
-  onRemoveBlock: (id: string) => void;
-  onSave: () => void;
-  onPublish: () => void;
-  onAsk: (dialog: "discard" | "unpublish" | "delete") => void;
-  onDialogClose: () => void;
-  onDialogConfirm: () => void;
-  onBack: () => void;
-};
+type EditorActions = FieldResources &
+  AddressActions & {
+    onSeoTextChange: (name: SeoTextName, text: string) => void;
+    onIndexingChange: (indexing: SeoForm["indexing"]) => void;
+    onSocialImageChange: (image: EditorImage) => void;
+    onTitleChange: (title: string) => void;
+    onValueChange: (
+      blockId: string,
+      field: string,
+      change: EditorChange,
+    ) => void;
+    onAddBlock: (type: string) => void;
+    onMoveBlock: (id: string, toIndex: number) => void;
+    onRemoveBlock: (id: string) => void;
+    onSave: () => void;
+    onPublish: () => void;
+    onAsk: (dialog: "discard" | "unpublish" | "delete") => void;
+    onDialogClose: () => void;
+    onDialogConfirm: () => void;
+    onBack: () => void;
+  };
 
 /**
  * The editor of a public page: its title and its blocks as forms, and
@@ -147,7 +156,7 @@ type EditorActions = AddressActions & {
  * forms come from the fields the API declares for each block.
  */
 export function PageEditorView(
-  props: EditorActions & { state: PageEditorState },
+  props: EditorActions & { state: PageEditorState; picker: ImagePickerProps },
 ): ReactElement {
   const messages = useMessages(websiteMessages);
   const { content } = props.state;
@@ -230,6 +239,8 @@ export function PageEditorView(
                 form={form.seo}
                 onTextChange={props.onSeoTextChange}
                 onIndexingChange={props.onIndexingChange}
+                onPickImage={props.onPickImage}
+                onImageChange={props.onSocialImageChange}
               />
               <AddressSection {...props} state={props.state.address} />
               <OrgDangerZone
@@ -242,6 +253,7 @@ export function PageEditorView(
                 confirmState={props.state.dialogState}
                 title={form.pageTitle}
               />
+              <ImagePicker {...props.picker} />
               <AtomToast state={toastState(props.state.toast, messages)} />
             </>
           }
@@ -369,7 +381,11 @@ function BlockList(
           id: block.id,
           title,
           fields: (
-            <BlockFields block={block} onValueChange={props.onValueChange} />
+            <BlockFields
+              block={block}
+              resources={props}
+              onValueChange={props.onValueChange}
+            />
           ),
           moveUpLabel: messages.editor.moveUp(title),
           moveDownLabel: messages.editor.moveDown(title),
@@ -393,6 +409,7 @@ function blockLabel(block: EditorBlock, messages: Messages): string {
 
 function BlockFields(props: {
   block: EditorBlock;
+  resources: FieldResources;
   onValueChange: EditorActions["onValueChange"];
 }): ReactElement {
   const messages = useMessages(websiteMessages);
@@ -410,8 +427,9 @@ function BlockFields(props: {
             <BlockField
               key={entry.name}
               field={entry}
-              onChange={(value) =>
-                props.onValueChange(block.id, entry.name, value)
+              resources={props.resources}
+              onChange={(change) =>
+                props.onValueChange(block.id, entry.name, change)
               }
             />
           ))}

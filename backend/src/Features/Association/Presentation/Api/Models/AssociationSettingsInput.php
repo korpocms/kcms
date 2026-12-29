@@ -17,6 +17,7 @@ final readonly class AssociationSettingsInput implements \JsonSerializable
     public function __construct(
         public ?string $name,
         public array $addresses,
+        public string $theme,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,6 +25,7 @@ final readonly class AssociationSettingsInput implements \JsonSerializable
         $data = new \stdClass();
         $data->name = $this->name;
         $data->addresses = $this->addresses;
+        $data->theme = $this->theme;
 
         return $data;
     }

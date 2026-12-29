@@ -3,6 +3,10 @@ import type {
   BlockType,
   Field,
   FieldValue,
+  ImageValue,
+  LinkValue,
+  ListEntry,
+  NamedValue,
   Page,
   PageSummary,
   Seo,
@@ -47,6 +51,11 @@ export const MAX_SEO_LENGTHS: Readonly<Record<SeoTextField, number>> = {
   socialDescription: 500,
 };
 
+/** What is wrong with the image of a shared link. */
+export function socialImageIssue(seo: Seo): FieldIssue {
+  return imageIssue(seo.image, false);
+}
+
 /** What is wrong with a text for search engines or social networks. */
 export function seoIssue(seo: Seo, field: SeoTextField): "none" | "too-long" {
   return textIssue(seo[field].trim(), false, MAX_SEO_LENGTHS[field]) === "none"
@@ -82,24 +91,113 @@ export function emptyValue(field: Field): FieldValue {
       return { kind: "text", text: "" };
     case "number":
       return { kind: "number", number: field.default };
+    case "choice":
+      return { kind: "choice", choice: field.options[0]?.value ?? "" };
+    case "image":
+      return { kind: "image", imageId: null, alt: "", isDecorative: false };
+    case "link":
+      return {
+        kind: "link",
+        label: "",
+        target: field.isRequired
+          ? { kind: "page", pageId: null }
+          : { kind: "none" },
+      };
+    case "list":
+      return {
+        kind: "list",
+        entries: Array.from({ length: field.minEntries }, (_, index) =>
+          newEntry(String(index), field.fields),
+        ),
+      };
   }
 }
 
-export type FieldIssue = "none" | "required" | "too-long" | "out-of-range";
+/** An empty entry of a list with the fields. */
+export function newEntry(id: string, fields: readonly Field[]): ListEntry {
+  return { id, values: completedValues([], fields) };
+}
+
+/** The most characters of an alternative text, as the backend allows. */
+export const MAX_ALT_LENGTH = 300;
+
+/** The most characters of the label of a link, as the backend allows. */
+export const MAX_LINK_LABEL_LENGTH = 100;
+
+/** What LinkAddress in the backend accepts. */
+const LINK_ADDRESS =
+  /^(?:https:\/\/[a-z0-9\u0080-\uffff][^\s\\]*|mailto:[^\s@]+@[^\s@]+|tel:\+?[0-9][0-9()./-]*)$/i;
+
+export type FieldIssue =
+  | "none"
+  | "required"
+  | "too-long"
+  | "out-of-range"
+  | "alt-missing"
+  | "label-missing"
+  | "target-missing"
+  | "address-invalid"
+  | "too-few"
+  | "too-many";
 
 /** What is wrong with a value, as the backend checks it (ADR 023). */
 export function fieldIssue(field: Field, value: FieldValue): FieldIssue {
-  switch (field.kind) {
+  switch (value.kind) {
     case "text":
-    case "richText":
       return textIssue(
-        value.kind === "text" ? value.text : "",
+        value.text,
         field.isRequired,
-        field.maxLength,
+        "maxLength" in field ? field.maxLength : null,
       );
+    case "choice":
+      return value.choice === "" ? "required" : "none";
+    case "image":
+      return imageIssue(value, field.isRequired);
+    case "link":
+      return linkIssue(value, field.isRequired);
+    case "list":
+      return field.kind === "list"
+        ? listIssue(value.entries.length, field.minEntries, field.maxEntries)
+        : "none";
     case "number":
-      return numberIssue(value.kind === "number" ? value.number : null, field);
+      return field.kind === "number"
+        ? numberIssue(value.number, field)
+        : "none";
   }
+}
+
+function imageIssue(value: ImageValue, isRequired: boolean): FieldIssue {
+  if (value.imageId === null) {
+    return isRequired ? "required" : "none";
+  }
+  const alt = textIssue(value.alt, !value.isDecorative, MAX_ALT_LENGTH);
+  return alt === "required" ? "alt-missing" : alt;
+}
+
+function linkIssue(value: LinkValue, isRequired: boolean): FieldIssue {
+  const { target } = value;
+  if (target.kind === "none") {
+    return isRequired ? "required" : "none";
+  }
+  const label = textIssue(value.label, true, MAX_LINK_LABEL_LENGTH);
+  if (label !== "none") {
+    return label === "required" ? "label-missing" : label;
+  }
+  if (target.kind === "page") {
+    return target.pageId === null ? "target-missing" : "none";
+  }
+  const url = target.url.trim();
+  if (url === "") {
+    return "target-missing";
+  }
+  return LINK_ADDRESS.test(url) ? "none" : "address-invalid";
+}
+
+function listIssue(count: number, min: number, max: number): FieldIssue {
+  if (count < min) {
+    return "too-few";
+  }
+  return count > max ? "too-many" : "none";
 }
 
 /** An empty block of a type. */
@@ -119,15 +217,38 @@ export function withAllValues(page: Page): Page {
 }
 
 function completed(block: Block, type: BlockType): Block {
-  return {
-    ...block,
-    values: type.fields.map((field) => ({
-      name: field.name,
-      value:
-        block.values.find((entry) => entry.name === field.name)?.value ??
-        emptyValue(field),
-    })),
-  };
+  return { ...block, values: completedValues(block.values, type.fields) };
+}
+
+function completedValues(
+  values: readonly NamedValue[],
+  fields: readonly Field[],
+): readonly NamedValue[] {
+  return fields.map((field) => ({
+    name: field.name,
+    value: completedValue(
+      field,
+      values.find((entry) => entry.name === field.name)?.value,
+    ),
+  }));
+}
+
+function completedValue(
+  field: Field,
+  value: FieldValue | undefined,
+): FieldValue {
+  if (value === undefined || (value.kind === "choice" && value.choice === "")) {
+    return emptyValue(field);
+  }
+  return value.kind === "list" && field.kind === "list"
+    ? {
+        ...value,
+        entries: value.entries.map((entry) => ({
+          ...entry,
+          values: completedValues(entry.values, field.fields),
+        })),
+      }
+    : value;
 }
 
 function numberIssue(

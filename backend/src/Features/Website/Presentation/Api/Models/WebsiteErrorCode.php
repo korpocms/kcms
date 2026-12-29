@@ -19,4 +19,9 @@ enum WebsiteErrorCode: int
     case IsHomepage = 6;
     case UnknownRevision = 7;
     case NotPublished = 8;
+    case UnknownImage = 9;
+    case ImageInUse = 10;
+    case UnsupportedImage = 11;
+    case ImageTooLarge = 12;
+    case ProcessingUnavailable = 13;
 }
