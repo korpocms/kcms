@@ -16,7 +16,10 @@ import {
 } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { OrgSortableGroups } from "../../../../design-system/organisms/sortable-groups/org-sortable-groups.tsx";
+import {
+  OrgSortableList,
+  type SortableListRow,
+} from "../../../../design-system/organisms/sortable-list/org-sortable-list.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { websiteMessages } from "../messages/website-messages";
 import {
@@ -24,10 +27,9 @@ import {
   AddressSection,
   type AddressState,
 } from "./address-section";
-import { BlockField } from "./block-field";
+import { BlockPanel, type KnownBlock } from "./block-panel";
 import type {
   EditorChange,
-  EditorField,
   EditorImage,
   FieldError,
   FieldResources,
@@ -39,14 +41,12 @@ import { SeoFields, type SeoForm, type SeoTextName } from "./seo-fields";
 
 /** A block in the editor; one of an unknown type can only be removed. */
 export type EditorBlock =
+  | KnownBlock
   | {
-      readonly kind: "known";
+      readonly kind: "unknown";
       readonly id: string;
-      readonly label: string;
-      readonly refused: "yes" | "no";
-      readonly fields: readonly EditorField[];
-    }
-  | { readonly kind: "unknown"; readonly id: string };
+      readonly position: number;
+    };
 
 /** Why the last action failed. */
 export type EditorNotice =
@@ -98,6 +98,14 @@ export type EditorForm = {
   readonly title: string;
   readonly titleError: FieldError;
   readonly blocks: readonly EditorBlock[];
+  /** The block whose fields are open in the panel. */
+  readonly openBlock:
+    | { readonly kind: "none" }
+    | { readonly kind: "open"; readonly block: KnownBlock };
+  /** The block that waits for a yes to its removal. */
+  readonly removal:
+    | { readonly kind: "none" }
+    | { readonly kind: "asked"; readonly block: EditorBlock };
   readonly blockTypes: readonly {
     readonly type: string;
     readonly label: string;
@@ -141,6 +149,10 @@ type EditorActions = FieldResources &
     ) => void;
     onAddBlock: (type: string) => void;
     onMoveBlock: (id: string, toIndex: number) => void;
+    onEditBlock: (id: string) => void;
+    onCloseBlock: () => void;
+    onAskRemoveBlock: (id: string) => void;
+    onKeepBlock: () => void;
     onRemoveBlock: (id: string) => void;
     onSave: () => void;
     onPublish: () => void;
@@ -151,8 +163,8 @@ type EditorActions = FieldResources &
   };
 
 /**
- * The editor of a public page: its title and its blocks as forms, and
- * saving, previewing, publishing, unpublishing, and deleting it. The
+ * The editor of a public page: its title and the list of its blocks, whose
+ * fields open one block at a time in a panel beside the page, and saving, previewing, publishing, unpublishing, and deleting it. The
  * forms come from the fields the API declares for each block.
  */
 export function PageEditorView(
@@ -247,6 +259,8 @@ export function PageEditorView(
                 title={messages.danger.title}
                 rows={dangerRows(form, props.onAsk, messages)}
               />
+              <OpenBlock {...props} form={form} />
+              <RemoveBlockDialog {...props} form={form} />
               <Dialog
                 {...props}
                 dialog={props.state.dialog}
@@ -348,7 +362,7 @@ function Blocks(props: EditorActions & { form: EditorForm }): ReactElement {
   return (
     <>
       <AtomText text={messages.editor.blocks} font="title" element="h2" />
-      <BlockList {...props} blocks={props.form.blocks} />
+      <BlockList {...props} />
       <AtomMenu
         label={messages.editor.addBlock}
         appearance="button"
@@ -364,87 +378,126 @@ function Blocks(props: EditorActions & { form: EditorForm }): ReactElement {
   );
 }
 
-function BlockList(
-  props: EditorActions & { blocks: EditorForm["blocks"] },
-): ReactElement {
+function BlockList(props: EditorActions & { form: EditorForm }): ReactElement {
   const messages = useMessages(websiteMessages);
   return (
-    <OrgSortableGroups
+    <OrgSortableList
       label={messages.editor.blocks}
       emptyText={messages.editor.noBlocks}
-      groups={props.blocks.map((block, index) => {
-        const title = messages.editor.block(
-          blockLabel(block, messages),
-          index + 1,
-        );
-        return {
-          id: block.id,
-          title,
-          fields: (
-            <BlockFields
-              block={block}
-              resources={props}
-              onValueChange={props.onValueChange}
-            />
-          ),
-          moveUpLabel: messages.editor.moveUp(title),
-          moveDownLabel: messages.editor.moveDown(title),
-          removeLabel: messages.editor.remove(title),
-        };
-      })}
+      selectedId={openBlockId(props.form.openBlock)}
+      editLabel={messages.editor.editBlock}
+      moveUpLabel={messages.editor.moveBlockUp}
+      moveDownLabel={messages.editor.moveBlockDown}
+      removeLabel={messages.editor.removeBlock}
+      rows={props.form.blocks.map((block) => blockRow(block, messages))}
+      onEdit={props.onEditBlock}
       onMove={props.onMoveBlock}
-      onRemove={props.onRemoveBlock}
+      onRemove={props.onAskRemoveBlock}
     />
   );
 }
 
-function blockLabel(block: EditorBlock, messages: Messages): string {
-  switch (block.kind) {
-    case "known":
-      return block.label;
-    case "unknown":
-      return messages.editor.unknownBlock;
-  }
-}
-
-function BlockFields(props: {
-  block: EditorBlock;
-  resources: FieldResources;
-  onValueChange: EditorActions["onValueChange"];
-}): ReactElement {
-  const messages = useMessages(websiteMessages);
-  const { block } = props;
-  switch (block.kind) {
-    case "unknown":
-      return (
-        <MolNotice tone="danger" text={messages.editor.unknownBlockMessage} />
-      );
-    case "known":
-      return (
-        <>
-          <BlockRefusal refused={block.refused} />
-          {block.fields.map((entry) => (
-            <BlockField
-              key={entry.name}
-              field={entry}
-              resources={props.resources}
-              onChange={(change) =>
-                props.onValueChange(block.id, entry.name, change)
-              }
-            />
-          ))}
-        </>
-      );
-  }
-}
-
-function BlockRefusal(props: { refused: "yes" | "no" }): ReactElement | null {
-  const messages = useMessages(websiteMessages);
-  switch (props.refused) {
-    case "no":
+function openBlockId(open: EditorForm["openBlock"]): string | null {
+  switch (open.kind) {
+    case "none":
       return null;
-    case "yes":
-      return <MolNotice tone="danger" text={messages.editor.blockRefused} />;
+    case "open":
+      return open.block.id;
+  }
+}
+
+function blockRow(block: EditorBlock, messages: Messages): SortableListRow {
+  const title = blockTitle(block, messages);
+  const row = {
+    id: block.id,
+    label: title,
+    actionsLabel: messages.editor.blockActions(title),
+  };
+  switch (block.kind) {
+    case "known":
+      return {
+        ...row,
+        detail: block.summary,
+        badge: flawBadge(block.check, messages),
+        isEditable: true,
+      };
+    case "unknown":
+      return {
+        ...row,
+        detail: messages.editor.unknownBlockMessage,
+        badge: flawBadge("flawed", messages),
+        isEditable: false,
+      };
+  }
+}
+
+function flawBadge(
+  check: KnownBlock["check"],
+  messages: Messages,
+): SortableListRow["badge"] {
+  switch (check) {
+    case "fine":
+      return undefined;
+    case "flawed":
+      return { label: messages.editor.blockFlawed, tone: "danger" };
+  }
+}
+
+/** The type of a block after its position, such as "2. Galerie". */
+function blockTitle(block: EditorBlock, messages: Messages): string {
+  switch (block.kind) {
+    case "known":
+      return messages.editor.block(block.label, block.position);
+    case "unknown":
+      return messages.editor.block(
+        messages.editor.unknownBlock,
+        block.position,
+      );
+  }
+}
+
+function OpenBlock(
+  props: EditorActions & { form: EditorForm },
+): ReactElement | null {
+  const messages = useMessages(websiteMessages);
+  const { openBlock } = props.form;
+  switch (openBlock.kind) {
+    case "none":
+      return null;
+    case "open":
+      return (
+        <BlockPanel
+          {...props}
+          block={openBlock.block}
+          title={blockTitle(openBlock.block, messages)}
+          onClose={props.onCloseBlock}
+        />
+      );
+  }
+}
+
+function RemoveBlockDialog(
+  props: EditorActions & { form: EditorForm },
+): ReactElement | null {
+  const messages = useMessages(websiteMessages);
+  const { removal } = props.form;
+  switch (removal.kind) {
+    case "none":
+      return null;
+    case "asked":
+      return (
+        <OrgConfirmDialog
+          isOpen
+          title={messages.dialogs.removeBlockTitle}
+          description={messages.dialogs.removeBlockDescription(
+            blockTitle(removal.block, messages),
+          )}
+          confirmLabel={messages.editor.removeBlock}
+          cancelLabel={messages.dialogs.cancel}
+          onConfirm={() => props.onRemoveBlock(removal.block.id)}
+          onClose={props.onKeepBlock}
+        />
+      );
   }
 }
 

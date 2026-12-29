@@ -83,11 +83,41 @@ describe("a draft", () => {
     expect(isValid(empty, [type])).toBe(false);
   });
 
+  it("tells its blocks apart by their first text, on one line", () => {
+    const summaryOf = (value: string) => {
+      const [block] = editorBlocks(
+        { ...draft, blocks: [text("a", value)] },
+        [type],
+        false,
+        [],
+      );
+      return block?.kind === "known" ? block.summary : undefined;
+    };
+    expect(summaryOf("Erbaut **1901**\n\nim *Mai*")).toBe("Erbaut 1901 im Mai");
+    expect(summaryOf("- Garten\n- [Kneipe](https://a.example)")).toBe(
+      "Garten Kneipe",
+    );
+    expect(summaryOf(" \n ")).toBeUndefined();
+  });
+
+  it("marks a block with an error once it is checked", () => {
+    const checkOf = (checked: boolean) =>
+      editorBlocks(
+        { ...draft, blocks: [text("a", ""), text("b", "zwei")] },
+        [type],
+        checked,
+        [],
+      ).map((block) => block.kind === "known" && block.check);
+    expect(checkOf(false)).toEqual(["fine", "fine"]);
+    expect(checkOf(true)).toEqual(["flawed", "fine"]);
+  });
+
   it("cannot be saved with a block of an unknown type", () => {
     expect(isValid(draft, [])).toBe(false);
     expect(editorBlocks(draft, [], true, [])[0]).toEqual({
       kind: "unknown",
       id: "a",
+      position: 1,
     });
   });
 });

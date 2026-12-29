@@ -30,6 +30,9 @@ import type { SeoForm, SeoText } from "../views/seo-fields";
 /** The most options that a choice shows at once. */
 const MOST_RADIOS = 5;
 
+/** More than a row of the block list has room for. */
+const MAX_SUMMARY_LENGTH = 200;
+
 /**
  * The content being edited, on top of the revision it was read from. It
  * keeps that number while the page loads again in the background, so
@@ -213,31 +216,75 @@ export function editorBlocks(
   checked: boolean,
   refused: readonly RevisionProblem[],
 ): readonly EditorBlock[] {
-  return draft.blocks.map((block): EditorBlock => {
+  return draft.blocks.map((block, index): EditorBlock => {
+    const position = index + 1;
     const type = types.find((entry) => entry.type === block.type);
     if (type === undefined) {
-      return { kind: "unknown", id: block.id };
+      return { kind: "unknown", id: block.id, position };
     }
     const problems = refused.filter(
       (problem) => "blockId" in problem && problem.blockId === block.id,
     );
+    const isRefused = problems.some((problem) => problem.kind === "block");
+    const fields = editorFields(
+      type.fields,
+      block.values,
+      checked,
+      problems.flatMap((problem) =>
+        problem.kind === "field" ? [problem.path] : [],
+      ),
+    );
     return {
       kind: "known",
       id: block.id,
+      position,
       label: type.label,
-      refused: problems.some((problem) => problem.kind === "block")
-        ? "yes"
-        : "no",
-      fields: editorFields(
-        type.fields,
-        block.values,
-        checked,
-        problems.flatMap((problem) =>
-          problem.kind === "field" ? [problem.path] : [],
-        ),
-      ),
+      summary: firstText(fields),
+      check: isRefused || !fields.every(hasNoError) ? "flawed" : "fine",
+      refused: isRefused ? "yes" : "no",
+      fields,
     };
   });
+}
+
+/** The first text a visitor reads in the fields, on one line. */
+function firstText(fields: readonly EditorField[]): string | undefined {
+  for (const { control } of fields) {
+    const text = textOf(control);
+    if (text !== undefined) {
+      return text;
+    }
+  }
+  return undefined;
+}
+
+function textOf(control: EditorField["control"]): string | undefined {
+  switch (control.kind) {
+    case "text":
+      return onOneLine(control.text);
+    case "richText":
+      return onOneLine(withoutMarks(control.text));
+    case "list":
+      return firstText(control.entries.flatMap((entry) => entry.fields));
+    case "number":
+    case "choice":
+    case "image":
+    case "link":
+      return undefined;
+  }
+}
+
+function onOneLine(text: string): string | undefined {
+  const line = text.replace(/\s+/g, " ").trim().slice(0, MAX_SUMMARY_LENGTH);
+  return line === "" ? undefined : line;
+}
+
+/** A rich text without the marks for lists, links, and emphasis. */
+function withoutMarks(text: string): string {
+  return text
+    .replace(/^\s*(?:[-*]|#+|\d+\.)\s+/gm, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*+/g, "");
 }
 
 /** The fields for search engines, with errors as in editorBlocks. */

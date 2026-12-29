@@ -469,10 +469,29 @@ test("the administrator publishes a page that visitors read", async ({
   await page.getByLabel("Überschrift").fill("Geschichte");
   await page.getByLabel("Text", { exact: true }).fill("Erbaut **1901**.");
   await page.getByText("Vereinsfarbe", { exact: true }).click();
+  // The list tells the block by its text while it is typed.
+  const block = page
+    .getByRole("grid", { name: "Bausteine" })
+    .getByRole("row", { name: /Geschichte/ });
+  await expect(block).toBeVisible();
   await page.getByRole("button", { name: "Speichern" }).click();
   const publish = page.getByRole("button", { name: "Veröffentlichen" });
   await expect(publish).toBeEnabled();
   await expectAccessible(page);
+  const done = page.getByRole("button", { name: "Fertig" });
+  await done.click();
+  await expect(done).toBeHidden();
+
+  // On a phone the fields of a block lie over the page.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await block.getByRole("button", { name: "Bearbeiten" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Überschrift")).toHaveValue(
+    "Geschichte",
+  );
+  await expectAccessible(page);
+  await done.click();
+  await page.setViewportSize(desktop ?? { width: 1280, height: 720 });
 
   // Saving alone shows visitors nothing.
   const visitor = await browser.newContext();

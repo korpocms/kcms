@@ -122,8 +122,12 @@ The first version lets administrators build simple pages:
 - **Pages:** a list of all pages with their status: draft, published, or
   unpublished changes. Creating a page asks for its title and address;
   the address is suggested from the title.
-- **Editor:** blocks are added, filled in, reordered, and removed, by
-  pointer or keyboard.
+- **Editor:** the page shows its blocks as a short list: the type of each
+  block and its first text, and a mark where something is wrong. Blocks are
+  reordered by dragging or from their menu, which also removes them after a
+  question. The fields of one block open beside the list, or over it in a
+  narrow window; what is typed there is saved with the page. All of this
+  works by pointer, touch, and keyboard.
 - **Blocks:** a text with an optional heading; an opener ("Aufmacher")
   with heading, text, up to two buttons, and an image in one of three
   layouts; an image with text beside it; a gallery whose layout follows

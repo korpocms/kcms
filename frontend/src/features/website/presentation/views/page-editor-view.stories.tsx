@@ -1,19 +1,28 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
-  type EditorBlock,
   type EditorForm,
   PageEditorView,
   type PageEditorState,
 } from "./page-editor-view";
+import type { KnownBlock } from "./block-panel";
 import type { AddressState } from "./address-section";
 import { noImage } from "./image.stories-data";
 import type { SeoText } from "./seo-fields";
 
-const textBlock = (id: string, title: string, text: string): EditorBlock => ({
+const textBlock = (
+  id: string,
+  position: number,
+  title: string,
+  text: string,
+  summary: string,
+): KnownBlock => ({
   kind: "known",
   id,
+  position,
   label: "Text",
+  summary,
+  check: "fine",
   refused: "no",
   fields: [
     {
@@ -32,6 +41,21 @@ const textBlock = (id: string, title: string, text: string): EditorBlock => ({
     },
   ],
 });
+
+const history = textBlock(
+  "b-1",
+  1,
+  "Geschichte",
+  "Das Haus wurde **1901** erbaut.",
+  "Geschichte",
+);
+const garden = textBlock(
+  "b-2",
+  2,
+  "",
+  "Im Garten feiern wir jeden Sommer.",
+  "Im Garten feiern wir jeden Sommer.",
+);
 
 const seoText = (text: string, maxLength: number): SeoText => ({
   text,
@@ -53,10 +77,9 @@ const saved: EditorForm = {
   status: "changed",
   title: "Unser Haus",
   titleError: "none",
-  blocks: [
-    textBlock("b-1", "Geschichte", "Das Haus wurde **1901** erbaut."),
-    textBlock("b-2", "", "Im Garten feiern wir jeden Sommer."),
-  ],
+  blocks: [history, garden],
+  openBlock: { kind: "none" },
+  removal: { kind: "none" },
   blockTypes: [{ type: "core/text/v1", label: "Text" }],
   seo: {
     image: noImage,
@@ -128,6 +151,10 @@ const meta = preview.meta({
     onValueChange: fn(),
     onAddBlock: fn(),
     onMoveBlock: fn(),
+    onEditBlock: fn(),
+    onCloseBlock: fn(),
+    onAskRemoveBlock: fn(),
+    onKeepBlock: fn(),
     onRemoveBlock: fn(),
     onSave: fn(),
     onPublish: fn(),
@@ -139,15 +166,25 @@ const meta = preview.meta({
 });
 
 export const Saved = meta.story({
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, canvasElement }) => {
     const press = async (name: string) => {
       const [button] = canvas.getAllByRole("button", { name });
       await userEvent.click(button as HTMLElement);
     };
-    await press("1. Text nach unten");
+    const choose = async (menu: string, action: string) => {
+      await press(menu);
+      await userEvent.click(
+        await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+          name: action,
+        }),
+      );
+    };
+    await choose("Aktionen für 1. Text", "Nach unten");
     await expect(args.onMoveBlock).toHaveBeenCalledWith("b-1", 1);
-    await press("2. Text entfernen");
-    await expect(args.onRemoveBlock).toHaveBeenCalledWith("b-2");
+    await choose("Aktionen für 2. Text", "Entfernen");
+    await expect(args.onAskRemoveBlock).toHaveBeenCalledWith("b-2");
+    await press("Bearbeiten");
+    await expect(args.onEditBlock).toHaveBeenCalledWith("b-1");
     await press("Veröffentlichen");
     await expect(args.onPublish).toHaveBeenCalledTimes(1);
     await press("Zurückziehen");
@@ -219,7 +256,10 @@ export const Rejected = meta.story({
         {
           kind: "known",
           id: "b-1",
+          position: 1,
           label: "Text",
+          summary: undefined,
+          check: "flawed",
           refused: "yes",
           fields: [
             {
@@ -231,7 +271,7 @@ export const Rejected = meta.story({
             },
           ],
         },
-        { kind: "unknown", id: "b-2" },
+        { kind: "unknown", id: "b-2", position: 2 },
       ],
     }),
   },
@@ -271,6 +311,24 @@ export const Homepage = meta.story({
       }),
       address: { ...address, address: "/start", change: "hidden" },
     },
+  },
+});
+
+/** Without the frame of the app, the panel lies over the page. */
+export const EditingBlock = meta.story({
+  parameters: { overlay: true },
+  args: { state: loaded({ openBlock: { kind: "open", block: history } }) },
+});
+
+export const RemovingBlock = meta.story({
+  parameters: { overlay: true },
+  args: { state: loaded({ removal: { kind: "asked", block: garden } }) },
+  play: async ({ args, canvasElement }) => {
+    const [remove] = await within(
+      canvasElement.ownerDocument.body,
+    ).findAllByRole("button", { name: "Entfernen" });
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.onRemoveBlock).toHaveBeenCalledWith("b-2");
   },
 });
 

@@ -61,6 +61,8 @@ export function usePageEditorViewModel(
   const [refused, setRefused] = useState<readonly RevisionProblem[]>([]);
   const [notice, setNotice] = useState<EditorNotice>("none");
   const [dialog, setDialog] = useState<Exclude<EditorDialog, "leave">>("none");
+  const [openBlockId, setOpenBlockId] = useState<string | null>(null);
+  const [removingBlockId, setRemovingBlockId] = useState<string | null>(null);
   const [toast, setToast] = useState<EditorToast>({ kind: "none" });
   const isDeleted = useRef(false);
 
@@ -223,6 +225,9 @@ export function usePageEditorViewModel(
 
   const formOf = (current: Page, content: PageDraft): EditorForm => {
     const title = checked ? titleIssue(content.title) : "none";
+    const blocks = editorBlocks(content, current.blockTypes, checked, refused);
+    const open = blocks.find((block) => block.id === openBlockId);
+    const removing = blocks.find((block) => block.id === removingBlockId);
     return {
       pageTitle: current.title,
       address: `/${current.slug}`,
@@ -234,7 +239,15 @@ export function usePageEditorViewModel(
         title === "none" && refused.some((problem) => problem.kind === "title")
           ? "refused"
           : title,
-      blocks: editorBlocks(content, current.blockTypes, checked, refused),
+      blocks,
+      openBlock:
+        open?.kind === "known"
+          ? { kind: "open", block: open }
+          : { kind: "none" },
+      removal:
+        removing === undefined
+          ? { kind: "none" }
+          : { kind: "asked", block: removing },
       blockTypes: current.blockTypes.map(({ type, label }) => ({
         type,
         label,
@@ -349,6 +362,7 @@ export function usePageEditorViewModel(
       if (added !== undefined) {
         const block = newBlock(crypto.randomUUID(), added);
         edit((current) => ({ ...current, blocks: [...current.blocks, block] }));
+        setOpenBlockId(block.id);
         show({ kind: "added" });
       }
     },
@@ -360,7 +374,13 @@ export function usePageEditorViewModel(
         count: values?.blocks.length ?? 0,
       });
     },
+    onEditBlock: setOpenBlockId,
+    onCloseBlock: () => setOpenBlockId(null),
+    onAskRemoveBlock: setRemovingBlockId,
+    onKeepBlock: () => setRemovingBlockId(null),
     onRemoveBlock: (id: string) => {
+      setRemovingBlockId(null);
+      setOpenBlockId((open) => (open === id ? null : open));
       edit((current) => ({
         ...current,
         blocks: current.blocks.filter((block) => block.id !== id),

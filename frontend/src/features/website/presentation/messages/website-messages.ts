@@ -76,12 +76,19 @@ export const websiteMessages = defineCatalog({
       block: (label: string, position: number): string =>
         `${position}. ${label}`,
       unknownBlock: "Unbekannter Baustein",
-      unknownBlockMessage:
-        "Diese Version von KCMS kennt den Baustein nicht. Entferne ihn, um die Seite zu speichern.",
+      unknownBlockMessage: "Entferne ihn, um die Seite zu speichern.",
       blockRefused: "Dieser Baustein wurde abgelehnt.",
-      moveUp: (block: string): string => `${block} nach oben`,
-      moveDown: (block: string): string => `${block} nach unten`,
-      remove: (block: string): string => `${block} entfernen`,
+      blockFlawed: "Fehler",
+      blockActions: (block: string): string => `Aktionen für ${block}`,
+      editBlock: "Bearbeiten",
+      closeBlock: "Baustein schließen",
+      done: "Fertig",
+      moveBlockUp: "Nach oben",
+      moveBlockDown: "Nach unten",
+      removeBlock: "Entfernen",
+      moveUp: (entry: string): string => `${entry} nach oben`,
+      moveDown: (entry: string): string => `${entry} nach unten`,
+      remove: (entry: string): string => `${entry} entfernen`,
       richTextHint:
         "Leerzeile für einen neuen Absatz, **fett**, *kursiv*, - für Listen, [Text](https://…) für Links.",
     },
@@ -208,6 +215,9 @@ export const websiteMessages = defineCatalog({
     dialogs: {
       cancel: "Abbrechen",
       stay: "Bleiben",
+      removeBlockTitle: "Baustein entfernen?",
+      removeBlockDescription: (block: string): string =>
+        `„${block}“ wird mit seinem Inhalt von der Seite entfernt.`,
       leaveTitle: "Seite verlassen?",
       leaveDescription:
         "Deine Änderungen sind noch nicht gespeichert und gehen verloren.",
