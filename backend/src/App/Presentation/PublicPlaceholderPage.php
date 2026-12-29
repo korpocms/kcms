@@ -9,7 +9,8 @@ use Kcms\Core\Http\PublicApi\Response;
 /**
  * The page for every public path until the pages feature renders public
  * pages (ADR 021). Its title is the association's name, or the product
- * name while none is set.
+ * name while none is set. It is styled with the design tokens and the
+ * colour theme of the installation (ADR 034).
  */
 final readonly class PublicPlaceholderPage
 {
@@ -24,6 +25,8 @@ final readonly class PublicPlaceholderPage
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <link rel="icon" href="/content/association/favicon">
+                <link rel="stylesheet" href="/content/appearance/theme.css">
+                <link rel="stylesheet" href="/app/public-site.css">
                 <title>{$title}</title>
               </head>
               <body>
