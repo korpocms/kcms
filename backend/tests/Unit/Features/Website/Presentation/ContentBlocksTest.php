@@ -119,13 +119,13 @@ final class ContentBlocksTest extends TestCase
 
         $below = $this->render('core/features/v1', ['layout' => 'cards', 'title' => 'Was uns ausmacht', ...$features]);
         self::assertStringContainsString('class="features features-cards"', $below);
-        self::assertStringContainsString('<h3>Zimmer</h3>', $below);
+        self::assertStringContainsString('<h3 class="entry-title">Zimmer</h3>', $below);
         self::assertStringContainsString('<strong>Günstig</strong>', $below);
 
         $alone = $this->render('core/features/v1', ['layout' => 'icons', ...$features]);
         self::assertStringContainsString('class="features features-icons"', $alone);
         self::assertStringContainsString('<h2 class="entry-title">Zimmer</h2>', $alone);
-        self::assertStringNotContainsString('<h3>', $alone);
+        self::assertStringNotContainsString('<h3', $alone);
     }
 
     public function testAChecklistCanHaveAButtonAndAnImage(): void
@@ -159,7 +159,7 @@ final class ContentBlocksTest extends TestCase
         $entries = ['title' => 'Fragen', 'entries' => [['question' => 'Was kostet ein Zimmer?', 'answer' => "Wenig.\n\n- 200 Euro"]]];
 
         $html = $this->render('core/faq/v1', $entries);
-        self::assertMatchesRegularExpression('~<details>\s*<summary>\s*<h3>Was kostet ein Zimmer\?</h3>~', $html);
+        self::assertMatchesRegularExpression('~<details>\s*<summary>\s*<h3 class="entry-title">Was kostet ein Zimmer\?</h3>~', $html);
         self::assertStringContainsString('<li>200 Euro</li>', $html);
         self::assertStringNotContainsString('<img', $html);
         self::assertStringContainsString('<img', $this->render('core/faq/v1', [...$entries, 'image' => ['id' => 'i', 'alt' => '', 'isDecorative' => true]]));
