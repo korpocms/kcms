@@ -1,0 +1,14 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\FeaturesBlockState}
+<section class="block block-wide">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <div n:if="$text !== null" class="rich-text features-text">{$text}</div>
+  <ul class="features features-{$layout}">
+    <li n:foreach="$features as $feature" class="feature">
+      <div class="feature-icon">{include 'icon.latte', icon: $feature->icon}</div>
+      <div>
+        {include 'entry-title.latte', text: $feature->title, isBelowHeading: $title !== null}
+        <div n:if="$feature->text !== null" class="rich-text">{$feature->text}</div>
+      </div>
+    </li>
+  </ul>
+</section>

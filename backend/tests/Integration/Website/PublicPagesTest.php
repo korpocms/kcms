@@ -48,6 +48,25 @@ final class PublicPagesTest extends WebsiteTestCase
         self::assertSame([302, '/'], [$redirect->status, $redirect->header('Location')]);
     }
 
+    public function testAPageShowsTheContentBlocksInTheirOrder(): void
+    {
+        $this->storePage('inhalt', [
+            new Block('b1', 'core/features/v1', ['layout' => 'icons', 'features' => [['icon' => 'home', 'title' => 'Zimmer']]]),
+            new Block('b2', 'core/checklist/v1', ['points' => [['point' => 'Garten & Hof']]]),
+            new Block('b3', 'core/timeline/v1', ['entries' => [['date' => '1901', 'title' => 'Gründung']]]),
+            new Block('b4', 'core/statistics/v1', ['statistics' => [['number' => 'über 300', 'label' => 'Mitglieder']]]),
+            new Block('b5', 'core/quotes/v1', ['quotes' => [['quote' => 'Eine gute Zeit.', 'name' => 'Max']]]),
+            new Block('b6', 'core/faq/v1', ['entries' => [['question' => 'Wo?', 'answer' => 'Hier.']]]),
+        ]);
+
+        $response = $this->get('/'.self::SLUG_PREFIX.'inhalt');
+
+        self::assertSame(200, $response->status);
+        self::assertMatchesRegularExpression('~Zimmer.*Garten &amp; Hof.*1901.*Gründung.*über 300.*Eine gute Zeit.*<details>.*Wo\?.*Hier~s', $response->body);
+        self::assertStringNotContainsString('<script', $response->body);
+        self::assertStringNotContainsString('block-failed', $response->body);
+    }
+
     public function testThePlaceholderStaysUntilAHomepageIsChosen(): void
     {
         $page = $this->storePage('start', [], isPublished: false);

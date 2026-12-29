@@ -1,0 +1,14 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\ChecklistBlockState}
+<section n:class="block, $picture !== null ? image-text">
+  <div>
+    <h2 n:if="$title !== null">{$title}</h2>
+    <div n:if="$text !== null" class="rich-text">{$text}</div>
+    <ul class="checklist">
+      <li n:foreach="$points as $point">{include 'icon.latte', icon: 'check'}<span>{$point}</span></li>
+    </ul>
+    <p n:if="$link !== null"><a class="button" href="{$link->href}">{$link->label}</a></p>
+  </div>
+  {if $picture !== null}
+  {include 'picture.latte', picture: $picture}
+  {/if}
+</section>

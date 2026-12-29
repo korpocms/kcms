@@ -27,7 +27,7 @@ final readonly class ImageTextBlock
             'imageRight' === $values->choice('layout'),
             '' === $title ? null : $title,
             $this->markdown->render($values->text('text')),
-            $context->picture($values->image('image'), '(min-width: 51rem) 23rem, (min-width: 40rem) 50vw, 100vw'),
+            $context->picture($values->image('image'), BlockContext::HALF_WIDTH),
         );
     }
 }

@@ -230,7 +230,7 @@ final class SiteViewsTest extends TestCase
 
         self::assertStringContainsString('<h3>Karte</h3>', $this->page(null, [self::block('core/image-cards/v1', ['title' => 'Karten', 'cards' => $cards])]));
         $untitled = $this->page(null, [self::block('core/image-cards/v1', ['cards' => $cards])]);
-        self::assertStringContainsString('<h2 class="card-title">Karte</h2>', $untitled);
+        self::assertStringContainsString('<h2 class="entry-title">Karte</h2>', $untitled);
         self::assertStringContainsString('<strong>Fett</strong>', $untitled);
     }
 

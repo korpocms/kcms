@@ -1,0 +1,16 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\QuotesBlockState}
+<section class="block block-wide">
+  <h2 n:if="$title !== null">{$title}</h2>
+  {* Focusable, so that the arrow keys can scroll it. *}
+  <ul class="quotes" aria-label="{$title ?? 'Zitate'}" tabindex="0">
+    <li n:foreach="$quotes as $quote">
+      <figure class="quote">
+        <blockquote class="rich-text">{$quote->quote}</blockquote>
+        <figcaption>
+          <span class="quote-name">{$quote->name}</span>
+          <span n:if="$quote->position !== null" class="quote-position">{$quote->position}</span>
+        </figcaption>
+      </figure>
+    </li>
+  </ul>
+</section>

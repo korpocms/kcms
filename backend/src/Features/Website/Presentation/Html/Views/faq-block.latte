@@ -1,0 +1,15 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\FaqBlockState}
+<section n:class="block, $picture !== null ? 'image-text image-text-top'">
+  <div>
+    <h2 n:if="$title !== null">{$title}</h2>
+    <div class="faq">
+      <details n:foreach="$entries as $entry">
+        <summary>{include 'entry-title.latte', text: $entry->question, isBelowHeading: $title !== null}{include 'icon.latte', icon: 'chevronDown'}</summary>
+        <div class="rich-text">{$entry->answer}</div>
+      </details>
+    </div>
+  </div>
+  {if $picture !== null}
+  {include 'picture.latte', picture: $picture}
+  {/if}
+</section>
