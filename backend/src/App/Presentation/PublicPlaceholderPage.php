@@ -7,9 +7,9 @@ namespace Kcms\App\Presentation;
 use Kcms\Core\Http\PublicApi\Response;
 
 /**
- * The page for every public path until the pages feature renders public
- * pages (ADR 021). Its title is the association's name, or the product
- * name while none is set.
+ * The page for every public path before the setup is finished, and for
+ * "/" until a homepage is published (ADR 021). Its title is the
+ * association's name, or the product name while none is set.
  */
 final readonly class PublicPlaceholderPage
 {

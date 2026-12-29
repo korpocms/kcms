@@ -204,6 +204,15 @@ leaves the public site without explanation.
 
 ## Implementation Notes
 
+-   The Pages feature answers every public path through `PagesHtmlEntry`
+    once the setup is finished. Before that, and at `/` until a homepage
+    is published, a placeholder page stands in. Installation does not
+    provision a homepage yet.
+-   Public pages load no JavaScript. Their style sheet is
+    `/content/pages/public.css` (ADR 041).
+-   Pages are sent with `Cache-Control: private, no-cache`, so a
+    publication is visible at once. The slug of the homepage answers
+    with a temporary redirect to `/`.
 -   Serve the React application at `/app/`, reserve `/api/` for the
     PHP API, `/content/` for delivered content (ADR 041), `/feeds/`
     for calendar feeds, and `/dav/` for contacts apps (ADR 046), each
@@ -252,6 +261,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Record first pages  Project stakeholders
   2026-12-23  Reserve /dav/       Project stakeholders
   2026-12-22  Reserve /content/   Project stakeholders
   2026-12-22  404 for restricted  Project stakeholders

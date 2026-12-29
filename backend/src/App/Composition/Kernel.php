@@ -81,6 +81,8 @@ use Kcms\Core\Performance\PublicApi\Budget;
 use Kcms\Core\Performance\PublicApi\RequestMeasurement;
 use Kcms\Core\Performance\PublicApi\RequestMeter;
 use Kcms\Core\Performance\PublicApi\RequestStart;
+use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
+use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -140,6 +142,9 @@ use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
 use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
 use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Pages\Domain\PublicApi\PagesFacade;
+use Kcms\Features\Pages\Presentation\Content\PagesContentEntry;
+use Kcms\Features\Pages\Presentation\Html\PagesHtmlEntry;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosPermission;
 use Kcms\Features\Photos\Presentation\Api\PhotosApiEntry;
@@ -226,6 +231,8 @@ final class Kernel implements Entry
 
     private ?FilesFacade $files = null;
     private ?PhotosFacade $photos = null;
+
+    private ?PagesFacade $pages = null;
 
     /**
      * The API operations, built once per request for the state of the
@@ -433,7 +440,7 @@ final class Kernel implements Entry
             return new UpdateNoticePage()->render($pause->retryAfter);
         }
 
-        return new PublicPlaceholderPage()->render($this->publicTitleName());
+        return $this->publishedPage($request) ?? new PublicPlaceholderPage()->render($this->publicTitleName());
     }
 
     /**
@@ -690,6 +697,19 @@ final class Kernel implements Entry
     public function textRenderer(): TextRenderer
     {
         return new TextRenderer(
+            $this->paths->cacheDirectory().'/latte',
+            $this->paths->backendDirectory().'/src',
+            $this->log()->channel('rendering'),
+        );
+    }
+
+    /**
+     * The renderer of HTML templates (ADR 028), such as the public pages,
+     * with the directories of textRenderer().
+     */
+    public function htmlRenderer(): HtmlRenderer
+    {
+        return new HtmlRenderer(
             $this->paths->cacheDirectory().'/latte',
             $this->paths->backendDirectory().'/src',
             $this->log()->channel('rendering'),
@@ -1080,6 +1100,17 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Pages facade, the public pages, or null while no database is
+     * configured.
+     */
+    public function pages(): ?PagesFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->pages ??= new PagesFacade($persistence, $this->log()->channel('pages'));
+    }
+
+    /**
      * The Omnisearch facade, the global search, or null while no database
      * is configured. Its sources search through the Members, Semesters,
      * and Files facades, which check their own permissions (ADR 043).
@@ -1155,6 +1186,39 @@ final class Kernel implements Entry
             new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
+    }
+
+    /**
+     * The answer of the Pages feature (ADR 021), or null while the
+     * placeholder stands in: before the setup is finished, and at "/"
+     * until a homepage is published.
+     */
+    private function publishedPage(Request $request): ?Response
+    {
+        $pages = $this->pages();
+        if (null === $pages) {
+            return null;
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
+        if (!$installed) {
+            return null;
+        }
+        $unauthenticated = new SessionAuthenticator($this->access(), $this->security(), $this->log())->authenticate($request);
+        if (null !== $unauthenticated) {
+            return $this->requestFailed($unauthenticated);
+        }
+
+        return new PagesHtmlEntry(
+            $pages,
+            $this->security(),
+            $this->htmlRenderer(),
+            new MarkdownRenderer(),
+            $this->log()->channel('pages'),
+            $this->publicTitleName(),
+        )->respond($request);
     }
 
     /**
@@ -1422,8 +1486,8 @@ final class Kernel implements Entry
     /**
      * The content entries of the features (ADR 041), each created with its
      * facade: the log export of the Activity feature, the files of the
-     * Dateiablage, the photos, and the association's favicon. The router
-     * is built after the installed check.
+     * Dateiablage, the photos, the association's favicon, and the style
+     * sheet of the public pages. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
@@ -1446,6 +1510,7 @@ final class Kernel implements Entry
         if (null !== $association) {
             $entries[] = new AssociationContentEntry($association);
         }
+        $entries[] = new PagesContentEntry();
 
         return $entries;
     }

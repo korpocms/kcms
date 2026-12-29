@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Pages\Presentation\Html\ViewModels;
+
+use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
+use Kcms\Features\Pages\Domain\PublicApi\BlockValues;
+use Kcms\Features\Pages\Presentation\Html\Views\TextBlockState;
+
+/**
+ * Maps the values of a core/text/v1 block to its view.
+ */
+final readonly class TextBlock
+{
+    public const string TYPE = 'core/text/v1';
+
+    public const string TEMPLATE = 'text-block.latte';
+
+    public function __construct(private MarkdownRenderer $markdown) {}
+
+    public function state(BlockValues $values): TextBlockState
+    {
+        $title = $values->text('title');
+
+        return new TextBlockState('' === $title ? null : $title, $this->markdown->render($values->text('text')));
+    }
+}
