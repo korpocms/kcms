@@ -1,5 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
 import type {
   PositionEntry,
@@ -19,9 +23,9 @@ import type {
   SemesterItem,
 } from "../views/semesters-view";
 import {
-  memberChoicesQuery,
-  positionsQuery,
-  semesterQuery,
+  memberChoicesRead,
+  positionsRead,
+  semesterRead,
 } from "./semester-queries";
 import { useChange } from "./use-change";
 
@@ -69,33 +73,23 @@ export function useSemesterRecordViewModel(
   }
   const { today } = useSearchQuery();
   const isOpen = semesterId !== undefined;
-  const positions = useQuery({ ...positionsQuery(facade), enabled: isOpen });
-  const members = useQuery({ ...memberChoicesQuery(facade), enabled: isOpen });
-  const semester = useQuery({
-    ...semesterQuery(facade, semesterId ?? ""),
-    enabled: isOpen,
-  });
-  const positionList = positions.data ?? [];
+  const positions = useRead(isOpen ? positionsRead(facade) : null);
+  const members = useRead(isOpen ? memberChoicesRead(facade) : null);
+  const semester = useRead(
+    semesterId === undefined ? null : semesterRead(facade, semesterId),
+  );
+  const positionList = latestData(positions) ?? [];
   const positionOptions: readonly Choice[] = positionList
     .filter((position) => !position.isArchived)
     .map((position) => ({ value: position.id, label: position.displayName }));
-  const memberOptions: readonly Choice[] = (members.data ?? []).map(
+  const memberOptions: readonly Choice[] = (latestData(members) ?? []).map(
     (member) => ({ value: member.id, label: member.name }),
   );
   const positionId =
     newPositionId === "" ? (positionOptions[0]?.value ?? "") : newPositionId;
   const memberId =
     newMemberId === "" ? (memberOptions[0]?.value ?? "") : newMemberId;
-  const detail = detailState(
-    semesterId,
-    semester.isPending
-      ? "loading"
-      : semester.isError
-        ? "failed"
-        : semester.data,
-    positionList,
-    today,
-  );
+  const detail = detailState(semester, positionList, today);
 
   const open = (next: Dialog): void => {
     setDialog(next);
@@ -125,7 +119,7 @@ export function useSemesterRecordViewModel(
       onClose();
     },
     onEdit: () => {
-      const entry = semester.data?.semester;
+      const entry = latestData(semester)?.semester;
       setForm({
         ...EMPTY_FORM,
         displayName: entry?.displayName ?? "",
@@ -237,18 +231,28 @@ function hasEnded(entry: SemesterEntry, today: string): boolean {
   return entry.endsOn !== null && entry.endsOn < today;
 }
 
+/** The record of the semester read; none while the panel is closed. */
 function detailState(
-  semesterId: string | undefined,
-  semester: SemesterDetails | "loading" | "failed",
+  semester: ReadState<SemesterDetails>,
   positions: readonly PositionEntry[],
   today: string,
 ): SemesterDetailState {
-  if (semesterId === undefined) {
-    return { kind: "none" };
+  switch (semester.kind) {
+    case "idle":
+      return { kind: "none" };
+    case "loading":
+    case "failed":
+      return { kind: semester.kind };
+    case "loaded":
+      return existing(semester.data, positions, today);
   }
-  if (semester === "loading" || semester === "failed") {
-    return { kind: semester };
-  }
+}
+
+function existing(
+  semester: SemesterDetails,
+  positions: readonly PositionEntry[],
+  today: string,
+): SemesterDetailState {
   return {
     kind: "existing",
     semester: semesterItem(semester.semester, today),

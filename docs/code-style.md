@@ -299,20 +299,62 @@ Core `Logging` implements `Psr\Log\LoggerInterface` but throws
 
 ### TypeScript
 
-The same principle applies; the details follow once they are decided
-(see the open questions of ADR 037). Agreed so far:
+The same principle applies:
 
-- Failures are discriminated unions with a `kind` field, handled
-  exhaustively with a `never` check.
-- The RPC client of `core/network` and the gateways return failures
-  instead of rejecting.
-- Only `core/query` imports `@tanstack/react-query`. It takes
-  failure-returning functions and exposes its own state: loading,
-  failed with the previous data, or loaded with a refreshing flag.
+- The success and every failure are one union with a `kind` field,
+  handled by one exhaustive `switch`. A switch that returns a value is
+  checked by TypeScript; any other ends with a `never` check.
+- The RPC client of `core/network` returns `RequestResult<T>` from
+  `core/result`: the kind `success` with the data, or a request failure.
+  Gateways and facades return failures too, and never reject.
+- A read returns `RequestResult<T>` and passes the `signal` it gets on to
+  the RPC client. A change returns its own outcomes next to the request
+  failures, without a `signal`.
+- Only `core/query` imports `@tanstack/react-query` (ARCH-40). It takes
+  failure-returning functions and exposes its own state: idle, loading,
+  failed with the previous data, or loaded, the last two with a
+  refreshing flag.
 - `throw redirect()` and `throw notFound()` only in
   `app/presentation/router.ts` and route definitions.
 - Otherwise `throw` and `Promise.reject` only for an `Unrecoverable`
   error class in a core module.
+
+```ts
+// Gateway: refusals get a kind, other failures pass through.
+async rename(id, name): Promise<RenameOutcome> {
+  const result = await rpc.call<unknown>("v1/files.rename", { id, name });
+  if (result.kind === "success") {
+    return { kind: "renamed" };
+  }
+  return result.kind === "serverError" && result.code === NAME_TAKEN
+    ? { kind: "nameTaken" }
+    : result;
+}
+
+// View model: one switch covers the outcome and every failure.
+const cache = useReadCache();
+const rename = useChange({
+  run: (name: string) => facade.rename(id, name),
+  onOutcome: (outcome) => {
+    setProblem(problemOf(outcome));
+    return cache.invalidate(["files"]);
+  },
+});
+
+function problemOf(outcome: ReportedOutcome<RenameOutcome>): NameProblem {
+  switch (outcome.kind) {
+    case "renamed":
+      return "none";
+    case "nameTaken":
+      return "taken";
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
+}
+```
 
 ## More to Come
 

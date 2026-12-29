@@ -42,6 +42,7 @@ use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Features\System\Domain\PublicApi\TestMailNotDelivered;
 use Kcms\Features\System\Domain\PublicApi\TestMailNotSent;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
@@ -50,6 +51,7 @@ use Kcms\Tests\Unit\Features\System\Fakes\InMemoryPerformanceStore;
 use Kcms\Tests\Unit\Features\System\Fakes\InMemoryRequestLog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 /**
@@ -149,6 +151,24 @@ final class SystemFacadeTest extends TestCase
 
         self::assertSame(SaveWorkerLimitRefused::WorkerLimitInvalid, $facade->saveWorkerLimit(0));
         self::assertSame(SaveWorkerLimitRefused::WorkerLimitInvalid, $facade->saveWorkerLimit(65));
+    }
+
+    public function testTheParallelRequestsFollowTheWorkerLimitWithoutAPermission(): void
+    {
+        $facade = $this->facade([]);
+
+        self::assertSame(2, $facade->parallelRequests());
+        self::assertNull($this->facade([SystemPermission::ManageHealth->value])->saveWorkerLimit(16));
+        self::assertSame(4, $facade->parallelRequests());
+    }
+
+    public function testAnUnreadableWorkerLimitIsLoggedAndCountsAsNone(): void
+    {
+        self::assertNull(new ConfigurationStore($this->temporary->path.'/config')->write('performance', ['workerLimit' => 'many']));
+        $log = new RecordingLogger();
+
+        self::assertSame(2, $this->facade([], logger: $log)->parallelRequests());
+        self::assertCount(1, $log->records);
     }
 
     public function testWithoutSettingsTheDefaultsOfANewConfigurationAreShown(): void
@@ -261,7 +281,7 @@ final class SystemFacadeTest extends TestCase
     /**
      * @param list<string> $permissions
      */
-    private function facade(array $permissions = [SystemPermission::ManageMail->value], ContactAddress|CurrentContactFailure $caller = new ContactAddress('anna@verein.example', 'Anna')): SystemFacade
+    private function facade(array $permissions = [SystemPermission::ManageMail->value], ContactAddress|CurrentContactFailure $caller = new ContactAddress('anna@verein.example', 'Anna'), LoggerInterface $logger = new NullLogger()): SystemFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
@@ -298,7 +318,7 @@ final class SystemFacadeTest extends TestCase
                     return $this->caller;
                 }
             },
-            new NullLogger(),
+            $logger,
             new InMemoryPerformanceStore(),
             new InMemoryRequestLog(),
             new ConfigurationStore($paths->configDirectory()),

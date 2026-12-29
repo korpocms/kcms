@@ -28,6 +28,7 @@ use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Psr\Log\NullLogger;
 
 /**
@@ -82,6 +83,7 @@ final class AccessApiTest extends DatabaseTestCase
         @unlink($this->dataDirectory.'/config/installation.php');
         @unlink($this->dataDirectory.'/config/instance.php');
         @unlink($this->dataDirectory.'/config/mail.php');
+        @unlink($this->dataDirectory.'/config/performance.php');
         @rmdir($this->dataDirectory.'/config');
         @rmdir($this->dataDirectory);
         parent::tearDown();
@@ -108,13 +110,30 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(200, $logout->status);
         self::assertStringStartsWith('__Host-kcms-session=; Max-Age=0; Path=/', $logout->header('Set-Cookie') ?? '');
 
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [], $token)));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin', 'parallelRequests' => 2], self::body($this->call('v1/access.session.get', [], $token)));
     }
 
     public function testWithoutASessionTheCallerIsAVisitor(): void
     {
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [])));
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin', 'parallelRequests' => 2], self::body($this->call('v1/access.session.get', [])));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin', 'parallelRequests' => 2], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
+    }
+
+    public function testOnlyASignedInUserLearnsTheParallelRequestsOfTheHost(): void
+    {
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('performance', ['workerLimit' => 16]));
+
+        $login = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        self::assertSame(4, self::body($login)['parallelRequests']);
+        $admin = self::token($login->header('Set-Cookie') ?? '');
+        self::assertSame(4, self::body($this->call('v1/access.session.get', [], $admin))['parallelRequests']);
+
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $used = $this->call('v1/access.passwordLink.use', ['token' => $this->issueLink($benId, $admin), 'password' => 'a new passphrase for ben']);
+        self::assertSame(200, $used->status);
+        self::assertSame(4, self::body($used)['parallelRequests']);
+
+        self::assertSame(2, self::body($this->call('v1/access.session.get', []))['parallelRequests']);
     }
 
     public function testALoginReplacesTheSessionItWasSentWith(): void
@@ -585,7 +604,7 @@ final class AccessApiTest extends DatabaseTestCase
         $mailer = $kernel->mailer();
         self::assertNotNull($mailer);
 
-        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), []);
+        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), [], new FixedParallelRequestLimit());
     }
 
     private function createUser(string $email, string $displayName): string

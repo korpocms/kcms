@@ -24,7 +24,10 @@ import { RequestsScreen } from "../../features/registration/presentation/entry/r
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
-import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
+import {
+  type CopyPermissions,
+  PositionsScreen,
+} from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
@@ -99,9 +102,7 @@ function usePermissionsSection():
  * Gives a group the permissions of another, for duplicating a status or a
  * position, only for users who may change them.
  */
-function useCopyPermissions():
-  | ((fromGroup: string, toGroup: string) => Promise<void>)
-  | undefined {
+function useCopyPermissions(): CopyPermissions | undefined {
   const { user } = shell.useRouteContext();
   const access = useAccessFacade();
   switch (user.managesGroupPermissions) {
@@ -109,16 +110,33 @@ function useCopyPermissions():
       return undefined;
     case true:
       return async (fromGroup, toGroup) => {
-        const source = await access.groupPermissions(fromGroup);
-        const result = await access.setGroupPermissions(
+        // Part of a change, so nothing cancels it.
+        const { signal } = new AbortController();
+        const source = await access.groupPermissions(fromGroup, signal);
+        switch (source.kind) {
+          case "serverError":
+          case "timeout":
+          case "unreachable":
+          case "invalidResponse":
+          case "cancelled":
+            return { kind: "failed" };
+          case "success":
+            break;
+        }
+        const copied = await access.setGroupPermissions(
           toGroup,
-          source.permissions,
+          source.data.permissions,
         );
-        switch (result.kind) {
+        switch (copied.kind) {
           case "done":
-            return;
+            return { kind: "done" };
           case "unknown-permission":
-            throw new Error(`Permissions not copied to ${toGroup}`);
+          case "serverError":
+          case "timeout":
+          case "unreachable":
+          case "invalidResponse":
+          case "cancelled":
+            return { kind: "failed" };
         }
       };
   }

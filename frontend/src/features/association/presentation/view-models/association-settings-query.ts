@@ -1,18 +1,12 @@
-import { queryOptions } from "@tanstack/react-query";
+import { defineRead } from "../../../../core/query/public-api/read";
 import type { AssociationFacade } from "../../domain/public-api/association-facade";
 
 /**
- * The query key of the general settings in the query cache.
+ * The general settings, which the form and the favicon share, so they
+ * load once.
  */
-export const associationSettingsKey = ["association", "settings"] as const;
-
-/**
- * The query of the general settings, which the form and the favicon
- * share, so they load once.
- */
-export function associationSettingsQuery(facade: AssociationFacade) {
-  return queryOptions({
-    queryKey: associationSettingsKey,
-    queryFn: () => facade.settings(),
+export const associationSettingsRead = (facade: AssociationFacade) =>
+  defineRead({
+    key: ["association", "settings"],
+    run: (signal) => facade.settings(signal),
   });
-}

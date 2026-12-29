@@ -1,18 +1,28 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { AccessFacade } from "../../domain/public-api/access-facade";
 import type {
   PasswordLinkState,
   PasswordLinkStatus,
   PasswordRule,
 } from "../views/password-link-view";
-import { SESSION_QUERY_KEY } from "./session-query";
+import { sessionRead } from "./session-query";
 
 /** The length rule of ADR 030, counted in characters as the server does. */
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 128;
 
-const LINK_QUERY_KEY = ["access", "password-link"] as const;
+const LINK_KEY = ["access", "password-link"] as const;
+
+const linkRead = (facade: AccessFacade, token: string) =>
+  defineRead({
+    key: [...LINK_KEY, token],
+    run: (signal) => facade.inspectPasswordLink(token, signal),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
 
 /**
  * The state and actions of the page a password link leads to. It checks
@@ -32,60 +42,56 @@ export function usePasswordLinkViewModel(
   readonly onRevealChange: (reveal: boolean) => void;
   readonly onSubmit: () => void;
 } {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [password, setPassword] = useState("");
   const [reveal, setReveal] = useState<"hidden" | "shown">("hidden");
   const [status, setStatus] = useState<PasswordLinkStatus>({ kind: "idle" });
-  const check = useQuery({
-    queryKey: [...LINK_QUERY_KEY, token],
-    queryFn: () => facade.inspectPasswordLink(token),
-    enabled: token !== "",
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-  });
-  const save = useMutation({
-    mutationFn: (newPassword: string) =>
-      facade.setPasswordWithLink(token, newPassword),
-    onMutate: () => setStatus({ kind: "submitting" }),
-    onSuccess: (result) => {
-      if (result.kind === "signed-in") {
-        queryClient.removeQueries({
-          predicate: (query) => query.queryKey[1] !== LINK_QUERY_KEY[1],
-        });
-        queryClient.setQueryData(SESSION_QUERY_KEY, result.session);
-        onSignedIn();
-        return;
+  const check = useRead(token === "" ? null : linkRead(facade, token));
+  const save = useChange({
+    // Takes no input, as the cache would keep the password with it.
+    run: () => facade.setPasswordWithLink(token, password),
+    onOutcome: (result) => {
+      switch (result.kind) {
+        case "signed-in":
+          cache.clear(LINK_KEY);
+          cache.set(sessionRead(facade), result.session);
+          onSignedIn();
+          return;
+        case "invalid-link":
+          // Used or replaced meanwhile: the page shows that it is invalid.
+          cache.set(linkRead(facade, token), { kind: "invalid" });
+          return;
+        case "password-rejected":
+          setStatus({ kind: "rejected" });
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setStatus({ kind: "failed" });
+          return;
+        default:
+          result satisfies never;
       }
-      if (result.kind === "invalid-link") {
-        // Used or replaced meanwhile: the page shows that it is invalid.
-        queryClient.setQueryData([...LINK_QUERY_KEY, token], {
-          kind: "invalid",
-        });
-        return;
-      }
-      setStatus({ kind: "rejected" });
     },
-    onError: () => setStatus({ kind: "failed" }),
   });
   const rule = ruleOf(password);
 
-  const state: PasswordLinkState =
-    token === "" || check.data?.kind === "invalid"
-      ? { kind: "invalid" }
-      : check.isError
-        ? { kind: "load-failed" }
-        : check.data === undefined
-          ? { kind: "checking" }
-          : {
-              kind: "valid",
-              linkKind: check.data.linkKind,
-              displayName: check.data.displayName,
-              email: check.data.email,
-              password,
-              reveal,
-              rule,
-              status,
-            };
+  const state = ((): PasswordLinkState => {
+    switch (check.kind) {
+      // The address had no token.
+      case "idle":
+        return { kind: "invalid" };
+      case "loading":
+        return { kind: "checking" };
+      case "failed":
+        return { kind: "load-failed" };
+      case "loaded":
+        return check.data.kind === "invalid"
+          ? { kind: "invalid" }
+          : { ...check.data, password, reveal, rule, status };
+    }
+  })();
 
   return {
     state,
@@ -95,7 +101,7 @@ export function usePasswordLinkViewModel(
     },
     onRevealChange: (shown) => setReveal(shown ? "shown" : "hidden"),
     onSubmit: () => {
-      if (save.isPending || state.kind !== "valid") {
+      if (save.isRunning || state.kind !== "valid") {
         return;
       }
       switch (rule.kind) {
@@ -106,7 +112,8 @@ export function usePasswordLinkViewModel(
           setStatus({ kind: "too-long" });
           return;
         case "met":
-          save.mutate(password);
+          setStatus({ kind: "submitting" });
+          save.start();
       }
     },
   };

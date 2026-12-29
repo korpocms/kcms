@@ -1,10 +1,6 @@
 import type { FileClient } from "../../../core/network/public-api/file-client";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
-import type {
-  LogExportRecord,
-  LogFilter,
-  LogPageRecord,
-} from "../domain/model/log";
+import type { LogFilter } from "../domain/model/log";
 import type { ActivityGateway } from "../domain/ports/activity-gateway";
 import type { components, operations } from "./activity-api-types";
 
@@ -20,7 +16,7 @@ export function createActivityApiGateway(
   files: FileClient,
 ): ActivityGateway {
   return {
-    async log(filter, before): Promise<LogPageRecord> {
+    async log(filter, before, signal) {
       const body: Body<"v1/activity.log.list"> = {
         minLevel: filter.minLevel,
         channel: filter.channel,
@@ -29,39 +25,57 @@ export function createActivityApiGateway(
         correlation: filter.correlation,
         before,
       };
-      const page = await rpc.call<components["schemas"]["LogPage"]>(
+      const result = await rpc.call<components["schemas"]["LogPage"]>(
         "v1/activity.log.list",
         body,
+        { signal },
       );
+      if (result.kind !== "success") {
+        return result;
+      }
+      const page = result.data;
       return {
-        entries: page.entries.map((entry) => ({
-          ...entry,
-          time: new Date(entry.time),
-          expiresAt: new Date(entry.expiresAt),
-        })),
-        next: page.next,
-        namesUnavailable: page.namesUnavailable,
+        kind: "success",
+        data: {
+          entries: page.entries.map((entry) => ({
+            ...entry,
+            time: new Date(entry.time),
+            expiresAt: new Date(entry.expiresAt),
+          })),
+          next: page.next,
+          namesUnavailable: page.namesUnavailable,
+        },
       };
     },
-    async channels(): Promise<readonly string[]> {
+    async channels(signal) {
       const body: Body<"v1/activity.log.channels"> = {};
       const result = await rpc.call<components["schemas"]["LogChannels"]>(
         "v1/activity.log.channels",
         body,
+        { signal },
       );
-      return result.channels;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.channels }
+        : result;
     },
-    async export(filter): Promise<LogExportRecord> {
+    async export(filter) {
       // Any kcms-log-….jsonl name will do; the server names the file.
-      const file = await files.download(
+      const result = await files.download(
         `/content/activity/kcms-log-export.jsonl?${exportQuery(filter)}`,
       );
+      if (result.kind !== "success") {
+        return result;
+      }
+      const file = result.data;
       const cutOff = file.headers.get(CUT_OFF_HEADER);
       return {
-        blob: file.blob,
-        fileName: file.fileName,
-        entries: countLines(await file.blob.text()),
-        cutOffAt: cutOff === null ? null : new Date(cutOff),
+        kind: "success",
+        data: {
+          blob: file.blob,
+          fileName: file.fileName,
+          entries: countLines(await file.blob.text()),
+          cutOffAt: cutOff === null ? null : new Date(cutOff),
+        },
       };
     },
   };

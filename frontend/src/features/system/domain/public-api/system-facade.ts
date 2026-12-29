@@ -1,4 +1,5 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createSystemAssembly } from "../internal/assembly/system-assembly";
 import {
   MAX_MAIL_HEADERS,
@@ -67,16 +68,21 @@ export {
  * passes it to the feature's screens through SystemFacadeProvider.
  */
 export type SystemFacade = {
-  mailSettings(): Promise<MailSettings>;
+  /** The stored settings, until signal cancels it. */
+  mailSettings(signal: AbortSignal): Promise<RequestResult<MailSettings>>;
   /** Saves the settings; the headers replace the stored ones. */
   saveMailSettings(draft: MailSettingsDraft): Promise<MailSaveOutcome>;
   /** Sends a test mail with the stored settings to the caller's address. */
   sendTestMail(): Promise<TestMailOutcome>;
   /**
    * The health figures from the hour from up to the hour to, both whole
-   * UTC hours at most 90 days apart.
+   * UTC hours at most 90 days apart, until signal cancels it.
    */
-  health(from: Date, to: Date): Promise<HealthReport>;
+  health(
+    from: Date,
+    to: Date,
+    signal: AbortSignal,
+  ): Promise<RequestResult<HealthReport>>;
   /** Sets the worker limit, or removes it with null. */
   saveWorkerLimit(workerLimit: number | null): Promise<WorkerLimitSaveOutcome>;
 };
@@ -87,7 +93,7 @@ export type SystemFacade = {
 export function createSystemFacade(rpc: RpcClient): SystemFacade {
   const assembly = createSystemAssembly(rpc);
   return {
-    mailSettings: () => assembly.gateway().mailSettings(),
+    mailSettings: (signal) => assembly.gateway().mailSettings(signal),
     saveMailSettings: (draft) =>
       assembly.gateway().saveMailSettings({
         ...draft,
@@ -100,7 +106,7 @@ export function createSystemFacade(rpc: RpcClient): SystemFacade {
         })),
       }),
     sendTestMail: () => assembly.gateway().sendTestMail(),
-    health: (from, to) => assembly.gateway().health(from, to),
+    health: (from, to, signal) => assembly.gateway().health(from, to, signal),
     saveWorkerLimit: (workerLimit) =>
       assembly.gateway().saveWorkerLimit(workerLimit),
   };

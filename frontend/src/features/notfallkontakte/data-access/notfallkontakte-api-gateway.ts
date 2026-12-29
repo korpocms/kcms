@@ -1,7 +1,6 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
-  ContactsProfileOutcome,
+  ContactsRefusal,
   ContactsSaveOutcome,
 } from "../domain/model/contacts";
 import type { NotfallkontakteGateway } from "../domain/ports/notfallkontakte-gateway";
@@ -13,64 +12,58 @@ type Schemas = components["schemas"];
 
 const FORBIDDEN = 403;
 
-const REFUSALS = {
+/** The refusals by NotfallkontakteErrorCode (ADR 032). */
+const REFUSALS: Readonly<Partial<Record<number, ContactsRefusal>>> = {
   1: "nameMissing",
   2: "tooLong",
   3: "emailMalformed",
   4: "unknownContact",
   5: "unknownMember",
   6: "tooManyContacts",
-} as const;
+};
 
 /**
  * The NotfallkontakteGateway on the Notfallkontakte operations of the
  * API. A refused permission hides the section; refused contacts become
- * their outcome; every other error is thrown.
+ * their outcome; every other failure is passed on.
  */
 export function createNotfallkontakteApiGateway(
   rpc: RpcClient,
 ): NotfallkontakteGateway {
   return {
-    async profile(memberId): Promise<ContactsProfileOutcome> {
+    async profile(memberId, signal) {
       const body: Body<"v1/notfallkontakte.profile.get"> = { memberId };
-      try {
+      const result = await rpc.call<Schemas["NotfallkontakteProfile"]>(
+        "v1/notfallkontakte.profile.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
         return {
-          kind: "visible",
-          profile: await rpc.call<Schemas["NotfallkontakteProfile"]>(
-            "v1/notfallkontakte.profile.get",
-            body,
-          ),
+          kind: "success",
+          data: { kind: "visible", profile: result.data },
         };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
-          return { kind: "hidden" };
-        }
-        throw error;
       }
+      if (result.kind === "serverError" && result.status === FORBIDDEN) {
+        return { kind: "success", data: { kind: "hidden" } };
+      }
+      return result;
     },
     async saveContacts(memberId, contacts): Promise<ContactsSaveOutcome> {
       const body: Body<"v1/notfallkontakte.contacts.save"> = {
         memberId,
         contacts,
       };
-      try {
-        return {
-          kind: "saved",
-          profile: await rpc.call<Schemas["NotfallkontakteProfile"]>(
-            "v1/notfallkontakte.contacts.save",
-            body,
-          ),
-        };
-      } catch (error) {
-        const refusal =
-          error instanceof ApiProblem && error.code !== undefined
-            ? REFUSALS[error.code as keyof typeof REFUSALS]
-            : undefined;
-        if (refusal !== undefined) {
-          return { kind: refusal };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["NotfallkontakteProfile"]>(
+        "v1/notfallkontakte.contacts.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", profile: result.data };
       }
+      const refusal =
+        result.kind === "serverError" ? REFUSALS[result.code ?? 0] : undefined;
+      return refusal === undefined ? result : { kind: refusal };
     },
   };
 }

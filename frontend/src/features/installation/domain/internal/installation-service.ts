@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   AdministratorOutcome,
   ClaimOutcome,
@@ -16,8 +17,8 @@ import type { InstallationGateway } from "../ports/installation-gateway";
 export class InstallationService {
   constructor(private readonly gateway: InstallationGateway) {}
 
-  status(): Promise<SetupStatus> {
-    return this.gateway.status();
+  status(signal: AbortSignal): Promise<RequestResult<SetupStatus>> {
+    return this.gateway.status(signal);
   }
 
   /**

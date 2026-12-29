@@ -1,5 +1,6 @@
-import { useQueries } from "@tanstack/react-query";
-import { photoQuery } from "../view-models/member-queries";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReads } from "../../../../core/query/public-api/use-read";
+import { photoRead } from "../view-models/member-queries";
 import { useMembersFacade } from "./members-facade-context";
 
 /**
@@ -11,15 +12,13 @@ export function useMemberPhotos(
 ): ReadonlyMap<string, string> {
   const facade = useMembersFacade();
   // ponytail: one request per member, as in the directory; a list endpoint when lists grow large.
-  const photos = useQueries({
-    queries: memberIds.map((id) => ({
-      ...photoQuery(facade, id, "square"),
-      retry: false,
-    })),
-  });
+  const photos = useReads(
+    memberIds.map((id) => photoRead(facade, id, "square")),
+  );
   const found = new Map<string, string>();
   memberIds.forEach((id, index) => {
-    const url = photos[index]?.data;
+    const photo = photos[index];
+    const url = photo === undefined ? undefined : latestData(photo);
     if (typeof url === "string") {
       found.set(id, url);
     }

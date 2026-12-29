@@ -1,4 +1,3 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   HealthReport,
@@ -6,7 +5,6 @@ import type {
 } from "../domain/model/health";
 import type {
   MailSaveOutcome,
-  MailSettings,
   MailSettingsProblem,
   PasswordChange,
   TestMailOutcome,
@@ -32,16 +30,21 @@ const FIELDS = [
   "batchSize",
 ] as const;
 
+/** Sent once, and the answer waits for the mail server. */
+const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
 /**
  * The SystemGateway on the System operations of the API (ADR 031). A
  * refused value of the settings becomes a problem at its field; every
- * other error is thrown.
+ * other failure is passed on.
  */
 export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
   return {
-    mailSettings(): Promise<MailSettings> {
+    mailSettings(signal) {
       const body: Body<"v1/system.mail.get"> = {};
-      return rpc.call<Schemas["MailSettings"]>("v1/system.mail.get", body);
+      return rpc.call<Schemas["MailSettings"]>("v1/system.mail.get", body, {
+        signal,
+      });
     },
     async saveMailSettings(draft): Promise<MailSaveOutcome> {
       const body: Body<"v1/system.mail.save"> = {
@@ -54,65 +57,66 @@ export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
         batchSize: draft.batchSize,
         ...password(draft.password),
       };
-      try {
-        return {
-          kind: "saved",
-          settings: await rpc.call<Schemas["MailSettings"]>(
-            "v1/system.mail.save",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
-          return {
-            kind: "rejected",
-            problems: error.errors.map((field) => problemAt(field.pointer)),
-          };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["MailSettings"]>(
+        "v1/system.mail.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", settings: result.data };
       }
+      if (result.kind === "serverError" && result.status === BAD_REQUEST) {
+        return {
+          kind: "rejected",
+          problems: result.errors.map((field) => problemAt(field.pointer)),
+        };
+      }
+      return result;
     },
     async sendTestMail(): Promise<TestMailOutcome> {
       const body: Body<"v1/system.mail.test"> = {};
-      try {
-        const sent = await rpc.call<Schemas["TestMailSent"]>(
-          "v1/system.mail.test",
-          body,
-        );
-        return { kind: "sent", recipient: sent.recipient };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.code === MAIL_UNAVAILABLE) {
-          return { kind: "unavailable" };
-        }
-        if (error instanceof ApiProblem && error.code === MAIL_FAILED) {
-          return { kind: "failed", reason: error.detail };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["TestMailSent"]>(
+        "v1/system.mail.test",
+        body,
+        ONE_MAIL,
+      );
+      if (result.kind === "success") {
+        return { kind: "sent", recipient: result.data.recipient };
       }
+      if (result.kind === "serverError" && result.code === MAIL_UNAVAILABLE) {
+        return { kind: "unavailable" };
+      }
+      if (result.kind === "serverError" && result.code === MAIL_FAILED) {
+        return { kind: "failed", reason: result.detail };
+      }
+      return result;
     },
-    async health(from, to): Promise<HealthReport> {
+    async health(from, to, signal) {
       const body: Body<"v1/system.health.get"> = {
         from: from.toISOString(),
         to: to.toISOString(),
       };
-      return reportOf(
-        await rpc.call<Schemas["HealthReport"]>("v1/system.health.get", body),
+      const result = await rpc.call<Schemas["HealthReport"]>(
+        "v1/system.health.get",
+        body,
+        { signal },
       );
+      return result.kind === "success"
+        ? { kind: "success", data: reportOf(result.data) }
+        : result;
     },
     async saveWorkerLimit(workerLimit): Promise<WorkerLimitSaveOutcome> {
       const body: Body<"v1/system.health.workerLimit.save"> = { workerLimit };
-      try {
-        const saved = await rpc.call<Schemas["WorkerLimitSetting"]>(
-          "v1/system.health.workerLimit.save",
-          body,
-        );
-        return { kind: "saved", workerLimit: saved.workerLimit };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
-          return { kind: "rejected" };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["WorkerLimitSetting"]>(
+        "v1/system.health.workerLimit.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", workerLimit: result.data.workerLimit };
       }
+      if (result.kind === "serverError" && result.status === BAD_REQUEST) {
+        return { kind: "rejected" };
+      }
+      return result;
     },
   };
 }

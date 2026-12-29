@@ -1,7 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
-import { useStatusesViewModel } from "../view-models/use-statuses-view-model";
+import {
+  type CopyOutcome,
+  useStatusesViewModel,
+} from "../view-models/use-statuses-view-model";
 import { StatusesView } from "../views/statuses-view";
 import { useMembersFacade } from "./members-facade-context";
+
+export type { CopyOutcome };
 
 /**
  * The group a status stands for, as a section of its permissions gets it:
@@ -23,7 +28,10 @@ export type StatusGroup = {
  */
 export function StatusesScreen(props: {
   permissionsSection?: (group: StatusGroup) => ReactNode;
-  copyPermissions?: (fromGroup: string, toGroup: string) => Promise<void>;
+  copyPermissions?: (
+    fromGroup: string,
+    toGroup: string,
+  ) => Promise<CopyOutcome>;
 }): ReactElement {
   const copy = props.copyPermissions;
   const viewModel = useStatusesViewModel(

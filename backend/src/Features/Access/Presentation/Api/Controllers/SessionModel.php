@@ -20,6 +20,7 @@ final class SessionModel
             null === $session->user ? null : new SessionUser($session->user->displayName, $session->user->email),
             $session->permissionNames,
             InstanceTimeZone::NAME,
+            $session->parallelRequests,
         );
     }
 }

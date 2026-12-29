@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { SemesterEntry } from "../../domain/public-api/semesters-facade";
-import { semestersQuery } from "../view-models/semester-queries";
+import { semestersRead } from "../view-models/semester-queries";
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
@@ -8,12 +9,10 @@ import { useSemestersFacade } from "./semesters-facade-context";
  * or if the caller may not view semesters.
  */
 export function useSemesters(): readonly SemesterEntry[] | undefined {
-  return useQuery({ ...semestersQuery(useSemestersFacade()), retry: false })
-    .data;
+  return latestData(useRead(semestersRead(useSemestersFacade())));
 }
 
 /** Whether the semesters are still loading. */
 export function useSemestersPending(): boolean {
-  return useQuery({ ...semestersQuery(useSemestersFacade()), retry: false })
-    .isPending;
+  return useRead(semestersRead(useSemestersFacade())).kind === "loading";
 }

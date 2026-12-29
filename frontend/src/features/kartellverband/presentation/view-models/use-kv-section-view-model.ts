@@ -1,23 +1,35 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   KartellverbandFacade,
+  KvProfileResult,
   KvSaveResult,
 } from "../../domain/public-api/kartellverband-facade";
 import type { KvSectionState } from "../views/kv-section-view";
+
+type SaveProblem = "malformed" | "taken" | "failed";
 
 type Dialog =
   | { readonly kind: "closed" }
   | {
       readonly kind: "open";
       readonly value: string;
-      readonly problem: "none" | "malformed" | "taken" | "failed";
+      readonly problem: "none" | SaveProblem;
     };
 
 const CLOSED: Dialog = { kind: "closed" };
 
-const queryKey = (memberId: string) =>
-  ["kartellverband", "profile", memberId] as const;
+const profileRead = (facade: KartellverbandFacade, memberId: string) =>
+  defineRead({
+    key: ["kartellverband", "profile", memberId],
+    run: (signal) => facade.profile(memberId, signal),
+  });
 
 /**
  * The state and actions of the KV section on a member's profile. It shows
@@ -27,62 +39,41 @@ export function useKvSectionViewModel(
   facade: KartellverbandFacade,
   memberId: string,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [dialog, setDialog] = useState<Dialog>(CLOSED);
   const [toast, setToast] = useState<KvSectionState["toast"]>({
     kind: "none",
   });
-  const profile = useQuery({
-    queryKey: queryKey(memberId),
-    queryFn: () => facade.profile(memberId),
-  });
+  const profile = useRead(profileRead(facade, memberId));
 
-  const save = useMutation({
-    mutationFn: (value: string): Promise<KvSaveResult> =>
-      facade.saveProfile(memberId, value),
-    onSuccess: (result, value) => {
-      switch (result.kind) {
-        case "malformed":
-        case "taken":
-          setDialog({ kind: "open", value, problem: result.kind });
-          return;
-        case "saved":
-          queryClient.setQueryData(queryKey(memberId), {
-            kind: "visible",
-            profile: result.profile,
-          });
-          setToast((last) => ({
-            kind: "saved",
-            key: last.kind === "saved" ? last.key + 1 : 1,
-          }));
-          setDialog(CLOSED);
+  const save = useChange({
+    run: (value: string) => facade.saveProfile(memberId, value),
+    onOutcome: (outcome, value) => {
+      if (outcome.kind !== "saved") {
+        setDialog({ kind: "open", value, problem: problemOf(outcome) });
+        return;
       }
+      cache.set(profileRead(facade, memberId), {
+        kind: "visible",
+        profile: outcome.profile,
+      });
+      setToast((last) => ({
+        kind: "saved",
+        key: last.kind === "saved" ? last.key + 1 : 1,
+      }));
+      setDialog(CLOSED);
     },
-    onError: (_error, value) =>
-      setDialog({ kind: "open", value, problem: "failed" }),
   });
 
   const section = ((): KvSectionState["section"] => {
-    if (profile.isPending) {
-      return { kind: "loading" };
-    }
-    if (profile.isError) {
-      return { kind: "failed" };
-    }
-    switch (profile.data.kind) {
-      case "hidden":
-        return { kind: "hidden" };
-      case "visible": {
-        const data = profile.data.profile;
-        return {
-          kind: "loaded",
-          number:
-            data.kvNumber === null
-              ? { kind: "none" }
-              : { kind: "set", kvNumber: data.kvNumber },
-          isEditable: data.canEdit,
-        };
-      }
+    switch (profile.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return loadedSection(profile.data);
     }
   })();
 
@@ -95,7 +86,7 @@ export function useKvSectionViewModel(
             kind: "open",
             value: dialog.value,
             problem: dialog.problem,
-            submitState: save.isPending ? "pending" : "enabled",
+            submitState: save.isRunning ? "pending" : "enabled",
           },
     toast,
   };
@@ -103,17 +94,48 @@ export function useKvSectionViewModel(
   return {
     state,
     onEdit: () => {
-      const current =
-        profile.data?.kind === "visible" ? profile.data.profile.kvNumber : null;
+      const data = latestData(profile);
+      const current = data?.kind === "visible" ? data.profile.kvNumber : null;
       setDialog({ kind: "open", value: current ?? "", problem: "none" });
     },
     onChange: (value: string) =>
       setDialog({ kind: "open", value, problem: "none" }),
     onSubmit: () => {
       if (dialog.kind === "open") {
-        save.mutate(dialog.value);
+        save.start(dialog.value);
       }
     },
     onClose: () => setDialog(CLOSED),
   };
+}
+
+function loadedSection(result: KvProfileResult): KvSectionState["section"] {
+  switch (result.kind) {
+    case "hidden":
+      return { kind: "hidden" };
+    case "visible": {
+      const { kvNumber, canEdit } = result.profile;
+      return {
+        kind: "loaded",
+        number:
+          kvNumber === null ? { kind: "none" } : { kind: "set", kvNumber },
+        isEditable: canEdit,
+      };
+    }
+  }
+}
+
+function problemOf(
+  outcome: Exclude<ReportedOutcome<KvSaveResult>, { kind: "saved" }>,
+): SaveProblem {
+  switch (outcome.kind) {
+    case "malformed":
+    case "taken":
+      return outcome.kind;
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
 }

@@ -1,11 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  defineRead,
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   FileChangeRefusalReason,
   FileConflictChoice,
   FileCrumb,
   FileDeleteOutcome,
+  FileDeletePreviewOutcome,
+  FileListing,
   FileMoveOutcome,
+  FileMovePreviewOutcome,
   FileRenameOutcome,
   FilesFacade,
 } from "../../domain/public-api/files-facade";
@@ -17,7 +30,23 @@ import type {
   MovePicker,
   RenameFieldProblem,
 } from "../views/entry-changes";
-import { FILES_QUERY_KEY, listingQuery } from "./use-files-view-model";
+import { FILES_QUERY_KEY, listingRead } from "./use-files-view-model";
+
+const movePreviewRead = (
+  facade: FilesFacade,
+  ids: readonly string[],
+  targetId: string,
+) =>
+  defineRead({
+    key: [...FILES_QUERY_KEY, "movePreview", ids, targetId],
+    run: (signal) => facade.previewMove(ids, targetId, signal),
+  });
+
+const deletePreviewRead = (facade: FilesFacade, ids: readonly string[]) =>
+  defineRead({
+    key: [...FILES_QUERY_KEY, "deletePreview", ids],
+    run: (signal) => facade.previewDelete(ids, signal),
+  });
 
 /**
  * The change under way: renaming an entry, moving entries with the
@@ -61,60 +90,52 @@ export function useEntryChangesViewModel(
   facade: FilesFacade,
   directoryId: string | null,
 ): ChangesProps {
-  const queryClient = useQueryClient();
-  const listing = useQuery(listingQuery(facade, directoryId));
+  const cache = useReadCache();
+  const listing = latestData(useRead(listingRead(facade, directoryId)));
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [isSelecting, setSelecting] = useState(false);
   const [action, setAction] = useState<Action>(NONE);
-  const entries = listing.data?.entries ?? [];
-  const reload = () =>
-    queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
+  const entries = listing?.entries ?? [];
 
   const pickerId =
     action.kind === "move" ? (action.opened.at(-1)?.id ?? null) : null;
-  const picked = useQuery({
-    ...listingQuery(facade, pickerId),
-    enabled: action.kind === "move",
-  });
-  const moveIds = action.kind === "move" ? action.ids : [];
-  const canTake =
+  const picked = useRead(
+    action.kind === "move" ? listingRead(facade, pickerId) : null,
+  );
+  const previewRead =
     action.kind === "move" &&
     pickerId !== null &&
     pickerId !== directoryId &&
-    picked.data?.directory?.canWrite === true;
-  const movePreview = useQuery({
-    queryKey: [...FILES_QUERY_KEY, "movePreview", moveIds, pickerId],
-    queryFn: () => facade.previewMove(moveIds, pickerId ?? ""),
-    enabled: canTake,
-  });
-  const deleteIds = action.kind === "delete" ? action.ids : [];
-  const deletePreview = useQuery({
-    queryKey: [...FILES_QUERY_KEY, "deletePreview", deleteIds],
-    queryFn: () => facade.previewDelete(deleteIds),
-    enabled: action.kind === "delete",
-  });
+    latestData(picked)?.directory?.canWrite === true
+      ? movePreviewRead(facade, action.ids, pickerId)
+      : null;
+  const canTake = previewRead !== null;
+  const movePreview = useRead(previewRead);
+  const deletePreview = useRead(
+    action.kind === "delete" ? deletePreviewRead(facade, action.ids) : null,
+  );
 
   const done = (ids: readonly string[]) => {
     setAction(NONE);
     setSelected((current) => current.filter((id) => !ids.includes(id)));
-    void reload();
+    void cache.invalidate(FILES_QUERY_KEY);
   };
-  const rename = useMutation({
-    mutationFn: (input: { id: string; name: string }) =>
+  const rename = useChange({
+    run: (input: { id: string; name: string }) =>
       facade.rename(input.id, input.name),
   });
-  const move = useMutation({
-    mutationFn: (input: {
+  const move = useChange({
+    run: (input: {
       ids: readonly string[];
       targetId: string;
       onConflict: FileConflictChoice;
     }) => facade.move(input.ids, input.targetId, input.onConflict),
   });
-  const remove = useMutation({
-    mutationFn: (ids: readonly string[]) => facade.delete(ids),
+  const remove = useChange({
+    run: (ids: readonly string[]) => facade.delete(ids),
   });
   const busy =
-    rename.isPending || move.isPending || remove.isPending
+    rename.isRunning || move.isRunning || remove.isRunning
       ? "pending"
       : "enabled";
 
@@ -139,60 +160,55 @@ export function useEntryChangesViewModel(
           setAction({ ...action, field: "missing" });
           return;
         }
-        rename.mutate(
-          { id: action.id, name },
-          {
-            onSuccess: (outcome) => {
-              const problems = renameProblems(outcome);
-              if (problems === "renamed") {
-                done([]);
-              } else {
-                setAction({ ...action, ...problems });
-              }
-            },
-            onError: () => setAction({ ...action, problem: "failed" }),
-          },
-        );
+        rename.start({ id: action.id, name }, (outcome) => {
+          const problems = renameProblems(outcome);
+          if (problems === "renamed") {
+            done([]);
+          } else {
+            setAction({ ...action, ...problems });
+          }
+        });
         return;
       }
       case "move": {
-        const preview = movePreview.data;
-        if (!canTake || pickerId === null || preview?.kind !== "preview") {
+        const preview = latestData(movePreview);
+        if (
+          previewRead === null ||
+          pickerId === null ||
+          preview?.kind !== "preview"
+        ) {
           return;
         }
         const onConflict =
           preview.preview.conflicts.length === 0 ? "ask" : action.onConflict;
-        move.mutate(
+        move.start(
           { ids: action.ids, targetId: pickerId, onConflict },
-          {
-            onSuccess: (outcome) => {
-              const problem = moveProblem(outcome);
-              if (problem === "none") {
-                done(action.ids);
-              } else {
-                setAction({ ...action, problem });
-                void movePreview.refetch();
-              }
-            },
-            onError: () => setAction({ ...action, problem: "failed" }),
+          (outcome) => {
+            const problem = moveProblem(outcome);
+            if (problem === "none") {
+              done(action.ids);
+              return;
+            }
+            setAction({ ...action, problem });
+            // After a refusal the preview is outdated.
+            if (outcome.kind === "nameTaken" || outcome.kind === "refused") {
+              void cache.invalidate(previewRead.key);
+            }
           },
         );
         return;
       }
       case "delete":
-        if (deletePreview.data?.kind !== "preview") {
+        if (latestData(deletePreview)?.kind !== "preview") {
           return;
         }
-        remove.mutate(action.ids, {
-          onSuccess: (outcome) => {
-            const problem = deleteProblem(outcome);
-            if (problem === "none") {
-              done(action.ids);
-            } else {
-              setAction({ ...action, problem });
-            }
-          },
-          onError: () => setAction({ ...action, problem: "failed" }),
+        remove.start(action.ids, (outcome) => {
+          const problem = deleteProblem(outcome);
+          if (problem === "none") {
+            done(action.ids);
+          } else {
+            setAction({ ...action, problem });
+          }
         });
     }
   };
@@ -204,7 +220,7 @@ export function useEntryChangesViewModel(
       case "rename":
         return { ...action, busy };
       case "move": {
-        const preview = movePreview.data;
+        const preview = latestData(movePreview);
         const refused =
           canTake && preview?.kind === "refused" ? preview.reason : null;
         return {
@@ -220,19 +236,10 @@ export function useEntryChangesViewModel(
         };
       }
       case "delete": {
-        const preview = deletePreview.data;
+        const preview = latestData(deletePreview);
         return {
           kind: "delete",
-          preview:
-            preview?.kind === "preview"
-              ? {
-                  kind: "loaded",
-                  files: preview.files,
-                  directories: preview.directories,
-                }
-              : deletePreview.isError || preview?.kind === "refused"
-                ? { kind: "failed" }
-                : { kind: "loading" },
+          preview: shownDeletePreview(deletePreview),
           problem:
             action.problem === "none" && preview?.kind === "refused"
               ? refusalProblem(preview.reason)
@@ -273,7 +280,7 @@ export function useEntryChangesViewModel(
         kind: "move",
         ids,
         // The picker starts where the entries are.
-        opened: currentPath(listing.data?.directory ?? null),
+        opened: currentPath(listing?.directory ?? null),
         onConflict: "keepBoth",
         problem: "none",
       }),
@@ -284,7 +291,9 @@ export function useEntryChangesViewModel(
       }
     },
     onPickerOpen: (id) => {
-      const folder = picked.data?.entries.find((entry) => entry.id === id);
+      const folder = latestData(picked)?.entries.find(
+        (entry) => entry.id === id,
+      );
       if (action.kind === "move" && folder !== undefined) {
         setAction({
           ...action,
@@ -316,6 +325,22 @@ export function useEntryChangesViewModel(
   };
 }
 
+function shownDeletePreview(
+  state: ReadState<FileDeletePreviewOutcome>,
+): Extract<ChangesState["dialog"], { kind: "delete" }>["preview"] {
+  const preview = latestData(state);
+  if (preview?.kind === "preview") {
+    return {
+      kind: "loaded",
+      files: preview.files,
+      directories: preview.directories,
+    };
+  }
+  return state.kind === "failed" || preview?.kind === "refused"
+    ? { kind: "failed" }
+    : { kind: "loading" };
+}
+
 function currentPath(
   directory: { id: string; name: string; path: readonly FileCrumb[] } | null,
 ): readonly FileCrumb[] {
@@ -326,19 +351,13 @@ function currentPath(
 
 function picker(
   action: Extract<Action, { kind: "move" }>,
-  picked: {
-    readonly data: Awaited<ReturnType<FilesFacade["list"]>> | undefined;
-    readonly isError: boolean;
-  },
+  picked: ReadState<FileListing | null>,
   canTake: boolean,
   directoryId: string | null,
-  preview: {
-    readonly data: Awaited<ReturnType<FilesFacade["previewMove"]>> | undefined;
-    readonly isError: boolean;
-  },
+  preview: ReadState<FileMovePreviewOutcome>,
 ): MovePicker {
   const here = action.opened.at(-1);
-  const data = picked.data;
+  const data = latestData(picked);
   return {
     location:
       here === undefined
@@ -349,7 +368,7 @@ function picker(
             path: action.opened.slice(0, -1).map((crumb) => crumb.name),
           },
     folders:
-      picked.isError || data === null
+      picked.kind === "failed" || data === null
         ? { kind: "failed" }
         : data === undefined
           ? { kind: "loading" }
@@ -369,13 +388,10 @@ function picker(
 
 function target(
   here: FileCrumb | undefined,
-  data: Awaited<ReturnType<FilesFacade["list"]>> | undefined,
+  data: FileListing | null | undefined,
   canTake: boolean,
   directoryId: string | null,
-  preview: {
-    readonly data: Awaited<ReturnType<FilesFacade["previewMove"]>> | undefined;
-    readonly isError: boolean;
-  },
+  preview: ReadState<FileMovePreviewOutcome>,
 ): MovePicker["target"] {
   if (here === undefined) {
     return { kind: "unavailable", reason: "top" };
@@ -389,7 +405,7 @@ function target(
   if (!canTake) {
     return { kind: "unavailable", reason: "readOnly" };
   }
-  const outcome = preview.data;
+  const outcome = latestData(preview);
   return {
     kind: "chosen",
     name: here.name,
@@ -404,7 +420,7 @@ function target(
                 ? { kind: "none" }
                 : { kind: "some", names: outcome.preview.conflicts },
           }
-        : preview.isError || outcome?.kind === "refused"
+        : preview.kind === "failed" || outcome?.kind === "refused"
           ? { kind: "failed" }
           : { kind: "loading" },
   };
@@ -428,7 +444,7 @@ function refusalProblem(reason: FileChangeRefusalReason): ChangeProblem {
 }
 
 function renameProblems(
-  outcome: FileRenameOutcome,
+  outcome: ReportedOutcome<FileRenameOutcome>,
 ):
   | "renamed"
   | { readonly field: RenameFieldProblem; readonly problem: ChangeProblem } {
@@ -441,10 +457,15 @@ function renameProblems(
       return outcome.reason === "invalidName"
         ? { field: "invalid", problem: "none" }
         : { field: "none", problem: refusalProblem(outcome.reason) };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return { field: "none", problem: "failed" };
   }
 }
 
-function moveProblem(outcome: FileMoveOutcome): ChangeProblem {
+function moveProblem(outcome: ReportedOutcome<FileMoveOutcome>): ChangeProblem {
   switch (outcome.kind) {
     case "moved":
       return "none";
@@ -452,14 +473,26 @@ function moveProblem(outcome: FileMoveOutcome): ChangeProblem {
       return "nameTaken";
     case "refused":
       return refusalProblem(outcome.reason);
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
   }
 }
 
-function deleteProblem(outcome: FileDeleteOutcome): ChangeProblem {
+function deleteProblem(
+  outcome: ReportedOutcome<FileDeleteOutcome>,
+): ChangeProblem {
   switch (outcome.kind) {
     case "deleted":
       return "none";
     case "refused":
       return refusalProblem(outcome.reason);
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
   }
 }

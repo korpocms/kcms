@@ -95,6 +95,29 @@ export const sidebar = style({
   },
 });
 
+// The notice lies over the top of the page and takes no room, so nothing
+// moves when it comes or goes, and a press goes through it to the page.
+// At the top it stays clear of toasts and background work at the bottom.
+export const noticeSlot = style({
+  position: "fixed",
+  zIndex: 1,
+  insetBlockStart: `calc(${pageTopVar} + ${vars.space.screen.compact})`,
+  insetInline: vars.space.screen.compact,
+  display: "flex",
+  justifyContent: "center",
+  pointerEvents: "none",
+});
+
+export const notice = style({
+  maxInlineSize: vars.size.content.narrow,
+  paddingBlock: vars.space.stack.regular,
+  paddingInline: vars.space.screen.compact,
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.l,
+  backgroundColor: vars.color.surfaceOverlay,
+  boxShadow: vars.shadow.l,
+});
+
 // As an item of the top bar the brand would otherwise keep the width of
 // its content, so a long name could never shrink to end in an ellipsis.
 export const brand = style({

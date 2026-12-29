@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { directoryQuery } from "../view-models/member-queries";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { directoryRead } from "../view-models/member-queries";
 import { PersonPanelView } from "../views/person-panel-view";
 import { useMembersFacade } from "./members-facade-context";
 
@@ -15,15 +16,17 @@ export function PersonPanel(props: {
   onClose: () => void;
   onExpand: (memberId: string) => void;
 }): ReactElement | null {
-  const people = useQuery({
-    ...directoryQuery(useMembersFacade()),
-    enabled: props.memberId !== undefined,
-  }).data?.people;
+  const facade = useMembersFacade();
   const memberId = props.memberId;
+  const directory = useRead(
+    memberId === undefined ? null : directoryRead(facade),
+  );
   if (memberId === undefined) {
     return null;
   }
-  const person = people?.find((candidate) => candidate.id === memberId);
+  const person = latestData(directory)?.people.find(
+    (candidate) => candidate.id === memberId,
+  );
   return (
     <PersonPanelView
       open={{

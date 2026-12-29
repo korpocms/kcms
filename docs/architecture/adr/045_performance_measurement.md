@@ -18,7 +18,8 @@
     [035_logging.md](./035_logging.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
     [043_search_across_features.md](./043_search_across_features.md);
-    [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md)
+    [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md);
+    [051_client_side_request_queue.md](./051_client_side_request_queue.md)
 
 ## Context
 
@@ -253,7 +254,8 @@ the installation comes to that limit.
 -   **Worker limit:** PHP cannot read the host's limit. An optional
     setting holds the number of workers the host allows, entered on the
     Health page by a user with `system.health.manage`. Without it, no
-    limit is shown and no check runs against it.
+    limit is shown and no check runs against it. The app also derives
+    from it how many requests a browser tab runs at once (ADR 051).
 
 ### Server-Timing header
 
@@ -510,6 +512,11 @@ Decided when the draft was discussed:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Derive the parallel     Project stakeholders
+                          requests of a browser
+                          tab from the worker
+                          limit
+
   2026-12-23              Add the key `dav` for   Project stakeholders
                           contacts sync, without
                           a budget

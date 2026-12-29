@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { OccurrenceEntry } from "../../domain/public-api/events-facade";
-import { occurrencesQuery } from "../view-models/event-queries";
+import { occurrencesRead } from "../view-models/event-queries";
 import { useEventsFacade } from "./events-facade-context";
 
 /**
@@ -12,6 +13,6 @@ export function useOccurrences(
   from: string,
   to: string,
 ): readonly OccurrenceEntry[] | undefined {
-  return useQuery(occurrencesQuery(useEventsFacade(), { from, to })).data
+  return latestData(useRead(occurrencesRead(useEventsFacade(), { from, to })))
     ?.occurrences;
 }

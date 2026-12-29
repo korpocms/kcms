@@ -93,10 +93,13 @@ application to create their initial page content.
     plugins register a path and a component, and `app/plugins` turns
     them into routes.
 -   **Data loading: TanStack Query, used only in view models.** View
-    models wrap facade calls in queries and mutations and map their
-    status to the view state. Views never see TanStack Query. Route
+    models use it through the core module `query`, which wraps facade
+    calls in reads and changes with typed states (ADR 037), and map these
+    to the view state. Views never see TanStack Query. Route
     loaders of the router are not used, because they would move data
-    loading out of the view models into route definitions.
+    loading out of the view models into route definitions. Only what
+    decides whether a route opens at all, such as the session, is read
+    in its `beforeLoad`.
 -   **Client state: no library.** Screen state lives in view models
     (`useState`, `useReducer`). App-wide state, such as the signed-in
     user and their permissions, comes through a React context provided
@@ -223,6 +226,9 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Use TanStack Query      Project stakeholders
+                          through the core module
+                          `query` (ADR 037)
   2026-12-24              Choose uqr for QR codes Project stakeholders
                           inside the design
                           system

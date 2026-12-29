@@ -1,5 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   type Album,
   type ChangeOutcome,
@@ -24,6 +30,12 @@ const EVERY_VISIBILITY: readonly Visibility[] = ["internal", "public"];
 
 type Toast = AlbumState["toast"];
 
+const albumRead = (facade: PhotosFacade, eventId: string) =>
+  defineRead({
+    key: [...PHOTOS_QUERY_KEY, "album", eventId],
+    run: (signal) => facade.album(eventId, signal),
+  });
+
 /**
  * The album of an event: its photos with the filter, the selection and
  * what it allows, the upload panel, whose uploads run on outside the
@@ -35,23 +47,17 @@ export function useAlbumViewModel(
   eventId: string,
   semesters: PhotosSemesters | undefined,
 ) {
-  const queryClient = useQueryClient();
-  const albumKey = [...PHOTOS_QUERY_KEY, "album", eventId];
-  const album = useQuery({
-    queryKey: albumKey,
-    queryFn: () => facade.album(eventId),
-  });
+  const cache = useReadCache();
+  const album = useRead(albumRead(facade, eventId));
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [isFullScreen, setFullScreen] = useState(false);
   const [dialog, setDialog] = useState<"none" | "confirm" | "deleting">("none");
-  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<AlbumState["notice"]>("none");
   const [toast, setToast] = useState<Toast>({ kind: "none" });
   const toastKey = useRef(0);
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
+  const refresh = () => cache.invalidate(PHOTOS_QUERY_KEY);
 
   // Uploads run outside the album, so they go on when the user leaves it;
   // each photo that arrives shows in its album.
@@ -63,8 +69,7 @@ export function useAlbumViewModel(
   // The same upload panel as on the page "Fotos".
   const panel = useUploadPanel(facade, semesters, upload);
 
-  const loaded: Album | null =
-    album.data?.kind === "album" ? album.data.album : null;
+  const loaded: Album | null = latestData(album) ?? null;
   const rows = (loaded?.photos ?? []).map((photo) => row(photo, facade));
   const uploaders = uploadersOf(rows);
   const everyUploader = uploaders.map((option) => option.id);
@@ -116,16 +121,11 @@ export function useAlbumViewModel(
     setToast({ kind, count, key: toastKey.current });
   };
 
-  const applied = (outcome: ChangeOutcome): boolean => {
+  const applied = (outcome: ReportedOutcome<ChangeOutcome>): boolean => {
     switch (outcome.kind) {
       case "changed":
-        queryClient.setQueryData(albumKey, {
-          kind: "album",
-          album: outcome.album,
-        });
-        void queryClient.invalidateQueries({
-          queryKey: [...PHOTOS_QUERY_KEY, "albums"],
-        });
+        cache.set(albumRead(facade, eventId), outcome.album);
+        void cache.invalidate([...PHOTOS_QUERY_KEY, "albums"]);
         setSelected([]);
         setNotice("none");
         return true;
@@ -134,44 +134,47 @@ export function useAlbumViewModel(
         setNotice("unknownPhoto");
         void refresh();
         return false;
+      case "serverError":
+      case "timeout":
+      case "unreachable":
+      case "invalidResponse":
+        setNotice("failed");
+        return false;
     }
   };
 
-  const changeVisibility = async (
-    ids: readonly string[],
-    isPublic: boolean,
-  ) => {
-    setBusy(true);
-    try {
-      if (applied(await facade.setVisibility(eventId, ids, isPublic))) {
+  const visibilityChange = useChange({
+    run: (change: { ids: readonly string[]; isPublic: boolean }) =>
+      facade.setVisibility(eventId, change.ids, change.isPublic),
+    onOutcome: (outcome, { ids, isPublic }) => {
+      if (applied(outcome)) {
         showToast(isPublic ? "madePublic" : "madeInternal", ids.length);
       }
-    } catch {
-      setNotice("failed");
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+  });
+  const busy = visibilityChange.isRunning;
+  const changeVisibility = (ids: readonly string[], isPublic: boolean) =>
+    visibilityChange.start({ ids, isPublic });
 
-  const confirmDelete = async () => {
-    const ids = selectedIds;
-    setDialog("deleting");
-    try {
-      if (applied(await facade.delete(eventId, ids))) {
+  const deletion = useChange({
+    run: (ids: readonly string[]) => facade.delete(eventId, ids),
+    onOutcome: (outcome, ids) => {
+      if (applied(outcome)) {
         showToast("deleted", ids.length);
       }
-    } catch {
-      setNotice("failed");
-    } finally {
       setDialog("none");
-    }
+    },
+  });
+  const confirmDelete = () => {
+    setDialog("deleting");
+    deletion.start(selectedIds);
   };
 
   const albumState = ((): AlbumState["album"] => {
-    if (album.isPending) {
+    if (album.kind === "idle" || album.kind === "loading") {
       return { kind: "loading" };
     }
-    if (album.isError) {
+    if (album.kind === "failed") {
       return { kind: "failed" };
     }
     if (loaded === null) {
@@ -265,12 +268,12 @@ export function useAlbumViewModel(
       setSelected([
         ...new Set([...selectedIds, ...shown.map((photo) => photo.id)]),
       ]),
-    onMakePublic: () => void changeVisibility(selectedIds, true),
-    onMakeInternal: () => void changeVisibility(selectedIds, false),
+    onMakePublic: () => changeVisibility(selectedIds, true),
+    onMakeInternal: () => changeVisibility(selectedIds, false),
     onSetPhotoVisibility: (isPublic: boolean) =>
-      void changeVisibility(openPhoto ? [openPhoto.id] : [], isPublic),
+      changeVisibility(openPhoto ? [openPhoto.id] : [], isPublic),
     onDelete: () => setDialog("confirm"),
-    onConfirmDelete: () => void confirmDelete(),
+    onConfirmDelete: confirmDelete,
     onCloseDialog: () => setDialog("none"),
     onUploadPanel: () => panel.open({ query: "", semesterIds: null, eventId }),
     uploadPanel: panel.props,

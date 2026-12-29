@@ -1,5 +1,8 @@
-import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
 import type {
   RegistrationFacade,
   RegistrationSubmitResult,
@@ -41,11 +44,9 @@ export function useRegistrationViewModel(facade: RegistrationFacade): {
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<RegistrationState["errors"]>({});
   const [status, setStatus] = useState<RegistrationStatus>("idle");
-  const submit = useMutation({
-    mutationFn: () => facade.submit({ ...values, website: honeypot }),
-    onMutate: () => setStatus("submitting"),
-    onSuccess: (result) => setStatus(statusAfter(result)),
-    onError: () => setStatus("failed"),
+  const submit = useChange({
+    run: () => facade.submit({ ...values, website: honeypot }),
+    onOutcome: (result) => setStatus(statusAfter(result)),
   });
 
   return {
@@ -56,7 +57,7 @@ export function useRegistrationViewModel(facade: RegistrationFacade): {
     },
     onHoneypotChange: setHoneypot,
     onSubmit: () => {
-      if (submit.isPending) {
+      if (submit.isRunning) {
         return;
       }
       const found = fieldErrors(values);
@@ -65,7 +66,8 @@ export function useRegistrationViewModel(facade: RegistrationFacade): {
         setStatus("idle");
         return;
       }
-      submit.mutate();
+      setStatus("submitting");
+      submit.start();
     },
   };
 }
@@ -85,11 +87,18 @@ function fieldErrors(
   return errors;
 }
 
-function statusAfter(result: RegistrationSubmitResult): RegistrationStatus {
-  switch (result) {
+function statusAfter(
+  result: ReportedOutcome<RegistrationSubmitResult>,
+): RegistrationStatus {
+  switch (result.kind) {
     case "received":
       return "sent";
     case "invalid":
       return "invalid";
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
   }
 }

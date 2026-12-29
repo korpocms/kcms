@@ -1,9 +1,8 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { RequestFailure } from "../../../core/result/public-api/request-result";
 import type { AccessGateway } from "../domain/ports/access-gateway";
 import type {
   AccountChangeOutcome,
-  AccountDirectory,
   LinkMail,
   LinkMailProblem,
 } from "../domain/model/accounts";
@@ -12,13 +11,9 @@ import type {
   DeviceCreationOutcome,
   DeviceRevocationOutcome,
 } from "../domain/model/devices";
-import type {
-  GroupPermissions,
-  GroupPermissionsChangeOutcome,
-} from "../domain/model/group-permissions";
+import type { GroupPermissionsChangeOutcome } from "../domain/model/group-permissions";
 import type {
   InvitationOutcome,
-  LinkCheck,
   LinkIssueOutcome,
   LinkUseOutcome,
   ResetRequestOutcome,
@@ -62,56 +57,59 @@ const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
 const FALLBACK_RETRY_AFTER_SECONDS = 60;
 
+/** Sent once: a repetition could act twice or fail after a lost success. */
+const ONCE = { retries: 0 };
+/** Sent once, and the answer waits for the mail server. */
+const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
 /**
- * The AccessGateway on the Access operations of the API (ADR 030).
+ * The AccessGateway on the Access operations of the API (ADR 030). A
+ * refusal the user can act on becomes its own kind; every other failure is
+ * passed on.
  */
 export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
   return {
-    async session(): Promise<Session> {
+    async session(signal) {
       const body: Body<"v1/access.session.get"> = {};
-      return sessionOf(
-        await rpc.call<ApiSession>("v1/access.session.get", body),
-      );
+      const result = await rpc.call<ApiSession>("v1/access.session.get", body, {
+        signal,
+      });
+      return result.kind === "success"
+        ? { kind: "success", data: sessionOf(result.data) }
+        : result;
     },
 
-    async login(email: string, password: string): Promise<LoginOutcome> {
+    async login(email, password): Promise<LoginOutcome> {
       const body: Body<"v1/access.login"> = { email, password };
-      try {
-        const session = await rpc.call<ApiSession>("v1/access.login", body);
-        return { kind: "signed-in", session: sessionOf(session) };
-      } catch (error) {
-        if (!(error instanceof ApiProblem)) {
-          throw error;
-        }
-        if (
-          error.status === UNPROCESSABLE &&
-          error.code === INVALID_CREDENTIALS
-        ) {
-          return { kind: "invalid-credentials" };
-        }
-        if (error.status === TOO_MANY_REQUESTS) {
-          return {
-            kind: "throttled",
-            retryAfterSeconds:
-              error.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
-          };
-        }
-        throw error;
+      const result = await rpc.call<ApiSession>("v1/access.login", body, ONCE);
+      if (result.kind === "success") {
+        return { kind: "signed-in", session: sessionOf(result.data) };
       }
+      return isRefusal(result, INVALID_CREDENTIALS)
+        ? { kind: "invalid-credentials" }
+        : throttledOr(result);
     },
 
-    async logout(): Promise<void> {
+    logout() {
       const body: Body<"v1/access.logout"> = {};
-      await rpc.call<Record<string, never>>("v1/access.logout", body);
+      return rpc.call<unknown>("v1/access.logout", body);
     },
 
-    async users(): Promise<AccountDirectory> {
+    async users(signal) {
       const body: Body<"v1/access.users.list"> = {};
-      const list = await rpc.call<components["schemas"]["UserList"]>(
+      const result = await rpc.call<components["schemas"]["UserList"]>(
         "v1/access.users.list",
         body,
+        { signal },
       );
-      return { accounts: list.users, linkMail: linkMailOf(list.linkMail) };
+      if (result.kind !== "success") {
+        return result;
+      }
+      const { users, linkMail } = result.data;
+      return {
+        kind: "success",
+        data: { accounts: users, linkMail: linkMailOf(linkMail) },
+      };
     },
 
     setAdministrator(id, administrator) {
@@ -127,197 +125,189 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
 
     async issuePasswordLink(id, delivery): Promise<LinkIssueOutcome> {
       const body: Body<"v1/access.passwordLinks.issue"> = { id, delivery };
-      try {
-        const link = await rpc.call<
-          components["schemas"]["IssuedPasswordLink"]
-        >("v1/access.passwordLinks.issue", body);
-        const expiresAt = new Date(link.expiresAt);
-        switch (link.outcome) {
-          case "mailed":
-            return { kind: "mailed", linkKind: link.kind, expiresAt };
-          case "mailFailed":
-            return {
-              kind: "mail-failed",
-              linkKind: link.kind,
-              reason: problemOf(link.reason ?? "notDelivered"),
-              url: absoluteAddress(link.url ?? ""),
-              expiresAt,
-            };
-          case "shown":
-            return {
-              kind: "shown",
-              linkKind: link.kind,
-              url: absoluteAddress(link.url ?? ""),
-              expiresAt,
-            };
+      const result = await rpc.call<
+        components["schemas"]["IssuedPasswordLink"]
+      >("v1/access.passwordLinks.issue", body, ONE_MAIL);
+      if (result.kind !== "success") {
+        if (isRefusal(result, MAIL_UNAVAILABLE)) {
+          return { kind: "mail-unavailable" };
         }
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-          return error.code === MAIL_UNAVAILABLE
-            ? { kind: "mail-unavailable" }
-            : { kind: "unknown-account" };
-        }
-        throw error;
+        return isRefusal(result) ? { kind: "unknown-account" } : result;
+      }
+      const link = result.data;
+      const expiresAt = new Date(link.expiresAt);
+      switch (link.outcome) {
+        case "mailed":
+          return { kind: "mailed", linkKind: link.kind, expiresAt };
+        case "mailFailed":
+          return {
+            kind: "mail-failed",
+            linkKind: link.kind,
+            reason: problemOf(link.reason ?? "notDelivered"),
+            url: absoluteAddress(link.url ?? ""),
+            expiresAt,
+          };
+        case "shown":
+          return {
+            kind: "shown",
+            linkKind: link.kind,
+            url: absoluteAddress(link.url ?? ""),
+            expiresAt,
+          };
       }
     },
 
     async sendInvitation(id): Promise<InvitationOutcome> {
       const body: Body<"v1/access.users.sendInvitation"> = { userId: id };
-      try {
-        const { invitation } = await rpc.call<
-          components["schemas"]["InvitationResult"]
-        >("v1/access.users.sendInvitation", body);
-        switch (invitation.status) {
-          case "sent":
-            return {
-              kind: "sent",
-              expiresAt: new Date(invitation.expiresAt ?? ""),
-            };
-          case "failed":
-          case "unavailable":
-            return {
-              kind: invitation.status,
-              reason: problemOf(invitation.reason ?? "notDelivered"),
-              link:
-                invitation.link === undefined ||
-                invitation.expiresAt === undefined
-                  ? null
-                  : {
-                      url: absoluteAddress(invitation.link),
-                      expiresAt: new Date(invitation.expiresAt),
-                    },
-            };
-        }
-      } catch (error) {
-        if (isProblem(error, ACCOUNT_HAS_PASSWORD)) {
+      const result = await rpc.call<components["schemas"]["InvitationResult"]>(
+        "v1/access.users.sendInvitation",
+        body,
+        ONE_MAIL,
+      );
+      if (result.kind !== "success") {
+        if (isRefusal(result, ACCOUNT_HAS_PASSWORD)) {
           return { kind: "has-password" };
         }
-        if (isProblem(error, ACCOUNT_BLOCKED)) {
+        if (isRefusal(result, ACCOUNT_BLOCKED)) {
           return { kind: "blocked" };
         }
-        if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-          return { kind: "unknown-account" };
-        }
-        throw error;
+        return isRefusal(result) ? { kind: "unknown-account" } : result;
+      }
+      const { invitation } = result.data;
+      switch (invitation.status) {
+        case "sent":
+          return {
+            kind: "sent",
+            expiresAt: new Date(invitation.expiresAt ?? ""),
+          };
+        case "failed":
+        case "unavailable":
+          return {
+            kind: invitation.status,
+            reason: problemOf(invitation.reason ?? "notDelivered"),
+            link:
+              invitation.link === undefined ||
+              invitation.expiresAt === undefined
+                ? null
+                : {
+                    url: absoluteAddress(invitation.link),
+                    expiresAt: new Date(invitation.expiresAt),
+                  },
+          };
       }
     },
 
     async requestPasswordReset(email): Promise<ResetRequestOutcome> {
       const body: Body<"v1/access.passwordReset.request"> = { email };
-      try {
-        await rpc.call<Record<string, never>>(
-          "v1/access.passwordReset.request",
-          body,
-        );
+      const result = await rpc.call<unknown>(
+        "v1/access.passwordReset.request",
+        body,
+        ONE_MAIL,
+      );
+      if (result.kind === "success") {
         return { kind: "requested" };
-      } catch (error) {
-        if (isProblem(error, MAIL_UNAVAILABLE)) {
-          return { kind: "unavailable" };
-        }
-        if (error instanceof ApiProblem && error.status === TOO_MANY_REQUESTS) {
-          return {
-            kind: "throttled",
-            retryAfterSeconds:
-              error.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
-          };
-        }
-        throw error;
       }
+      return isRefusal(result, MAIL_UNAVAILABLE)
+        ? { kind: "unavailable" }
+        : throttledOr(result);
     },
 
-    async inspectPasswordLink(token): Promise<LinkCheck> {
+    async inspectPasswordLink(token, signal) {
       const body: Body<"v1/access.passwordLink.inspect"> = { token };
-      try {
-        const account = await rpc.call<
-          components["schemas"]["PasswordLinkAccount"]
-        >("v1/access.passwordLink.inspect", body);
-        return {
+      const result = await rpc.call<
+        components["schemas"]["PasswordLinkAccount"]
+      >("v1/access.passwordLink.inspect", body, { signal });
+      if (result.kind !== "success") {
+        return isRefusal(result, INVALID_LINK)
+          ? { kind: "success", data: { kind: "invalid" } }
+          : result;
+      }
+      const account = result.data;
+      return {
+        kind: "success",
+        data: {
           kind: "valid",
           linkKind: account.kind,
           displayName: account.displayName,
           email: account.email,
-        };
-      } catch (error) {
-        if (isProblem(error, INVALID_LINK)) {
-          return { kind: "invalid" };
-        }
-        throw error;
-      }
+        },
+      };
     },
 
     async setPasswordWithLink(token, password): Promise<LinkUseOutcome> {
       const body: Body<"v1/access.passwordLink.use"> = { token, password };
-      try {
-        const session = await rpc.call<ApiSession>(
-          "v1/access.passwordLink.use",
-          body,
-        );
-        return { kind: "signed-in", session: sessionOf(session) };
-      } catch (error) {
-        if (isProblem(error, INVALID_LINK)) {
-          return { kind: "invalid-link" };
-        }
-        if (isProblem(error, PASSWORD_REJECTED)) {
-          return { kind: "password-rejected" };
-        }
-        throw error;
+      const result = await rpc.call<ApiSession>(
+        "v1/access.passwordLink.use",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return { kind: "signed-in", session: sessionOf(result.data) };
       }
+      if (isRefusal(result, INVALID_LINK)) {
+        return { kind: "invalid-link" };
+      }
+      return isRefusal(result, PASSWORD_REJECTED)
+        ? { kind: "password-rejected" }
+        : result;
     },
 
-    async devices(): Promise<readonly Device[]> {
+    async devices(signal) {
       const body: Body<"v1/access.devices.list"> = {};
-      const list = await rpc.call<components["schemas"]["DeviceList"]>(
+      const result = await rpc.call<components["schemas"]["DeviceList"]>(
         "v1/access.devices.list",
         body,
+        { signal },
       );
-      return list.devices.map(deviceOf);
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.devices.map(deviceOf) }
+        : result;
     },
 
     async createDevice(name): Promise<DeviceCreationOutcome> {
       const body: Body<"v1/access.devices.create"> = { name };
-      try {
-        const created = await rpc.call<components["schemas"]["CreatedDevice"]>(
-          "v1/access.devices.create",
-          body,
-        );
+      const result = await rpc.call<components["schemas"]["CreatedDevice"]>(
+        "v1/access.devices.create",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        const { device, username, password } = result.data;
         return {
           kind: "created",
-          device: deviceOf(created.device),
-          username: created.username,
-          password: created.password,
+          device: deviceOf(device),
+          username,
+          password,
         };
-      } catch (error) {
-        if (isProblem(error, INVALID_DEVICE_NAME)) {
-          return { kind: "invalid-name" };
-        }
-        if (isProblem(error, TOO_MANY_DEVICES)) {
-          return { kind: "too-many-devices" };
-        }
-        throw error;
       }
+      if (isRefusal(result, INVALID_DEVICE_NAME)) {
+        return { kind: "invalid-name" };
+      }
+      return isRefusal(result, TOO_MANY_DEVICES)
+        ? { kind: "too-many-devices" }
+        : result;
     },
 
     async revokeDevice(id): Promise<DeviceRevocationOutcome> {
       const body: Body<"v1/access.devices.revoke"> = { id };
-      try {
-        const list = await rpc.call<components["schemas"]["DeviceList"]>(
-          "v1/access.devices.revoke",
-          body,
-        );
-        return { kind: "revoked", devices: list.devices.map(deviceOf) };
-      } catch (error) {
-        if (isProblem(error, UNKNOWN_DEVICE)) {
-          return { kind: "unknown-device" };
-        }
-        throw error;
+      const result = await rpc.call<components["schemas"]["DeviceList"]>(
+        "v1/access.devices.revoke",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "revoked", devices: result.data.devices.map(deviceOf) };
       }
+      return isRefusal(result, UNKNOWN_DEVICE)
+        ? { kind: "unknown-device" }
+        : result;
     },
 
-    groupPermissions(group): Promise<GroupPermissions> {
+    groupPermissions(group, signal) {
       const body: Body<"v1/access.groupPermissions.get"> = { group };
       return rpc.call<ApiGroupPermissions>(
         "v1/access.groupPermissions.get",
         body,
+        { signal },
       );
     },
 
@@ -329,24 +319,16 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         group,
         permissions,
       };
-      try {
-        return {
-          kind: "done",
-          permissions: await rpc.call<ApiGroupPermissions>(
-            "v1/access.groupPermissions.set",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (
-          error instanceof ApiProblem &&
-          error.status === UNPROCESSABLE &&
-          error.code === UNKNOWN_PERMISSION
-        ) {
-          return { kind: "unknown-permission" };
-        }
-        throw error;
+      const result = await rpc.call<ApiGroupPermissions>(
+        "v1/access.groupPermissions.set",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "done", permissions: result.data };
       }
+      return isRefusal(result, UNKNOWN_PERMISSION)
+        ? { kind: "unknown-permission" }
+        : result;
     },
   };
 }
@@ -360,12 +342,28 @@ function deviceOf(device: ApiDevice): Device {
   };
 }
 
-function isProblem(error: unknown, code: number): boolean {
+/** Whether a failure is a business error, with this code if one is given. */
+function isRefusal(failure: RequestFailure, code?: number): boolean {
   return (
-    error instanceof ApiProblem &&
-    error.status === UNPROCESSABLE &&
-    error.code === code
+    failure.kind === "serverError" &&
+    failure.status === UNPROCESSABLE &&
+    (code === undefined || failure.code === code)
   );
+}
+
+/** The wait after too many requests, or the failure as it is. */
+function throttledOr(
+  failure: RequestFailure,
+):
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number }
+  | RequestFailure {
+  return failure.kind === "serverError" && failure.status === TOO_MANY_REQUESTS
+    ? {
+        kind: "throttled",
+        retryAfterSeconds:
+          failure.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
+      }
+    : failure;
 }
 
 /**
@@ -413,6 +411,7 @@ function sessionOf(session: ApiSession): Session {
           },
     permissions: [...session.permissions],
     timeZone: session.timeZone,
+    parallelRequests: session.parallelRequests,
   };
 }
 
@@ -421,20 +420,15 @@ async function accountChange<Operation extends keyof operations>(
   operation: Operation,
   body: Body<Operation>,
 ): Promise<AccountChangeOutcome> {
-  try {
-    await rpc.call<unknown>(operation, body);
-    return "done";
-  } catch (error) {
-    if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-      switch (error.code) {
-        case LAST_ADMINISTRATOR:
-          return "last-administrator";
-        case NO_MEMBER:
-          return "no-member";
-        default:
-          return "refused";
-      }
-    }
-    throw error;
+  const result = await rpc.call<unknown>(operation, body);
+  if (result.kind === "success") {
+    return { kind: "done" };
   }
+  if (isRefusal(result, LAST_ADMINISTRATOR)) {
+    return { kind: "last-administrator" };
+  }
+  if (isRefusal(result, NO_MEMBER)) {
+    return { kind: "no-member" };
+  }
+  return isRefusal(result) ? { kind: "refused" } : result;
 }

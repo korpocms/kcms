@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { REQUESTS_QUERY_KEY } from "../view-models/requests-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { requestsRead } from "../view-models/requests-query";
 import { useRegistrationFacade } from "./registration-facade-context";
 
 /**
@@ -9,10 +10,6 @@ import { useRegistrationFacade } from "./registration-facade-context";
  */
 export function useOpenRequestCount(enabled: boolean): number | undefined {
   const facade = useRegistrationFacade();
-  const requests = useQuery({
-    queryKey: REQUESTS_QUERY_KEY,
-    queryFn: () => facade.requests(false),
-    enabled,
-  });
-  return requests.data?.length;
+  const requests = useRead(enabled ? requestsRead(facade) : null);
+  return latestData(requests)?.length;
 }

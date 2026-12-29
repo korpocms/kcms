@@ -73,6 +73,18 @@ final readonly class HealthService
         return null === $this->workerLimit->save($workers) ? null : ChangeWorkerLimitFailure::StorageFailed;
     }
 
+    /**
+     * How many requests one browser tab may run at once (ADR 051). A
+     * worker limit that cannot be read, which the store logs, counts as
+     * none: the app must work without it.
+     */
+    public function parallelRequests(): int
+    {
+        $workerLimit = $this->workerLimit->read();
+
+        return WorkerLimit::parallelRequests($workerLimit instanceof ReadWorkerLimitFailure ? null : $workerLimit->workers);
+    }
+
     #[\NoDiscard]
     private function unreadable(ReadAggregatesFailure|ReadPeaksFailure $failure): ReadHealthFailure
     {

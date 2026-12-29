@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
   Device,
@@ -26,8 +27,8 @@ import type { AccessGateway } from "../ports/access-gateway";
 export class AccessService {
   constructor(private readonly gateway: AccessGateway) {}
 
-  session(): Promise<Session> {
-    return this.gateway.session();
+  session(signal: AbortSignal): Promise<RequestResult<Session>> {
+    return this.gateway.session(signal);
   }
 
   /**
@@ -38,12 +39,12 @@ export class AccessService {
     return this.gateway.login(email.trim(), password);
   }
 
-  logout(): Promise<void> {
+  logout(): Promise<RequestResult<unknown>> {
     return this.gateway.logout();
   }
 
-  users(): Promise<AccountDirectory> {
-    return this.gateway.users();
+  users(signal: AbortSignal): Promise<RequestResult<AccountDirectory>> {
+    return this.gateway.users(signal);
   }
 
   setAdministrator(
@@ -76,8 +77,11 @@ export class AccessService {
     return this.gateway.requestPasswordReset(email.trim());
   }
 
-  inspectPasswordLink(token: string): Promise<LinkCheck> {
-    return this.gateway.inspectPasswordLink(token);
+  inspectPasswordLink(
+    token: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<LinkCheck>> {
+    return this.gateway.inspectPasswordLink(token, signal);
   }
 
   /** Sets the password exactly as typed. */
@@ -88,8 +92,8 @@ export class AccessService {
     return this.gateway.setPasswordWithLink(token, password);
   }
 
-  devices(): Promise<readonly Device[]> {
-    return this.gateway.devices();
+  devices(signal: AbortSignal): Promise<RequestResult<readonly Device[]>> {
+    return this.gateway.devices(signal);
   }
 
   createDevice(name: string): Promise<DeviceCreationOutcome> {
@@ -100,8 +104,11 @@ export class AccessService {
     return this.gateway.revokeDevice(id);
   }
 
-  groupPermissions(group: string): Promise<GroupPermissions> {
-    return this.gateway.groupPermissions(group);
+  groupPermissions(
+    group: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<GroupPermissions>> {
+    return this.gateway.groupPermissions(group, signal);
   }
 
   setGroupPermissions(

@@ -1,8 +1,6 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   AssociationSaveOutcome,
-  AssociationSettings,
   AssociationSettingsProblem,
   FaviconUploadOutcome,
 } from "../domain/model/association-settings";
@@ -25,25 +23,29 @@ const ADDRESS_POINTER = /^\/addresses\/(\d+)$/;
 /**
  * The AssociationGateway on the Association operations of the API. A
  * refused value of the settings becomes a problem at its field; every
- * other error is thrown.
+ * other failure is passed on.
  */
 export function createAssociationApiGateway(
   rpc: RpcClient,
 ): AssociationGateway {
   return {
-    async name(): Promise<string | null> {
+    async name(signal) {
       const body: Body<"v1/association.name.get"> = {};
-      const answer = await rpc.call<Schemas["AssociationName"]>(
+      const result = await rpc.call<Schemas["AssociationName"]>(
         "v1/association.name.get",
         body,
+        { signal },
       );
-      return answer.name;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.name }
+        : result;
     },
-    settings(): Promise<AssociationSettings> {
+    settings(signal) {
       const body: Body<"v1/association.settings.get"> = {};
       return rpc.call<Schemas["AssociationSettings"]>(
         "v1/association.settings.get",
         body,
+        { signal },
       );
     },
     async saveSettings(draft): Promise<AssociationSaveOutcome> {
@@ -51,23 +53,19 @@ export function createAssociationApiGateway(
         name: draft.name === "" ? null : draft.name,
         addresses: draft.addresses,
       };
-      try {
-        return {
-          kind: "saved",
-          settings: await rpc.call<Schemas["AssociationSettings"]>(
-            "v1/association.settings.save",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
-          return {
-            kind: "rejected",
-            problems: error.errors.map((field) => problemAt(field.pointer)),
-          };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["AssociationSettings"]>(
+        "v1/association.settings.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", settings: result.data };
       }
+      return result.kind === "serverError" && result.status === BAD_REQUEST
+        ? {
+            kind: "rejected",
+            problems: result.errors.map((field) => problemAt(field.pointer)),
+          }
+        : result;
     },
     async uploadFavicon(file): Promise<FaviconUploadOutcome> {
       const prepared = await prepareFavicon(file);
@@ -75,16 +73,16 @@ export function createAssociationApiGateway(
         return { kind: "unreadable" };
       }
       const meta: Schemas["AssociationFaviconUploadMeta"] = {};
-      return {
-        kind: "saved",
-        settings: await rpc.upload<Schemas["AssociationSettings"]>(
-          "v1/association.favicon.upload",
-          meta,
-          prepared,
-        ),
-      };
+      const result = await rpc.upload<Schemas["AssociationSettings"]>(
+        "v1/association.favicon.upload",
+        meta,
+        prepared,
+      );
+      return result.kind === "success"
+        ? { kind: "saved", settings: result.data }
+        : result;
     },
-    removeFavicon(): Promise<AssociationSettings> {
+    removeFavicon() {
       const body: Body<"v1/association.favicon.remove"> = {};
       return rpc.call<Schemas["AssociationSettings"]>(
         "v1/association.favicon.remove",

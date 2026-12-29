@@ -108,7 +108,8 @@ The PHP backend and the React frontend each have their own module graph:
   system itself is deferred: no plugin code exists until its boundary is
   redesigned.
 - **Restricted modules:** outgoing HTTP goes only through the core networking
-  module, and browser storage only through the core storage module.
+  module, browser storage only through the core storage module, and TanStack
+  Query only through the core query module.
 
 The [architecture enforcement matrix](docs/architecture/architecture-enforcement.md)
 is the authoritative list of rules and how they are checked. The PHP rules

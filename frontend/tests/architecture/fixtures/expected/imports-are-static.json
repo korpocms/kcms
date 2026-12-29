@@ -34,5 +34,17 @@
   {
     "file": "features/beta/domain/public-api/beta-index.ts",
     "detail": "line 4: re-exports from \"../model/beta\"; import from the declaring file instead"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 5: re-exports from \"@tanstack/react-query\"; import from the declaring file instead"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 7: uses the type import(\"@tanstack/react-query\"); use import type"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 8: imports \"@tanstack/react-query\" dynamically; only app/composition and core/plugin-loader/internal may"
   }
 ]

@@ -1,9 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   MemberAddressView,
   MemberProfileView,
+  MembersChangeOutcome,
   MembersFacade,
+  SaveMemberPhotoOutcome,
+  SaveMemberProfileOutcome,
 } from "../../domain/public-api/members-facade";
 import type {
   LoadedProfile,
@@ -16,7 +22,7 @@ import type {
   ProfileNotice,
   ProfileState,
 } from "../views/profile-view";
-import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
+import { MEMBERS_QUERY_KEY, photoRead, profileRead } from "./member-queries";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
 import {
   blobOf,
@@ -101,23 +107,42 @@ export function useProfileViewModel(
   memberId: string | undefined,
   useExtras: (memberId: string | undefined) => ProfileExtras,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [draft, setDraft] = useState<Draft>(NONE);
   const [notice, setNotice] = useState<ProfileNotice>({ kind: "none" });
   const [hidden, setHidden] = useState<readonly string[]>([]);
-  const profile = useQuery(profileQuery(facade, memberId ?? null));
-  const found =
-    profile.data?.kind === "found" ? profile.data.profile : undefined;
-  const photo = useQuery({
-    ...photoQuery(facade, found?.id ?? "", "square"),
-    enabled: found?.hasPhoto === true,
-  });
+  const profile = useRead(profileRead(facade, memberId ?? null));
+  const outcome = latestData(profile);
+  const found = outcome?.kind === "found" ? outcome.profile : undefined;
+  const withPhoto = found?.hasPhoto === true ? found.id : undefined;
+  const photo = useRead(
+    withPhoto === undefined ? null : photoRead(facade, withPhoto, "square"),
+  );
   // The original is large and shown only on request.
   const [isViewingPhoto, setViewingPhoto] = useState(false);
-  const originalPhoto = useQuery({
-    ...photoQuery(facade, found?.id ?? "", "original"),
-    enabled: found?.hasPhoto === true && isViewingPhoto,
-  });
+  const originalPhoto = useRead(
+    withPhoto !== undefined && isViewingPhoto
+      ? photoRead(facade, withPhoto, "original")
+      : null,
+  );
+  // The photo panel starts with the current photo until one is picked;
+  // closing the panel cancels the request.
+  const currentPhoto = useRead(
+    withPhoto !== undefined && draft.kind === "photo" && draft.pick === null
+      ? photoRead(facade, withPhoto, "original")
+      : null,
+  );
+  const currentUrl =
+    currentPhoto.kind === "loaded" && !currentPhoto.isRefreshing
+      ? currentPhoto.data
+      : null;
+  // ponytail: the cut starts in the middle; store the cut with the photo
+  // if members want to keep their last one.
+  useEffect(() => {
+    if (currentUrl !== null) {
+      void pickPhoto(setDraft, blobOf(currentUrl), false);
+    }
+  }, [currentUrl]);
   const pickUrl = draft.kind === "photo" ? draft.pick?.url : undefined;
   // The object URL of a chosen photo lives as long as it is shown.
   useEffect(
@@ -128,53 +153,16 @@ export function useProfileViewModel(
     },
     [pickUrl],
   );
-  // Shows file for cutting while the photo panel is open, replacing a
-  // photo picked before only if replace; false if it is unreadable.
-  const pickPhoto = async (file: Blob, replace: boolean) => {
-    const size = await photoSize(file);
-    if (size === null || Math.min(size.width, size.height) < MIN_SIDE) {
-      return false;
-    }
-    const url = URL.createObjectURL(file);
-    const pick: PhotoPick = {
-      file,
-      url,
-      ...size,
-      crop: centredCrop(size.width, size.height),
-    };
-    setDraft((current) => {
-      if (current.kind === "photo" && (replace || current.pick === null)) {
-        return { ...current, pick };
-      }
-      // The panel closed, or another photo was chosen, meanwhile.
-      URL.revokeObjectURL(url);
-      return current;
-    });
-    return true;
-  };
-  // ponytail: the cut starts in the middle; store the cut with the photo
-  // if members want to keep their last one.
-  const showCurrentPhoto = async (memberId: string) => {
-    const original = await queryClient
-      .fetchQuery(photoQuery(facade, memberId, "original"))
-      .catch(() => null);
-    if (original !== null) {
-      await pickPhoto(blobOf(original), false);
-    }
-  };
   const extras = useExtras(found?.id);
-  const reload = () =>
-    queryClient.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
-  const save = useMutation({
-    mutationFn: (change: () => Promise<ProfileNotice>) => change(),
-    onSuccess: (outcome) => {
+  const save = useChange({
+    run: (change: () => Promise<ProfileNotice>) => change(),
+    onOutcome: (outcome) => {
       setNotice(outcome);
       if (outcome.kind === "none") {
         setDraft(NONE);
       }
     },
-    onError: () => setNotice({ kind: "failed" }),
-    onSettled: reload,
+    onSettled: () => cache.invalidate(MEMBERS_QUERY_KEY),
   });
   const open = (next: Draft): void => {
     setNotice({ kind: "none" });
@@ -185,27 +173,26 @@ export function useProfileViewModel(
     setDraft(NONE);
   };
   const saveProfile = (current: MemberProfileView, input: Partial<Input>) =>
-    save.mutate(async () => {
-      const outcome = await facade.saveProfile(current.id, {
-        ...inputOf(current),
-        ...input,
-      });
-      switch (outcome.kind) {
-        case "saved":
-          return { kind: "none" };
-        case "refused":
-          return { kind: "refused", reason: outcome.reason };
-      }
-    });
-  const pictureUrl = photo.data ?? null;
-  const originalPictureUrl = originalPhoto.data ?? null;
+    save.start(async () =>
+      profileNoticeOf(
+        await facade.saveProfile(current.id, {
+          ...inputOf(current),
+          ...input,
+        }),
+      ),
+    );
+  const pictureUrl = latestData(photo) ?? null;
+  const originalPictureUrl = latestData(originalPhoto) ?? null;
 
   const state = ((): ProfileState => {
-    if (profile.isPending) {
-      return { kind: "loading" };
-    }
-    if (profile.isError) {
-      return { kind: "failed" };
+    switch (profile.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        break;
     }
     switch (profile.data.kind) {
       case "no-own-member":
@@ -221,7 +208,7 @@ export function useProfileViewModel(
           hidden,
           dialogOf(draft, profile.data.profile.hasPhoto),
           notice,
-          save.isPending ? "pending" : "enabled",
+          save.isRunning ? "pending" : "enabled",
         );
     }
   })();
@@ -264,11 +251,7 @@ export function useProfileViewModel(
             checked: false,
           });
         case "photo":
-          open({ kind, pick: null });
-          if (found.hasPhoto) {
-            void showCurrentPhoto(found.id);
-          }
-          return;
+          return open({ kind, pick: null });
       }
     },
     onDialogClose: close,
@@ -321,26 +304,14 @@ export function useProfileViewModel(
           if (pick === null) {
             return close();
           }
-          return save.mutate(async () => {
+          return save.start(async () => {
             const cuts = await cutPhoto(pick.file, pick.crop);
             if (cuts === null) {
               return { kind: "photo-unsupported" };
             }
-            const outcome = await facade.savePhoto(
-              found.id,
-              cuts.original,
-              cuts.square,
+            return photoNoticeOf(
+              await facade.savePhoto(found.id, cuts.original, cuts.square),
             );
-            switch (outcome) {
-              case "done":
-                return { kind: "none" };
-              case "unsupported-image":
-                return { kind: "photo-unsupported" };
-              case "too-large":
-                return { kind: "photo-too-large" };
-              case "refused":
-                return { kind: "failed" };
-            }
           });
         }
       }
@@ -392,7 +363,7 @@ export function useProfileViewModel(
       ),
     onPhotoSelect: async (file: File) => {
       setNotice({ kind: "none" });
-      if (!(await pickPhoto(file, true))) {
+      if (!(await pickPhoto(setDraft, file, true))) {
         setNotice({ kind: "photo-unsupported" });
       }
     },
@@ -407,11 +378,7 @@ export function useProfileViewModel(
       if (found === undefined) {
         return;
       }
-      save.mutate(async () =>
-        (await facade.removePhoto(found.id)) === "done"
-          ? { kind: "none" }
-          : { kind: "failed" },
-      );
+      save.start(async () => photoNoticeOf(await facade.removePhoto(found.id)));
     },
     onFilterChange: setHidden,
     onFilterReset: () => setHidden([]),
@@ -419,6 +386,74 @@ export function useProfileViewModel(
 }
 
 type Input = Parameters<MembersFacade["saveProfile"]>[1];
+
+/**
+ * Shows file for cutting while the photo panel is open, replacing a photo
+ * picked before only if replace; false if it is unreadable.
+ */
+async function pickPhoto(
+  setDraft: Dispatch<SetStateAction<Draft>>,
+  file: Blob,
+  replace: boolean,
+): Promise<boolean> {
+  const size = await photoSize(file);
+  if (size === null || Math.min(size.width, size.height) < MIN_SIDE) {
+    return false;
+  }
+  const url = URL.createObjectURL(file);
+  const pick: PhotoPick = {
+    file,
+    url,
+    ...size,
+    crop: centredCrop(size.width, size.height),
+  };
+  setDraft((current) => {
+    if (current.kind === "photo" && (replace || current.pick === null)) {
+      return { ...current, pick };
+    }
+    // The panel closed, or another photo was chosen, meanwhile.
+    URL.revokeObjectURL(url);
+    return current;
+  });
+  return true;
+}
+
+function profileNoticeOf(outcome: SaveMemberProfileOutcome): ProfileNotice {
+  switch (outcome.kind) {
+    case "saved":
+      return { kind: "none" };
+    case "refused":
+      return { kind: "refused", reason: outcome.reason };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return { kind: "failed" };
+  }
+}
+
+/** The notice after saving or removing the photo. */
+function photoNoticeOf(
+  outcome: SaveMemberPhotoOutcome | MembersChangeOutcome,
+): ProfileNotice {
+  switch (outcome.kind) {
+    case "done":
+      return { kind: "none" };
+    case "unsupported-image":
+      return { kind: "photo-unsupported" };
+    case "too-large":
+      return { kind: "photo-too-large" };
+    case "refused":
+    case "account-needs-member":
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return { kind: "failed" };
+  }
+}
 
 const EMPTY_ADDRESS: AddressDraft = {
   label: "",

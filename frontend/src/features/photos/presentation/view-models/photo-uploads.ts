@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { PhotosFacade } from "../../domain/public-api/photos-facade";
-import type { PhotoUpload, UploadProblem } from "../views/upload-progress-view";
+import type {
+  PhotosFacade,
+  UploadOutcome,
+} from "../../domain/public-api/photos-facade";
+import type { PhotoUpload } from "../views/upload-progress-view";
 
 /** The event photos are uploaded into. */
 export type UploadTarget = { readonly id: string; readonly title: string };
@@ -45,25 +48,37 @@ async function run(): Promise<void> {
   isRunning = true;
   for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
     const { id, file, target } = job;
-    setStatus(id, { kind: "sending", fraction: 0 });
-    try {
-      const outcome = await job.facade.upload(target.id, file, (fraction) =>
-        setStatus(id, { kind: "sending", fraction }),
-      );
-      if (outcome.kind === "uploaded") {
-        setStatus(id, { kind: "done" });
-        job.onUploaded();
-      } else {
-        setStatus(id, { kind: "failed", problem: outcome.kind });
-      }
-    } catch {
-      setStatus(id, {
-        kind: "failed",
-        problem: "failed" satisfies UploadProblem,
-      });
+    // It stays waiting while it is prepared and until the network client
+    // has a free slot for it.
+    const outcome = await job.facade.upload(target.id, file, {
+      onStart: () => setStatus(id, { kind: "sending", fraction: 0 }),
+      onProgress: (fraction) => setStatus(id, { kind: "sending", fraction }),
+    });
+    setStatus(id, statusOf(outcome));
+    if (outcome.kind === "uploaded") {
+      job.onUploaded();
     }
   }
   isRunning = false;
+}
+
+function statusOf(outcome: UploadOutcome): PhotoUpload["status"] {
+  switch (outcome.kind) {
+    case "uploaded":
+      return { kind: "done" };
+    case "unknownEvent":
+    case "unreadable":
+    case "unsupported":
+    case "tooLarge":
+    case "unavailable":
+      return { kind: "failed", problem: outcome.kind };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return { kind: "failed", problem: "failed" };
+  }
 }
 
 /**

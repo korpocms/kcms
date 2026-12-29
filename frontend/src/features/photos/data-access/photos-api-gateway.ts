@@ -1,12 +1,9 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
-  AlbumList,
-  AlbumOutcome,
-  ChangeOutcome,
-  EventChoice,
-  UploadOutcome,
-} from "../domain/model/photos";
+  RequestFailure,
+  RequestResult,
+} from "../../../core/result/public-api/request-result";
+import type { ChangeOutcome, UploadOutcome } from "../domain/model/photos";
 import type { PhotosGateway } from "../domain/ports/photos-gateway";
 import { jpegName, preparePhoto } from "./photo-preparation";
 import type { components, operations } from "./photos-api-types";
@@ -28,46 +25,47 @@ const PROCESSING_UNAVAILABLE = 5;
 /** The address below which the photos are delivered (ADR 048). */
 const CONTENT_PATH = "/content/photos";
 
+/** Sent once: a repetition could store the photo twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The PhotosGateway on the Photos operations of the API. Business errors
  * and an image too large for the host become a refused outcome; every
- * other error is thrown.
+ * other failure is passed on.
  */
 export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
   return {
-    async albums(range): Promise<AlbumList> {
+    albums(range, signal) {
       const body: Body<"v1/photos.albums.list"> = range;
-      return await rpc.call<Schemas["PhotosAlbumList"]>(
+      return rpc.call<Schemas["PhotosAlbumList"]>(
         "v1/photos.albums.list",
         body,
+        { signal },
       );
     },
-    async album(eventId): Promise<AlbumOutcome> {
+    async album(eventId, signal) {
       const body: Body<"v1/photos.album.get"> = { eventId };
-      try {
-        return {
-          kind: "album",
-          album: await rpc.call<Schemas["PhotosAlbum"]>(
-            "v1/photos.album.get",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (isRefusal(error, UNKNOWN_EVENT)) {
-          return { kind: "missing" };
-        }
-        throw error;
-      }
+      const result = await rpc.call<Schemas["PhotosAlbum"]>(
+        "v1/photos.album.get",
+        body,
+        { signal },
+      );
+      return isRefusal(result, UNKNOWN_EVENT)
+        ? { kind: "success", data: null }
+        : result;
     },
-    async eventChoices(): Promise<readonly EventChoice[]> {
+    async eventChoices(signal) {
       const body: Body<"v1/photos.eventChoices.list"> = {};
-      const list = await rpc.call<Schemas["PhotosEventList"]>(
+      const result = await rpc.call<Schemas["PhotosEventList"]>(
         "v1/photos.eventChoices.list",
         body,
+        { signal },
       );
-      return list.events;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.events }
+        : result;
     },
-    async upload(eventId, file, onProgress): Promise<UploadOutcome> {
+    async upload(eventId, file, progress): Promise<UploadOutcome> {
       const prepared = await preparePhoto(file);
       if (prepared === null) {
         return { kind: "unreadable" };
@@ -76,34 +74,20 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
         eventId,
         takenAt: prepared.takenAt,
       };
-      try {
-        return {
-          kind: "uploaded",
-          photo: await rpc.upload<Schemas["PhotosPhoto"]>(
-            "v1/photos.upload",
-            meta,
-            prepared.file,
-            (sent, total) => onProgress(total === 0 ? 1 : sent / total),
-          ),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === CONTENT_TOO_LARGE) {
-          return { kind: "tooLarge" };
-        }
-        if (isRefusal(error, UNKNOWN_EVENT)) {
-          return { kind: "unknownEvent" };
-        }
-        if (isRefusal(error, UNSUPPORTED_IMAGE)) {
-          return { kind: "unsupported" };
-        }
-        if (isRefusal(error, IMAGE_TOO_LARGE)) {
-          return { kind: "tooLarge" };
-        }
-        if (isRefusal(error, PROCESSING_UNAVAILABLE)) {
-          return { kind: "unavailable" };
-        }
-        throw error;
-      }
+      const result = await rpc.upload<Schemas["PhotosPhoto"]>(
+        "v1/photos.upload",
+        meta,
+        prepared.file,
+        {
+          ...ONCE,
+          onStart: progress.onStart,
+          onProgress: (sent, total) =>
+            progress.onProgress(total === 0 ? 1 : sent / total),
+        },
+      );
+      return result.kind === "success"
+        ? { kind: "uploaded", photo: result.data }
+        : uploadRefusal(result);
     },
     async setVisibility(eventId, photoIds, isPublic): Promise<ChangeOutcome> {
       const body: Body<"v1/photos.visibility.set"> = {
@@ -111,8 +95,11 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
         photoIds: [...photoIds],
         isPublic,
       };
-      return await change(() =>
-        rpc.call<Schemas["PhotosAlbum"]>("v1/photos.visibility.set", body),
+      return changeOutcome(
+        await rpc.call<Schemas["PhotosAlbum"]>(
+          "v1/photos.visibility.set",
+          body,
+        ),
       );
     },
     async delete(eventId, photoIds): Promise<ChangeOutcome> {
@@ -120,8 +107,8 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
         eventId,
         photoIds: [...photoIds],
       };
-      return await change(() =>
-        rpc.call<Schemas["PhotosAlbum"]>("v1/photos.delete", body),
+      return changeOutcome(
+        await rpc.call<Schemas["PhotosAlbum"]>("v1/photos.delete", body),
       );
     },
     archiveUrl(eventId, photoIds, name): string {
@@ -135,26 +122,50 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
   };
 }
 
-async function change(
-  call: () => Promise<Schemas["PhotosAlbum"]>,
-): Promise<ChangeOutcome> {
-  try {
-    return { kind: "changed", album: await call() };
-  } catch (error) {
-    if (isRefusal(error, UNKNOWN_EVENT)) {
+/** The outcome of a refused upload, or the failure when it is no refusal. */
+function uploadRefusal(failure: RequestFailure): UploadOutcome {
+  if (failure.kind !== "serverError") {
+    return failure;
+  }
+  if (failure.status === CONTENT_TOO_LARGE) {
+    return { kind: "tooLarge" };
+  }
+  if (failure.status !== UNPROCESSABLE) {
+    return failure;
+  }
+  switch (failure.code) {
+    case UNKNOWN_EVENT:
       return { kind: "unknownEvent" };
-    }
-    if (isRefusal(error, UNKNOWN_PHOTO)) {
-      return { kind: "unknownPhoto" };
-    }
-    throw error;
+    case UNSUPPORTED_IMAGE:
+      return { kind: "unsupported" };
+    case IMAGE_TOO_LARGE:
+      return { kind: "tooLarge" };
+    case PROCESSING_UNAVAILABLE:
+      return { kind: "unavailable" };
+    default:
+      return failure;
   }
 }
 
-function isRefusal(error: unknown, code: number): boolean {
+function changeOutcome(
+  result: RequestResult<Schemas["PhotosAlbum"]>,
+): ChangeOutcome {
+  if (result.kind === "success") {
+    return { kind: "changed", album: result.data };
+  }
+  if (isRefusal(result, UNKNOWN_EVENT)) {
+    return { kind: "unknownEvent" };
+  }
+  if (isRefusal(result, UNKNOWN_PHOTO)) {
+    return { kind: "unknownPhoto" };
+  }
+  return result;
+}
+
+function isRefusal(result: RequestResult<unknown>, code: number): boolean {
   return (
-    error instanceof ApiProblem &&
-    error.status === UNPROCESSABLE &&
-    error.code === code
+    result.kind === "serverError" &&
+    result.status === UNPROCESSABLE &&
+    result.code === code
   );
 }

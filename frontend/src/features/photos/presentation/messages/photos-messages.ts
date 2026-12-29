@@ -109,7 +109,7 @@ export const photosMessages = defineCatalog({
     uploads: {
       button: "Hochladen",
       list: "Uploads",
-      waiting: "wartet",
+      waiting: "Wartet",
       done: "Hochgeladen",
       unreadable:
         "Das ist kein Bild, das dein Browser lesen kann. Wähle ein JPEG-, PNG- oder WebP-Bild.",
@@ -122,6 +122,8 @@ export const photosMessages = defineCatalog({
     progress: {
       open: "Details öffnen",
       close: "Schließen",
+      waiting: (total: number) =>
+        total === 1 ? "1 Foto wartet" : `${total} Fotos warten`,
       running: (done: number, total: number) =>
         `Lädt hoch: ${done} von ${total}`,
       done: (total: number) =>

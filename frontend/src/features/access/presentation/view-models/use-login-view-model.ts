@@ -1,9 +1,13 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useReducer } from "react";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
 import type { AccessFacade } from "../../domain/public-api/access-facade";
 import type { LoginResult } from "../../domain/public-api/access-session";
 import type { LoginState, LoginStatus } from "../views/login-view";
-import { SESSION_QUERY_KEY } from "./session-query";
+import { sessionRead } from "./session-query";
 
 type Action =
   | { readonly kind: "email-changed"; readonly email: string }
@@ -22,7 +26,7 @@ const INITIAL_STATE: LoginState = {
 /**
  * The state and actions of the login screen. It checks that both fields
  * are filled before sending; the server decides everything else. After a
- * successful login it stores the new session in the query cache and calls
+ * successful login it stores the new session in the cache and calls
  * onSignedIn.
  */
 export function useLoginViewModel(
@@ -35,24 +39,16 @@ export function useLoginViewModel(
   readonly onSubmit: () => void;
 } {
   const [state, dispatch] = useReducer(reduce, INITIAL_STATE);
-  const queryClient = useQueryClient();
-  const login = useMutation({
-    mutationFn: (credentials: {
-      readonly email: string;
-      readonly password: string;
-    }) => facade.login(credentials.email, credentials.password),
-    onMutate: () => {
-      dispatch({ kind: "status-changed", status: { kind: "submitting" } });
-    },
-    onSuccess: (result) => {
+  const cache = useReadCache();
+  const login = useChange({
+    // Takes no input, as the cache would keep the password with it.
+    run: () => facade.login(state.email, state.password),
+    onOutcome: (result) => {
       if (result.kind === "signed-in") {
-        queryClient.setQueryData(SESSION_QUERY_KEY, result.session);
+        cache.set(sessionRead(facade), result.session);
         onSignedIn();
       }
       dispatch({ kind: "status-changed", status: statusAfter(result) });
-    },
-    onError: () => {
-      dispatch({ kind: "status-changed", status: { kind: "failed" } });
     },
   });
 
@@ -62,14 +58,15 @@ export function useLoginViewModel(
     onPasswordChange: (password) =>
       dispatch({ kind: "password-changed", password }),
     onSubmit: () => {
-      if (login.isPending) {
+      if (login.isRunning) {
         return;
       }
       if (state.email.trim() === "" || state.password === "") {
         dispatch({ kind: "rejected-before-sending" });
         return;
       }
-      login.mutate({ email: state.email, password: state.password });
+      dispatch({ kind: "status-changed", status: { kind: "submitting" } });
+      login.start();
     },
   };
 }
@@ -92,7 +89,7 @@ function reduce(state: LoginState, action: Action): LoginState {
   }
 }
 
-function statusAfter(result: LoginResult): LoginStatus {
+function statusAfter(result: ReportedOutcome<LoginResult>): LoginStatus {
   switch (result.kind) {
     case "signed-in":
       return { kind: "idle" };
@@ -103,5 +100,10 @@ function statusAfter(result: LoginResult): LoginStatus {
         kind: "throttled",
         retryAfterSeconds: result.retryAfterSeconds,
       };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return { kind: "failed" };
   }
 }

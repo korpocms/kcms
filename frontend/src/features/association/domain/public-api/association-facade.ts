@@ -1,4 +1,5 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createAssociationAssembly } from "../internal/assembly/association-assembly";
 import {
   type AddressIssue,
@@ -40,12 +41,13 @@ export {
  * plain object;
  * app/composition creates it and passes it to the feature's sections
  * through AssociationFacadeProvider. The name is public; reading and
- * saving the settings need association.settings.manage.
+ * saving the settings need association.settings.manage. A read runs until
+ * its signal cancels it.
  */
 export type AssociationFacade = {
   /** The name of the association, or null while none is set. */
-  name(): Promise<string | null>;
-  settings(): Promise<AssociationSettings>;
+  name(signal: AbortSignal): Promise<RequestResult<string | null>>;
+  settings(signal: AbortSignal): Promise<RequestResult<AssociationSettings>>;
   /** Saves the name and the addresses, the main address first. */
   saveSettings(
     draft: AssociationSettingsDraft,
@@ -53,7 +55,7 @@ export type AssociationFacade = {
   /** Replaces the favicon with the image, which is saved at once. */
   uploadFavicon(file: Blob): Promise<FaviconUploadOutcome>;
   /** Removes the favicon; without one, it succeeds too. */
-  removeFavicon(): Promise<AssociationSettings>;
+  removeFavicon(): Promise<RequestResult<AssociationSettings>>;
   /** The address of the favicon in the version of the settings. */
   faviconUrl(version: string): string;
   /** The origin this page was opened with, which the addresses must keep. */
@@ -66,8 +68,8 @@ export type AssociationFacade = {
 export function createAssociationFacade(rpc: RpcClient): AssociationFacade {
   const assembly = createAssociationAssembly(rpc);
   return {
-    name: () => assembly.gateway().name(),
-    settings: () => assembly.gateway().settings(),
+    name: (signal) => assembly.gateway().name(signal),
+    settings: (signal) => assembly.gateway().settings(signal),
     saveSettings: (draft) =>
       assembly.gateway().saveSettings({
         name: draft.name.trim(),

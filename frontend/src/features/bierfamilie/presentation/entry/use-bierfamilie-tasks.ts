@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { BierfamilieTaskView } from "../../domain/public-api/bierfamilie-facade";
-import { BIERFAMILIE_QUERY_KEY } from "../view-models/bierfamilie-queries";
+import { tasksRead } from "../view-models/bierfamilie-queries";
 import { useBierfamilieFacade } from "./bierfamilie-facade-context";
 
 export type { BierfamilieTaskView };
@@ -11,12 +12,5 @@ export type { BierfamilieTaskView };
  * gives none.
  */
 export function useBierfamilieTasks(): readonly BierfamilieTaskView[] {
-  const facade = useBierfamilieFacade();
-  return (
-    useQuery({
-      queryKey: [...BIERFAMILIE_QUERY_KEY, "tasks"],
-      queryFn: () => facade.tasks(),
-      retry: false,
-    }).data ?? []
-  );
+  return latestData(useRead(tasksRead(useBierfamilieFacade()))) ?? [];
 }

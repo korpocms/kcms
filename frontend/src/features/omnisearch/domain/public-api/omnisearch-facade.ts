@@ -1,4 +1,5 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createOmnisearchAssembly } from "../internal/assembly/omnisearch-assembly";
 import type {
   KindResults,
@@ -30,8 +31,11 @@ export type {
  * holds only what the caller may see.
  */
 export type OmnisearchFacade = {
-  /** The best results of every requested kind. */
-  query(request: OmnisearchRequest): Promise<OmnisearchAnswer>;
+  /** The best results of every requested kind, until signal cancels it. */
+  query(
+    request: OmnisearchRequest,
+    signal: AbortSignal,
+  ): Promise<RequestResult<OmnisearchAnswer>>;
 };
 
 /**
@@ -40,6 +44,6 @@ export type OmnisearchFacade = {
 export function createOmnisearchFacade(rpc: RpcClient): OmnisearchFacade {
   const assembly = createOmnisearchAssembly(rpc);
   return {
-    query: (request) => assembly.gateway().query(request),
+    query: (request, signal) => assembly.gateway().query(request, signal),
   };
 }

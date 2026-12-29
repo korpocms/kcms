@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   CircularComposition,
   CircularDraft,
@@ -9,6 +10,6 @@ import type {
  * implements.
  */
 export type CircularsGateway = {
-  compose(): Promise<CircularComposition>;
+  compose(signal: AbortSignal): Promise<RequestResult<CircularComposition>>;
   send(draft: CircularDraft): Promise<CircularSendOutcome>;
 };

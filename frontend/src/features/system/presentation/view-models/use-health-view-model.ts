@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   HEALTH_BUCKET_BOUNDS_MS,
   type HealthHour,
@@ -33,7 +39,7 @@ import {
   healthWindow,
   hoursOf,
 } from "./health-range";
-import { HEALTH_QUERY_KEY, healthQuery } from "./health-queries";
+import { HEALTH_QUERY_KEY, healthRead } from "./health-queries";
 
 /** The operations a chart of requests shows on their own; the rest is other. */
 const TOP_OPERATIONS = 6;
@@ -121,7 +127,7 @@ export function useHealthViewModel(
   manages: boolean,
   searchOperation: string,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const range = healthRangeOf(search);
   const clock = useClock(range);
   const window = healthWindow(range, clock.now);
@@ -131,7 +137,8 @@ export function useHealthViewModel(
     () => hoursOf({ from: new Date(fromMs), to: new Date(toMs) }),
     [fromMs, toMs],
   );
-  const report = useQuery(healthQuery(facade, window));
+  const read = healthRead(facade, window);
+  const report = useRead(read);
   const [hovered, setHovered] = useState<number | null>(null);
   const [operationHighlight, setOperationHighlight] = useState<string | null>(
     null,
@@ -142,46 +149,38 @@ export function useHealthViewModel(
   const [editor, setEditor] = useState<Editor | null>(null);
   const [toast, setToast] = useState<HealthState["toast"]>({ kind: "none" });
 
-  const save = useMutation({
-    mutationFn: (workerLimit: number | null): Promise<WorkerLimitSaveOutcome> =>
-      facade.saveWorkerLimit(workerLimit),
-    onSuccess: (outcome) => {
-      switch (outcome.kind) {
-        case "saved":
-          setEditor(null);
-          setToast((last) => ({
-            kind: "saved",
-            key: last.kind === "saved" ? last.key + 1 : 1,
-          }));
-          void queryClient.invalidateQueries({ queryKey: HEALTH_QUERY_KEY });
-          return;
-        case "rejected":
-          setEditor((open) =>
-            open === null ? null : { ...open, error: "invalid" },
-          );
+  const save = useChange({
+    run: (workerLimit: number | null) => facade.saveWorkerLimit(workerLimit),
+    onOutcome: (outcome) => {
+      if (outcome.kind !== "saved") {
+        const error = saveErrorOf(outcome);
+        setEditor((open) => (open === null ? null : { ...open, error }));
+        return;
       }
+      setEditor(null);
+      setToast((last) => ({
+        kind: "saved",
+        key: last.kind === "saved" ? last.key + 1 : 1,
+      }));
+      void cache.invalidate(HEALTH_QUERY_KEY);
     },
-    onError: () =>
-      setEditor((open) =>
-        open === null ? null : { ...open, error: "failed" },
-      ),
   });
 
-  const data = report.data;
+  const data = latestData(report);
   const derived = useMemo(
     () => (data === undefined ? null : derive(data, times, searchOperation)),
     [data, times, searchOperation],
   );
 
   const content = ((): HealthState["content"] => {
-    if (report.isPending) {
-      return { kind: "loading" };
-    }
-    if (report.isError || derived === null) {
+    if (report.kind === "failed") {
       return {
         kind: "failed",
-        retry: report.isRefetching ? "pending" : "enabled",
+        retry: report.isRefreshing ? "pending" : "enabled",
       };
+    }
+    if (derived === null) {
+      return { kind: "loading" };
     }
     if (derived.isEmpty) {
       return { kind: "empty" };
@@ -209,7 +208,7 @@ export function useHealthViewModel(
       kind: "open",
       value: editor.value,
       error: editor.error,
-      submit: save.isPending ? "pending" : "enabled",
+      submit: save.isRunning ? "pending" : "enabled",
     };
   })();
 
@@ -233,10 +232,10 @@ export function useHealthViewModel(
       // The range moves on to now; figures of the same hours are read
       // anew.
       clock.tick();
-      void queryClient.invalidateQueries({ queryKey: HEALTH_QUERY_KEY });
+      void cache.invalidate(HEALTH_QUERY_KEY);
     },
     onRetry: () => {
-      void report.refetch();
+      void cache.invalidate(read.key);
     },
     onHover: setHovered,
     onOperationHighlight: (id: string) =>
@@ -249,7 +248,6 @@ export function useHealthViewModel(
       setSeriesHover(seriesHoverOf("byStatus", id)),
     onP95Select: setP95Choice,
     onWorkerLimitOpen: () => {
-      save.reset();
       const current = data?.workerLimit ?? null;
       setEditor({
         value: current === null ? "" : String(current),
@@ -257,14 +255,14 @@ export function useHealthViewModel(
       });
     },
     onWorkerLimitClose: () => {
-      if (!save.isPending) {
+      if (!save.isRunning) {
         setEditor(null);
       }
     },
     onWorkerLimitChange: (value: string) =>
       setEditor((open) => (open === null ? null : { value, error: "none" })),
     onWorkerLimitSave: () => {
-      if (editor === null || save.isPending) {
+      if (editor === null || save.isRunning) {
         return;
       }
       const parsed = workerLimitOf(editor.value);
@@ -272,7 +270,7 @@ export function useHealthViewModel(
         setEditor({ ...editor, error: "invalid" });
         return;
       }
-      save.mutate(parsed);
+      save.start(parsed);
     },
   };
 }
@@ -294,6 +292,21 @@ function useClock(rangeKey: string) {
     now: current.now,
     tick: () => setClock({ rangeKey, now: new Date() }),
   };
+}
+
+/** Why the worker limit was not saved, as the editor shows it. */
+function saveErrorOf(
+  outcome: Exclude<ReportedOutcome<WorkerLimitSaveOutcome>, { kind: "saved" }>,
+): Editor["error"] {
+  switch (outcome.kind) {
+    case "rejected":
+      return "invalid";
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
 }
 
 /**

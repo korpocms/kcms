@@ -1,17 +1,16 @@
-import { queryOptions } from "@tanstack/react-query";
+import { defineRead } from "../../../../core/query/public-api/read";
 import type {
   BirthdayKind,
   BirthdaysFacade,
 } from "../../domain/public-api/birthdays-facade";
 
-export function birthdaysQuery(
+export const birthdaysRead = (
   facade: BirthdaysFacade,
   from: string,
   to: string,
   kind: BirthdayKind,
-) {
-  return queryOptions({
-    queryKey: ["birthdays", from, to, kind],
-    queryFn: () => facade.birthdays(from, to, kind),
+) =>
+  defineRead({
+    key: ["birthdays", from, to, kind],
+    run: (signal) => facade.birthdays(from, to, kind, signal),
   });
-}

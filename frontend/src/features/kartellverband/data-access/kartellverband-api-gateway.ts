@@ -1,9 +1,5 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
-import type {
-  KvProfileOutcome,
-  KvSaveOutcome,
-} from "../domain/model/kv-profile";
+import type { KvSaveOutcome } from "../domain/model/kv-profile";
 import type { KartellverbandGateway } from "../domain/ports/kartellverband-gateway";
 import type { components, operations } from "./kartellverband-api-types";
 
@@ -18,51 +14,49 @@ const TAKEN = 2;
 /**
  * The KartellverbandGateway on the Kartellverband operations of the API
  * (PRD 005). A refused permission hides the section; a refused number
- * becomes its outcome; every other error is thrown.
+ * becomes its outcome; every other failure is passed on.
  */
 export function createKartellverbandApiGateway(
   rpc: RpcClient,
 ): KartellverbandGateway {
   return {
-    async profile(memberId): Promise<KvProfileOutcome> {
+    async profile(memberId, signal) {
       const body: Body<"v1/kartellverband.profile.get"> = { memberId };
-      try {
+      const result = await rpc.call<Schemas["KvProfile"]>(
+        "v1/kartellverband.profile.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
         return {
-          kind: "visible",
-          profile: await rpc.call<Schemas["KvProfile"]>(
-            "v1/kartellverband.profile.get",
-            body,
-          ),
+          kind: "success",
+          data: { kind: "visible", profile: result.data },
         };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
-          return { kind: "hidden" };
-        }
-        throw error;
       }
+      if (result.kind === "serverError" && result.status === FORBIDDEN) {
+        return { kind: "success", data: { kind: "hidden" } };
+      }
+      return result;
     },
     async saveProfile(memberId, kvNumber): Promise<KvSaveOutcome> {
       const body: Body<"v1/kartellverband.profile.save"> = {
         memberId,
         kvNumber,
       };
-      try {
-        return {
-          kind: "saved",
-          profile: await rpc.call<Schemas["KvProfile"]>(
-            "v1/kartellverband.profile.save",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.code === MALFORMED) {
-          return { kind: "malformed" };
-        }
-        if (error instanceof ApiProblem && error.code === TAKEN) {
-          return { kind: "taken" };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["KvProfile"]>(
+        "v1/kartellverband.profile.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", profile: result.data };
       }
+      if (result.kind === "serverError" && result.code === MALFORMED) {
+        return { kind: "malformed" };
+      }
+      if (result.kind === "serverError" && result.code === TAKEN) {
+        return { kind: "taken" };
+      }
+      return result;
     },
   };
 }

@@ -221,12 +221,14 @@ export type UploadProblem =
 export type ConflictDecision = "replace" | "keepBoth" | "cancel";
 
 /**
- * A file the user chose to upload, and how its upload stands.
+ * A file the user chose to upload, and how its upload stands: waiting
+ * for its turn or a decision, sending, done, or failed.
  */
 export type UploadItem = {
   readonly id: string;
   readonly name: string;
   readonly status:
+    | { readonly kind: "waiting" }
     | { readonly kind: "sending"; readonly fraction: number }
     | { readonly kind: "done" }
     | { readonly kind: "failed"; readonly problem: UploadProblem };
@@ -1285,6 +1287,8 @@ function uploadStatus(
   messages: Messages,
 ): UploadAreaUploadState {
   switch (status.kind) {
+    case "waiting":
+      return { kind: "waiting", text: messages.upload.waiting };
     case "sending":
       return status;
     case "done":

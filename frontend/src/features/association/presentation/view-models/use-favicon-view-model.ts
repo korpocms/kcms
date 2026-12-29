@@ -1,72 +1,83 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type {
-  AssociationFacade,
-  AssociationSettings,
-} from "../../domain/public-api/association-facade";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import type { AssociationFacade } from "../../domain/public-api/association-facade";
 import type { FaviconForm, FaviconState } from "../views/favicon-view";
-import {
-  associationSettingsKey,
-  associationSettingsQuery,
-} from "./association-settings-query";
+import { associationSettingsRead } from "./association-settings-query";
 
 /**
  * The state and actions of the favicon: the current one, and replacing it
- * with a chosen image or removing it, which is saved at once. It shares the settings
- * with the form beside it and changes only their favicon, so values being
- * edited there stay.
+ * with a chosen image or removing it, which is saved at once. It shares
+ * the settings with the form beside it, whose values being edited stay.
  */
 export function useFaviconViewModel(facade: AssociationFacade) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [notice, setNotice] = useState<FaviconForm["notice"]>("none");
   const [toast, setToast] = useState<FaviconState["toast"]>({ kind: "none" });
-  const settings = useQuery(associationSettingsQuery(facade));
+  const settings = useRead(associationSettingsRead(facade));
 
-  const showChanged = async (
-    changed: AssociationSettings,
-    kind: "saved" | "removed",
-  ): Promise<void> => {
-    // The settings may be loading again, such as after the file picker
-    // closed; an answer from before the change would undo it here.
-    await queryClient.cancelQueries({ queryKey: associationSettingsKey });
-    queryClient.setQueryData(
-      associationSettingsQuery(facade).queryKey,
-      (current) =>
-        current === undefined
-          ? changed
-          : { ...current, favicon: changed.favicon },
-    );
+  const showChanged = async (kind: "saved" | "removed"): Promise<void> => {
+    // Loading again also drops an answer that is still on its way from
+    // before the change, such as after the file picker closed.
+    await cache.invalidate(associationSettingsRead(facade).key);
     setToast((last) => ({
       kind,
       key: last.kind === "none" ? 1 : last.key + 1,
     }));
   };
 
-  const upload = useMutation({
-    mutationFn: (file: Blob) => facade.uploadFavicon(file),
-    onMutate: () => setNotice("none"),
-    onSuccess: async (outcome) => {
+  const upload = useChange({
+    run: (file: Blob) => {
+      setNotice("none");
+      return facade.uploadFavicon(file);
+    },
+    onOutcome: async (outcome) => {
       switch (outcome.kind) {
         case "saved":
-          await showChanged(outcome.settings, "saved");
+          await showChanged("saved");
           return;
         case "unreadable":
           setNotice("unreadable");
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("upload-failed");
+          return;
+        default:
+          outcome satisfies never;
       }
     },
-    onError: () => setNotice("upload-failed"),
   });
-  const removal = useMutation({
-    mutationFn: () => facade.removeFavicon(),
-    onMutate: () => setNotice("none"),
-    onSuccess: (settings) => showChanged(settings, "removed"),
-    onError: () => setNotice("remove-failed"),
+  const removal = useChange({
+    run: () => {
+      setNotice("none");
+      return facade.removeFavicon();
+    },
+    onOutcome: async (outcome) => {
+      switch (outcome.kind) {
+        case "success":
+          await showChanged("removed");
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("remove-failed");
+          return;
+        default:
+          outcome satisfies never;
+      }
+    },
   });
-  const isChanging = upload.isPending || removal.isPending;
+  const isChanging = upload.isRunning || removal.isRunning;
 
-  const loaded = settings.data;
+  const loaded = latestData(settings);
   const content: FaviconState["content"] =
-    loaded === undefined || settings.isError
+    loaded === undefined || settings.kind === "failed"
       ? { kind: "unavailable" }
       : {
           kind: "loaded",
@@ -76,9 +87,9 @@ export function useFaviconViewModel(facade: AssociationFacade) {
                 ? { kind: "none" }
                 : { kind: "set", url: facade.faviconUrl(loaded.favicon) },
             notice,
-            change: upload.isPending
+            change: upload.isRunning
               ? "uploading"
-              : removal.isPending
+              : removal.isRunning
                 ? "removing"
                 : "none",
           },
@@ -88,12 +99,12 @@ export function useFaviconViewModel(facade: AssociationFacade) {
     state: { content, toast } satisfies FaviconState,
     onSelect: (file: Blob) => {
       if (!isChanging) {
-        upload.mutate(file);
+        upload.start(file);
       }
     },
     onRemove: () => {
       if (!isChanging) {
-        removal.mutate();
+        removal.start();
       }
     },
   };

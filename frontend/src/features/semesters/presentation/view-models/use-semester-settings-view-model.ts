@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   handoverDaysOf,
   type SemestersFacade,
@@ -9,8 +15,7 @@ import type {
   SemesterSettingsForm,
   SemesterSettingsState,
 } from "../views/semester-settings-view";
-
-const QUERY_KEY = ["semesters", "settings"] as const;
+import { settingsRead } from "./semester-queries";
 
 /**
  * The state and actions of the semester settings: the handover period as
@@ -18,51 +23,43 @@ const QUERY_KEY = ["semesters", "settings"] as const;
  * of the backend done first.
  */
 export function useSemesterSettingsViewModel(facade: SemestersFacade) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [draft, setDraft] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState<SemesterSettingsForm["notice"]>("none");
   const [toast, setToast] = useState<SemesterSettingsState["toast"]>({
     kind: "none",
   });
-  const settings = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: () => facade.settings(),
-  });
+  const settings = useRead(settingsRead(facade));
 
-  const save = useMutation({
-    mutationFn: (handoverDays: number): Promise<SettingsSaveOutcome> =>
-      facade.saveSettings({ handoverDays }),
-    onSuccess: (outcome, handoverDays) => {
-      switch (outcome) {
-        case "saved":
-          queryClient.setQueryData(QUERY_KEY, { handoverDays });
-          setDraft(null);
-          setChecked(false);
-          setNotice("none");
-          setToast((last) => ({
-            kind: "saved",
-            key: last.kind === "saved" ? last.key + 1 : 1,
-          }));
-          return;
-        case "rejected":
-          setChecked(true);
-          setNotice("rejected");
+  const save = useChange({
+    run: (handoverDays: number) => facade.saveSettings({ handoverDays }),
+    onOutcome: (outcome, handoverDays) => {
+      setNotice(noticeOf(outcome));
+      if (outcome.kind === "saved") {
+        cache.set(settingsRead(facade), { handoverDays });
+        setDraft(null);
+        setChecked(false);
+        setToast((last) => ({
+          kind: "saved",
+          key: last.kind === "saved" ? last.key + 1 : 1,
+        }));
+      } else if (outcome.kind === "rejected") {
+        setChecked(true);
       }
     },
-    onError: () => setNotice("save-failed"),
   });
 
-  const loaded = settings.data;
+  const loaded = latestData(settings);
   const value =
     draft ?? (loaded === undefined ? null : String(loaded.handoverDays));
 
   const content = ((): SemesterSettingsState["content"] => {
-    if (settings.isPending) {
-      return { kind: "loading" };
-    }
-    if (settings.isError || value === null) {
+    if (settings.kind === "failed") {
       return { kind: "failed" };
+    }
+    if (settings.kind !== "loaded" || value === null) {
+      return { kind: "loading" };
     }
     return {
       kind: "loaded",
@@ -73,7 +70,7 @@ export function useSemesterSettingsViewModel(facade: SemestersFacade) {
             ? "invalid"
             : "none",
         notice,
-        saveState: save.isPending ? "pending" : "enabled",
+        saveState: save.isRunning ? "pending" : "enabled",
       },
     };
   })();
@@ -85,7 +82,7 @@ export function useSemesterSettingsViewModel(facade: SemestersFacade) {
       setNotice("none");
     },
     onSave: () => {
-      if (value === null || save.isPending) {
+      if (value === null || save.isRunning) {
         return;
       }
       setChecked(true);
@@ -94,7 +91,23 @@ export function useSemesterSettingsViewModel(facade: SemestersFacade) {
         setNotice("rejected");
         return;
       }
-      save.mutate(days);
+      save.start(days);
     },
   };
+}
+
+function noticeOf(
+  outcome: ReportedOutcome<SettingsSaveOutcome>,
+): SemesterSettingsForm["notice"] {
+  switch (outcome.kind) {
+    case "saved":
+      return "none";
+    case "rejected":
+      return "rejected";
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "save-failed";
+  }
 }

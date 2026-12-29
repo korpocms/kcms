@@ -325,6 +325,18 @@ final readonly class SystemFacade
         };
     }
 
+    /**
+     * How many requests one browser tab may run at once, from 1 to 6,
+     * derived from the worker limit (ADR 051). Every signed-in user's app
+     * needs it, so it checks no permission; it reveals only a rough size
+     * of the host.
+     */
+    #[Unprotected]
+    public function parallelRequests(): int
+    {
+        return $this->assembly->health()->parallelRequests();
+    }
+
     private static function healthReport(HealthFigures $figures): HealthReport
     {
         return new HealthReport(

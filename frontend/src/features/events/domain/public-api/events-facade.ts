@@ -1,8 +1,10 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createEventsAssembly } from "../internal/assembly/events-assembly";
 import type {
   CalendarEvent,
   ChangeOutcome,
+  ChangeRefusal,
   EventInput,
   DayRange,
   EventList,
@@ -41,6 +43,9 @@ export type ObligationEntry = Obligation;
 /** The public and the personal calendar feed. */
 export type FeedLinksEntry = FeedLinks;
 
+/** Why a change was refused. */
+export type EventsChangeRefusal = ChangeRefusal;
+
 /** How a change ended. */
 export type EventsChangeOutcome = ChangeOutcome;
 
@@ -56,17 +61,29 @@ export type EventsFacade = {
    * The events of a day range, by start, with the instance time zone. A
    * search that is not blank ignores the range and covers every event.
    */
-  events(range: DayRangeEntry, search: string): Promise<EventListEntry>;
+  events(
+    range: DayRangeEntry,
+    search: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<EventListEntry>>;
   /** Every date of the range the caller may see. */
-  occurrences(range: DayRangeEntry): Promise<OccurrenceListEntry>;
+  occurrences(
+    range: DayRangeEntry,
+    signal: AbortSignal,
+  ): Promise<RequestResult<OccurrenceListEntry>>;
   /** The page of an event, or null if it is missing or hidden. */
-  page(slug: string): Promise<EventPageEntry | null>;
+  page(
+    slug: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<EventPageEntry | null>>;
   /** Creates an event when id is null, otherwise changes it. */
   saveEvent(event: EventDraft): Promise<EventsSaveOutcome>;
   deleteEvent(id: string): Promise<EventsChangeOutcome>;
   /** Creates a copy that is not cancelled. */
   duplicateEvent(id: string): Promise<EventsSaveOutcome>;
-  obligations(): Promise<readonly ObligationEntry[]>;
+  obligations(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly ObligationEntry[]>>;
   /** Creates a Verbindlichkeit at the end when id is null, otherwise changes it. */
   saveObligation(
     id: string | null,
@@ -78,9 +95,9 @@ export type EventsFacade = {
   /** Deletes a Verbindlichkeit that no event uses. */
   deleteObligation(id: string): Promise<EventsChangeOutcome>;
   /** The feeds; the first call creates the personal one. */
-  feeds(): Promise<FeedLinksEntry>;
+  feeds(signal: AbortSignal): Promise<RequestResult<FeedLinksEntry>>;
   /** Replaces the personal feed URL; the old one stops working at once. */
-  renewFeed(): Promise<FeedLinksEntry>;
+  renewFeed(): Promise<RequestResult<FeedLinksEntry>>;
 };
 
 /**
@@ -90,13 +107,13 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
   const assembly = createEventsAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {
-    events: (range, search) =>
-      gateway().events({
-        ...range,
-        search: search.trim() === "" ? null : search.trim(),
-      }),
-    occurrences: (range) => gateway().occurrences(range),
-    page: (slug) => gateway().page(slug),
+    events: (range, search, signal) =>
+      gateway().events(
+        { ...range, search: search.trim() === "" ? null : search.trim() },
+        signal,
+      ),
+    occurrences: (range, signal) => gateway().occurrences(range, signal),
+    page: (slug, signal) => gateway().page(slug, signal),
     saveEvent: (event) =>
       gateway().saveEvent({
         ...event,
@@ -108,7 +125,7 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
       }),
     deleteEvent: (id) => gateway().deleteEvent(id),
     duplicateEvent: (id) => gateway().duplicateEvent(id),
-    obligations: () => gateway().obligations(),
+    obligations: (signal) => gateway().obligations(signal),
     saveObligation: (id, displayName, abbreviation) =>
       gateway().saveObligation({
         id,
@@ -117,7 +134,7 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
       }),
     reorderObligations: (ids) => gateway().reorderObligations(ids),
     deleteObligation: (id) => gateway().deleteObligation(id),
-    feeds: () => gateway().feeds(),
+    feeds: (signal) => gateway().feeds(signal),
     renewFeed: () => gateway().renewFeed(),
   };
 }

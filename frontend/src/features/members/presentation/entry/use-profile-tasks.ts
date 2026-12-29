@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { MemberProfileTask } from "../../domain/public-api/members-facade";
-import { MEMBERS_QUERY_KEY } from "../view-models/member-queries";
+import { useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import type {
+  MemberProfileTask,
+  MembersChangeOutcome,
+} from "../../domain/public-api/members-facade";
+import { MEMBERS_QUERY_KEY, tasksRead } from "../view-models/member-queries";
 import { useMembersFacade } from "./members-facade-context";
 
 export type { MemberProfileTask };
@@ -24,17 +31,14 @@ export function useProfileTasks(): {
   readonly hasFailed: boolean;
 } {
   const facade = useMembersFacade();
-  const queryClient = useQueryClient();
-  const tasks = useQuery({
-    queryKey: [...MEMBERS_QUERY_KEY, "tasks"],
-    queryFn: () => facade.tasks(),
-    retry: false,
-  }).data;
+  const cache = useReadCache();
+  const [hasFailed, setFailed] = useState(false);
+  const tasks = latestData(useRead(tasksRead(facade)));
   const memberId = tasks?.memberId ?? null;
-  const confirmation = useMutation({
-    mutationFn: async (task: ConfirmTask) => {
+  const confirmation = useChange({
+    run: async (task: ConfirmTask): Promise<MembersChangeOutcome> => {
       if (memberId === null) {
-        return "refused";
+        return { kind: "refused" };
       }
       switch (task.kind) {
         case "confirm-address":
@@ -44,17 +48,18 @@ export function useProfileTasks(): {
       }
     },
     // The confirmation date shows on the profile too.
-    onSuccess: (outcome) => {
-      if (outcome === "done") {
-        void queryClient.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+    onOutcome: (outcome) => {
+      if (outcome.kind === "done") {
+        void cache.invalidate(MEMBERS_QUERY_KEY);
       }
     },
   });
   return {
     tasks: tasks?.tasks ?? [],
-    confirm: (task) => confirmation.mutate(task),
-    hasFailed:
-      confirmation.isError ||
-      (confirmation.data !== undefined && confirmation.data !== "done"),
+    confirm: (task) => {
+      setFailed(false);
+      confirmation.start(task, (outcome) => setFailed(outcome.kind !== "done"));
+    },
+    hasFailed,
   };
 }

@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   EventDraft,
   EventPageEntry,
@@ -17,7 +18,7 @@ import type {
   FieldProblem,
   ManagedEvent,
 } from "../views/events-view";
-import { obligationsQuery } from "./event-queries";
+import { obligationsRead } from "./event-queries";
 import { useChange } from "./use-change";
 
 type Dialog = "none" | "create" | "edit" | "delete";
@@ -50,8 +51,8 @@ export function useEventEditor(
   const [target, setTarget] = useState<{ id: string; title: string }>();
   const [form, setForm] = useState<EventForm>(emptyForm("", ""));
   const change = useChange<DoneChange>();
-  const obligations = useQuery(obligationsQuery(facade));
-  const obligationOptions: readonly Choice[] = (obligations.data ?? []).map(
+  const obligations = latestData(useRead(obligationsRead(facade))) ?? [];
+  const obligationOptions: readonly Choice[] = obligations.map(
     (obligation) => ({
       value: obligation.id,
       label: `${obligation.displayName} (${obligation.abbreviation})`,
@@ -112,14 +113,14 @@ export function useEventEditor(
   return {
     state,
     create: () => {
-      setForm(emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""));
+      setForm(emptyForm(options.timeZone, obligations[0]?.id ?? ""));
       open("create");
     },
     /** Creates an event on a day, YYYY-MM-DD, starting at 20:15. */
     createOn: (date: string) => {
       const startsAt = momentAt(date, DEFAULT_START, options.timeZone);
       setForm({
-        ...emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""),
+        ...emptyForm(options.timeZone, obligations[0]?.id ?? ""),
         startsAt,
         endsAt: new Date(
           Date.parse(startsAt) + DEFAULT_DURATION_MS,

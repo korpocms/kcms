@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { Birthday, BirthdayKind } from "../model/birthdays";
 
 /**
@@ -9,5 +10,6 @@ export type BirthdaysGateway = {
     from: string,
     to: string,
     kind: BirthdayKind,
-  ): Promise<readonly Birthday[]>;
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly Birthday[]>>;
 };

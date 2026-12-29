@@ -1,7 +1,6 @@
-import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { createFileClient } from "../../core/network/public-api/file-client";
-import { createRpcClient } from "../../core/network/public-api/rpc-client";
+import { createNetwork } from "../../core/network/public-api/network";
+import { createReadCache } from "../../core/query/public-api/read-cache";
 import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
@@ -54,45 +53,41 @@ import { SystemFacadeProvider } from "../../features/system/presentation/entry/s
 import { App } from "../presentation/app";
 import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
+import { createTransferNoticeStore } from "../presentation/transfer-notice";
 
 /**
  * Builds the app: the API client, the feature facades, the query cache,
  * and the router, wired by hand (ADR 026).
  */
 export function composeApp(): ReactElement {
-  const rpc = createRpcClient();
-  const files = createFileClient();
-  const accessFacade = createAccessFacade(rpc);
-  const installationFacade = createInstallationFacade(rpc);
-  const membersFacade = createMembersFacade(rpc);
-  const kartellverbandFacade = createKartellverbandFacade(rpc);
-  const bierfamilieFacade = createBierfamilieFacade(rpc);
-  const notfallkontakteFacade = createNotfallkontakteFacade(rpc);
-  const semestersFacade = createSemestersFacade(rpc);
-  const registrationFacade = createRegistrationFacade(rpc);
-  const birthdaysFacade = createBirthdaysFacade(rpc);
-  const eventsFacade = createEventsFacade(rpc);
-  const filesFacade = createFilesFacade(rpc);
-  const photosFacade = createPhotosFacade(rpc);
-  const systemFacade = createSystemFacade(rpc);
-  const associationFacade = createAssociationFacade(rpc);
-  const activityFacade = createActivityFacade(rpc, files);
-  const circularsFacade = createCircularsFacade(rpc);
-  const omnisearchFacade = createOmnisearchFacade(rpc);
+  const network = createNetwork();
+  const accessFacade = createAccessFacade(network.rpc);
+  const installationFacade = createInstallationFacade(network.rpc);
+  const membersFacade = createMembersFacade(network.rpc);
+  const kartellverbandFacade = createKartellverbandFacade(network.rpc);
+  const bierfamilieFacade = createBierfamilieFacade(network.rpc);
+  const notfallkontakteFacade = createNotfallkontakteFacade(network.rpc);
+  const semestersFacade = createSemestersFacade(network.rpc);
+  const registrationFacade = createRegistrationFacade(network.rpc);
+  const birthdaysFacade = createBirthdaysFacade(network.rpc);
+  const eventsFacade = createEventsFacade(network.rpc);
+  const filesFacade = createFilesFacade(network.rpc);
+  const photosFacade = createPhotosFacade(network.rpc);
+  const systemFacade = createSystemFacade(network.rpc);
+  const associationFacade = createAssociationFacade(network.rpc);
+  const activityFacade = createActivityFacade(network.rpc, network.files);
+  const circularsFacade = createCircularsFacade(network.rpc);
+  const omnisearchFacade = createOmnisearchFacade(network.rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      // The API client already retries while an update pauses the
-      // installation (ADR 018); other errors are shown, not repeated.
-      queries: { retry: false },
-    },
-  });
+  const readCache = createReadCache();
   const router = createAppRouter({
     colorScheme,
+    transferNotice: createTransferNoticeStore(network.transferNotice),
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
-    setupFinished: () => setupFinished(queryClient, installationFacade),
+    setupFinished: () => setupFinished(readCache, installationFacade),
     currentUser: async () => {
-      const session = await currentSession(queryClient, accessFacade);
+      const session = await currentSession(readCache, accessFacade);
+      network.setParallelRequests(session.parallelRequests);
       return session.user === null
         ? null
         : {
@@ -164,7 +159,7 @@ export function composeApp(): ReactElement {
         await accessFacade.logout();
       } finally {
         // Forget the session and every answer loaded for the user.
-        queryClient.clear();
+        readCache.clear();
         await router.navigate({ to: "/login" });
       }
     },
@@ -197,7 +192,7 @@ export function composeApp(): ReactElement {
                                     >
                                       <App
                                         router={router}
-                                        queryClient={queryClient}
+                                        readCache={readCache}
                                         colorScheme={colorScheme}
                                       />
                                     </OmnisearchFacadeProvider>

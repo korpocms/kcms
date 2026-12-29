@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A Leibbursch or a Leibfux: the member, the display name, and the day of
  * the form YYYY-MM-DD the link began.
@@ -27,14 +29,15 @@ export type BierfamilieProfileOutcome =
   | { readonly kind: "hidden" };
 
 /**
- * How saving a Leibbursch ended: saved, or refused because the Leibbursch
- * is not a member, is the member, or the day is missing.
+ * How saving a Leibbursch ended: saved, refused because the Leibbursch is
+ * not a member, is the member, or the day is missing, or a failed request.
  */
 export type LeibburschSaveOutcome =
   | { readonly kind: "saved"; readonly profile: BierfamilieProfile }
   | { readonly kind: "unknown-member" }
   | { readonly kind: "self-as-leibbursch" }
-  | { readonly kind: "missing-since" };
+  | { readonly kind: "missing-since" }
+  | RequestFailure;
 
 /**
  * A member became the Leibfux of a Leibbursch on a day of the form

@@ -205,21 +205,21 @@ are not listed: their dependencies are the core module tables.
 
 | Unit | Path | May use |
 | --- | --- | --- |
-| `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
-| `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
+| `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `feature:presentation.views` | `features/{feature}/presentation/views` | `feature:presentation.messages`, `core:i18n`, `design-system:icons`, `design-system:atoms`, `design-system:molecules`, `design-system:organisms`, `design-system:templates` |
 | `feature:presentation.messages` | `features/{feature}/presentation/messages` | `core:i18n` |
-| `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `feature:domain.internal` | `features/{feature}/domain/internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
-| `feature:domain.ports` | `features/{feature}/domain/ports` | `feature:domain.model` |
+| `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.internal` | `features/{feature}/domain/internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.ports` | `features/{feature}/domain/ports` | `feature:domain.model`, `core:layer:foundation` |
 | `feature:domain.extensions` | `features/{feature}/domain/extensions` | nothing |
-| `feature:domain.model` | `features/{feature}/domain/model` | nothing |
-| `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
-| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `core:i18n`, `design-system:icons`, `design-system:atoms`, `design-system:molecules`, `design-system:organisms`, `design-system:templates`, `design-system:root` |
-| `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
-| `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `package:plugin-api` |
+| `feature:domain.model` | `features/{feature}/domain/model` | `core:layer:foundation` |
+| `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
+| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `core:layer:foundation`, `core:i18n`, `design-system:icons`, `design-system:atoms`, `design-system:molecules`, `design-system:organisms`, `design-system:templates`, `design-system:root` |
+| `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
 | `design-system:primitives` | `design-system/primitives` | nothing |
 | `design-system:tokens` | `design-system/tokens` | `design-system:primitives` |
 | `design-system:icons` | `design-system/icons` | nothing |
@@ -256,10 +256,12 @@ are not listed: their dependencies are the core module tables.
 | `clock` | cross-cutting | | nothing |
 | `i18n` | cross-cutting | yes | nothing |
 | `logging` | cross-cutting | | `clock` |
+| `query` | cross-cutting | | `result` |
 | `search-query` | cross-cutting | | nothing |
-| `network` | data-access | | `logging` |
+| `network` | data-access | | `logging`, `result` |
 | `storage` | data-access | | `logging` |
 | `plugin-loader` | data-access | yes | `network`, `logging`, `package:plugin-api` |
+| `result` | foundation | | nothing |
 
 <!-- generated:dependency-tables:end -->
 
@@ -330,12 +332,18 @@ ADRs:
     implements; `logging` in TypeScript has a sink port that `network`
     implements (ADR 035).
 -   `Result`: the `Failure` marker and the `Unrecoverable` error
+    (ADR 037); `result` in TypeScript holds the result of a request
+    (ADR 051).
+-   `query`, only in TypeScript: loading, caching, and changing server
+    data for the view models, as the adapter of TanStack Query
     (ADR 037).
 
 Cross-cutting modules may be used by every layer. Foundation modules,
 such as `Result` in PHP, hold the types that every unit and every core
 module may use, including `Model`, `Ports`, `Extensions`, and views: each
 unit lists `core:layer:foundation`, and each core module uses them.
+In TypeScript, views and extensions do not list the layer: views get only
+state that is ready to show.
 Further core modules, for example migrations, signatures, archives, or
 scheduling, are added to the allow-list when they are introduced. Package management and updates
 are features, not core modules.
@@ -559,6 +567,13 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add the TypeScript      Project stakeholders
+                          query core module (ADR
+                          037)
+  2026-12-29              Add the TypeScript      Project stakeholders
+                          result core module in a
+                          foundation layer (ADR
+                          051)
   2026-12-24              Add the Dav entry for   Project stakeholders
                           contacts sync (ADR 046)
   2026-12-23              Add the Performance     Project stakeholders

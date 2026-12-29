@@ -564,7 +564,7 @@ export const Uploading = meta.story({
           {
             id: "3",
             name: "Fotos_Stiftungsfest.zip",
-            status: { kind: "sending", fraction: 0 },
+            status: { kind: "waiting" },
           },
         ],
       },

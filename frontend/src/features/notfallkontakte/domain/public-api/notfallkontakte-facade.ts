@@ -1,4 +1,8 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../../core/result/public-api/request-result";
 import { createNotfallkontakteAssembly } from "../internal/assembly/notfallkontakte-assembly";
 
 /**
@@ -42,10 +46,10 @@ export type ContactsProfileResult =
   | { readonly kind: "hidden" };
 
 /**
- * How saving the contacts ended: saved, or refused because a contact has
- * no name, a value is too long, an e-mail address is not one, or a
- * contact was removed in the meantime, the member is unknown, or there
- * are more contacts than allowed.
+ * How saving the contacts ended: saved, refused because a contact has no
+ * name, a value is too long, an e-mail address is not one, a contact was
+ * removed in the meantime, the member is unknown, or there are more
+ * contacts than allowed, or a failed request.
  */
 export type ContactsSaveResult =
   | { readonly kind: "saved"; readonly profile: ContactsProfileView }
@@ -54,7 +58,8 @@ export type ContactsSaveResult =
   | { readonly kind: "emailMalformed" }
   | { readonly kind: "unknownContact" }
   | { readonly kind: "unknownMember" }
-  | { readonly kind: "tooManyContacts" };
+  | { readonly kind: "tooManyContacts" }
+  | RequestFailure;
 
 /**
  * The Notfallkontakte feature for the rest of the frontend: the emergency
@@ -63,7 +68,11 @@ export type ContactsSaveResult =
  * NotfallkontakteFacadeProvider.
  */
 export type NotfallkontakteFacade = {
-  profile(memberId: string): Promise<ContactsProfileResult>;
+  /** The section of the member, until signal cancels it. */
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ContactsProfileResult>>;
   /** Replaces the member's contacts with these, in this order. */
   saveContacts(
     memberId: string,
@@ -81,7 +90,7 @@ export function createNotfallkontakteFacade(
   const optional = (value: string): string | null =>
     value.trim() === "" ? null : value.trim();
   return {
-    profile: (memberId) => assembly.gateway().profile(memberId),
+    profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
     saveContacts: (memberId, contacts) =>
       assembly.gateway().saveContacts(
         memberId,

@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { photoQuery, profileQuery } from "../view-models/member-queries";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { photoRead, profileRead } from "../view-models/member-queries";
 import { useMembersFacade } from "./members-facade-context";
 
 /**
@@ -15,16 +16,15 @@ export function useOwnMember(accountName: string): {
   readonly photoUrl?: string;
 } {
   const facade = useMembersFacade();
-  const profile = useQuery(profileQuery(facade, null));
-  const own = profile.data?.kind === "found" ? profile.data.profile : undefined;
-  const photo = useQuery({
-    ...photoQuery(facade, own?.id ?? "", "square"),
-    enabled: own?.hasPhoto === true,
-  });
+  const profile = latestData(useRead(profileRead(facade, null)));
+  const own = profile?.kind === "found" ? profile.profile : undefined;
+  const photo = useRead(
+    own?.hasPhoto === true ? photoRead(facade, own.id, "square") : null,
+  );
   const name = own?.name ?? accountName;
   return {
     name,
     callName: own?.nickname ?? name,
-    photoUrl: photo.data ?? undefined,
+    photoUrl: latestData(photo) ?? undefined,
   };
 }

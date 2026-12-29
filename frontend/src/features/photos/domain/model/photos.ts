@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * An event with photos: its first day in the instance's time zone, in the
  * form YYYY-MM-DD, how many photos it has, and up to three of the first
@@ -67,16 +69,20 @@ export type EventChoice = {
   readonly photoCount: number;
 };
 
-/** The album, or that it does not exist or the user may not see it. */
-export type AlbumOutcome =
-  | { readonly kind: "album"; readonly album: Album }
-  | { readonly kind: "missing" };
+/**
+ * What an upload reports on its way: that it started, as it may wait for
+ * its turn before, and then the share of its bytes sent, from 0 to 1.
+ */
+export type UploadProgress = {
+  readonly onStart: () => void;
+  readonly onProgress: (fraction: number) => void;
+};
 
 /**
- * How an upload ended: uploaded, or refused because the event is gone,
- * the browser could not read the file, the server does not take the
- * image, it is too large for the server or the host, or the server
- * cannot process images.
+ * How an upload ended: uploaded, refused because the event is gone, the
+ * browser could not read the file, the server does not take the image, it
+ * is too large for the server or the host, or the server cannot process
+ * images, or failed.
  */
 export type UploadOutcome =
   | { readonly kind: "uploaded"; readonly photo: Photo }
@@ -84,16 +90,18 @@ export type UploadOutcome =
   | { readonly kind: "unreadable" }
   | { readonly kind: "unsupported" }
   | { readonly kind: "tooLarge" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable" }
+  | RequestFailure;
 
 /**
  * How changing or deleting photos ended: changed, with the album as it
- * is now, or refused because the event or a photo is gone.
+ * is now, refused because the event or a photo is gone, or failed.
  */
 export type ChangeOutcome =
   | { readonly kind: "changed"; readonly album: Album }
   | { readonly kind: "unknownEvent" }
-  | { readonly kind: "unknownPhoto" };
+  | { readonly kind: "unknownPhoto" }
+  | RequestFailure;
 
 /** The sizes in which a photo is delivered. */
 export type PhotoSize = "thumb" | "large" | "original";

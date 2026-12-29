@@ -1,8 +1,12 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../core/result/public-api/request-result";
 import type {
   AssignmentPage,
   ChangeOutcome,
+  ChangeRefusal,
   MemberChoice,
   MemberPosition,
   Position,
@@ -29,91 +33,104 @@ const START_DATE_TAKEN = 4;
 /** SemestersErrorCode OwnCharge of the Semesters API spec. */
 const OWN_CHARGE = 7;
 
+/** Sent once: a repetition could create the position twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The SemestersGateway on the Semesters operations of the API (PRD 005).
- * Business errors become a refused outcome, and a refused handover period
- * a rejected one; every other error is thrown.
+ * Business errors become a refusal, and a refused handover period a
+ * rejected one; every other failure is passed on.
  */
 export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
-  const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
-    if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-      switch (error.code) {
-        case START_DATE_TAKEN:
-          return "start-taken";
-        case OWN_CHARGE:
-          return "own-charge";
-        default:
-          return "refused";
-      }
-    }
-    throw error;
-  };
   const change = async <Operation extends keyof operations>(
     operation: Operation,
     body: Body<Operation>,
   ): Promise<ChangeOutcome> => {
-    try {
-      await rpc.call<unknown>(operation, body);
-      return "done";
-    } catch (error) {
-      return refusal(error);
-    }
+    const result = await rpc.call<unknown>(operation, body);
+    return result.kind === "success" ? { kind: "done" } : refusedOr(result);
   };
   return {
-    async semesters(): Promise<readonly Semester[]> {
+    async semesters(signal): Promise<RequestResult<readonly Semester[]>> {
       const body: Body<"v1/semesters.list"> = {};
-      return (
-        await rpc.call<Schemas["SemesterList"]>("v1/semesters.list", body)
-      ).semesters;
+      const result = await rpc.call<Schemas["SemesterList"]>(
+        "v1/semesters.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.semesters }
+        : result;
     },
-    semester(id): Promise<SemesterWithAssignments> {
+    semester(id, signal): Promise<RequestResult<SemesterWithAssignments>> {
       const body: Body<"v1/semesters.get"> = { id };
-      return rpc.call<Schemas["SemesterDetails"]>("v1/semesters.get", body);
+      return rpc.call<Schemas["SemesterDetails"]>("v1/semesters.get", body, {
+        signal,
+      });
     },
-    async searchSemesters(search): Promise<SemesterPage> {
+    async searchSemesters(
+      search,
+      signal,
+    ): Promise<RequestResult<SemesterPage>> {
       const body: Body<"v1/semesters.search"> = search;
       const result = await rpc.call<Schemas["SemesterSearchResult"]>(
         "v1/semesters.search",
         body,
+        { signal },
       );
+      if (result.kind !== "success") {
+        return result;
+      }
       return {
-        semesters: result.semesters.map((semester) => ({
-          id: semester.id,
-          displayName: semester.displayName,
-          startsOn: semester.startsOn,
-          endsOn: semester.endsOn,
-          highlights: matchedParts(semester.highlights),
-          guessed: semester.guessed,
-        })),
-        total: result.total,
+        kind: "success",
+        data: {
+          semesters: result.data.semesters.map((semester) => ({
+            id: semester.id,
+            displayName: semester.displayName,
+            startsOn: semester.startsOn,
+            endsOn: semester.endsOn,
+            highlights: matchedParts(semester.highlights),
+            guessed: semester.guessed,
+          })),
+          total: result.data.total,
+        },
       };
     },
-    async searchAssignments(search): Promise<AssignmentPage> {
+    async searchAssignments(
+      search,
+      signal,
+    ): Promise<RequestResult<AssignmentPage>> {
       const body: Body<"v1/semesters.assignments.search"> = search;
       const result = await rpc.call<Schemas["AssignmentSearchResult"]>(
         "v1/semesters.assignments.search",
         body,
+        { signal },
       );
+      if (result.kind !== "success") {
+        return result;
+      }
       return {
-        assignments: result.assignments.map((assignment) => ({
-          semesterId: assignment.semesterId,
-          semesterName: assignment.semesterName,
-          startsOn: assignment.startsOn,
-          positionId: assignment.positionId,
-          positionName: assignment.positionName,
-          abbreviation: assignment.abbreviation,
-          isCharge: assignment.isCharge,
-          memberId: assignment.memberId,
-          memberName: assignment.memberName,
-          isDischarged: assignment.isDischarged,
-          guessed: assignment.guessed,
-          highlights: {
-            positionName: matchedParts(assignment.highlights.positionName),
-            semesterName: matchedParts(assignment.highlights.semesterName),
-            memberName: matchedParts(assignment.highlights.memberName),
-          },
-        })),
-        total: result.total,
+        kind: "success",
+        data: {
+          assignments: result.data.assignments.map((assignment) => ({
+            semesterId: assignment.semesterId,
+            semesterName: assignment.semesterName,
+            startsOn: assignment.startsOn,
+            positionId: assignment.positionId,
+            positionName: assignment.positionName,
+            abbreviation: assignment.abbreviation,
+            isCharge: assignment.isCharge,
+            memberId: assignment.memberId,
+            memberName: assignment.memberName,
+            isDischarged: assignment.isDischarged,
+            guessed: assignment.guessed,
+            highlights: {
+              positionName: matchedParts(assignment.highlights.positionName),
+              semesterName: matchedParts(assignment.highlights.semesterName),
+              memberName: matchedParts(assignment.highlights.memberName),
+            },
+          })),
+          total: result.data.total,
+        },
       };
     },
     saveSemester(semester) {
@@ -122,26 +139,27 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     deleteSemester(id) {
       return change("v1/semesters.delete", { id });
     },
-    async positions(): Promise<readonly Position[]> {
+    async positions(signal): Promise<RequestResult<readonly Position[]>> {
       const body: Body<"v1/semesters.positions.list"> = {};
-      return (
-        await rpc.call<Schemas["PositionList"]>(
-          "v1/semesters.positions.list",
-          body,
-        )
-      ).positions;
+      const result = await rpc.call<Schemas["PositionList"]>(
+        "v1/semesters.positions.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.positions }
+        : result;
     },
     async savePosition(position): Promise<SaveOutcome> {
       const body: Body<"v1/semesters.positions.save"> = { ...position };
-      try {
-        const saved = await rpc.call<Schemas["Position"]>(
-          "v1/semesters.positions.save",
-          body,
-        );
-        return { outcome: "done", id: saved.id };
-      } catch (error) {
-        return { outcome: refusal(error) };
-      }
+      const result = await rpc.call<Schemas["Position"]>(
+        "v1/semesters.positions.save",
+        body,
+        ONCE,
+      );
+      return result.kind === "success"
+        ? { kind: "done", id: result.data.id }
+        : refusedOr(result);
     },
     reorderPositions(ids) {
       return change("v1/semesters.positions.reorder", { ids: [...ids] });
@@ -152,14 +170,19 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     deletePosition(id) {
       return change("v1/semesters.positions.delete", { id });
     },
-    async positionsOfMember(memberId): Promise<readonly MemberPosition[]> {
+    async positionsOfMember(
+      memberId,
+      signal,
+    ): Promise<RequestResult<readonly MemberPosition[]>> {
       const body: Body<"v1/semesters.positions.ofMember"> = { memberId };
-      return (
-        await rpc.call<Schemas["MemberPositionList"]>(
-          "v1/semesters.positions.ofMember",
-          body,
-        )
-      ).positions;
+      const result = await rpc.call<Schemas["MemberPositionList"]>(
+        "v1/semesters.positions.ofMember",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.positions }
+        : result;
     },
     addAssignment(assignment) {
       return change("v1/semesters.assignments.add", { ...assignment });
@@ -170,47 +193,68 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     discharge(discharge) {
       return change("v1/semesters.assignments.discharge", { ...discharge });
     },
-    async jubilees(): Promise<readonly SemesterJubilees[]> {
+    async jubilees(
+      signal,
+    ): Promise<RequestResult<readonly SemesterJubilees[]>> {
       const body: Body<"v1/semesters.jubilees"> = {};
-      return (
-        await rpc.call<Schemas["SemesterJubileeList"]>(
-          "v1/semesters.jubilees",
-          body,
-        )
-      ).semesters;
+      const result = await rpc.call<Schemas["SemesterJubileeList"]>(
+        "v1/semesters.jubilees",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.semesters }
+        : result;
     },
-    async members(): Promise<readonly MemberChoice[]> {
+    async members(signal): Promise<RequestResult<readonly MemberChoice[]>> {
       const body: Body<"v1/semesters.members.list"> = {};
-      return (
-        await rpc.call<Schemas["MemberChoiceList"]>(
-          "v1/semesters.members.list",
-          body,
-        )
-      ).members;
+      const result = await rpc.call<Schemas["MemberChoiceList"]>(
+        "v1/semesters.members.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.members }
+        : result;
     },
-    settings(): Promise<SemestersSettings> {
+    settings(signal): Promise<RequestResult<SemestersSettings>> {
       const body: Body<"v1/semesters.settings.get"> = {};
       return rpc.call<Schemas["SemestersSettings"]>(
         "v1/semesters.settings.get",
         body,
+        { signal },
       );
     },
     async saveSettings(settings): Promise<SettingsSaveOutcome> {
       const body: Body<"v1/semesters.settings.save"> = { ...settings };
-      try {
-        await rpc.call<Schemas["SemestersSettings"]>(
-          "v1/semesters.settings.save",
-          body,
-        );
-        return "saved";
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
-          return "rejected";
-        }
-        throw error;
+      const result = await rpc.call<Schemas["SemestersSettings"]>(
+        "v1/semesters.settings.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved" };
       }
+      return result.kind === "serverError" && result.status === BAD_REQUEST
+        ? { kind: "rejected" }
+        : result;
     },
   };
+}
+
+function refusedOr(
+  failure: RequestFailure,
+): { readonly kind: ChangeRefusal } | RequestFailure {
+  if (failure.kind !== "serverError" || failure.status !== UNPROCESSABLE) {
+    return failure;
+  }
+  switch (failure.code) {
+    case START_DATE_TAKEN:
+      return { kind: "start-taken" };
+    case OWN_CHARGE:
+      return { kind: "own-charge" };
+    default:
+      return { kind: "refused" };
+  }
 }
 
 /** The [start, end) pairs of the API as matched parts. */

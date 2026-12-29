@@ -1,12 +1,5 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
-import type {
-  BierfamilieProfileOutcome,
-  BierfamilieTask,
-  LeibburschChoice,
-  LeibLink,
-  LeibburschSaveOutcome,
-} from "../domain/model/bierfamilie";
+import type { LeibburschSaveOutcome } from "../domain/model/bierfamilie";
 import type { BierfamilieGateway } from "../domain/ports/bierfamilie-gateway";
 import type { components, operations } from "./bierfamilie-api-types";
 
@@ -22,28 +15,29 @@ const MISSING_SINCE = 3;
 /**
  * The BierfamilieGateway on the Bierfamilie operations of the API. A
  * refused permission hides the section; a refused Leibbursch becomes its
- * outcome; every other error is thrown.
+ * outcome; every other failure is passed on.
  */
 export function createBierfamilieApiGateway(
   rpc: RpcClient,
 ): BierfamilieGateway {
   return {
-    async profile(memberId): Promise<BierfamilieProfileOutcome> {
+    async profile(memberId, signal) {
       const body: Body<"v1/bierfamilie.profile.get"> = { memberId };
-      try {
+      const result = await rpc.call<Schemas["BierfamilieProfile"]>(
+        "v1/bierfamilie.profile.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
         return {
-          kind: "visible",
-          profile: await rpc.call<Schemas["BierfamilieProfile"]>(
-            "v1/bierfamilie.profile.get",
-            body,
-          ),
+          kind: "success",
+          data: { kind: "visible", profile: result.data },
         };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
-          return { kind: "hidden" };
-        }
-        throw error;
       }
+      if (result.kind === "serverError" && result.status === FORBIDDEN) {
+        return { kind: "success", data: { kind: "hidden" } };
+      }
+      return result;
     },
     async setLeibbursch(
       memberId,
@@ -55,57 +49,61 @@ export function createBierfamilieApiGateway(
         leibburschId,
         since,
       };
-      try {
-        return {
-          kind: "saved",
-          profile: await rpc.call<Schemas["BierfamilieProfile"]>(
-            "v1/bierfamilie.leibbursch.set",
-            body,
-          ),
-        };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.code === UNKNOWN_MEMBER) {
-          return { kind: "unknown-member" };
-        }
-        if (error instanceof ApiProblem && error.code === SELF_AS_LEIBBURSCH) {
-          return { kind: "self-as-leibbursch" };
-        }
-        if (error instanceof ApiProblem && error.code === MISSING_SINCE) {
-          return { kind: "missing-since" };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["BierfamilieProfile"]>(
+        "v1/bierfamilie.leibbursch.set",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", profile: result.data };
       }
+      if (result.kind === "serverError") {
+        switch (result.code) {
+          case UNKNOWN_MEMBER:
+            return { kind: "unknown-member" };
+          case SELF_AS_LEIBBURSCH:
+            return { kind: "self-as-leibbursch" };
+          case MISSING_SINCE:
+            return { kind: "missing-since" };
+        }
+      }
+      return result;
     },
-    async choices(): Promise<readonly LeibburschChoice[]> {
+    async choices(signal) {
       const body: Body<"v1/bierfamilie.choices.list"> = {};
-      const list = await rpc.call<Schemas["LeibburschChoiceList"]>(
+      const result = await rpc.call<Schemas["LeibburschChoiceList"]>(
         "v1/bierfamilie.choices.list",
         body,
+        { signal },
       );
-      return list.members;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.members }
+        : result;
     },
-    async links(from, to): Promise<readonly LeibLink[]> {
+    async links(from, to, signal) {
       const body: Body<"v1/bierfamilie.links.list"> = { from, to };
-      try {
-        const list = await rpc.call<Schemas["LinkList"]>(
-          "v1/bierfamilie.links.list",
-          body,
-        );
-        return list.links;
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
-          return [];
-        }
-        throw error;
+      const result = await rpc.call<Schemas["LinkList"]>(
+        "v1/bierfamilie.links.list",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        return { kind: "success", data: result.data.links };
       }
+      if (result.kind === "serverError" && result.status === FORBIDDEN) {
+        return { kind: "success", data: [] };
+      }
+      return result;
     },
-    async tasks(): Promise<readonly BierfamilieTask[]> {
+    async tasks(signal) {
       const body: Body<"v1/bierfamilie.tasks.list"> = {};
-      const list = await rpc.call<Schemas["BierfamilieTaskList"]>(
+      const result = await rpc.call<Schemas["BierfamilieTaskList"]>(
         "v1/bierfamilie.tasks.list",
         body,
+        { signal },
       );
-      return list.tasks;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.tasks }
+        : result;
     },
   };
 }

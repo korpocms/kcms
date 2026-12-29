@@ -144,7 +144,9 @@ describe("allowedTargets", () => {
       "core:public-api (storage)",
       "core:public-api (clock)",
       "core:public-api (logging)",
+      "core:public-api (query)",
       "core:public-api (search-query)",
+      "core:public-api (result)",
     ]);
   });
 
@@ -188,7 +190,7 @@ describe("allowedTargets", () => {
 test("discover lists the feature and core directories on disk", () => {
   expect(discover(graph, path.join(FIXTURE_ROOT, "src"))).toEqual({
     features: ["alpha", "beta"],
-    coreModules: ["logging", "network", "plugin-loader", "storage"],
+    coreModules: ["logging", "network", "plugin-loader", "query", "storage"],
   });
 });
 

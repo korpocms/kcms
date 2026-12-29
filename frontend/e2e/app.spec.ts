@@ -228,9 +228,12 @@ test("an accepted request activates its account through the mailed link", async 
   );
   await page.getByLabel("Ab dem (JJJJ-MM-TT)").fill("2026-10-01");
   await page.getByRole("button", { name: "Bestätigen" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Konto angelegt. Aktivierungs-E-Mail gesendet",
-  );
+  // The shell has a status region of its own, empty while nothing waits.
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Konto angelegt. Aktivierungs-E-Mail gesendet" }),
+  ).toBeVisible();
 
   const link = await activationLink(request, applicant.email);
   const applicantContext = await browser.newContext();

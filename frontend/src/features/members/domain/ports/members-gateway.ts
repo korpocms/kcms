@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   AccountChoice,
   ChangeOutcome,
@@ -23,27 +24,38 @@ import type {
  * implements.
  */
 export type MembersGateway = {
-  searchMembers(search: MemberSearch): Promise<MemberPage>;
-  member(id: string): Promise<Member>;
-  directory(): Promise<Directory>;
+  searchMembers(
+    search: MemberSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<MemberPage>>;
+  member(id: string, signal: AbortSignal): Promise<RequestResult<Member>>;
+  directory(signal: AbortSignal): Promise<RequestResult<Directory>>;
   /** The status changes of all members from from to before to, oldest first. */
   statusChanges(
     from: string,
     to: string,
-  ): Promise<readonly MemberStatusChange[]>;
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberStatusChange[]>>;
   saveDates(
     memberId: string,
     leftAt: string | null,
     diedAt: string | null,
   ): Promise<ChangeOutcome>;
   /** The profile of the member, or with null of the caller's own member. */
-  profile(id: string | null): Promise<ProfileOutcome>;
+  profile(
+    id: string | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ProfileOutcome>>;
   saveProfile(
     memberId: string,
     input: ProfileInput,
   ): Promise<SaveProfileOutcome>;
   /** The photo in the variant asked for as a data URL, or null without one. */
-  photo(memberId: string, variant: PhotoVariant): Promise<string | null>;
+  photo(
+    memberId: string,
+    variant: PhotoVariant,
+    signal: AbortSignal,
+  ): Promise<RequestResult<string | null>>;
   savePhoto(
     memberId: string,
     base64: string,
@@ -51,7 +63,7 @@ export type MembersGateway = {
   ): Promise<SavePhotoOutcome>;
   removePhoto(memberId: string): Promise<ChangeOutcome>;
   /** The open tasks of the caller's own profile. */
-  tasks(): Promise<ProfileTasks>;
+  tasks(signal: AbortSignal): Promise<RequestResult<ProfileTasks>>;
   /** Confirms the address at the index, counted from 0, as of today. */
   confirmAddress(memberId: string, index: number): Promise<ChangeOutcome>;
   /** Confirms the e-mail address as of today. */
@@ -78,19 +90,26 @@ export type MembersGateway = {
     memberId: string,
     changeId: string,
   ): Promise<ChangeOutcome>;
-  statuses(): Promise<readonly MemberStatus[]>;
+  statuses(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberStatus[]>>;
   saveStatus(status: {
     readonly id: string | null;
     readonly displayName: string;
   }): Promise<SaveOutcome>;
   reorderStatuses(ids: readonly string[]): Promise<ChangeOutcome>;
   deleteStatus(id: string): Promise<ChangeOutcome>;
-  accountChoices(): Promise<readonly AccountChoice[]>;
+  accountChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly AccountChoice[]>>;
   linkAccount(
     memberId: string,
     accountId: string | null,
   ): Promise<ChangeOutcome>;
-  memberFields(memberId: string): Promise<readonly MemberFieldGroup[]>;
+  memberFields(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberFieldGroup[]>>;
   saveMemberFields(
     memberId: string,
     groupKey: string,

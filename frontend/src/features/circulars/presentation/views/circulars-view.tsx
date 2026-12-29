@@ -78,8 +78,8 @@ export type SendFailure = {
 /**
  * What the last sending did: sent to everyone, with the names of those
  * skipped for lack of an address; stopped after a failed batch, with the
- * names of those who did not get it; refused; or failed to reach the
- * server.
+ * names of those who did not get it; refused; without an answer, so it
+ * may have been sent; or failed.
  */
 export type SendResult =
   | { readonly kind: "none" }
@@ -96,6 +96,7 @@ export type SendResult =
       readonly retry: ButtonState;
     }
   | { readonly kind: "refused"; readonly reason: SendRefusal }
+  | { readonly kind: "outcomeUnknown" }
   | { readonly kind: "failed" };
 
 /**
@@ -450,6 +451,8 @@ function result(
       );
     case "refused":
       return <MolNotice tone="danger" text={messages.refused[result.reason]} />;
+    case "outcomeUnknown":
+      return <MolNotice tone="danger" text={messages.outcomeUnknown} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.sendFailed} />;
   }

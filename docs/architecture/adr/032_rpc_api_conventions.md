@@ -13,7 +13,8 @@
     [030_session_and_login.md](./030_session_and_login.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
     [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
-    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md);
+    [051_client_side_request_queue.md](./051_client_side_request_queue.md)
 
 ## Context
 
@@ -147,6 +148,12 @@ and `detail`. Two extensions are added:
 Messages in `title` and `detail` are for people and never parsed by
 clients.
 
+An error response may carry the header `X-Is-Retryable: true`. It
+promises that the request changed nothing, so sending it again is safe;
+a response without that certainty never carries it. The first-party
+client already understands the header (ADR 051); the backend will send it
+later.
+
 ### Spec
 
 -   Each operation version is one path in the OpenAPI spec (ADR 029),
@@ -170,8 +177,8 @@ a new version of the whole API, and keeps old versions available for
 plugins while the first-party frontend moves on in the same release.
 
 Status codes for technical outcomes keep monitoring, logs, and the
-browser's network view meaningful and let TanStack Query treat failures
-as errors. Business cases need finer distinctions than status codes
+browser's network view meaningful and tell the client which requests are
+worth sending again (ADR 051). Business cases need finer distinctions than status codes
 offer, so they get an integer code defined in the spec. Problem details
 are a standard shape, so no own error envelope is needed.
 
@@ -238,6 +245,12 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Name what the client    Project stakeholders
+                          uses status codes for
+  2026-12-29              Mark errors that are    Project stakeholders
+                          safe to send again with
+                          `X-Is-Retryable` (ADR
+                          051)
   2026-12-22              Send several files in   Project stakeholders
                           one upload as parts
                           `file0`, `file1`, and so
