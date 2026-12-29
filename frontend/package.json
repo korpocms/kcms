@@ -26,6 +26,7 @@
     "api:types": "node scripts/generate-api-types.ts",
     "api:generate": "npm run api:bundle && docker compose -f ../compose.yaml run --rm --no-deps php php ../tools/openapi/bin/generate.php && npm run api:types",
     "theme:generate": "node scripts/generate-theme-css.ts",
+    "icons:generate": "node scripts/generate-block-icons.ts",
     "api:check": "npm run api:bundle && docker compose -f ../compose.yaml run --rm --no-deps php php ../tools/openapi/bin/generate.php --check && npm run api:types -- --check"
   },
   "dependencies": {
