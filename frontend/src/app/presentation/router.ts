@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { validateHealthSearch } from "../../features/system/presentation/entry/health-search";
-import { returnAddress } from "./addresses";
+import { afterLogin, appReturnAddress, returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
 import { ChargenRoute } from "./chargen-route";
@@ -164,9 +164,9 @@ const loginRoute = createRoute({
     const next = returnAddress(search.next);
     return next === undefined ? {} : { next };
   },
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     if ((await context.currentUser()) !== null) {
-      throw redirect({ to: "/" });
+      throw redirect(afterLogin(search.next));
     }
   },
   component: LoginRoute,
@@ -226,7 +226,10 @@ const shellRoute = createRoute({
       // return address.
       throw redirect({
         to: "/login",
-        search: location.href === "/" ? {} : { next: location.href },
+        search:
+          location.href === "/"
+            ? {}
+            : { next: appReturnAddress(location.href) },
       });
     }
     return { user };
