@@ -278,7 +278,7 @@ export interface components {
   };
   responses: {
     /** @description The body is not a JSON object matching the request schema, or a value is invalid. */
-    readonly "BadRequest-2": {
+    readonly PagesBadRequest: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -334,7 +334,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesList"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
     };
@@ -361,7 +361,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesPage"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode UnknownPage: no page has this ID. */
@@ -397,7 +397,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesPageReference"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode SlugTaken: another page has the slug. SlugReserved: the address belongs to another part of KCMS (ADR 021). */
@@ -433,7 +433,7 @@ export interface operations {
           readonly "application/json": Record<string, never>;
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode UnknownPage: no page has this ID. StillPublished: the page is published. IsHomepage: the homepage is never deleted. */
@@ -469,7 +469,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesSavedRevision"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode UnknownPage: no page has this ID. OutdatedRevision: another revision was saved since baseRevision; nothing was saved. */
@@ -505,7 +505,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesPublication"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode UnknownRevision: the page does not exist or has no such revision. */
@@ -541,7 +541,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["PagesPublication"];
         };
       };
-      readonly 400: components["responses"]["BadRequest-2"];
+      readonly 400: components["responses"]["PagesBadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["PagesForbiddenOrNotPermitted"];
       /** @description PagesErrorCode UnknownPage: no page has this ID. IsHomepage: the homepage stays published. */
