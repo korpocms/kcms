@@ -1,0 +1,49 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\ContactBlockState}
+{if $editorNote !== null}
+<p class="block block-failed">{$editorNote}</p>
+{elseif $isSent || $form !== null}
+<section class="block block-contact" id="{$anchor}">
+  <h2 n:if="$title !== null">{$title}</h2>
+{if $isSent}
+  <p class="form-notice">Danke für deine Nachricht.</p>
+{else}
+  <div n:if="$text !== null" class="rich-text">{$text}</div>
+{var $name = $form->name}
+{var $email = $form->email}
+{var $phone = $form->phone}
+{var $message = $form->message}
+  <form class="form" method="post" action="{$form->action}">
+    <p n:if="$form->notice !== null" class="form-notice form-notice-error" tabindex="-1" autofocus>{$form->notice}</p>
+    <input type="hidden" name="block" value="{$form->blockId}">
+    <input type="hidden" name="token" value="{$form->token}">
+    <div class="visually-hidden" aria-hidden="true">
+      <label for="{$form->honeypotId}">Website</label>
+      <input id="{$form->honeypotId}" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+    <div class="form-field">
+      <label for="{$name->id}">Name</label>
+      <input id="{$name->id}" name="name" type="text" value="{$name->value}" maxlength="100" autocomplete="name" required n:attr="aria-invalid: $name->error !== null ? 'true' : null, aria-describedby: $name->error !== null ? $name->id . '-error' : null, autofocus: $name->hasFocus">
+      <p n:if="$name->error !== null" class="form-error" id="{$name->id}-error">{$name->error}</p>
+    </div>
+    <div class="form-field">
+      <label for="{$email->id}">E-Mail-Adresse</label>
+      <input id="{$email->id}" name="email" type="email" value="{$email->value}" maxlength="254" autocomplete="email" required n:attr="aria-invalid: $email->error !== null ? 'true' : null, aria-describedby: $email->error !== null ? $email->id . '-error' : null, autofocus: $email->hasFocus">
+      <p n:if="$email->error !== null" class="form-error" id="{$email->id}-error">{$email->error}</p>
+    </div>
+    <div class="form-field">
+      <label for="{$phone->id}">Telefon <span class="form-optional">(freiwillig)</span></label>
+      <input id="{$phone->id}" name="phone" type="tel" value="{$phone->value}" maxlength="50" autocomplete="tel" n:attr="aria-invalid: $phone->error !== null ? 'true' : null, aria-describedby: $phone->error !== null ? $phone->id . '-error' : null, autofocus: $phone->hasFocus">
+      <p n:if="$phone->error !== null" class="form-error" id="{$phone->id}-error">{$phone->error}</p>
+    </div>
+    <div class="form-field">
+      <label for="{$message->id}">Nachricht</label>
+      <textarea id="{$message->id}" name="message" rows="6" maxlength="5000" required n:attr="aria-invalid: $message->error !== null ? 'true' : null, aria-describedby: $message->error !== null ? $message->id . '-error' : null, autofocus: $message->hasFocus">{$message->value}</textarea>
+      <p n:if="$message->error !== null" class="form-error" id="{$message->id}-error">{$message->error}</p>
+    </div>
+    <div n:if="$form->privacy !== null" class="rich-text form-privacy">{$form->privacy}</div>
+    <p><button class="button" type="submit" n:attr="disabled: !$form->canSend">Nachricht senden</button></p>
+    <p n:if="!$form->canSend" class="form-privacy">In der Vorschau lässt sich das Formular nicht absenden.</p>
+  </form>
+{/if}
+</section>
+{/if}

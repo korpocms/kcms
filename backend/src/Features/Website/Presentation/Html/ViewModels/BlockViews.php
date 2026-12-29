@@ -18,16 +18,23 @@ final readonly class BlockViews
 {
     private TextBlock $text;
 
+    private ContactBlock $contact;
+
     public function __construct(private HtmlRenderer $renderer, MarkdownRenderer $markdown)
     {
         $this->text = new TextBlock($markdown);
+        $this->contact = new ContactBlock($markdown);
     }
 
+    /**
+     * @param null|ContactForm $contact the form of the contact blocks; null shows none
+     */
     #[\NoDiscard]
-    public function render(PageBlock $block): Html|RenderBlockFailure
+    public function render(PageBlock $block, ?ContactForm $contact = null): Html|RenderBlockFailure
     {
         $view = match ($block->type) {
             TextBlock::TYPE => [TextBlock::TEMPLATE, $this->text->state($block->values)],
+            ContactBlock::TYPE => [ContactBlock::TEMPLATE, $this->contact->state($block, $contact)],
             default => null,
         };
         if (null === $view) {

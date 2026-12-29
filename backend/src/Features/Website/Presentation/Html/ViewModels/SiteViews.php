@@ -38,11 +38,13 @@ final readonly class SiteViews
     /**
      * A block that cannot be rendered is logged and left out, so it never
      * costs the visitor the rest of the page (ADR 021).
+     *
+     * @param null|ContactForm $contact null for a page without a contact block
      */
     #[\NoDiscard]
-    public function renderPage(PageContent $page): Html|RenderPageFailure
+    public function renderPage(PageContent $page, ?ContactForm $contact = null): Html|RenderPageFailure
     {
-        $document = $this->page($page, isPreview: false);
+        $document = $this->page($page, $contact, isPreview: false);
 
         return $document instanceof RenderHtmlFailure ? RenderPageFailure::RenderingFailed : $document;
     }
@@ -51,11 +53,13 @@ final readonly class SiteViews
      * The page as its editors see it before it is published: marked as a
      * preview, with a note in the place of a block that cannot be
      * rendered (ADR 021).
+     *
+     * @param null|ContactForm $contact null for a page without a contact block
      */
     #[\NoDiscard]
-    public function renderPreview(PageContent $page): Html|RenderPreviewFailure
+    public function renderPreview(PageContent $page, ?ContactForm $contact = null): Html|RenderPreviewFailure
     {
-        $document = $this->page($page, isPreview: true);
+        $document = $this->page($page, $contact, isPreview: true);
 
         return $document instanceof RenderHtmlFailure ? RenderPreviewFailure::RenderingFailed : $document;
     }
@@ -72,11 +76,11 @@ final readonly class SiteViews
     }
 
     #[\NoDiscard]
-    private function page(PageContent $page, bool $isPreview): Html|RenderHtmlFailure
+    private function page(PageContent $page, ?ContactForm $contact, bool $isPreview): Html|RenderHtmlFailure
     {
         $blocks = [];
         foreach ($page->blocks as $block) {
-            $html = $this->blocks->render($block);
+            $html = $this->blocks->render($block, $contact);
             if ($html instanceof RenderBlockFailure) {
                 $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
                 if ($isPreview) {

@@ -235,6 +235,14 @@ leaves the public site without explanation.
 -   Pages are sent with `Cache-Control: private, no-cache`, so a
     publication is visible at once. The slug of the homepage answers
     with a temporary redirect to `/`.
+-   `POST` to the address of a page sends a message with its contact form
+    (ADR 023), only if the published revision has one. Every other
+    `POST` answers `405`. The request needs an Origin of the instance
+    like the API (ADR 030), else it answers `403`. A success redirects
+    with `303` to `?sent=<block>`, which shows a thank-you, so reloading
+    does not send again. Refused values answer `422`, too many messages
+    `429`, and a mail that fails `503`, each with the page and the form
+    as it was filled in, `no-store` and `noindex`.
 -   Serve the React application at `/app/`, reserve `/api/` for the
     PHP API, `/content/` for delivered content (ADR 041), `/feeds/`
     for calendar feeds, and `/dav/` for contacts apps (ADR 046), each
@@ -283,6 +291,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Take contact posts  Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Define login return Project stakeholders
   2026-12-29  Record the preview  Project stakeholders

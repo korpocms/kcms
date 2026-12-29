@@ -24,6 +24,11 @@ final readonly class BlockCatalog
                 new TextField('title', 'Überschrift'),
                 new RichTextField('text', 'Text', isRequired: true),
             ]),
+            new BlockDefinition(ContactForm::BLOCK_TYPE, 'Kontaktformular', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text'),
+                new RichTextField('privacy', 'Datenschutzhinweis'),
+            ]),
         ];
     }
 

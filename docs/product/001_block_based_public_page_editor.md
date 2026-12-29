@@ -132,6 +132,16 @@ The first version lets administrators build simple pages:
   and keeps their text on screen, instead of a lock on the page.
 - **Permissions:** one for editing, which includes previewing and
   deleting, and one for publishing. All published pages are public.
+- **Contact form:** visitors write to the association with their name,
+  e-mail address, message, and, if they like, phone number. The message
+  arrives as an e-mail at the contact address of the website, and a reply
+  goes to the visitor. KCMS stores no message. The block has an optional
+  heading, text, and privacy notice at the form. A wrong entry is
+  explained at its field and nothing typed is lost. Messages that look
+  like spam are dropped with the same thank-you, and only a few messages
+  per hour are accepted. Visitors never see the contact address. Without
+  a contact address or mail settings the form is left out, and the
+  preview says why.
 
 Later versions add nested layouts, further blocks, changing the address
 of a page, choosing the homepage, the navigation, SEO settings, the

@@ -1221,6 +1221,7 @@ final class Kernel implements Entry
             new MarkdownRenderer(),
             $this->log()->channel('website'),
             $this->publicTitleName(),
+            new OriginCheck($this->instanceOrigins),
         )->respond($request);
     }
 

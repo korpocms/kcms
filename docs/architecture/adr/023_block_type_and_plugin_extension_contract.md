@@ -228,6 +228,25 @@ preview using the same implementation.
 -   The editor shows a block of an unknown type as unavailable and can
     only remove or move it; the page cannot be saved while it contains
     one.
+-   **Contact form:** `core/contact/v1` has a title, a text, and a
+    privacy notice, all optional. Its form is plain HTML and posts to the
+    page (ADR 021). A message goes by mail (ADR 031) to the contact
+    address in `website_settings` and is stored nowhere; neither the log
+    nor the send log keeps anything about the visitor. The contact address
+    appears in no HTML. Without it or without mail settings, the public
+    page leaves the block out, and the preview says why.
+-   **Spam of the contact form:** a message is dropped with the same answer
+    as a success if a field that people do not see is filled, or if the
+    form was sent less than 3 seconds after it was shown. The form carries
+    that time with an HMAC under a random key in `website_settings`; a
+    missing or changed time counts as spam. The time does not expire, so
+    a form left open for long still works. After a refused value the first
+    time stays, so a quick correction is accepted.
+-   **Limit of the contact form:** 5 messages per client address and 60
+    overall within an hour; further ones are refused with `429`.
+    `website_form_submission` holds only a SHA-256 hash of the client
+    address, `REMOTE_ADDR` as for logins (ADR 030), and the end of the
+    hour, after which the expiry job deletes the row (ADR 033).
 -   Formatted text is stored as Markdown and rendered by
     `MarkdownRenderer` of core `Rendering` (ADR 028).
 -   Validate block types, attributes, and allowed child relationships
@@ -281,6 +300,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the contact      Project stakeholders
+                          form
   2026-12-29              Call the feature        Project stakeholders
                           Website
   2026-12-29              Record the field kinds  Project stakeholders
