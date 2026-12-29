@@ -125,6 +125,11 @@ The first version lets administrators build simple pages:
 - **Editor:** blocks are added, filled in, reordered, and removed, by
   pointer or keyboard. The first block is a text with an optional
   heading.
+- **Events:** a block shows the next events with date, time, title, and
+  place; the author chooses how many. Visitors see public events, members
+  with the permission also internal ones. A cancelled event stays in the
+  list, marked as cancelled. Without upcoming events, a short friendly
+  text stands in.
 - **Saving and publishing:** saving never changes what visitors see. A
   preview in a new tab shows the last saved state. Pages can be published
   and taken back, and deleted while they are not published.
@@ -133,9 +138,10 @@ The first version lets administrators build simple pages:
 - **Permissions:** one for editing, which includes previewing and
   deleting, and one for publishing. All published pages are public.
 
-Later versions add nested layouts, further blocks, changing the address
-of a page, choosing the homepage, the navigation, SEO settings, the
-revision history, locks, page access, and plugin blocks.
+Later versions add nested layouts, further blocks, pages of single
+events, changing the address of a page, choosing the homepage, the
+navigation, SEO settings, the revision history, locks, page access, and
+plugin blocks.
 
 ## Deferred to TDD
 

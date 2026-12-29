@@ -8,6 +8,9 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
+use Kcms\Features\Website\Domain\Extensions\UpcomingEvents;
+use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure as SourceFailure;
 use Kcms\Features\Website\Domain\Internal\Assembly\WebsiteAssembly;
 use Kcms\Features\Website\Domain\Internal\CreatePageFailure;
 use Kcms\Features\Website\Domain\Internal\DraftInvalid;
@@ -39,6 +42,7 @@ final class WebsiteFacade
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly UpcomingEvents $events,
     ) {}
 
     /**
@@ -81,6 +85,34 @@ final class WebsiteFacade
         }
 
         return new PageContent($draft->slug->value, $draft->isHomepage, $draft->revision->title, self::blocks($draft->revision));
+    }
+
+    /**
+     * The next dates of events for the events block, by start. It checks
+     * no permission of its own: the feature that owns the events leaves
+     * out those the principal may not see (ADR 023), so the answer is
+     * only for this principal.
+     *
+     * @return list<UpcomingEventView>|UpcomingEventsFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function upcomingEvents(int $count): array|UpcomingEventsFailure
+    {
+        $events = $this->events->next($count);
+        if ($events instanceof SourceFailure) {
+            return UpcomingEventsFailure::Unavailable;
+        }
+
+        return array_map(static fn (UpcomingEvent $event): UpcomingEventView => new UpcomingEventView(
+            $event->title,
+            $event->startsAt,
+            $event->endsAt,
+            $event->isAllDay,
+            $event->locationName,
+            $event->address,
+            $event->isCancelled,
+        ), $events);
     }
 
     /**

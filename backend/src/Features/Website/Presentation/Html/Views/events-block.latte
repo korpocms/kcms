@@ -1,0 +1,18 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\EventsBlockState}
+<section class="block block-events">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <div n:if="$text !== null" class="rich-text">{$text}</div>
+  {if $entries === []}
+  <p class="events-empty">Zurzeit sind keine Veranstaltungen geplant. Schau bald wieder vorbei!</p>
+  {else}
+  <ul class="events">
+    <li n:foreach="$entries as $entry" n:class="event, $entry->isCancelled ? event-cancelled">
+      <time class="event-when" datetime="{$entry->startsAt}">{$entry->when}</time>
+      <div>
+        <p class="event-title"><span class="event-name">{$entry->title}</span> <span n:if="$entry->isCancelled" class="event-badge">abgesagt</span></p>
+        <p n:if="$entry->place !== null" class="event-place">{$entry->place}</p>
+      </div>
+    </li>
+  </ul>
+  {/if}
+</section>

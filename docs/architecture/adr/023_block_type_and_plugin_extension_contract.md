@@ -162,16 +162,16 @@ additional blocks:
 
 A block that needs data from another feature receives it through an
 extension port of the website feature, implemented by an adapter in
-`App/Workflows` with that feature's facade (ADR 026). The event
-calendar block is the first case: the website feature defines an event
-source port with its own types, and `App/Workflows` implements it with
-the events feature's facade (ADR 038). The port receives the viewer's
-principal, and the events feature decides what it may see: public
-events for everyone, internal events as well for principals with
-`events.view`. Search engines and visitors who are not logged in
-therefore see only public events. The block also answers the addresses
-of single events below its page (ADR 021); an event the viewer may not
-see answers like a missing one.
+`App/Workflows` with that feature's facade (ADR 026). The events block
+is the first case: the website feature defines an event source port with
+its own types, and `App/Workflows` implements it with the events
+feature's facade (ADR 038). The events feature decides by the principal
+of the request what it may see: public events for everyone, internal
+events as well for principals with `events.internal.view`. Search
+engines and visitors who are not logged in therefore see only public
+events. The block also answers the addresses of single events below its
+page (ADR 021); an event the viewer may not see answers like a missing
+one. These addresses are deferred.
 
 ## Rationale
 
@@ -211,20 +211,28 @@ preview using the same implementation.
 -   `BlockCatalog` of the website feature holds the block definitions, each
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
-    The first block type is `core/text/v1`.
+    The first block types are `core/text/v1` and `core/events/v1`.
+-   `core/events/v1` has a title, a text, and the number of dates. It lists
+    the next dates that are not over, with a cancelled date marked and a
+    skipped one left out. Its port is `Domain/Extensions/UpcomingEvents`,
+    implemented by `App/Workflows/WebsiteUpcomingEvents`, which looks one
+    year ahead. If the events cannot be read, the failure is logged and
+    only this block is left out.
 -   The editor has no code for single block types. The API delivers each
     block type with its fields, and the kind of a field decides its
-    control, its value, and its rules. The first kinds are `text`, one
-    line, and `richText`, Markdown. A new kind extends the field types of
-    the backend and the frontend, `WebsiteField` and `WebsiteFieldValue` of
-    the API, and the control in the editor; a new block type needs only
-    its definition and its view.
+    control, its value, and its rules. The kinds are `text`, one line,
+    `richText`, Markdown, and `number`, a whole number with a minimum, a
+    maximum, and the default of a new block. A new kind extends the
+    field types of the backend and the frontend, `WebsiteField` and
+    `WebsiteFieldValue` of the API, and the control in the editor; a new
+    block type needs only its definition and its view.
 -   On the wire, a block has a list of values, each with the name of its
-    field and the one property that fits its kind, such as `text`. The
-    editor sends a value for every field in the order of the definition.
-    Refused values are answered with status `400` and a JSON pointer
-    (ADR 032), such as `/blocks/0/values/1`, or `/blocks/0` for a missing
-    value or an unknown type.
+    field and the one property that fits its kind, such as `text` or
+    `number`; a value that is still empty has neither. The editor sends
+    a value for every field in the order of the definition. Refused
+    values are answered with status `400` and a JSON pointer (ADR 032),
+    such as `/blocks/0/values/1`, or `/blocks/0` for a missing value or
+    an unknown type.
 -   The editor shows a block of an unknown type as unavailable and can
     only remove or move it; the page cannot be saved while it contains
     one.
@@ -281,6 +289,11 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the events block Project stakeholders
+                          and the number field;
+                          internal events need
+                          events.internal.view;
+                          defer event addresses
   2026-12-29              Call the feature        Project stakeholders
                           Website
   2026-12-29              Record the field kinds  Project stakeholders
