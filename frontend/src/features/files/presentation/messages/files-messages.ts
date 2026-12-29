@@ -92,6 +92,7 @@ export const filesMessages = defineCatalog({
       dropPrompt: "Zum Hochladen loslassen",
       limit: (megabytes: string) => `max. ${megabytes} MB pro Datei`,
       list: "Uploads",
+      waiting: "Wartet",
       done: "Hochgeladen",
       nameTaken: "Eine Datei mit diesem Namen gibt es hier schon.",
       tooLarge: (megabytes: string) =>

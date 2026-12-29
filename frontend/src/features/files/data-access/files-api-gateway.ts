@@ -1,23 +1,20 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
-  ActivityPage,
+  RequestFailure,
+  RequestResult,
+} from "../../../core/result/public-api/request-result";
+import type {
   ChangeRefusalReason,
   CreateOutcome,
-  DirectoryInfo,
+  DeleteOutcome,
   Entry,
-  FilesSettings,
-  GroupOption,
-  Listing,
   MoveOutcome,
-  MovePreviewOutcome,
   RefusalReason,
   RenameOutcome,
   SearchPage,
   SetGrantsOutcome,
   SettingsSaveOutcome,
   UploadOutcome,
-  Usage,
 } from "../domain/model/files";
 import type { FilesGateway } from "../domain/ports/files-gateway";
 import type { components, operations } from "./files-api-types";
@@ -67,221 +64,205 @@ const ONCE = { retries: 0 };
 /**
  * The FilesGateway on the Files operations of the API. Business errors,
  * a file too large for the host, and a pause for an update that outlasts
- * the retries become a refused outcome; every other error is thrown.
+ * the retries become a refused outcome; every other failure is passed on.
  */
-export function createFilesApiGateway(rpc: LegacyRpcClient): FilesGateway {
+export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
   return {
-    async list(directoryId): Promise<Listing | null> {
+    async list(directoryId, signal) {
       const body: Body<"v1/files.list"> = { directoryId };
-      try {
-        return await rpc.call<Schemas["FilesListing"]>("v1/files.list", body);
-      } catch (error) {
-        if (
-          error instanceof ApiProblem &&
-          error.status === UNPROCESSABLE &&
-          error.code === UNKNOWN_DIRECTORY
-        ) {
-          return null;
-        }
-        throw error;
-      }
+      return orMissing(
+        await rpc.call<Schemas["FilesListing"]>("v1/files.list", body, {
+          signal,
+        }),
+      );
     },
-    async search(search): Promise<SearchPage> {
+    async search(search, signal): Promise<RequestResult<SearchPage>> {
       const body: Body<"v1/files.search"> = search;
       const result = await rpc.call<Schemas["FilesSearchResult"]>(
         "v1/files.search",
         body,
+        { signal },
       );
+      if (result.kind !== "success") {
+        return result;
+      }
       return {
-        entries: result.entries.map((entry) => ({
-          id: entry.id,
-          kind: entry.kind,
-          name: entry.name,
-          mediaType: entry.mediaType,
-          size: entry.size,
-          updatedAt: entry.updatedAt,
-          updatedBy: entry.updatedBy,
-          directoryId: entry.directoryId,
-          path: entry.path,
-          highlights: entry.highlights.map(
-            ([start = 0, end = 0]) => [start, end] as const,
-          ),
-          guessed: entry.guessed,
-        })),
-        total: result.total,
+        kind: "success",
+        data: {
+          entries: result.data.entries.map((entry) => ({
+            id: entry.id,
+            kind: entry.kind,
+            name: entry.name,
+            mediaType: entry.mediaType,
+            size: entry.size,
+            updatedAt: entry.updatedAt,
+            updatedBy: entry.updatedBy,
+            directoryId: entry.directoryId,
+            path: entry.path,
+            highlights: entry.highlights.map(
+              ([start = 0, end = 0]) => [start, end] as const,
+            ),
+            guessed: entry.guessed,
+          })),
+          total: result.data.total,
+        },
       };
     },
     async createDirectory(parentId, name): Promise<CreateOutcome> {
       const body: Body<"v1/files.directory.create"> = { parentId, name };
-      try {
-        const entry = await rpc.call<Schemas["FilesEntry"]>(
-          "v1/files.directory.create",
-          body,
-        );
-        return { kind: "created", entry };
-      } catch (error) {
-        return refusal(error);
-      }
+      const result = await rpc.call<Schemas["FilesEntry"]>(
+        "v1/files.directory.create",
+        body,
+      );
+      return result.kind === "success"
+        ? { kind: "created", entry: result.data }
+        : refusal(result);
     },
-    async upload(directoryId, file, onConflict, onProgress) {
+    async upload(
+      directoryId,
+      file,
+      onConflict,
+      progress,
+    ): Promise<UploadOutcome> {
       const meta: Schemas["FilesUploadMeta"] = { directoryId, onConflict };
-      try {
-        const entry = await rpc.upload<Schemas["FilesEntry"]>(
-          "v1/files.upload",
-          meta,
-          file,
-          { ...ONCE, onProgress },
-        );
-        return { kind: "uploaded", entry } satisfies UploadOutcome;
-      } catch (error) {
-        return refusal(error);
-      }
+      const result = await rpc.upload<Schemas["FilesEntry"]>(
+        "v1/files.upload",
+        meta,
+        file,
+        { ...ONCE, ...progress },
+      );
+      return result.kind === "success"
+        ? { kind: "uploaded", entry: result.data }
+        : refusal(result);
     },
-    async directoryInfo(directoryId): Promise<DirectoryInfo | null> {
+    async directoryInfo(directoryId, signal) {
       const body: Body<"v1/files.directory.info"> = { directoryId };
-      try {
-        return await rpc.call<Schemas["FilesDirectoryInfo"]>(
+      return orMissing(
+        await rpc.call<Schemas["FilesDirectoryInfo"]>(
           "v1/files.directory.info",
           body,
-        );
-      } catch (error) {
-        if (
-          error instanceof ApiProblem &&
-          error.status === UNPROCESSABLE &&
-          error.code === UNKNOWN_DIRECTORY
-        ) {
-          return null;
-        }
-        throw error;
-      }
+          { signal },
+        ),
+      );
     },
     async setGrants(directoryId, grants): Promise<SetGrantsOutcome> {
       const body: Body<"v1/files.grants.set"> = { directoryId, grants };
-      try {
-        const result = await rpc.call<Schemas["FilesGrants"]>(
-          "v1/files.grants.set",
-          body,
-        );
-        return { kind: "saved", grants: result.grants };
-      } catch (error) {
-        if (!(error instanceof ApiProblem)) {
-          throw error;
-        }
-        if (error.status === SERVICE_UNAVAILABLE) {
-          return { kind: "refused", reason: "maintenance" };
-        }
-        if (error.status === UNPROCESSABLE && error.code === UNKNOWN_GROUP) {
-          return { kind: "refused", reason: "unknownGroup" };
-        }
-        if (
-          error.status === UNPROCESSABLE &&
-          error.code === UNKNOWN_DIRECTORY
-        ) {
-          return { kind: "refused", reason: "gone" };
-        }
-        throw error;
+      const result = await rpc.call<Schemas["FilesGrants"]>(
+        "v1/files.grants.set",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", grants: result.data.grants };
       }
+      if (result.kind !== "serverError") {
+        return result;
+      }
+      if (result.status === SERVICE_UNAVAILABLE) {
+        return { kind: "refused", reason: "maintenance" };
+      }
+      if (isBusinessError(result, UNKNOWN_GROUP)) {
+        return { kind: "refused", reason: "unknownGroup" };
+      }
+      if (isBusinessError(result, UNKNOWN_DIRECTORY)) {
+        return { kind: "refused", reason: "gone" };
+      }
+      return result;
     },
-    async searchGroups(query): Promise<readonly GroupOption[]> {
+    async searchGroups(query, signal) {
       const body: Body<"v1/files.groups.search"> = { query };
       const result = await rpc.call<Schemas["FilesGroupsSearchResult"]>(
         "v1/files.groups.search",
         body,
+        { signal },
       );
-      return result.groups;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.groups }
+        : result;
     },
     async rename(id, name): Promise<RenameOutcome> {
       const body: Body<"v1/files.rename"> = { id, name };
-      try {
-        const entry = await rpc.call<Schemas["FilesEntry"]>(
-          "v1/files.rename",
-          body,
-        );
-        return { kind: "renamed", entry };
-      } catch (error) {
-        return changeRefusal(error);
-      }
+      const result = await rpc.call<Schemas["FilesEntry"]>(
+        "v1/files.rename",
+        body,
+      );
+      return result.kind === "success"
+        ? { kind: "renamed", entry: result.data }
+        : (nameTaken(result) ?? changeRefusal(result));
     },
-    async previewMove(ids, targetId): Promise<MovePreviewOutcome> {
+    async previewMove(ids, targetId, signal) {
       const body: Body<"v1/files.move.preview"> = { ids, targetId };
-      try {
-        const preview = await rpc.call<Schemas["FilesMovePreview"]>(
-          "v1/files.move.preview",
-          body,
-        );
-        return { kind: "preview", preview };
-      } catch (error) {
-        return refusedOnly(changeRefusal(error), error);
-      }
+      const result = await rpc.call<Schemas["FilesMovePreview"]>(
+        "v1/files.move.preview",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: { kind: "preview", preview: result.data } }
+        : refusedPreview(result);
     },
     async move(ids, targetId, onConflict): Promise<MoveOutcome> {
       const body: Body<"v1/files.move"> = { ids, targetId, onConflict };
-      try {
-        const result = await rpc.call<Schemas["FilesEntries"]>(
-          "v1/files.move",
-          body,
-        );
-        return { kind: "moved", entries: result.entries };
-      } catch (error) {
-        return changeRefusal(error);
-      }
+      const result = await rpc.call<Schemas["FilesEntries"]>(
+        "v1/files.move",
+        body,
+      );
+      return result.kind === "success"
+        ? { kind: "moved", entries: result.data.entries }
+        : (nameTaken(result) ?? changeRefusal(result));
     },
-    async previewDelete(ids) {
+    async previewDelete(ids, signal) {
       const body: Body<"v1/files.delete.preview"> = { ids };
-      try {
-        const preview = await rpc.call<Schemas["FilesDeletePreview"]>(
-          "v1/files.delete.preview",
-          body,
-        );
-        return { kind: "preview", ...preview };
-      } catch (error) {
-        return refusedOnly(changeRefusal(error), error);
-      }
+      const result = await rpc.call<Schemas["FilesDeletePreview"]>(
+        "v1/files.delete.preview",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: { kind: "preview", ...result.data } }
+        : refusedPreview(result);
     },
-    async delete(ids) {
+    async delete(ids): Promise<DeleteOutcome> {
       const body: Body<"v1/files.delete"> = { ids };
-      try {
-        const result = await rpc.call<Schemas["FilesDeleted"]>(
-          "v1/files.delete",
-          body,
-        );
-        return { kind: "deleted", deleted: result.deleted };
-      } catch (error) {
-        return refusedOnly(changeRefusal(error), error);
-      }
+      const result = await rpc.call<Schemas["FilesDeleted"]>(
+        "v1/files.delete",
+        body,
+      );
+      return result.kind === "success"
+        ? { kind: "deleted", deleted: result.data.deleted }
+        : changeRefusal(result);
     },
-    async activity(cursor): Promise<ActivityPage> {
+    activity(cursor, signal) {
       const body: Body<"v1/files.activity.list"> = { cursor };
-      return await rpc.call<Schemas["FilesActivityPage"]>(
+      return rpc.call<Schemas["FilesActivityPage"]>(
         "v1/files.activity.list",
         body,
+        { signal },
       );
     },
-    async usage(): Promise<Usage> {
+    usage(signal) {
       const body: Body<"v1/files.usage"> = {};
-      return await rpc.call<Schemas["FilesUsage"]>("v1/files.usage", body);
+      return rpc.call<Schemas["FilesUsage"]>("v1/files.usage", body, {
+        signal,
+      });
     },
-    async settings(): Promise<FilesSettings> {
+    settings(signal) {
       const body: Body<"v1/files.settings.get"> = {};
-      return await rpc.call<Schemas["FilesSettings"]>(
-        "v1/files.settings.get",
-        body,
-      );
+      return rpc.call<Schemas["FilesSettings"]>("v1/files.settings.get", body, {
+        signal,
+      });
     },
     async saveSettings(settings): Promise<SettingsSaveOutcome> {
       const body: Body<"v1/files.settings.save"> = settings;
-      try {
-        await rpc.call<Schemas["FilesSettings"]>(
-          "v1/files.settings.save",
-          body,
-        );
-        return "saved";
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
-          return "rejected";
-        }
-        throw error;
+      const result = await rpc.call<Schemas["FilesSettings"]>(
+        "v1/files.settings.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved" };
       }
+      return result.kind === "serverError" && result.status === BAD_REQUEST
+        ? { kind: "rejected" }
+        : result;
     },
     contentUrl(entry: Entry, disposition): string {
       const address = `${CONTENT_PATH}/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.name)}`;
@@ -295,28 +276,50 @@ export function createFilesApiGateway(rpc: LegacyRpcClient): FilesGateway {
   };
 }
 
+/** null for a directory that is missing or that the caller may not read. */
+function orMissing<Data>(
+  result: RequestResult<Data>,
+): RequestResult<Data | null> {
+  return isBusinessError(result, UNKNOWN_DIRECTORY)
+    ? { kind: "success", data: null }
+    : result;
+}
+
+/** Whether the API refused with the FilesErrorCode. */
+function isBusinessError(
+  result: RequestResult<unknown>,
+  code: number,
+): boolean {
+  return (
+    result.kind === "serverError" &&
+    result.status === UNPROCESSABLE &&
+    result.code === code
+  );
+}
+
 /**
- * The outcome of a refused change, shared by uploads and new directories;
- * throws what is no refusal.
+ * The outcome of a refused change, shared by uploads and new directories,
+ * or the failure when it is no refusal.
  */
 function refusal(
-  error: unknown,
+  failure: RequestFailure,
 ):
   | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: RefusalReason } {
-  if (!(error instanceof ApiProblem)) {
-    throw error;
+  | { readonly kind: "refused"; readonly reason: RefusalReason }
+  | RequestFailure {
+  if (failure.kind !== "serverError") {
+    return failure;
   }
-  if (error.status === CONTENT_TOO_LARGE) {
+  if (failure.status === CONTENT_TOO_LARGE) {
     return { kind: "refused", reason: "tooLarge" };
   }
-  if (error.status === SERVICE_UNAVAILABLE) {
+  if (failure.status === SERVICE_UNAVAILABLE) {
     return { kind: "refused", reason: "maintenance" };
   }
-  if (error.status !== UNPROCESSABLE) {
-    throw error;
+  if (failure.status !== UNPROCESSABLE) {
+    return failure;
   }
-  switch (error.code) {
+  switch (failure.code) {
     case NAME_TAKEN:
       return { kind: "nameTaken" };
     case UNKNOWN_DIRECTORY:
@@ -328,34 +331,39 @@ function refusal(
     case MAINTENANCE_IN_PROGRESS:
       return { kind: "refused", reason: "backup" };
     default:
-      throw error;
+      return failure;
   }
 }
 
+/** The outcome when the directory has the name already, else null. */
+function nameTaken(
+  failure: RequestFailure,
+): { readonly kind: "nameTaken" } | null {
+  return isBusinessError(failure, NAME_TAKEN) ? { kind: "nameTaken" } : null;
+}
+
 /**
- * The outcome of a refused rename, move, or deletion; throws what is no
- * refusal.
+ * The outcome of a refused rename, move, or deletion, or the failure when
+ * it is no refusal.
  */
 function changeRefusal(
-  error: unknown,
+  failure: RequestFailure,
 ):
-  | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason } {
-  if (!(error instanceof ApiProblem)) {
-    throw error;
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason }
+  | RequestFailure {
+  if (failure.kind !== "serverError") {
+    return failure;
   }
-  if (error.status === SERVICE_UNAVAILABLE) {
+  if (failure.status === SERVICE_UNAVAILABLE) {
     return { kind: "refused", reason: "maintenance" };
   }
-  if (error.status === FORBIDDEN) {
+  if (failure.status === FORBIDDEN) {
     return { kind: "refused", reason: "notPermitted" };
   }
-  if (error.status !== UNPROCESSABLE) {
-    throw error;
+  if (failure.status !== UNPROCESSABLE) {
+    return failure;
   }
-  switch (error.code) {
-    case NAME_TAKEN:
-      return { kind: "nameTaken" };
+  switch (failure.code) {
     case UNKNOWN_DIRECTORY:
       return { kind: "refused", reason: "gone" };
     case INVALID_NAME:
@@ -365,20 +373,17 @@ function changeRefusal(
     case MOVE_INTO_OWN_SUBTREE:
       return { kind: "refused", reason: "intoOwnSubtree" };
     default:
-      throw error;
+      return failure;
   }
 }
 
-/**
- * The refusal of an operation that never answers a taken name; throws
- * the error when it did.
- */
-function refusedOnly(
-  outcome: ReturnType<typeof changeRefusal>,
-  error: unknown,
-): { readonly kind: "refused"; readonly reason: ChangeRefusalReason } {
-  if (outcome.kind === "nameTaken") {
-    throw error;
-  }
-  return outcome;
+/** A refused preview is an answer to show, so it is data and no failure. */
+function refusedPreview(failure: RequestFailure): RequestResult<{
+  readonly kind: "refused";
+  readonly reason: ChangeRefusalReason;
+}> {
+  const outcome = changeRefusal(failure);
+  return outcome.kind === "refused"
+    ? { kind: "success", data: outcome }
+    : outcome;
 }

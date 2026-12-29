@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A directory or a file. mediaType and size are null for a directory;
  * updatedAt is a UTC timestamp, updatedBy the name of who changed it last.
@@ -60,22 +62,33 @@ export type RefusalReason =
   | "noSpace";
 
 /**
+ * What an upload reports on its way: that it started, as it may wait for
+ * its turn before, and then the bytes sent.
+ */
+export type UploadProgress = {
+  readonly onStart: () => void;
+  readonly onProgress: (sent: number, total: number) => void;
+};
+
+/**
  * How an upload ended: the stored file, a name the directory has already,
- * or refused.
+ * refused, or failed.
  */
 export type UploadOutcome =
   | { readonly kind: "uploaded"; readonly entry: Entry }
   | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: RefusalReason };
+  | { readonly kind: "refused"; readonly reason: RefusalReason }
+  | RequestFailure;
 
 /**
  * How creating a directory ended: the new directory, a name the parent
- * has already, or refused.
+ * has already, refused, or failed.
  */
 export type CreateOutcome =
   | { readonly kind: "created"; readonly entry: Entry }
   | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: RefusalReason };
+  | { readonly kind: "refused"; readonly reason: RefusalReason }
+  | RequestFailure;
 
 /**
  * Whether a file is opened in the browser or saved.
@@ -143,16 +156,17 @@ export type GrantChange = {
 };
 
 /**
- * How setting grants ended: the grants now in effect, or refused because
+ * How setting grants ended: the grants now in effect, refused because
  * the directory is gone, a group no longer exists, or the installation
- * is paused for an update.
+ * is paused for an update, or failed.
  */
 export type SetGrantsOutcome =
   | { readonly kind: "saved"; readonly grants: readonly Grant[] }
   | {
       readonly kind: "refused";
       readonly reason: "gone" | "unknownGroup" | "maintenance";
-    };
+    }
+  | RequestFailure;
 
 /**
  * Why renaming, moving, or deleting was refused: an item or the target is
@@ -170,12 +184,13 @@ export type ChangeRefusalReason =
 
 /**
  * How renaming ended: the renamed entry, a name the directory has
- * already, or refused.
+ * already, refused, or failed.
  */
 export type RenameOutcome =
   | { readonly kind: "renamed"; readonly entry: Entry }
   | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason }
+  | RequestFailure;
 
 /**
  * What moving would change: the groups that would gain or lose read
@@ -196,12 +211,13 @@ export type MovePreviewOutcome =
 
 /**
  * How moving ended: the moved entries, a name the target has already
- * that was not to be replaced, or refused.
+ * that was not to be replaced, refused, or failed.
  */
 export type MoveOutcome =
   | { readonly kind: "moved"; readonly entries: readonly Entry[] }
   | { readonly kind: "nameTaken" }
-  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason }
+  | RequestFailure;
 
 /**
  * How many files and directories deleting would remove, counting the
@@ -216,11 +232,12 @@ export type DeletePreviewOutcome =
   | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
 
 /**
- * How deleting ended: the number of deleted items, or refused.
+ * How deleting ended: the number of deleted items, refused, or failed.
  */
 export type DeleteOutcome =
   | { readonly kind: "deleted"; readonly deleted: number }
-  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason }
+  | RequestFailure;
 
 /**
  * A group's access before and after a change of grants: read or write,
@@ -285,9 +302,13 @@ export type FilesSettings = {
 };
 
 /**
- * How saving the settings ended: saved, or rejected as out of range.
+ * How saving the settings ended: saved, rejected as out of range, or
+ * failed.
  */
-export type SettingsSaveOutcome = "saved" | "rejected";
+export type SettingsSaveOutcome =
+  | { readonly kind: "saved" }
+  | { readonly kind: "rejected" }
+  | RequestFailure;
 
 /**
  * One filter of a file search: a node matches one of the values, or,

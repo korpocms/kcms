@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createFilesApiGateway } from "../../../data-access/files-api-gateway";
 import type { FilesGateway } from "../../ports/files-gateway";
 
@@ -12,7 +12,7 @@ export type FilesAssembly = {
 /**
  * Builds the internal objects of the Files feature once.
  */
-export function createFilesAssembly(rpc: LegacyRpcClient): FilesAssembly {
+export function createFilesAssembly(rpc: RpcClient): FilesAssembly {
   let gateway: FilesGateway | null = null;
   return {
     gateway() {
