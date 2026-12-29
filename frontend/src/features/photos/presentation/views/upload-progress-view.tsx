@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import type { ProgressCardState } from "../../../../design-system/atoms/progress-card/state/progress-card-state.ts";
 import type { UploadListEntry } from "../../../../design-system/molecules/upload-list/mol-upload-list.tsx";
 import { OrgBackgroundProgress } from "../../../../design-system/organisms/background-progress/org-background-progress.tsx";
 import { TemplateEmbedded } from "../../../../design-system/templates/embedded/template-embedded.tsx";
@@ -29,7 +30,8 @@ export type PhotoUpload = {
 
 /**
  * What the progress of the uploads shows on every page: nothing without
- * uploads, else whether they still run, are done, or done with failures;
+ * uploads, else whether all still wait, they run, are done, or done with
+ * failures;
  * how many are done, failed, and in all; the share sent; the event, or
  * how many events, with the album's address once one event is done; and
  * whether the panel with each photo is open.
@@ -38,7 +40,7 @@ export type UploadProgressState =
   | { readonly kind: "none" }
   | {
       readonly kind: "shown";
-      readonly phase: "running" | "done" | "failed";
+      readonly phase: "waiting" | "running" | "done" | "failed";
       readonly done: number;
       readonly failed: number;
       readonly total: number;
@@ -95,7 +97,7 @@ function shown(
   const texts = messages.progress;
   return (
     <OrgBackgroundProgress
-      state={state.phase}
+      state={cardState(state)}
       title={title(state, messages)}
       detail={detail(state, messages)}
       fraction={state.fraction}
@@ -120,9 +122,23 @@ function shown(
   );
 }
 
+// Before the first photo is sent, the title says that all wait.
+function cardState(state: Shown): ProgressCardState {
+  switch (state.phase) {
+    case "waiting":
+      return "running";
+    case "running":
+    case "done":
+    case "failed":
+      return state.phase;
+  }
+}
+
 function title(state: Shown, messages: Messages): string {
   const texts = messages.progress;
   switch (state.phase) {
+    case "waiting":
+      return texts.waiting(state.total);
     case "running":
       return texts.running(state.done, state.total);
     case "done":
@@ -134,6 +150,7 @@ function title(state: Shown, messages: Messages): string {
 
 function detail(state: Shown, messages: Messages): string {
   switch (state.phase) {
+    case "waiting":
     case "running":
     case "done":
       return messages.progress.inEvents(eventsText(state, messages));
@@ -155,6 +172,7 @@ function eventsText(state: Shown, messages: Messages): string {
 function panelTitle(state: Shown, messages: Messages): string {
   const texts = messages.progress;
   switch (state.phase) {
+    case "waiting":
     case "running":
       return texts.panelRunning;
     case "done":
@@ -167,6 +185,7 @@ function panelTitle(state: Shown, messages: Messages): string {
 function note(state: Shown, messages: Messages): string {
   const texts = messages.progress;
   switch (state.phase) {
+    case "waiting":
     case "running":
       return texts.noteRunning;
     case "done":
@@ -183,6 +202,7 @@ function albumLink(
 ): { label: string; href: string } | undefined {
   const events = state.events;
   switch (state.phase) {
+    case "waiting":
     case "running":
       return undefined;
     case "done":
@@ -203,7 +223,7 @@ function entry(upload: PhotoUpload, messages: Messages): UploadListEntry {
       return {
         id: upload.id,
         name: upload.name,
-        status: { kind: "sending", fraction: 0 },
+        status: { kind: "waiting", text: messages.uploads.waiting },
       };
     case "sending":
       return {

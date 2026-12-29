@@ -1,4 +1,5 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createFilesAssembly } from "../internal/assembly/files-assembly";
 import type {
   ActivityEntry,
@@ -30,6 +31,7 @@ import type {
   SetGrantsOutcome,
   SettingsSaveOutcome,
   UploadOutcome,
+  UploadProgress,
   Usage,
 } from "../model/files";
 
@@ -56,6 +58,9 @@ export type FileConflictChoice = ConflictChoice;
 
 /** Why a change was refused. */
 export type FileRefusalReason = RefusalReason;
+
+/** What an upload reports on its way. */
+export type FileUploadProgress = UploadProgress;
 
 /** How an upload ended. */
 export type FileUploadOutcome = UploadOutcome;
@@ -164,23 +169,32 @@ export type FilesFacade = {
    * The directory, or the roots for null; null when the directory is
    * missing or the caller may not read it, which look the same.
    */
-  list(directoryId: string | null): Promise<FileListing | null>;
+  list(
+    directoryId: string | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<FileListing | null>>;
   /**
    * A page of the directories and files the search finds among those
    * the caller may read along their whole path (PRD 011).
    */
-  search(search: FileSearch): Promise<FoundFiles>;
+  search(
+    search: FileSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<FoundFiles>>;
   /** Creates a directory in the parent, or a root for null. */
   createDirectory(
     parentId: string | null,
     name: string,
   ): Promise<FileCreateOutcome>;
-  /** Uploads a file into the directory, reporting the bytes sent. */
+  /**
+   * Uploads a file into the directory, reporting when it starts, as it
+   * may wait for its turn, and the bytes sent.
+   */
   upload(
     directoryId: string,
     file: File,
     onConflict: FileConflictChoice,
-    onProgress: (sent: number, total: number) => void,
+    progress: FileUploadProgress,
   ): Promise<FileUploadOutcome>;
   /** Whether the browser can show the file itself. */
   isViewable(entry: FileEntry): boolean;
@@ -190,21 +204,28 @@ export type FilesFacade = {
    * The grants of a directory and what it holds; null when the directory
    * is missing or the caller may not read it.
    */
-  directoryInfo(directoryId: string): Promise<FileDirectoryInfo | null>;
+  directoryInfo(
+    directoryId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<FileDirectoryInfo | null>>;
   /** Replaces every grant of the directory. */
   setGrants(
     directoryId: string,
     grants: readonly FileGrantChange[],
   ): Promise<FileSetGrantsOutcome>;
   /** The positions and statuses whose name contains the query. */
-  searchGroups(query: string): Promise<readonly FileGroupOption[]>;
+  searchGroups(
+    query: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly FileGroupOption[]>>;
   /** Gives a directory or a file a new name in its directory. */
   rename(id: string, name: string): Promise<FileRenameOutcome>;
   /** What moving the items into the target would change. */
   previewMove(
     ids: readonly string[],
     targetId: string,
-  ): Promise<FileMovePreviewOutcome>;
+    signal: AbortSignal,
+  ): Promise<RequestResult<FileMovePreviewOutcome>>;
   /** Moves the items into the target directory. */
   move(
     ids: readonly string[],
@@ -212,15 +233,21 @@ export type FilesFacade = {
     onConflict: FileConflictChoice,
   ): Promise<FileMoveOutcome>;
   /** How many files and directories deleting the items would remove. */
-  previewDelete(ids: readonly string[]): Promise<FileDeletePreviewOutcome>;
+  previewDelete(
+    ids: readonly string[],
+    signal: AbortSignal,
+  ): Promise<RequestResult<FileDeletePreviewOutcome>>;
   /** Deletes the items with everything below them, for good. */
   delete(ids: readonly string[]): Promise<FileDeleteOutcome>;
   /** A page of the activity log, newest first; the first for null. */
-  activity(cursor: string | null): Promise<FileActivityPage>;
+  activity(
+    cursor: string | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<FileActivityPage>>;
   /** The bytes each Ablage takes, and the free space. */
-  usage(): Promise<FileUsage>;
+  usage(signal: AbortSignal): Promise<RequestResult<FileUsage>>;
   /** The settings of the Dateiablage. */
-  settings(): Promise<FileSettings>;
+  settings(signal: AbortSignal): Promise<RequestResult<FileSettings>>;
   /** Saves the settings of the Dateiablage. */
   saveSettings(settings: FileSettings): Promise<FileSettingsSaveOutcome>;
 };
@@ -228,33 +255,36 @@ export type FilesFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createFilesFacade(rpc: LegacyRpcClient): FilesFacade {
+export function createFilesFacade(rpc: RpcClient): FilesFacade {
   const assembly = createFilesAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {
-    list: (directoryId) => gateway().list(directoryId),
-    search: (search) => gateway().search(search),
+    list: (directoryId, signal) => gateway().list(directoryId, signal),
+    search: (search, signal) => gateway().search(search, signal),
     createDirectory: (parentId, name) =>
       gateway().createDirectory(parentId, name.trim()),
-    upload: (directoryId, file, onConflict, onProgress) =>
-      gateway().upload(directoryId, file, onConflict, onProgress),
+    upload: (directoryId, file, onConflict, progress) =>
+      gateway().upload(directoryId, file, onConflict, progress),
     isViewable: (entry) =>
       entry.kind === "file" && VIEWABLE.has(entry.mediaType ?? ""),
     contentUrl: (entry, disposition) =>
       gateway().contentUrl(entry, disposition),
-    directoryInfo: (directoryId) => gateway().directoryInfo(directoryId),
+    directoryInfo: (directoryId, signal) =>
+      gateway().directoryInfo(directoryId, signal),
     setGrants: (directoryId, grants) =>
       gateway().setGrants(directoryId, grants),
-    searchGroups: (query) => gateway().searchGroups(query.trim()),
+    searchGroups: (query, signal) =>
+      gateway().searchGroups(query.trim(), signal),
     rename: (id, name) => gateway().rename(id, name.trim()),
-    previewMove: (ids, targetId) => gateway().previewMove(ids, targetId),
+    previewMove: (ids, targetId, signal) =>
+      gateway().previewMove(ids, targetId, signal),
     move: (ids, targetId, onConflict) =>
       gateway().move(ids, targetId, onConflict),
-    previewDelete: (ids) => gateway().previewDelete(ids),
+    previewDelete: (ids, signal) => gateway().previewDelete(ids, signal),
     delete: (ids) => gateway().delete(ids),
-    activity: (cursor) => gateway().activity(cursor),
-    usage: () => gateway().usage(),
-    settings: () => gateway().settings(),
+    activity: (cursor, signal) => gateway().activity(cursor, signal),
+    usage: (signal) => gateway().usage(signal),
+    settings: (signal) => gateway().settings(signal),
     saveSettings: (settings) => gateway().saveSettings(settings),
   };
 }

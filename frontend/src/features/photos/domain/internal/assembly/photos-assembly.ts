@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createPhotosApiGateway } from "../../../data-access/photos-api-gateway";
 import type { PhotosGateway } from "../../ports/photos-gateway";
 
@@ -12,7 +12,7 @@ export type PhotosAssembly = {
 /**
  * Builds the internal objects of the Photos feature once.
  */
-export function createPhotosAssembly(rpc: LegacyRpcClient): PhotosAssembly {
+export function createPhotosAssembly(rpc: RpcClient): PhotosAssembly {
   let gateway: PhotosGateway | null = null;
   return {
     gateway() {

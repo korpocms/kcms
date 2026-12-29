@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { PhotosFacade } from "../../domain/public-api/photos-facade";
 import type {
   UploadPanelProps,
@@ -8,6 +9,12 @@ import type {
 import { eventsFor, todayOf } from "./event-search";
 import type { UploadTarget } from "./photo-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
+
+const choicesRead = (facade: PhotosFacade) =>
+  defineRead({
+    key: [...PHOTOS_QUERY_KEY, "choices"],
+    run: (signal) => facade.eventChoices(signal),
+  });
 
 /**
  * The semesters the photos filter by, newest first, each with the day it
@@ -107,11 +114,7 @@ export function useUploadPanel(
     release(panel?.files ?? []);
     setPanel(null);
   };
-  const choices = useQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "choices"],
-    queryFn: () => facade.eventChoices(),
-    enabled: panel !== null,
-  });
+  const choices = useRead(panel === null ? null : choicesRead(facade));
   const update = (change: Partial<Panel>) =>
     setPanel((current) =>
       current === null ? null : { ...current, ...change },
@@ -148,7 +151,7 @@ export function useUploadPanel(
       })),
       isReady: false,
     };
-    if (choices.isPending) {
+    if (choices.kind === "idle" || choices.kind === "loading") {
       return {
         ...open,
         selected:
@@ -156,7 +159,7 @@ export function useUploadPanel(
         choices: { kind: "loading" },
       };
     }
-    if (choices.isError) {
+    if (choices.kind === "failed") {
       return {
         ...open,
         selected: { kind: "none" },
@@ -280,8 +283,8 @@ export function useUploadPanel(
           {
             id: eventId,
             title:
-              choices.data?.find((event) => event.eventId === eventId)?.title ??
-              "",
+              latestData(choices)?.find((event) => event.eventId === eventId)
+                ?.title ?? "",
           },
           panel.files.map((entry) => entry.file),
         );

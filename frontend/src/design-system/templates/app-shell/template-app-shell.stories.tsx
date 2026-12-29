@@ -139,3 +139,16 @@ export const WithSearch: Story = {
     }
   },
 };
+
+// The notice lies over the page, so nothing in it moves.
+export const WithNotice: Story = {
+  args: { notice: "Bitte warte kurz, die Seite lädt langsamer." },
+  play: async ({ canvas }) => {
+    for (const region of canvas.getAllByRole("status")) {
+      await expect(region).toHaveTextContent(
+        "Bitte warte kurz, die Seite lädt langsamer.",
+      );
+      await expect(region).toHaveStyle({ position: "fixed" });
+    }
+  },
+};

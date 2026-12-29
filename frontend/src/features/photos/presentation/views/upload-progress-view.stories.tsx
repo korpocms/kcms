@@ -55,6 +55,25 @@ export const Running = meta.story({
   },
 });
 
+/** Before the first photo is sent, such as while other requests run. */
+export const Waiting = meta.story({
+  args: {
+    state: {
+      ...running,
+      phase: "waiting",
+      done: 0,
+      fraction: 0,
+      uploads: running.uploads.map((entry) => ({
+        ...entry,
+        status: { kind: "waiting" },
+      })),
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("6 Fotos warten")).not.toHaveLength(0);
+  },
+});
+
 /** The panel with each photo; only × closes it. */
 export const PanelOpen = meta.story({
   args: { state: { ...running, isOpen: true } },
@@ -64,6 +83,7 @@ export const PanelOpen = meta.story({
     });
     await expect(panel).toBeVisible();
     await expect(screen.getAllByText("IMG_3012.jpg")).not.toHaveLength(0);
+    await expect(screen.getAllByText("Wartet")).not.toHaveLength(0);
   },
 });
 

@@ -1,8 +1,13 @@
 import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+  definePagedRead,
+  defineRead,
+  latestData,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  usePagedRead,
+  useRead,
+} from "../../../../core/query/public-api/use-read";
 import {
   type QueryChange,
   useQuerySearch,
@@ -45,6 +50,23 @@ export type PhotosAddress = {
   readonly onQueryChange: (query: string, change: QueryChange) => void;
 };
 
+/** Every album at once, for the page "Fotos" and the start page. */
+export const allAlbumsRead = (facade: PhotosFacade) =>
+  defineRead({
+    key: [...PHOTOS_QUERY_KEY, "albums", "all"],
+    run: (signal) => facade.albums({ from: null, to: null }, signal),
+  });
+
+/** The albums of the pages, one semester at a time. */
+const albumPagesRead = (facade: PhotosFacade, pages: readonly Page[]) =>
+  definePagedRead({
+    key: [...PHOTOS_QUERY_KEY, "albums", "pages", pages.map((page) => page.id)],
+    run: (index, signal) => facade.albums(pages[index].range, signal),
+    first: 0,
+    next: (_last, loaded) =>
+      loaded.length < pages.length ? loaded.length : undefined,
+  });
+
 /**
  * The page "Fotos": the albums, narrowed by the query in the address,
  * whose semester: filters show as tags (ADR 049),
@@ -67,12 +89,12 @@ export function useAlbumsViewModel(
   semestersPending: boolean,
   address: PhotosAddress,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   // The upload runs on while the user stays here or moves on; each photo
   // that arrives shows in the albums.
   const panel = useUploadPanel(facade, semesters, (target, files) =>
     startPhotoUploads(facade, target, files, () => {
-      void queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
+      void cache.invalidate(PHOTOS_QUERY_KEY);
     }),
   );
   const query = useQuerySearch<never>({
@@ -102,26 +124,18 @@ export function useAlbumsViewModel(
   const grouped = query.groupSection.selectedId !== "none";
   const paged = semesters !== undefined && settled.words.length === 0;
   const pages = semesters === undefined ? [] : pagesOf(semesters, settled);
-
-  const pageKey = pages.map((page) => page.id);
-  const semesterPages = useInfiniteQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "albums", "pages", pageKey],
-    queryFn: ({ pageParam }) => facade.albums(pages[pageParam].range),
-    initialPageParam: 0,
-    getNextPageParam: (_last: AlbumList, loaded: readonly AlbumList[]) =>
-      loaded.length < pages.length ? loaded.length : undefined,
-    enabled: paged && pages.length > 0,
-  });
-  const everything = useQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "albums", "all"],
-    queryFn: () => facade.albums({ from: null, to: null }),
-    enabled: !paged && !semestersPending,
-  });
+  const { state: semesterPages, loadMore } = usePagedRead(
+    paged && pages.length > 0 ? albumPagesRead(facade, pages) : null,
+  );
+  const everything = useRead(
+    !paged && !semestersPending ? allAlbumsRead(facade) : null,
+  );
+  const all = latestData(everything);
   const loaded = paged
-    ? (semesterPages.data?.pages ?? [])
-    : everything.data === undefined
+    ? (latestData(semesterPages) ?? [])
+    : all === undefined
       ? []
-      : [everything.data];
+      : [all];
   const canUpload = loaded[0]?.canUpload === true;
   const today = todayOf(new Date());
 
@@ -279,13 +293,14 @@ export function useAlbumsViewModel(
     if (paged && pages.length === 0) {
       return { kind: "noMatch", canUpload };
     }
-    if (source.isPending) {
+    if (source.kind === "idle" || source.kind === "loading") {
       return { kind: "loading" };
     }
-    if (source.isError && loaded.length === 0) {
+    // Albums from before a failed refresh stay.
+    if (source.kind === "failed" && loaded.length === 0) {
       return { kind: "failed" };
     }
-    const complete = !paged || !semesterPages.hasNextPage;
+    const complete = !paged || loaded.length >= pages.length;
     const albumCount = loaded.flatMap(albumsOf).length;
     const missingCount = loaded.flatMap(withoutPhotosOf).length;
     if (complete && albumCount === 0 && missingCount === 0) {
@@ -295,17 +310,13 @@ export function useAlbumsViewModel(
     }
     return {
       kind: "loaded",
-      groups: paged
-        ? pagedGroups()
-        : searchedGroups(everything.data ?? emptyList),
+      groups: paged ? pagedGroups() : searchedGroups(all ?? emptyList),
       count: albumCount,
-      more: !paged
+      more: complete
         ? "none"
-        : semesterPages.isFetchNextPageError
+        : semesterPages.kind === "loaded" && semesterPages.more === "failed"
           ? "failed"
-          : semesterPages.hasNextPage
-            ? "loading"
-            : "none",
+          : "loading",
       canUpload,
     };
   })();
@@ -331,11 +342,7 @@ export function useAlbumsViewModel(
         groupSection: query.groupSection,
       },
     } satisfies AlbumsState,
-    onLoadMore: () => {
-      if (!semesterPages.isFetchingNextPage) {
-        void semesterPages.fetchNextPage();
-      }
-    },
+    onLoadMore: loadMore,
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
     onFilterReset: query.reset,

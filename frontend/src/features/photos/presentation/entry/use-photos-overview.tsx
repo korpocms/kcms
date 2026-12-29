@@ -1,8 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import { todayOf } from "../view-models/event-search";
 import { startPhotoUploads } from "../view-models/photo-uploads";
 import { PHOTOS_QUERY_KEY } from "../view-models/photos-query-key";
+import { allAlbumsRead } from "../view-models/use-albums-view-model";
 import {
   type PhotosSemesters,
   useUploadPanel,
@@ -40,18 +43,14 @@ export function usePhotosOverview(
   readonly uploadPanel: ReactElement;
 } {
   const facade = usePhotosFacade();
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const panel = useUploadPanel(facade, semesters, (target, files) =>
     startPhotoUploads(facade, target, files, () => {
-      void queryClient.invalidateQueries({ queryKey: PHOTOS_QUERY_KEY });
+      void cache.invalidate(PHOTOS_QUERY_KEY);
     }),
   );
-  // The same query as the ungrouped page "Fotos", so both share it.
-  const list = useQuery({
-    queryKey: [...PHOTOS_QUERY_KEY, "albums", "all"],
-    queryFn: () => facade.albums({ from: null, to: null }),
-    enabled,
-  }).data;
+  // The same read as the ungrouped page "Fotos", so both share it.
+  const list = latestData(useRead(enabled ? allAlbumsRead(facade) : null));
   const today = todayOf(new Date());
   const album = list?.albums[0];
   return {

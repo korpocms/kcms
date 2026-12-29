@@ -24,6 +24,7 @@ import {
 } from "./navigation";
 import { photosAlbumHref } from "./photos-route";
 import { ShellPage } from "./shell-page";
+import { useTransferNotice } from "./transfer-notice";
 
 const shell = getRouteApi("/shell");
 
@@ -32,11 +33,12 @@ const shell = getRouteApi("/shell");
  * route checked before it loaded, their member, once it loaded, and the
  * name of the association, once it loaded and while one is set, and the
  * global search, which ?suche=… in the address opens with a query, and the
- * progress of photo uploads, which runs on across pages. Search queries
+ * progress of photo uploads, which runs on across pages, and a notice
+ * while a transfer keeps the user waiting. Search queries
  * below it read dates in the instance's time zone.
  */
 export function ShellRoute(): ReactElement {
-  const { user, signOut } = shell.useRouteContext();
+  const { user, signOut, transferNotice } = shell.useRouteContext();
   const messages = useMessages(appMessages);
   const matchRoute = useMatchRoute();
   const navigate = useNavigate();
@@ -81,6 +83,7 @@ export function ShellRoute(): ReactElement {
           void navigate({ to: "/settings" });
         }}
         onSignOut={signOutNow}
+        transferNotice={useTransferNotice(transferNotice)}
         search={
           <Omnibox
             {...search}

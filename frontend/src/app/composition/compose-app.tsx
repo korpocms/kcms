@@ -54,6 +54,7 @@ import { SystemFacadeProvider } from "../../features/system/presentation/entry/s
 import { App } from "../presentation/app";
 import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
+import { createTransferNoticeStore } from "../presentation/transfer-notice";
 
 /**
  * Builds the app: the API client, the feature facades, the query cache,
@@ -72,8 +73,8 @@ export function composeApp(): ReactElement {
   const registrationFacade = createRegistrationFacade(rpc);
   const birthdaysFacade = createBirthdaysFacade(network.rpc);
   const eventsFacade = createEventsFacade(network.rpc);
-  const filesFacade = createFilesFacade(rpc);
-  const photosFacade = createPhotosFacade(rpc);
+  const filesFacade = createFilesFacade(network.rpc);
+  const photosFacade = createPhotosFacade(network.rpc);
   const systemFacade = createSystemFacade(network.rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(network.rpc, network.files);
@@ -84,6 +85,7 @@ export function composeApp(): ReactElement {
   const queryClient = readCache.client;
   const router = createAppRouter({
     colorScheme,
+    transferNotice: createTransferNoticeStore(network.transferNotice),
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () => {

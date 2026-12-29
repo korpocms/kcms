@@ -1,15 +1,20 @@
-import {
-  type InfiniteData,
-  infiniteQueryOptions,
-  keepPreviousData,
-  queryOptions,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import {
+  definePagedRead,
+  defineRead,
+  latestData,
+  type PagedReadState,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import {
+  usePagedRead,
+  useRead,
+} from "../../../../core/query/public-api/use-read";
 import {
   type QueryFilter,
   useQuerySearch,
@@ -63,12 +68,11 @@ import { pickFile } from "./pick-file";
  */
 export const FILES_QUERY_KEY = ["files"] as const;
 
-export function listingQuery(facade: FilesFacade, directoryId: string | null) {
-  return queryOptions({
-    queryKey: [...FILES_QUERY_KEY, "list", directoryId],
-    queryFn: () => facade.list(directoryId),
+export const listingRead = (facade: FilesFacade, directoryId: string | null) =>
+  defineRead({
+    key: [...FILES_QUERY_KEY, "list", directoryId],
+    run: (signal) => facade.list(directoryId, signal),
   });
-}
 
 /** How many entries one page of search results holds. */
 export const FILES_SEARCH_PAGE_SIZE = 100;
@@ -78,24 +82,26 @@ export const FILES_SEARCH_PAGE_SIZE = 100;
  * page. While a changed search loads, the results of the previous one
  * stay.
  */
-export function fileSearchQuery(facade: FilesFacade, criteria: FileCriteria) {
-  return infiniteQueryOptions({
-    queryKey: [...FILES_QUERY_KEY, "search", criteria],
-    queryFn: ({ pageParam }) =>
-      facade.search({
-        ...criteria,
-        offset: pageParam,
-        limit: FILES_SEARCH_PAGE_SIZE,
-      }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
-      const loaded = pages.reduce((sum, page) => sum + page.entries.length, 0);
-      return last.entries.length > 0 && loaded < last.total
-        ? loaded
-        : undefined;
-    },
-    placeholderData: keepPreviousData,
+const fileSearchRead = (facade: FilesFacade, criteria: FileCriteria) =>
+  definePagedRead({
+    key: [...FILES_QUERY_KEY, "search", criteria],
+    run: (offset, signal) =>
+      facade.search(
+        { ...criteria, offset, limit: FILES_SEARCH_PAGE_SIZE },
+        signal,
+      ),
+    first: 0,
+    next: (_last, pages) => nextOffset(pages),
+    keepsPrevious: true,
   });
+
+/** Where the page after the found ones starts, or undefined at the end. */
+function nextOffset(pages: readonly FoundFiles[]): number | undefined {
+  const last = pages.at(-1);
+  const loaded = pages.reduce((sum, page) => sum + page.entries.length, 0);
+  return last !== undefined && last.entries.length > 0 && loaded < last.total
+    ? loaded
+    : undefined;
 }
 
 /**
@@ -168,9 +174,10 @@ export function useFilesViewModel(
       readonly onDialogClose: () => void;
     }
   | "missing" {
-  const queryClient = useQueryClient();
-  const listing = useQuery(listingQuery(facade, directoryId));
-  const directory = listing.data?.directory ?? null;
+  const cache = useReadCache();
+  const listing = useRead(listingRead(facade, directoryId));
+  const data = latestData(listing) ?? undefined;
+  const directory = data?.directory ?? null;
   // The open folder limits the search once its path is known (PRD 011).
   const folder =
     directory === null
@@ -196,13 +203,13 @@ export function useFilesViewModel(
   const settled = query.settled;
   const searching = isFileSearch(settled);
   const criteria = fileCriteriaOf(settled);
-  const pages = useInfiniteQuery({
-    ...fileSearchQuery(facade, criteria),
-    enabled:
-      searching &&
+  const { state: pages, loadMore } = usePagedRead(
+    searching &&
       settled.problems.length === 0 &&
-      (directoryId === null || folder !== undefined),
-  });
+      (directoryId === null || folder !== undefined)
+      ? fileSearchRead(facade, criteria)
+      : null,
+  );
   const sort = tableSortOf(typed) ?? undefined;
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [uploads, setUploads] = useState<readonly UploadItem[]>([]);
@@ -213,19 +220,17 @@ export function useFilesViewModel(
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextUpload = useRef(0);
   const nextBatch = useRef(0);
-  const reload = () =>
-    queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
-  const create = useMutation({
-    mutationFn: (name: string) => facade.createDirectory(directoryId, name),
+  const reload = () => cache.invalidate(FILES_QUERY_KEY);
+  const create = useChange({
+    run: (name: string) => facade.createDirectory(directoryId, name),
     onSettled: reload,
   });
 
-  if (listing.isSuccess && listing.data === null) {
+  if (listing.kind === "loaded" && listing.data === null) {
     return "missing";
   }
-  const data = listing.data ?? undefined;
   const entries = data?.entries ?? [];
-  const hits = pages.data?.pages.flatMap((page) => page.entries) ?? [];
+  const hits = latestData(pages)?.flatMap((page) => page.entries) ?? [];
   const find = (id: string): FileEntry | undefined =>
     entries.find((entry) => entry.id === id) ??
     hits.find((hit) => hit.id === id);
@@ -256,37 +261,31 @@ export function useFilesViewModel(
 
   const send = (upload: PendingUpload, choice: FileConflictChoice): void => {
     queue.current = queue.current.then(async () => {
-      try {
-        const outcome = await facade.upload(
-          upload.target,
-          upload.file,
-          choice,
-          (sent, total) =>
-            setStatus(upload.id, {
-              kind: "sending",
-              fraction: total === 0 ? 1 : sent / total,
-            }),
-        );
-        // Replacing answers nameTaken only for a directory, which is
-        // never replaced: the user is asked again, without replace.
-        const decided =
-          choice === "ask"
-            ? batchDecisions.current.get(upload.batch)
-            : undefined;
-        if (outcome.kind === "nameTaken" && choice !== "keepBoth") {
-          if (decided === undefined) {
-            setConflicts((current) => [...current, upload]);
-          } else {
-            decide(upload, decided);
-          }
-          return;
+      const outcome = await facade.upload(upload.target, upload.file, choice, {
+        onStart: () => setStatus(upload.id, { kind: "sending", fraction: 0 }),
+        onProgress: (sent, total) =>
+          setStatus(upload.id, {
+            kind: "sending",
+            fraction: total === 0 ? 1 : sent / total,
+          }),
+      });
+      // Replacing answers nameTaken only for a directory, which is
+      // never replaced: the user is asked again, without replace.
+      const decided =
+        choice === "ask" ? batchDecisions.current.get(upload.batch) : undefined;
+      if (outcome.kind === "nameTaken" && choice !== "keepBoth") {
+        // Nothing is sent until the user has decided and it is its turn.
+        setStatus(upload.id, { kind: "waiting" });
+        if (decided === undefined) {
+          setConflicts((current) => [...current, upload]);
+        } else {
+          decide(upload, decided);
         }
-        finish(upload, uploadStatus(outcome));
-        if (outcome.kind === "uploaded") {
-          await reload();
-        }
-      } catch {
-        finish(upload, { kind: "failed", problem: "failed" });
+        return;
+      }
+      finish(upload, uploadStatus(outcome));
+      if (outcome.kind === "uploaded") {
+        await reload();
       }
     });
   };
@@ -312,7 +311,7 @@ export function useFilesViewModel(
           status:
             file.size > limit
               ? { kind: "failed", problem: "tooLarge" }
-              : { kind: "sending", fraction: 0 },
+              : { kind: "waiting" },
         }),
       ),
     ]);
@@ -361,7 +360,7 @@ export function useFilesViewModel(
   };
 
   const submit = (): void => {
-    if (dialog.kind === "none" || create.isPending) {
+    if (dialog.kind === "none" || create.isRunning) {
       return;
     }
     const name = dialog.name.trim();
@@ -369,14 +368,9 @@ export function useFilesViewModel(
       setDialog({ ...dialog, problem: "missing" });
       return;
     }
-    create.mutate(name, {
-      onSuccess: (outcome) => {
-        const problem = createProblem(outcome);
-        setDialog(
-          problem === "none" ? { kind: "none" } : { ...dialog, problem },
-        );
-      },
-      onError: () => setDialog({ ...dialog, problem: "failed" }),
+    create.start(name, (outcome) => {
+      const problem = createProblem(outcome);
+      setDialog(problem === "none" ? { kind: "none" } : { ...dialog, problem });
     });
   };
 
@@ -430,7 +424,7 @@ export function useFilesViewModel(
       },
       dialog,
       conflict: conflictState(conflicts, unfinished, applyToAll, entries),
-      busy: create.isPending ? "pending" : "enabled",
+      busy: create.isRunning ? "pending" : "enabled",
     },
     onSortChange: (next) => query.write(withTableSort(typed.text, next)),
     onQueryChange: query.search.onQueryChange,
@@ -441,9 +435,7 @@ export function useFilesViewModel(
       query.write(
         withoutDates(withoutFilters(typed.text), ["date", "changed"]),
       ),
-    onLoadMore: () => {
-      void pages.fetchNextPage();
-    },
+    onLoadMore: loadMore,
     onShowInFolder: (id) => {
       const hit = hits.find((candidate) => candidate.id === id);
       if (hit?.directoryId != null) {
@@ -471,7 +463,7 @@ export function useFilesViewModel(
     },
     onDialogSubmit: submit,
     onDialogClose: () => {
-      if (!create.isPending) {
+      if (!create.isRunning) {
         setDialog({ kind: "none" });
       }
     },
@@ -499,11 +491,6 @@ const SEARCH_SORTS: readonly FileSortField[] = [
   "uploaded",
 ];
 
-type FilePages = UseInfiniteQueryResult<
-  InfiniteData<FoundFiles, number>,
-  Error
->;
-
 /**
  * The search field: the query without its tags, with its marks, the
  * parts that do not apply, and the completions.
@@ -525,19 +512,36 @@ function searchField(
  */
 function resultsState(
   isInvalid: boolean,
-  pages: FilePages,
+  pages: PagedReadState<FoundFiles>,
   facade: FilesFacade,
 ): FilesSearchResults {
   if (isInvalid) {
     return { kind: "invalid" };
   }
-  if (pages.isPending) {
-    return { kind: "loading" };
+  switch (pages.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      // The results from before a failed refresh stay.
+      return pages.previous === undefined
+        ? { kind: "failed" }
+        : foundState(
+            pages.previous,
+            nextOffset(pages.previous) === undefined ? "none" : "available",
+            facade,
+          );
+    case "loaded":
+      return foundState(pages.data, pages.more, facade);
   }
-  if (pages.isError && pages.data === undefined) {
-    return { kind: "failed" };
-  }
-  const found = pages.data?.pages.flatMap((page) => page.entries) ?? [];
+}
+
+function foundState(
+  pages: readonly FoundFiles[],
+  more: MoreResults,
+  facade: FilesFacade,
+): FilesSearchResults {
+  const found = pages.flatMap((page) => page.entries);
   if (found.length === 0) {
     return { kind: "nothing-found" };
   }
@@ -545,22 +549,12 @@ function resultsState(
     kind: "loaded",
     rows: found.map((hit) => foundRow(hit, facade)),
     guesses: guessesOf(found),
-    more: moreOf(pages),
+    more,
   };
 }
 
 function foundRow(hit: FileSearchHit, facade: FilesFacade): FoundRowItem {
   return { ...row(hit, facade), ...foundMatchOf(hit) };
-}
-
-function moreOf(pages: FilePages): MoreResults {
-  if (pages.isFetchNextPageError) {
-    return "failed";
-  }
-  if (pages.isFetchingNextPage) {
-    return "loading";
-  }
-  return pages.hasNextPage ? "available" : "none";
 }
 
 /**
@@ -606,17 +600,17 @@ function nameKey(name: string): string {
 }
 
 function page(
-  listing: { readonly isPending: boolean; readonly isError: boolean },
+  listing: ReadState<FileListing | null>,
   data: FileListing | undefined,
   sort: FilesSort,
   uploads: readonly UploadItem[],
   canCreateRoot: boolean,
   facade: FilesFacade,
 ): FilesState["page"] {
-  if (listing.isError) {
+  if (listing.kind === "failed") {
     return { kind: "failed" };
   }
-  if (listing.isPending || data === undefined) {
+  if (data === undefined) {
     return { kind: "loading" };
   }
   const rows = sorted(data.entries, sort).map((entry) => row(entry, facade));
@@ -706,15 +700,28 @@ function uploadStatus(outcome: FileUploadOutcome): UploadItem["status"] {
         kind: "failed",
         problem: outcome.reason satisfies UploadProblem,
       };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return { kind: "failed", problem: "failed" };
   }
 }
 
-function createProblem(outcome: FileCreateOutcome): NameProblem {
+function createProblem(
+  outcome: ReportedOutcome<FileCreateOutcome>,
+): NameProblem {
   switch (outcome.kind) {
     case "created":
       return "none";
     case "nameTaken":
       return "taken";
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
     case "refused":
       switch (outcome.reason) {
         case "invalidName":

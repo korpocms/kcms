@@ -33,7 +33,13 @@ export function useUploadProgress(albumHref: (eventId: string) => string) {
       : {
           kind: "shown",
           phase:
-            done + failed < total ? "running" : failed > 0 ? "failed" : "done",
+            count("waiting") === total
+              ? "waiting"
+              : done + failed < total
+                ? "running"
+                : failed > 0
+                  ? "failed"
+                  : "done",
           done,
           failed,
           total,

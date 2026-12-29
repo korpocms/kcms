@@ -16,6 +16,7 @@ export const appMessages = defineCatalog({
       signOut: "Abmelden",
       menu: "Menü",
       closeMenu: "Menü schließen",
+      transferNotice: "Dateien werden übertragen, anderes wartet.",
       menuOpen: (count: number): string =>
         `Menü, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
     },

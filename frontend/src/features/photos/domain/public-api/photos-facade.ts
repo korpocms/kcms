@@ -1,16 +1,17 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createPhotosAssembly } from "../internal/assembly/photos-assembly";
 import type {
   Album,
   AlbumCard,
   AlbumList,
   AlbumRange,
-  AlbumOutcome,
   ChangeOutcome,
   EventChoice,
   Photo,
   PhotoSize,
   UploadOutcome,
+  UploadProgress,
 } from "../model/photos";
 
 export type {
@@ -18,12 +19,12 @@ export type {
   AlbumCard,
   AlbumList,
   AlbumRange,
-  AlbumOutcome,
   ChangeOutcome,
   EventChoice,
   Photo,
   PhotoSize,
   UploadOutcome,
+  UploadProgress,
 };
 
 /**
@@ -32,18 +33,27 @@ export type {
  * passes it to the screens through PhotosFacadeProvider.
  */
 export type PhotosFacade = {
-  albums(range: AlbumRange): Promise<AlbumList>;
-  album(eventId: string): Promise<AlbumOutcome>;
-  eventChoices(): Promise<readonly EventChoice[]>;
+  albums(
+    range: AlbumRange,
+    signal: AbortSignal,
+  ): Promise<RequestResult<AlbumList>>;
+  /** The album; null when it is missing or the user may not see it. */
+  album(
+    eventId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<Album | null>>;
+  eventChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly EventChoice[]>>;
   /**
    * Prepares the image in the browser, a JPEG of at most 3000 pixels
-   * without metadata, and uploads it into the album; onProgress reports
-   * the share sent, from 0 to 1.
+   * without metadata, and uploads it into the album, reporting when the
+   * upload starts, as it may wait for its turn, and the share sent.
    */
   upload(
     eventId: string,
     file: File,
-    onProgress: (fraction: number) => void,
+    progress: UploadProgress,
   ): Promise<UploadOutcome>;
   setVisibility(
     eventId: string,
@@ -75,14 +85,14 @@ export const MAX_ARCHIVE = 150;
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createPhotosFacade(rpc: LegacyRpcClient): PhotosFacade {
+export function createPhotosFacade(rpc: RpcClient): PhotosFacade {
   const assembly = createPhotosAssembly(rpc);
   return {
-    albums: (range) => assembly.gateway().albums(range),
-    album: (eventId) => assembly.gateway().album(eventId),
-    eventChoices: () => assembly.gateway().eventChoices(),
-    upload: (eventId, file, onProgress) =>
-      assembly.gateway().upload(eventId, file, onProgress),
+    albums: (range, signal) => assembly.gateway().albums(range, signal),
+    album: (eventId, signal) => assembly.gateway().album(eventId, signal),
+    eventChoices: (signal) => assembly.gateway().eventChoices(signal),
+    upload: (eventId, file, progress) =>
+      assembly.gateway().upload(eventId, file, progress),
     setVisibility: (eventId, photoIds, isPublic) =>
       assembly.gateway().setVisibility(eventId, photoIds, isPublic),
     delete: (eventId, photoIds) => assembly.gateway().delete(eventId, photoIds),

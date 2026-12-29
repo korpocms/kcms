@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   ActivityPage,
   ConflictChoice,
@@ -19,6 +20,7 @@ import type {
   FilesSettings,
   SettingsSaveOutcome,
   UploadOutcome,
+  UploadProgress,
   Usage,
 } from "../model/files";
 
@@ -31,9 +33,15 @@ export type FilesGateway = {
    * The directory, or the roots for null; null as well when the directory
    * is missing or the caller may not read it, which look the same.
    */
-  list(directoryId: string | null): Promise<Listing | null>;
+  list(
+    directoryId: string | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<Listing | null>>;
   /** A page of the directories and files the search finds. */
-  search(search: FileSearch): Promise<SearchPage>;
+  search(
+    search: FileSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<SearchPage>>;
   createDirectory(
     parentId: string | null,
     name: string,
@@ -42,7 +50,7 @@ export type FilesGateway = {
     directoryId: string,
     file: File,
     onConflict: ConflictChoice,
-    onProgress: (sent: number, total: number) => void,
+    progress: UploadProgress,
   ): Promise<UploadOutcome>;
   /** The address of a file's content, opened in the browser or saved. */
   contentUrl(entry: Entry, disposition: ContentDisposition): string;
@@ -50,21 +58,28 @@ export type FilesGateway = {
    * The grants of a directory and what it holds; null when the directory
    * is missing or the caller may not read it.
    */
-  directoryInfo(directoryId: string): Promise<DirectoryInfo | null>;
+  directoryInfo(
+    directoryId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<DirectoryInfo | null>>;
   /** Replaces every grant of the directory. */
   setGrants(
     directoryId: string,
     grants: readonly GrantChange[],
   ): Promise<SetGrantsOutcome>;
   /** The positions and statuses whose name contains the query. */
-  searchGroups(query: string): Promise<readonly GroupOption[]>;
+  searchGroups(
+    query: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly GroupOption[]>>;
   /** Gives a directory or a file a new name in its directory. */
   rename(id: string, name: string): Promise<RenameOutcome>;
   /** What moving the items into the target would change. */
   previewMove(
     ids: readonly string[],
     targetId: string,
-  ): Promise<MovePreviewOutcome>;
+    signal: AbortSignal,
+  ): Promise<RequestResult<MovePreviewOutcome>>;
   /** Moves the items into the target directory. */
   move(
     ids: readonly string[],
@@ -72,15 +87,21 @@ export type FilesGateway = {
     onConflict: ConflictChoice,
   ): Promise<MoveOutcome>;
   /** How many files and directories deleting the items would remove. */
-  previewDelete(ids: readonly string[]): Promise<DeletePreviewOutcome>;
+  previewDelete(
+    ids: readonly string[],
+    signal: AbortSignal,
+  ): Promise<RequestResult<DeletePreviewOutcome>>;
   /** Deletes the items with everything below them, for good. */
   delete(ids: readonly string[]): Promise<DeleteOutcome>;
   /** A page of the activity log, the first for a null cursor. */
-  activity(cursor: string | null): Promise<ActivityPage>;
+  activity(
+    cursor: string | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ActivityPage>>;
   /** The bytes each Ablage takes, and the free space. */
-  usage(): Promise<Usage>;
+  usage(signal: AbortSignal): Promise<RequestResult<Usage>>;
   /** The settings of the Dateiablage. */
-  settings(): Promise<FilesSettings>;
+  settings(signal: AbortSignal): Promise<RequestResult<FilesSettings>>;
   /** Saves the settings of the Dateiablage. */
   saveSettings(settings: FilesSettings): Promise<SettingsSaveOutcome>;
 };
