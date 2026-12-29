@@ -1,4 +1,5 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createBirthdaysAssembly } from "../internal/assembly/birthdays-assembly";
 import type { BirthdayKind } from "../model/birthdays";
 
@@ -23,22 +24,23 @@ export type BirthdayView = {
 export type BirthdaysFacade = {
   /**
    * The birthdays from from to before to, each YYYY-MM-DD, oldest first;
-   * only the milestones unless kind is all.
+   * only the milestones or, if kind is all, every one.
    */
   birthdays(
     from: string,
     to: string,
-    kind?: BirthdayKind,
-  ): Promise<readonly BirthdayView[]>;
+    kind: BirthdayKind,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly BirthdayView[]>>;
 };
 
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createBirthdaysFacade(rpc: LegacyRpcClient): BirthdaysFacade {
+export function createBirthdaysFacade(rpc: RpcClient): BirthdaysFacade {
   const assembly = createBirthdaysAssembly(rpc);
   return {
-    birthdays: (from, to, kind = "milestones") =>
-      assembly.gateway().birthdays(from, to, kind),
+    birthdays: (from, to, kind, signal) =>
+      assembly.gateway().birthdays(from, to, kind, signal),
   };
 }

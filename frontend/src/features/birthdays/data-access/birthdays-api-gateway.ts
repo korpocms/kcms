@@ -1,4 +1,5 @@
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../core/result/public-api/request-result";
 import type { Birthday } from "../domain/model/birthdays";
 import type { BirthdaysGateway } from "../domain/ports/birthdays-gateway";
 import type { components, operations } from "./birthdays-api-types";
@@ -8,20 +9,25 @@ type Body<Operation extends keyof operations> =
 type Schemas = components["schemas"];
 
 /**
- * The BirthdaysGateway on the Birthdays operations of the API. Every
- * error is thrown.
+ * The BirthdaysGateway on the Birthdays operations of the API.
  */
-export function createBirthdaysApiGateway(
-  rpc: LegacyRpcClient,
-): BirthdaysGateway {
+export function createBirthdaysApiGateway(rpc: RpcClient): BirthdaysGateway {
   return {
-    async birthdays(from, to, kind): Promise<readonly Birthday[]> {
+    async birthdays(
+      from,
+      to,
+      kind,
+      signal,
+    ): Promise<RequestResult<readonly Birthday[]>> {
       const body: Body<"v1/birthdays.list"> = { from, to, kind };
-      const list = await rpc.call<Schemas["BirthdayList"]>(
+      const result = await rpc.call<Schemas["BirthdayList"]>(
         "v1/birthdays.list",
         body,
+        { signal },
       );
-      return list.birthdays;
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.birthdays }
+        : result;
     },
   };
 }
