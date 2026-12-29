@@ -1,0 +1,127 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
+/**
+ * A page in the list. Its latest revision is the draft; visitors see the
+ * published revision, if there is one (ADR 022).
+ */
+export type PageSummary = {
+  readonly id: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly isHomepage: boolean;
+  readonly latestRevision: number;
+  readonly publishedRevision: number | null;
+  readonly savedAt: Date;
+};
+
+/** The latest revision of a page with what its editor needs. */
+export type Page = {
+  readonly id: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly isHomepage: boolean;
+  readonly latestRevision: number;
+  readonly publishedRevision: number | null;
+  readonly blocks: readonly Block[];
+  /** The block types the editor offers. */
+  readonly blockTypes: readonly BlockType[];
+  readonly canPublish: boolean;
+};
+
+/** What the API declares about a type of block (ADR 023). */
+export type BlockType = {
+  readonly type: string;
+  readonly label: string;
+  readonly fields: readonly Field[];
+};
+
+type FieldOf<Kind extends string, Rules = unknown> = {
+  readonly kind: Kind;
+  readonly name: string;
+  readonly label: string;
+  readonly isRequired: boolean;
+} & Rules;
+
+type TextRules = { readonly maxLength: number | null };
+
+/**
+ * A field of a block type. The kind decides its rules, its value, and
+ * the control that edits it, so a new kind is a new member here and an
+ * arm in every switch over kind.
+ */
+export type Field = FieldOf<"text", TextRules> | FieldOf<"richText", TextRules>;
+
+/** The value of a field. Fields of several kinds may share one. */
+export type FieldValue = { readonly kind: "text"; readonly text: string };
+
+export type NamedValue = {
+  readonly name: string;
+  readonly value: FieldValue;
+};
+
+/**
+ * A block of a page, with one value for each field of its type in the
+ * order of the fields. A block of an unknown type has none.
+ */
+export type Block = {
+  readonly id: string;
+  readonly type: string;
+  readonly values: readonly NamedValue[];
+};
+
+export type NewPage = { readonly title: string; readonly slug: string };
+
+/** The content to save on top of the revision it is based on. */
+export type RevisionDraft = {
+  readonly pageId: string;
+  readonly baseRevision: number;
+  readonly title: string;
+  readonly blocks: readonly Block[];
+};
+
+/** A value or block the server refused. */
+export type RevisionProblem =
+  | { readonly kind: "title" }
+  | { readonly kind: "block"; readonly blockId: string }
+  | {
+      readonly kind: "field";
+      readonly blockId: string;
+      readonly field: string;
+    }
+  | { readonly kind: "other" };
+
+export type CreatePageOutcome =
+  | { readonly kind: "created"; readonly pageId: string }
+  | { readonly kind: "slugTaken" }
+  | { readonly kind: "slugReserved" }
+  | {
+      readonly kind: "rejected";
+      readonly fields: readonly ("title" | "slug")[];
+    }
+  | RequestFailure;
+
+export type SaveRevisionOutcome =
+  | { readonly kind: "saved"; readonly latestRevision: number }
+  /** Another revision was saved since; nothing was saved. */
+  | { readonly kind: "outdated" }
+  | {
+      readonly kind: "rejected";
+      readonly problems: readonly RevisionProblem[];
+    }
+  | { readonly kind: "unknownPage" }
+  | RequestFailure;
+
+/** What publishing or unpublishing came to. */
+export type PublicationOutcome =
+  | { readonly kind: "changed"; readonly publishedRevision: number | null }
+  | { readonly kind: "unknownPage" }
+  /** The homepage stays published. */
+  | { readonly kind: "homepage" }
+  | RequestFailure;
+
+export type DeletePageOutcome =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "unknownPage" }
+  | { readonly kind: "stillPublished" }
+  | { readonly kind: "homepage" }
+  | RequestFailure;

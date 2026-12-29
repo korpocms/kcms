@@ -142,9 +142,6 @@ use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
 use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
 use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
-use Kcms\Features\Pages\Domain\PublicApi\PagesFacade;
-use Kcms\Features\Pages\Presentation\Content\PagesContentEntry;
-use Kcms\Features\Pages\Presentation\Html\PagesHtmlEntry;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosPermission;
 use Kcms\Features\Photos\Presentation\Api\PhotosApiEntry;
@@ -158,6 +155,11 @@ use Kcms\Features\Semesters\Presentation\Api\SemestersApiEntry;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
 use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Features\System\Presentation\Api\SystemApiEntry;
+use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
+use Kcms\Features\Website\Domain\PublicApi\WebsitePermission;
+use Kcms\Features\Website\Presentation\Api\WebsiteApiEntry;
+use Kcms\Features\Website\Presentation\Content\WebsiteContentEntry;
+use Kcms\Features\Website\Presentation\Html\WebsiteHtmlEntry;
 
 /**
  * Builds the application for one request and handles it. The front
@@ -232,7 +234,7 @@ final class Kernel implements Entry
     private ?FilesFacade $files = null;
     private ?PhotosFacade $photos = null;
 
-    private ?PagesFacade $pages = null;
+    private ?WebsiteFacade $website = null;
 
     /**
      * The API operations, built once per request for the state of the
@@ -1100,14 +1102,14 @@ final class Kernel implements Entry
     }
 
     /**
-     * The Pages facade, the public pages, or null while no database is
+     * The Website facade, the public pages, or null while no database is
      * configured.
      */
-    public function pages(): ?PagesFacade
+    public function website(): ?WebsiteFacade
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->pages ??= new PagesFacade($persistence, $this->log()->channel('pages'));
+        return null === $persistence ? null : $this->website ??= new WebsiteFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('website'));
     }
 
     /**
@@ -1189,14 +1191,14 @@ final class Kernel implements Entry
     }
 
     /**
-     * The answer of the Pages feature (ADR 021), or null while the
+     * The answer of the Website feature (ADR 021), or null while the
      * placeholder stands in: before the setup is finished, and at "/"
      * until a homepage is published.
      */
     private function publishedPage(Request $request): ?Response
     {
-        $pages = $this->pages();
-        if (null === $pages) {
+        $website = $this->website();
+        if (null === $website) {
             return null;
         }
         $installed = $this->installation()->isInstalled();
@@ -1211,12 +1213,12 @@ final class Kernel implements Entry
             return $this->requestFailed($unauthenticated);
         }
 
-        return new PagesHtmlEntry(
-            $pages,
+        return new WebsiteHtmlEntry(
+            $website,
             $this->security(),
             $this->htmlRenderer(),
             new MarkdownRenderer(),
-            $this->log()->channel('pages'),
+            $this->log()->channel('website'),
             $this->publicTitleName(),
         )->respond($request);
     }
@@ -1306,7 +1308,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1510,7 +1512,7 @@ final class Kernel implements Entry
         if (null !== $association) {
             $entries[] = new AssociationContentEntry($association);
         }
-        $entries[] = new PagesContentEntry();
+        $entries[] = new WebsiteContentEntry();
 
         return $entries;
     }
@@ -1640,6 +1642,10 @@ final class Kernel implements Entry
         $photos = $installed ? $this->photos() : null;
         if (null !== $photos) {
             $entries[] = new PhotosApiEntry($photos);
+        }
+        $website = $installed ? $this->website() : null;
+        if (null !== $website) {
+            $entries[] = new WebsiteApiEntry($website);
         }
         $omnisearch = $installed ? $this->omnisearch() : null;
         if (null !== $omnisearch) {

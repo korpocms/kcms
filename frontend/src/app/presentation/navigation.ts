@@ -20,6 +20,7 @@ export type NavigationPath =
   | "/circulars"
   | "/dateiablage"
   | "/fotos"
+  | "/pages"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
@@ -48,6 +49,7 @@ export type NavigationUser = {
   readonly readsTechnicalLog: boolean;
   readonly readsHealth: boolean;
   readonly seesPhotos: boolean;
+  readonly editsPages: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
@@ -66,6 +68,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.sendsCirculars;
     case "/fotos":
       return user.seesPhotos;
+    case "/pages":
+      return user.editsPages;
     case "/manage/members":
       return user.managesMembers || user.editsMembers;
     case "/manage/semesters":
@@ -286,6 +290,7 @@ export function appNavigation(
     readonly circulars: string;
     readonly files: string;
     readonly photos: string;
+    readonly pages: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -362,6 +367,10 @@ export function appNavigation(
       glyph: glyphs.folder,
       isCurrent: isCurrent("/dateiablage", true),
     },
+    ...page(labels.pages, "/pages").map((item) => ({
+      ...item,
+      glyph: glyphs.globe,
+    })),
     ...(manageItems.length === 0
       ? []
       : [

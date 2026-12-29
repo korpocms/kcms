@@ -1,0 +1,543 @@
+# Operations and business error codes of the Website feature: editing and
+# publishing the public pages (PRD 001, ADR 022, ADR 023).
+paths:
+  /v1/website.pages.list:
+    post:
+      operationId: v1/website.pages.list
+      summary: List the public pages.
+      description: >-
+        Every page by title, with the state of its latest revision. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePageList"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+  /v1/website.pages.get:
+    post:
+      operationId: v1/website.pages.get
+      summary: Get a page to edit.
+      description: >-
+        The latest revision of the page, which revision visitors see, and the block types with the fields the editor builds its forms from. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsitePageReference"
+      responses:
+        "200":
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePage"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.pages.create:
+    post:
+      operationId: v1/website.pages.create
+      summary: Create a page.
+      description: >-
+        Adds an empty page that is not published. An invalid title or slug answers 400 with its pointer. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsitePageInput"
+      responses:
+        "200":
+          description: The page to open in the editor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePageReference"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode SlugTaken: another page has the slug. SlugReserved: the address belongs to another part of KCMS (ADR 021).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.pages.delete:
+    post:
+      operationId: v1/website.pages.delete
+      summary: Delete a page.
+      description: >-
+        Deletes a page that is not published, with all its revisions. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsitePageReference"
+      responses:
+        "200":
+          description: The page is deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has this ID. StillPublished: the page is published. IsHomepage: the homepage is never deleted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.revisions.save:
+    post:
+      operationId: v1/website.revisions.save
+      summary: Save the next revision of a page.
+      description: >-
+        Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteRevisionInput"
+      responses:
+        "200":
+          description: The saved revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSavedRevision"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has this ID. OutdatedRevision: another revision was saved since baseRevision; nothing was saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.revisions.publish:
+    post:
+      operationId: v1/website.revisions.publish
+      summary: Publish a revision.
+      description: >-
+        Shows visitors the given revision of the page. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteRevisionReference"
+      responses:
+        "200":
+          description: What visitors see.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePublication"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownRevision: the page does not exist or has no such revision.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.revisions.unpublish:
+    post:
+      operationId: v1/website.revisions.unpublish
+      summary: Unpublish a page.
+      description: >-
+        Takes the page away from visitors; its revisions stay. A page that is not published stays so. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsitePageReference"
+      responses:
+        "200":
+          description: What visitors see.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePublication"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has this ID. IsHomepage: the homepage stays published.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    WebsiteBadRequest:
+      description: >-
+        The body is not a JSON object matching the request schema, or a value is invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    WebsiteForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: >-
+        The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    WebsiteErrorCode:
+      type: integer
+      description: The business error codes of the Website feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+      x-enum-varnames:
+        - UnknownPage
+        - SlugTaken
+        - SlugReserved
+        - OutdatedRevision
+        - StillPublished
+        - IsHomepage
+        - UnknownRevision
+    WebsitePageReference:
+      type: object
+      description: >-
+        Names a page.
+      properties:
+        pageId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - pageId
+      additionalProperties: false
+    WebsitePageInput:
+      type: object
+      description: >-
+        A page to create.
+      properties:
+        title:
+          type: string
+          description: One line of at most 200 characters.
+          maxLength: 1000
+        slug:
+          type: string
+          description: >-
+            The address below the root, such as "ueber-uns": at most 100 lower-case letters, digits, and inner hyphens.
+          maxLength: 1000
+      required:
+        - title
+        - slug
+      additionalProperties: false
+    WebsiteRevisionReference:
+      type: object
+      description: >-
+        Names a revision of a page.
+      properties:
+        pageId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        revision:
+          type: integer
+          minimum: 1
+      required:
+        - pageId
+        - revision
+      additionalProperties: false
+    WebsiteRevisionInput:
+      type: object
+      description: >-
+        The content to save as the next revision of a page.
+      properties:
+        pageId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        baseRevision:
+          type: integer
+          minimum: 1
+          description: The number of the latest revision, on which the changes are based.
+        title:
+          type: string
+          description: One line of at most 200 characters.
+          maxLength: 1000
+        blocks:
+          type: array
+          description: The blocks in their order.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/WebsiteBlock"
+      required:
+        - pageId
+        - baseRevision
+        - title
+        - blocks
+      additionalProperties: false
+    WebsiteSavedRevision:
+      type: object
+      description: >-
+        The revision that is now the draft.
+      properties:
+        latestRevision:
+          type: integer
+          description: The number of the latest revision, the draft.
+      required:
+        - latestRevision
+      additionalProperties: false
+    WebsitePublication:
+      type: object
+      description: >-
+        What visitors see of a page.
+      properties:
+        publishedRevision:
+          type:
+            - integer
+            - "null"
+          description: The number of the revision visitors see, or null while the page is not published.
+      required:
+        - publishedRevision
+      additionalProperties: false
+    WebsitePageList:
+      type: object
+      description: >-
+        Every public page.
+      properties:
+        pages:
+          type: array
+          description: The pages by title.
+          items:
+            $ref: "#/components/schemas/WebsitePageListEntry"
+      required:
+        - pages
+      additionalProperties: false
+    WebsitePageListEntry:
+      type: object
+      description: >-
+        A page with the state of its latest revision.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+          description: The title of the latest revision.
+        isHomepage:
+          type: boolean
+        latestRevision:
+          type: integer
+          description: The number of the latest revision, the draft.
+        publishedRevision:
+          type:
+            - integer
+            - "null"
+          description: The number of the revision visitors see, or null while the page is not published.
+        savedAt:
+          type: string
+          format: date-time
+          description: When the latest revision was saved.
+      required:
+        - id
+        - slug
+        - title
+        - isHomepage
+        - latestRevision
+        - publishedRevision
+        - savedAt
+      additionalProperties: false
+    WebsitePage:
+      type: object
+      description: >-
+        A page with the content of its latest revision.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        isHomepage:
+          type: boolean
+        latestRevision:
+          type: integer
+          description: The number of the latest revision, the draft.
+        publishedRevision:
+          type:
+            - integer
+            - "null"
+          description: The number of the revision visitors see, or null while the page is not published.
+        blocks:
+          type: array
+          description: The blocks in their order.
+          items:
+            $ref: "#/components/schemas/WebsiteBlock"
+        blockTypes:
+          type: array
+          description: The block types the editor offers, in its order.
+          items:
+            $ref: "#/components/schemas/WebsiteBlockType"
+        canPublish:
+          type: boolean
+          description: Whether the caller may publish and unpublish pages.
+      required:
+        - id
+        - slug
+        - title
+        - isHomepage
+        - latestRevision
+        - publishedRevision
+        - blocks
+        - blockTypes
+        - canPublish
+      additionalProperties: false
+    WebsiteBlock:
+      type: object
+      description: >-
+        A block of a page. A stored block whose type this release does not know has no values.
+      properties:
+        id:
+          type: string
+          description: Stays the same while the block is edited or moved.
+          maxLength: 1000
+        type:
+          type: string
+          description: Namespaced and versioned, such as core/text/v1.
+          maxLength: 1000
+        values:
+          type: array
+          description: The values of the fields that have one.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/WebsiteFieldValue"
+      required:
+        - id
+        - type
+        - values
+      additionalProperties: false
+    WebsiteFieldValue:
+      type: object
+      description: >-
+        The value of one field. It has the one property that fits the kind of the field: text for text and richText.
+      properties:
+        name:
+          type: string
+          description: The name of the field.
+          maxLength: 1000
+        text:
+          type: string
+      required:
+        - name
+      additionalProperties: false
+    WebsiteBlockType:
+      type: object
+      description: >-
+        A block type with the fields of its form (ADR 023).
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        fields:
+          type: array
+          description: The fields in the order of the form.
+          items:
+            $ref: "#/components/schemas/WebsiteField"
+      required:
+        - type
+        - label
+        - fields
+      additionalProperties: false
+    WebsiteField:
+      type: object
+      description: >-
+        One field of a block type. A rule that a kind does not have is null.
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          description: Which control the editor shows and which value it sends.
+          enum:
+            - text
+            - richText
+        isRequired:
+          type: boolean
+        maxLength:
+          type:
+            - integer
+            - "null"
+          description: The most characters of a text.
+      required:
+        - name
+        - label
+        - kind
+        - isRequired
+        - maxLength
+      additionalProperties: false

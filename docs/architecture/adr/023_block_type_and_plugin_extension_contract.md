@@ -139,27 +139,31 @@ expose internal information.
 
 ### Ownership of blocks
 
-The pages feature owns the block catalog. All first-party block types,
-their definitions, validation, and renderers are part of that feature;
-no other feature contributes block types. Plugins are the only source of
+The website feature owns the public pages and the block catalog. It is
+called Website, not Pages, because the design system uses "page" for the
+screens of the app and must not name a feature (ARCH-22).
+
+All first-party block types, their definitions, validation, and
+renderers are part of that feature; no other feature contributes block
+types. Plugins are the only source of
 additional blocks:
 
--   **Definitions:** the pages feature defines an extension port in its
+-   **Definitions:** the website feature defines an extension port in its
     `Domain/Extensions` unit with its own simple types for the block type,
     attribute schema, child rules, editor hints, and assets. `App/Plugins`
-    adapts the plugin contract to it. The pages feature validates plugin
+    adapts the plugin contract to it. The website feature validates plugin
     blocks with the same rules as its own.
 -   **Renderers:** plugin renderers implement the block renderer interface
     of core `Rendering` (ADR 028), adapted by `App/Plugins` and passed to
-    the pages feature's HTML entry by `App/Composition`.
--   **Editor:** the pages feature's API delivers the attribute schemas to
+    the website feature's HTML entry by `App/Composition`.
+-   **Editor:** the website feature's API delivers the attribute schemas to
     the editor. Custom React editor components come only from plugins
     (ADR 012).
 
 A block that needs data from another feature receives it through an
-extension port of the pages feature, implemented by an adapter in
+extension port of the website feature, implemented by an adapter in
 `App/Workflows` with that feature's facade (ADR 026). The event
-calendar block is the first case: the pages feature defines an event
+calendar block is the first case: the website feature defines an event
 source port with its own types, and `App/Workflows` implements it with
 the events feature's facade (ADR 038). The port receives the viewer's
 principal, and the events feature decides what it may see: public
@@ -204,10 +208,26 @@ preview using the same implementation.
 
 ## Implementation Notes
 
--   `BlockCatalog` of the pages feature holds the block definitions, each
+-   `BlockCatalog` of the website feature holds the block definitions, each
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
     The first block type is `core/text/v1`.
+-   The editor has no code for single block types. The API delivers each
+    block type with its fields, and the kind of a field decides its
+    control, its value, and its rules. The first kinds are `text`, one
+    line, and `richText`, Markdown. A new kind extends the field types of
+    the backend and the frontend, `WebsiteField` and `WebsiteFieldValue` of
+    the API, and the control in the editor; a new block type needs only
+    its definition and its view.
+-   On the wire, a block has a list of values, each with the name of its
+    field and the one property that fits its kind, such as `text`. The
+    editor sends a value for every field in the order of the definition.
+    Refused values are answered with status `400` and a JSON pointer
+    (ADR 032), such as `/blocks/0/values/1`, or `/blocks/0` for a missing
+    value or an unknown type.
+-   The editor shows a block of an unknown type as unavailable and can
+    only remove or move it; the page cannot be saved while it contains
+    one.
 -   Formatted text is stored as Markdown and rendered by
     `MarkdownRenderer` of core `Rendering` (ADR 028).
 -   Validate block types, attributes, and allowed child relationships
@@ -261,6 +281,10 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the feature        Project stakeholders
+                          Website
+  2026-12-29              Record the field kinds  Project stakeholders
+                          and the generic editor
   2026-12-29              Record the block        Project stakeholders
                           catalog as built
   2026-12-22              Show internal events to Project stakeholders

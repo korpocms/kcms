@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { validateHealthSearch } from "../../features/system/presentation/entry/health-search";
-import { returnAddress } from "./addresses";
+import { afterLogin, appReturnAddress, returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
 import { ChargenRoute } from "./chargen-route";
@@ -16,6 +16,7 @@ import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
 import { FilesRoute } from "./files-route";
+import { PageEditorRoute, PagesRoute } from "./pages-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
@@ -85,6 +86,8 @@ export type AppUser = {
   readonly managesFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
+  /** Whether they may edit the public pages: website.edit. */
+  readonly editsPages: boolean;
   /** Whether they may manage the photos of every album: photos.all.manage. */
   readonly managesPhotos: boolean;
   /**
@@ -164,9 +167,9 @@ const loginRoute = createRoute({
     const next = returnAddress(search.next);
     return next === undefined ? {} : { next };
   },
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     if ((await context.currentUser()) !== null) {
-      throw redirect({ to: "/" });
+      throw redirect(afterLogin(search.next));
     }
   },
   component: LoginRoute,
@@ -226,7 +229,10 @@ const shellRoute = createRoute({
       // return address.
       throw redirect({
         to: "/login",
-        search: location.href === "/" ? {} : { next: location.href },
+        search:
+          location.href === "/"
+            ? {}
+            : { next: appReturnAddress(location.href) },
       });
     }
     return { user };
@@ -340,6 +346,23 @@ const photoAlbumRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/fotos/$eventId",
   component: PhotosAlbumRoute,
+});
+
+/**
+ * The public pages (PRD 001): the list, and the editor of one. The API
+ * checks website.edit; the navigation only hides the entry from users
+ * without it.
+ */
+const pagesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages",
+  component: PagesRoute,
+});
+
+const pageEditorRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages/$pageId",
+  component: PageEditorRoute,
 });
 
 /**
@@ -522,6 +545,8 @@ const routeTree = rootRoute.addChildren([
     filesDirectoryRoute,
     photosRoute,
     photoAlbumRoute,
+    pagesRoute,
+    pageEditorRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,

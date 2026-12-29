@@ -1,0 +1,13 @@
+# The permissions of the Website feature, the public pages (ADR 027,
+# ADR 022). npm run api:generate turns this catalog into the PHP enum
+# WebsitePermission and the TypeScript constants of the frontend feature
+# (ADR 029).
+Edit:
+  name: website.edit
+  label: Öffentliche Seiten bearbeiten
+  description: Öffentliche Seiten anlegen, ändern, in der Vorschau ansehen und unveröffentlichte Seiten löschen.
+Publish:
+  name: website.publish
+  label: Öffentliche Seiten veröffentlichen
+  description: Festlegen, welcher Stand einer Seite öffentlich ist, und Seiten zurückziehen.
+  implies: [Edit]

@@ -22,6 +22,9 @@ import { EventsFacadeProvider } from "../../features/events/presentation/entry/e
 import { createFilesFacade } from "../../features/files/domain/public-api/files-facade";
 import { FilesPermission } from "../../features/files/domain/public-api/files-permission";
 import { FilesFacadeProvider } from "../../features/files/presentation/entry/files-facade-context";
+import { createWebsiteFacade } from "../../features/website/domain/public-api/website-facade";
+import { WebsitePermission } from "../../features/website/domain/public-api/website-permission";
+import { WebsiteFacadeProvider } from "../../features/website/presentation/entry/website-facade-context";
 import { createPhotosFacade } from "../../features/photos/domain/public-api/photos-facade";
 import { PhotosPermission } from "../../features/photos/domain/public-api/photos-permission";
 import { PhotosFacadeProvider } from "../../features/photos/presentation/entry/photos-facade-context";
@@ -72,6 +75,7 @@ export function composeApp(): ReactElement {
   const birthdaysFacade = createBirthdaysFacade(network.rpc);
   const eventsFacade = createEventsFacade(network.rpc);
   const filesFacade = createFilesFacade(network.rpc);
+  const websiteFacade = createWebsiteFacade(network.rpc);
   const photosFacade = createPhotosFacade(network.rpc);
   const systemFacade = createSystemFacade(network.rpc);
   const associationFacade = createAssociationFacade(network.rpc);
@@ -136,6 +140,7 @@ export function composeApp(): ReactElement {
             ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
             seesPhotos: session.permissions.includes(PhotosPermission.View),
+            editsPages: session.permissions.includes(WebsitePermission.Edit),
             managesPhotos: session.permissions.includes(
               PhotosPermission.AllManage,
             ),
@@ -190,11 +195,15 @@ export function composeApp(): ReactElement {
                                     <OmnisearchFacadeProvider
                                       facade={omnisearchFacade}
                                     >
-                                      <App
-                                        router={router}
-                                        readCache={readCache}
-                                        colorScheme={colorScheme}
-                                      />
+                                      <WebsiteFacadeProvider
+                                        facade={websiteFacade}
+                                      >
+                                        <App
+                                          router={router}
+                                          readCache={readCache}
+                                          colorScheme={colorScheme}
+                                        />
+                                      </WebsiteFacadeProvider>
                                     </OmnisearchFacadeProvider>
                                   </CircularsFacadeProvider>
                                 </ActivityFacadeProvider>

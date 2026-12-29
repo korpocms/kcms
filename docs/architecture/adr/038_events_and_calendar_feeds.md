@@ -97,7 +97,7 @@ script; do not adopt option 3.
     user who has neither left nor died as default permissions
     (ADR 047).
 -   The feature decides visibility from the principal it receives; the
-    API, the feeds, and the event source of the pages feature (ADR 023)
+    API, the feeds, and the event source of the website feature (ADR 023)
     all use the same rule.
 -   The Verbindlichkeit of an event is member information: responses
     contain it only for principals with `events.internal.view`.
@@ -214,7 +214,7 @@ exact time.
 
 ### The page "Veranstaltungen"
 
--   Until the pages feature exists, the page lives in the app at
+-   Until the website feature exists, the page lives in the app at
     `/app/events`, with an event's page at `/app/events/<slug>`. It
     loads the dates of all visible events for a date range, and the event page by its slug; an event the viewer may
     not see answers like a missing one (ADR 039). The list and the month
@@ -226,7 +226,7 @@ exact time.
 
 ### The website's list and calendar
 
--   The event calendar block of the pages feature renders a list and a
+-   The event calendar block of the website feature renders a list and a
     month grid from the event source port (ADR 023). Query parameters
     `from=YYYY-MM` and `view=list|month` select the start month and the
     view; without them the block opens on the current month.
@@ -281,7 +281,7 @@ repetitions return without a migration.
 
 ### Neutral Consequences
 
--   The website's list and calendar wait for the pages feature and core
+-   The website's list and calendar wait for the website feature and core
     `Rendering`; the app's page and the feeds do not.
 
 ## Implementation Notes
@@ -332,6 +332,8 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-24              Point default           Project stakeholders
                           permissions to ADR 047
   2026-12-22              Remove repeating events Project stakeholders

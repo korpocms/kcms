@@ -187,7 +187,7 @@ remain queryable and attributable in the database.
 
 ## Implementation Notes
 
--   The tables are `pages_page`, `pages_revision`, and `pages_settings`,
+-   The tables are `website_page`, `website_revision`, and `website_settings`,
     which holds the selected homepage. The foreign key of the published
     revision covers the page ID too, so it is always a revision of the
     same page. Revisions are numbered per page, and the unique number
@@ -195,6 +195,25 @@ remain queryable and attributable in the database.
 -   The block tree is a JSON list of
     `{"id", "type", "attributes", "children"}`. `children` is always
     empty until blocks can be nested.
+-   The first version of the editor covers part of this decision:
+    -   **Saving:** each save appends a revision and names the revision
+        it is based on. If another one was saved since, the save is
+        refused and the editor keeps the changes on screen. This stands
+        in for the edit lease.
+    -   **Publishing:** the API publishes any saved revision; the editor
+        offers the latest one. Publishing and unpublishing are written to
+        the log, not yet to an audit history.
+    -   **Deleting:** only an unpublished page can be deleted, with all
+        its revisions and without an archive. The homepage can be neither
+        unpublished nor deleted.
+    -   **Permissions:** `website.edit` covers creating, editing,
+        previewing, and deleting, and `website.publish`, which includes it,
+        publishing and unpublishing. A new installation grants neither to
+        a group (ADR 047).
+    -   **Not there yet:** the revision history with authors, summaries,
+        comments, comparison, and restoring; deleting single revisions;
+        edit leases; changing a slug with redirect aliases; choosing the
+        homepage; navigation; SEO attributes; and access policies.
 -   Keep the published revision reference on the page identity record;
     do not put a `published` flag on every revision.
 -   Use a database foreign-key constraint to prevent a page from
@@ -244,6 +263,8 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Rename to Website   Project stakeholders
+  2026-12-29  Record first editor Project stakeholders
   2026-12-29  Record the tables   Project stakeholders
   2026-12-21  Postpone the rest   Project stakeholders
   2026-12-20  Ask about content   Project stakeholders

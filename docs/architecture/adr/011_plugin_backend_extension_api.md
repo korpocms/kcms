@@ -159,7 +159,7 @@ needs them.
 
 **Feature extension ports.** A feature may own an extension port: an
 interface in its domain layer that plugins implement, such as a block
-type for the pages feature. `app` collects the registered
+type for the website feature. `app` collects the registered
 implementations and passes them to the feature facade's constructor.
 The extension API defines a matching versioned contract that plugins
 implement, and `app` adapts those implementations to the feature's
@@ -346,6 +346,8 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-21              Mark the implementation Project stakeholders
                           as deferred
   2026-12-21              Record contract 0.1.0   Project stakeholders

@@ -13,15 +13,15 @@ const REGISTER_HREF = "/app/register";
 const FORGOT_HREF = "/app/password/forgot";
 
 /**
- * The login at /app/login. After signing in it shows the address it was
- * opened for, or the overview.
+ * The login at /app/login. After signing in it leads to the address it
+ * was opened for, a page of the app or a public one, or to the overview.
  */
 export function LoginRoute(): ReactElement {
   const { cookies } = login.useRouteContext();
   const { next } = login.useSearch();
   const navigate = useNavigate();
   const showOverview = (): void => {
-    void navigate({ href: afterLogin(next) });
+    void navigate(afterLogin(next));
   };
   switch (cookies) {
     case "refused":

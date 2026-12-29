@@ -8,7 +8,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Creates the tables of the Pages feature, the public pages (PRD 001,
+ * Creates the tables of the Website feature, the public pages (PRD 001,
  * ADR 022), and its settings row without a homepage.
  *
  * A page names its published revision, and the foreign key covers the
@@ -23,21 +23,21 @@ final class Version20261229000000 extends AbstractMigration
 
     public function getDescription(): string
     {
-        return 'Create the Pages tables';
+        return 'Create the Website tables';
     }
 
     public function up(Schema $schema): void
     {
-        $this->addSql('CREATE TABLE pages_page (
+        $this->addSql('CREATE TABLE website_page (
             id CHAR(36) NOT NULL,
             slug VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             published_revision_id CHAR(36) DEFAULT NULL,
             created_at DATETIME NOT NULL,
             PRIMARY KEY (id),
-            UNIQUE INDEX pages_page_slug (slug),
-            INDEX pages_page_published (id, published_revision_id)
+            UNIQUE INDEX website_page_slug (slug),
+            INDEX website_page_published (id, published_revision_id)
         ) '.self::OPTIONS);
-        $this->addSql('CREATE TABLE pages_revision (
+        $this->addSql('CREATE TABLE website_revision (
             id CHAR(36) NOT NULL,
             page_id CHAR(36) NOT NULL,
             number INT UNSIGNED NOT NULL,
@@ -47,29 +47,29 @@ final class Version20261229000000 extends AbstractMigration
             seo JSON NOT NULL,
             blocks JSON NOT NULL,
             PRIMARY KEY (id),
-            UNIQUE INDEX pages_revision_number (page_id, number),
-            UNIQUE INDEX pages_revision_page (page_id, id),
-            CONSTRAINT pages_revision_page FOREIGN KEY (page_id) REFERENCES pages_page (id) ON DELETE CASCADE
+            UNIQUE INDEX website_revision_number (page_id, number),
+            UNIQUE INDEX website_revision_page (page_id, id),
+            CONSTRAINT website_revision_page FOREIGN KEY (page_id) REFERENCES website_page (id) ON DELETE CASCADE
         ) '.self::OPTIONS);
-        $this->addSql('ALTER TABLE pages_page ADD CONSTRAINT pages_page_published FOREIGN KEY (id, published_revision_id) REFERENCES pages_revision (page_id, id)');
-        $this->addSql('CREATE TABLE pages_settings (
+        $this->addSql('ALTER TABLE website_page ADD CONSTRAINT website_page_published FOREIGN KEY (id, published_revision_id) REFERENCES website_revision (page_id, id)');
+        $this->addSql('CREATE TABLE website_settings (
             id TINYINT UNSIGNED NOT NULL,
             homepage_page_id CHAR(36) DEFAULT NULL,
             contact_email VARCHAR(254) DEFAULT NULL,
             PRIMARY KEY (id),
-            INDEX pages_settings_homepage (homepage_page_id),
-            CONSTRAINT pages_settings_homepage FOREIGN KEY (homepage_page_id) REFERENCES pages_page (id),
-            CONSTRAINT pages_settings_single_row CHECK (id = 1)
+            INDEX website_settings_homepage (homepage_page_id),
+            CONSTRAINT website_settings_homepage FOREIGN KEY (homepage_page_id) REFERENCES website_page (id),
+            CONSTRAINT website_settings_single_row CHECK (id = 1)
         ) '.self::OPTIONS);
-        $this->addSql('INSERT INTO pages_settings (id) VALUES (1)');
+        $this->addSql('INSERT INTO website_settings (id) VALUES (1)');
     }
 
     public function down(Schema $schema): void
     {
-        $this->addSql('DROP TABLE pages_settings');
-        $this->addSql('ALTER TABLE pages_page DROP FOREIGN KEY pages_page_published');
-        $this->addSql('DROP TABLE pages_revision');
-        $this->addSql('DROP TABLE pages_page');
+        $this->addSql('DROP TABLE website_settings');
+        $this->addSql('ALTER TABLE website_page DROP FOREIGN KEY website_page_published');
+        $this->addSql('DROP TABLE website_revision');
+        $this->addSql('DROP TABLE website_page');
     }
 
     public function isTransactional(): bool
