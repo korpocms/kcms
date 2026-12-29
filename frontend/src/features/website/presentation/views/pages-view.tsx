@@ -17,6 +17,7 @@ import { websiteMessages } from "../messages/website-messages";
 import { textError } from "./block-field";
 import type { FieldError } from "./editor-field";
 import { type PageStatus, pageBadges } from "./page-badges";
+import { type SlugError, slugErrorText } from "./slug-error";
 
 /** A page in the list. */
 export type PageRow = {
@@ -34,10 +35,19 @@ export type CreateForm = {
   readonly title: string;
   readonly titleError: FieldError;
   readonly slug: string;
-  readonly slugError: "none" | "invalid" | "taken" | "reserved";
+  readonly slugError: SlugError;
   readonly notice: "none" | "failed";
   readonly saveState: ButtonState;
 };
+
+/** Opens what belongs to the whole site. */
+export type SiteLinks =
+  | { readonly kind: "hidden" }
+  | {
+      readonly kind: "shown";
+      readonly onNavigation: () => void;
+      readonly onSettings: () => void;
+    };
 
 /** What the page list shows. */
 export type PagesState = {
@@ -65,10 +75,13 @@ type Messages = (typeof websiteMessages)["de-DE"];
 
 /**
  * The public pages with their status, and the dialog that creates one.
+ * site leads to the navigation and the settings, for those who may
+ * change them.
  */
 export function PagesView(props: {
   state: PagesState;
   pageHref: (pageId: string) => string;
+  site: SiteLinks;
   onCreateOpen: () => void;
   onCreateClose: () => void;
   onTitleChange: (title: string) => void;
@@ -81,6 +94,7 @@ export function PagesView(props: {
       header={{
         title: messages.list.title,
         description: messages.list.description,
+        secondaryActions: siteActions(props.site, messages),
         primaryAction: {
           label: messages.list.create,
           onPress: props.onCreateOpen,
@@ -227,18 +241,17 @@ export function titleErrorText(
   return textError(error, MAX_TITLE_LENGTH, messages);
 }
 
-function slugErrorText(
-  error: CreateForm["slugError"],
+function siteActions(
+  site: SiteLinks,
   messages: Messages,
-): string | undefined {
-  switch (error) {
-    case "none":
-      return undefined;
-    case "invalid":
-      return messages.create.slugInvalid;
-    case "taken":
-      return messages.create.slugTaken;
-    case "reserved":
-      return messages.create.slugReserved;
+): readonly { readonly label: string; readonly onPress: () => void }[] {
+  switch (site.kind) {
+    case "hidden":
+      return [];
+    case "shown":
+      return [
+        { label: messages.list.navigation, onPress: site.onNavigation },
+        { label: messages.list.settings, onPress: site.onSettings },
+      ];
   }
 }

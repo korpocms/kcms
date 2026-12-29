@@ -11,11 +11,16 @@ import {
   type NamedValue,
   newEntry,
   type Page,
+  MAX_SEO_LENGTHS,
   type RevisionProblem,
+  type Seo,
+  type SeoTextField,
+  seoIssue,
   titleIssue,
 } from "../../domain/public-api/website-facade";
 import type { EditorChange, EditorField } from "../views/editor-field";
 import type { EditorBlock } from "../views/page-editor-view";
+import type { SeoForm, SeoText } from "../views/seo-fields";
 
 /**
  * The content being edited, on top of the revision it was read from. It
@@ -26,6 +31,7 @@ export type PageDraft = {
   readonly baseRevision: number;
   readonly title: string;
   readonly blocks: readonly Block[];
+  readonly seo: Seo;
 };
 
 export function draftOf(page: Page): PageDraft {
@@ -33,6 +39,7 @@ export function draftOf(page: Page): PageDraft {
     baseRevision: page.latestRevision,
     title: page.title,
     blocks: page.blocks,
+    seo: page.seo,
   };
 }
 
@@ -170,6 +177,9 @@ export function isValid(
 ): boolean {
   return (
     titleIssue(draft.title) === "none" &&
+    Object.values(seoForm(draft.seo, true, []).texts).every(
+      (text) => text.error === "none",
+    ) &&
     editorBlocks(draft, types, true, []).every(
       (block) => block.kind === "known" && block.fields.every(hasNoError),
     )
@@ -221,6 +231,34 @@ export function editorBlocks(
   });
 }
 
+/** The fields for search engines, with errors as in editorBlocks. */
+export function seoForm(
+  seo: Seo,
+  checked: boolean,
+  refused: readonly RevisionProblem[],
+): SeoForm {
+  const text = (field: SeoTextField): SeoText => {
+    const issue = checked ? seoIssue(seo, field) : "none";
+    const isRefused = refused.some(
+      (problem) => problem.kind === "seo" && problem.field === field,
+    );
+    return {
+      text: seo[field],
+      maxLength: MAX_SEO_LENGTHS[field],
+      error: issue === "none" && isRefused ? "refused" : issue,
+    };
+  };
+  return {
+    texts: {
+      searchTitle: text("searchTitle"),
+      description: text("description"),
+      socialTitle: text("socialTitle"),
+      socialDescription: text("socialDescription"),
+    },
+    indexing: seo.isIndexed ? "listed" : "hidden",
+  };
+}
+
 /**
  * The fields of a block or of an entry of a list. The refused paths lead
  * from here to the values the backend refused.
@@ -267,6 +305,10 @@ function controlOf(
     case "richText":
       return value.kind === "text"
         ? { kind: field.kind, text: value.text, maxLength: field.maxLength }
+        : null;
+    case "number":
+      return value.kind === "number"
+        ? { ...value, minimum: field.minimum, maximum: field.maximum }
         : null;
     case "choice":
       return value.kind === "choice"

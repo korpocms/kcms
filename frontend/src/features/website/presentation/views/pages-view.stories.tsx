@@ -48,6 +48,7 @@ const meta = preview.meta({
   args: {
     state: { list: { kind: "loaded", pages }, create: { kind: "closed" } },
     pageHref: (id: string) => `/app/pages/${id}`,
+    site: { kind: "shown", onNavigation: fn(), onSettings: fn() },
     onCreateOpen: fn(),
     onCreateClose: fn(),
     onTitleChange: fn(),
@@ -64,6 +65,14 @@ export const Loaded = meta.story({
     const [create] = canvas.getAllByRole("button", { name: "Seite anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreateOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** The list for someone who may edit but not publish. */
+export const Editor = meta.story({
+  args: { site: { kind: "hidden" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByText("Navigation")).toHaveLength(0);
   },
 });
 

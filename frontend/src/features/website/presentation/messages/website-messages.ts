@@ -1,5 +1,15 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 
+/** "von 1 bis 20", or only the bound there is. */
+function rangeText(minimum: number | null, maximum: number | null): string {
+  return [
+    minimum === null ? undefined : `von ${minimum}`,
+    maximum === null ? undefined : `bis ${maximum}`,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" ");
+}
+
 /**
  * The texts of the page list and the page editor.
  */
@@ -26,6 +36,8 @@ export const websiteMessages = defineCatalog({
         savedAt: "Zuletzt gespeichert",
       },
       create: "Seite anlegen",
+      navigation: "Navigation",
+      settings: "Einstellungen",
     },
     create: {
       title: "Seite anlegen",
@@ -79,6 +91,8 @@ export const websiteMessages = defineCatalog({
         maxLength === null
           ? "Der Text ist zu lang."
           : `Höchstens ${maxLength} Zeichen.`,
+      outOfRange: (minimum: number | null, maximum: number | null): string =>
+        `Gib eine Zahl ${rangeText(minimum, maximum)} ein.`,
       refused: "Dieser Wert wurde abgelehnt.",
       imageMissing: "Wähle ein Bild.",
       altMissing: "Beschreibe das Bild, oder markiere es als reinen Schmuck.",
@@ -213,6 +227,7 @@ export const websiteMessages = defineCatalog({
       saved: "Gespeichert.",
       published: "Veröffentlicht.",
       unpublished: "Zurückgezogen.",
+      "moved-page": "Adresse geändert.",
       added: "Der Baustein steht jetzt am Ende der Seite.",
       moved: (position: number, count: number): string =>
         `Der Baustein steht jetzt an Stelle ${position} von ${count}.`,

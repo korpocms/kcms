@@ -40,6 +40,7 @@ use Kcms\App\Workflows\PhotosPersonNames;
 use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
+use Kcms\App\Workflows\WebsiteUpcomingEvents;
 use Kcms\App\Workflows\WorkerParallelRequestLimit;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -1103,18 +1104,22 @@ final class Kernel implements Entry
 
     /**
      * The Website facade, the public pages, or null while no database is
-     * configured.
+     * configured. It sees events through the Events facade (ADR 023).
      */
     public function website(): ?WebsiteFacade
     {
         $persistence = $this->persistence();
+        $events = $this->events();
+        $mailer = $this->mailer();
 
-        return null === $persistence ? null : $this->website ??= new WebsiteFacade(
+        return null === $persistence || null === $events || null === $mailer ? null : $this->website ??= new WebsiteFacade(
             $persistence,
             $this->clock(),
             $this->security(),
             $this->log()->channel('website'),
             $this->paths->storageDirectory().'/core/website',
+            new WebsiteUpcomingEvents($events, $this->clock(), $this->log()->channel('website')),
+            $mailer,
         );
     }
 
@@ -1226,6 +1231,8 @@ final class Kernel implements Entry
             new MarkdownRenderer(),
             $this->log()->channel('website'),
             $this->publicTitleName(),
+            $this->mainAddress(),
+            new OriginCheck($this->instanceOrigins),
         )->respond($request);
     }
 
@@ -1239,6 +1246,16 @@ final class Kernel implements Entry
         $name = $this->association()?->name();
 
         return null === $name || $name instanceof NameFailure ? null : $name->name;
+    }
+
+    /**
+     * The main address of the installation (ADR 030), such as
+     * "https://verein.example", or null while none is set. The addresses
+     * were checked when the kernel was built.
+     */
+    private function mainAddress(): ?string
+    {
+        return isset($this->instanceOrigins[0]) ? rtrim($this->instanceOrigins[0], '/') : null;
     }
 
     /**
@@ -1358,7 +1375,8 @@ final class Kernel implements Entry
      * The expiring tables of the core modules and features, whose expired
      * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
      * send log (ADR 031), sessions and login throttling records (ADR 030),
-     * and the activity log of the Dateiablage (ADR 040).
+     * the activity log of the Dateiablage (ADR 040), and the counted
+     * messages of the contact form (ADR 023).
      *
      * @return list<ExpiringTable>
      */
@@ -1371,6 +1389,7 @@ final class Kernel implements Entry
             new ExpiringTable(DatabasePerformanceStore::PEAK_TABLE),
             ...AccessFacade::expiringTables(),
             ...FilesFacade::expiringTables(),
+            ...WebsiteFacade::expiringTables(),
         ];
     }
 
@@ -1531,9 +1550,8 @@ final class Kernel implements Entry
     private function contactsResponse(Request $request): Response
     {
         $members = $this->members();
-        // The origins were checked when the kernel was built; without one, cards link to no profile.
-        $origins = $this->configuration()->instanceOrigins();
-        $origin = is_array($origins) && [] !== $origins ? rtrim($origins[0], '/') : null;
+        // Without a main address, cards link to no profile.
+        $origin = $this->mainAddress();
 
         return null === $members
             ? $this->requestFailed(ContactsUnavailable::DatabaseFailed)

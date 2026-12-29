@@ -158,6 +158,7 @@ function linkErrors(error: FieldError, messages: Messages): readonly string[] {
       return [messages.fieldErrors.linkRefused];
     case "none":
     case "too-long":
+    case "out-of-range":
     case "alt-missing":
     case "label-missing":
     case "target-missing":
@@ -177,6 +178,7 @@ function labelError(
     case "label-missing":
       return messages.fieldErrors.required;
     case "too-long":
+    case "out-of-range":
       return messages.fieldErrors.tooLong(maxLength);
     case "none":
     case "required":
@@ -203,6 +205,7 @@ function targetError(
     case "none":
     case "required":
     case "too-long":
+    case "out-of-range":
     case "refused":
     case "alt-missing":
     case "label-missing":

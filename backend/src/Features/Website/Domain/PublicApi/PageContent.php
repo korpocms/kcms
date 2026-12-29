@@ -24,5 +24,6 @@ final readonly class PageContent
         public array $blocks,
         public array $images = [],
         public array $pagePaths = [],
+        public PageSeo $seo = new PageSeo(),
     ) {}
 }

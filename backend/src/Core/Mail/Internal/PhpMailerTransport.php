@@ -81,6 +81,9 @@ final readonly class PhpMailerTransport
             self::configure($mailer, $server);
             $mailer->setFrom($message->fromAddress, $message->fromName);
             $mailer->addAddress($message->toAddress, $message->toName);
+            if ('' !== $message->replyToAddress) {
+                $mailer->addReplyTo($message->replyToAddress, $message->replyToName);
+            }
             $mailer->Subject = $message->subject;
             $mailer->Body = $message->body;
             foreach ($message->headers as [$name, $value]) {

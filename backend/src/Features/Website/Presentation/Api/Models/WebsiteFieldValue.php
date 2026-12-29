@@ -17,6 +17,7 @@ final readonly class WebsiteFieldValue implements \JsonSerializable
     public function __construct(
         public string $name,
         public ?string $text = null,
+        public ?int $number = null,
         public ?string $choice = null,
         public ?WebsiteImageValue $image = null,
         public ?WebsiteLinkValue $link = null,
@@ -29,6 +30,9 @@ final readonly class WebsiteFieldValue implements \JsonSerializable
         $data->name = $this->name;
         if (null !== $this->text) {
             $data->text = $this->text;
+        }
+        if (null !== $this->number) {
+            $data->number = $this->number;
         }
         if (null !== $this->choice) {
             $data->choice = $this->choice;

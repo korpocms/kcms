@@ -27,6 +27,16 @@ final readonly class BlockValues
     }
 
     /**
+     * The value of a number field, or null without one.
+     */
+    public function number(string $field): ?int
+    {
+        $value = $this->values[$field] ?? null;
+
+        return is_int($value) ? $value : null;
+    }
+
+    /**
      * The value of the option of a choice field, empty if there is none.
      */
     public function choice(string $field): string

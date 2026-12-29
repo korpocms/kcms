@@ -22,12 +22,16 @@ final class BlockValidatorTest extends TestCase
 {
     private const string TEXT = 'core/text/v1';
 
+    private const string EVENTS = 'core/events/v1';
+
     public function testValidBlocksPass(): void
     {
         self::assertNull(self::validate([]));
         self::assertNull(self::validate([
             new Block('a', self::TEXT, ['title' => 'Über uns', 'text' => "Eins\n\nZwei"]),
             new Block('b', self::TEXT, ['text' => str_repeat('ä', 20000)]),
+            new Block('c', self::EVENTS, ['count' => 1]),
+            new Block('d', self::EVENTS, ['title' => 'Termine', 'count' => 20]),
         ]));
     }
 
@@ -61,6 +65,16 @@ final class BlockValidatorTest extends TestCase
         yield 'too long' => [new Block('a', self::TEXT, ['text' => str_repeat('ä', 20001)]), 'text', BlockProblemKind::ValueTooLong];
 
         yield 'two lines in a title' => [new Block('a', self::TEXT, [...$text, 'title' => "a\nb"]), 'title', BlockProblemKind::ValueNotOneLine];
+
+        yield 'missing number' => [new Block('a', self::EVENTS, []), 'count', BlockProblemKind::ValueMissing];
+
+        yield 'number as text' => [new Block('a', self::EVENTS, ['count' => '5']), 'count', BlockProblemKind::ValueOfWrongType];
+
+        yield 'fraction' => [new Block('a', self::EVENTS, ['count' => 1.5]), 'count', BlockProblemKind::ValueOfWrongType];
+
+        yield 'number too low' => [new Block('a', self::EVENTS, ['count' => 0]), 'count', BlockProblemKind::ValueOutOfRange];
+
+        yield 'number too high' => [new Block('a', self::EVENTS, ['count' => 21]), 'count', BlockProblemKind::ValueOutOfRange];
     }
 
     public function testEveryProblemIsReported(): void

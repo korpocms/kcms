@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Field, LinkTarget, Page } from "../model/pages";
 import {
+  emptyValue,
   fieldIssue,
   isSlug,
   newBlock,
@@ -23,6 +24,15 @@ const text: Field = {
   label: "Text",
   isRequired: true,
   maxLength: null,
+};
+const count: Field = {
+  kind: "number",
+  name: "count",
+  label: "Anzahl",
+  isRequired: true,
+  minimum: 1,
+  maximum: 20,
+  default: 5,
 };
 const type = { type: "core/text/v1", label: "Text", fields: [title, text] };
 
@@ -74,6 +84,42 @@ describe("values", () => {
     expect(titleIssue(" ")).toBe("required");
   });
 
+  it("of a number stay within its bounds", () => {
+    const issue = (number: number | null) =>
+      fieldIssue(count, { kind: "number", number });
+    expect([1, 20].map(issue)).toEqual(["none", "none"]);
+    expect([0, 21].map(issue)).toEqual(["out-of-range", "out-of-range"]);
+    expect(issue(null)).toBe("required");
+  });
+
+  it("start with the default of a number", () => {
+    expect(newBlock("b1", { ...type, fields: [count] }).values).toEqual([
+      { name: "count", value: { kind: "number", number: 5 } },
+    ]);
+  });
+
+  it("start with the default of a number inside a list", () => {
+    const list: Field = {
+      kind: "list",
+      name: "rows",
+      label: "Zeilen",
+      isRequired: true,
+      entryLabel: "Zeile",
+      fields: [count],
+      minEntries: 1,
+      maxEntries: 3,
+    };
+    expect(emptyValue(list)).toEqual({
+      kind: "list",
+      entries: [
+        {
+          id: "0",
+          values: [{ name: "count", value: { kind: "number", number: 5 } }],
+        },
+      ],
+    });
+  });
+
   it("exist for every field in the order of the type", () => {
     expect(newBlock("b1", type).values.map((entry) => entry.name)).toEqual([
       "title",
@@ -88,6 +134,13 @@ describe("values", () => {
       publishedRevision: null,
       blockTypes: [type],
       canPublish: true,
+      seo: {
+        searchTitle: "",
+        description: "",
+        socialTitle: "",
+        socialDescription: "",
+        isIndexed: true,
+      },
       blocks: [
         {
           id: "b1",

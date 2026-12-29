@@ -7,15 +7,18 @@ import {
   isSlug,
   MAX_ALT_LENGTH,
   MAX_LINK_LABEL_LENGTH,
+  MAX_SEO_LENGTHS,
   newBlock,
   newEntry,
   type PageStatus,
   pageStatus,
+  seoIssue,
   slugOf,
   type TitleIssue,
   titleIssue,
   withAllValues,
 } from "../internal/page-rules";
+import { navigationProblems, trimmedEntry } from "../internal/site-rules";
 import type {
   DeleteImageOutcome,
   UploadImageOutcome,
@@ -38,7 +41,18 @@ import type {
   RevisionDraft,
   RevisionProblem,
   SaveRevisionOutcome,
+  Seo,
+  SeoTextField,
 } from "../model/pages";
+import type {
+  ChangeSlugOutcome,
+  NavigationEntry,
+  NavigationProblem,
+  NavigationTarget,
+  SaveNavigationOutcome,
+  SaveSettingsOutcome,
+  SiteSettings,
+} from "../model/site";
 
 export type {
   Block,
@@ -60,6 +74,15 @@ export type {
   RevisionDraft,
   RevisionProblem,
   SaveRevisionOutcome,
+  ChangeSlugOutcome,
+  NavigationEntry,
+  NavigationProblem,
+  NavigationTarget,
+  SaveNavigationOutcome,
+  SaveSettingsOutcome,
+  Seo,
+  SeoTextField,
+  SiteSettings,
   TitleIssue,
   UploadImageOutcome,
   WebsiteImage,
@@ -69,9 +92,12 @@ export {
   isSlug,
   MAX_ALT_LENGTH,
   MAX_LINK_LABEL_LENGTH,
+  MAX_SEO_LENGTHS,
+  navigationProblems,
   newBlock,
   newEntry,
   pageStatus,
+  seoIssue,
   slugOf,
   titleIssue,
 };
@@ -86,9 +112,10 @@ export function imagePreviewUrl(imageId: string): string {
 
 /**
  * The Website feature for the rest of the frontend: the public pages and
- * their drafts (ADR 022). A plain object; app/composition creates it and
+ * their drafts, the navigation, and the settings of the site (ADR 022). A plain object; app/composition creates it and
  * passes it to the feature's screens through WebsiteFacadeProvider. All of
- * it needs website.edit; publishing and unpublishing need website.publish. A
+ * it needs website.edit; publishing, unpublishing, the address of a
+ * published page, the navigation, and the settings need website.publish. A
  * read runs until its signal cancels it.
  */
 export type WebsiteFacade = {
@@ -112,6 +139,17 @@ export type WebsiteFacade = {
   uploadImage(file: File): Promise<UploadImageOutcome>;
   /** Deletes an image that no page shows. */
   deleteImage(id: string): Promise<DeleteImageOutcome>;
+  /** Moves a page to another address; the old one leads nowhere. */
+  changeSlug(pageId: string, slug: string): Promise<ChangeSlugOutcome>;
+  navigation(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly NavigationEntry[]>>;
+  /** Replaces the navigation, which visitors see at once. */
+  saveNavigation(
+    entries: readonly NavigationEntry[],
+  ): Promise<SaveNavigationOutcome>;
+  settings(signal: AbortSignal): Promise<RequestResult<SiteSettings>>;
+  saveSettings(settings: SiteSettings): Promise<SaveSettingsOutcome>;
 };
 
 /**
@@ -137,5 +175,12 @@ export function createWebsiteFacade(rpc: RpcClient): WebsiteFacade {
     images: (signal) => assembly.gateway().images(signal),
     uploadImage: (file) => assembly.gateway().uploadImage(file),
     deleteImage: (id) => assembly.gateway().deleteImage(id),
+    changeSlug: (pageId, slug) =>
+      assembly.siteGateway().changeSlug(pageId, slug),
+    navigation: (signal) => assembly.siteGateway().navigation(signal),
+    saveNavigation: (entries) =>
+      assembly.siteGateway().saveNavigation(entries.map(trimmedEntry)),
+    settings: (signal) => assembly.siteGateway().settings(signal),
+    saveSettings: (settings) => assembly.siteGateway().saveSettings(settings),
   };
 }

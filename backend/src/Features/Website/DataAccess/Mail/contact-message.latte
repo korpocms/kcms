@@ -1,0 +1,12 @@
+{templateType Kcms\Features\Website\DataAccess\Mail\ContactMessageMailState}
+Über das Kontaktformular der Seite „{$pageTitle}“ kam diese Nachricht:
+
+{$message}
+
+Name: {$name}
+E-Mail: {$email}
+{if $phone !== ''}
+Telefon: {$phone}
+{/if}
+
+Wenn du auf diese E-Mail antwortest, geht die Antwort an {$email}.

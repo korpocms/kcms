@@ -1,5 +1,5 @@
 # Operations and business error codes of the Website feature: editing and
-# publishing the public pages (PRD 001, ADR 022, ADR 023).
+# publishing the public pages, their navigation, and settings (PRD 001, ADR 022, ADR 023).
 paths:
   /v1/website.pages.list:
     post:
@@ -129,7 +129,7 @@ paths:
       operationId: v1/website.revisions.save
       summary: Save the next revision of a page.
       description: >-
-        Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
+        Saves the title, the blocks, and the SEO attributes as a new revision, the draft; visitors keep seeing the published one. Without seo, the revision keeps the attributes of the latest one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
       requestBody:
         required: true
         content:
@@ -216,6 +216,157 @@ paths:
         "422":
           description: >-
             WebsiteErrorCode UnknownPage: no page has this ID. IsHomepage: the homepage stays published.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.pages.changeSlug:
+    post:
+      operationId: v1/website.pages.changeSlug
+      summary: Change the address of a page.
+      description: >-
+        Moves the page to another address; the old one answers 404. An invalid slug answers 400 with its pointer. Needs website.edit, and website.publish for a published page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteSlugInput"
+      responses:
+        "200":
+          description: The page is at the new address.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has this ID. SlugTaken: another page has the slug. SlugReserved: the address belongs to another part of KCMS (ADR 021).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.navigation.get:
+    post:
+      operationId: v1/website.navigation.get
+      summary: Get the navigation to edit.
+      description: >-
+        Every entry in its order, also those that visitors do not see because their page is not published. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The navigation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteNavigation"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+  /v1/website.navigation.save:
+    post:
+      operationId: v1/website.navigation.save
+      summary: Save the navigation.
+      description: >-
+        Replaces all entries; visitors see the change at once. Every invalid entry answers 400 with its pointer, such as /entries/0/url. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteNavigation"
+      responses:
+        "200":
+          description: The navigation is saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: an entry leads to a page that does not exist; nothing was saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.settings.get:
+    post:
+      operationId: v1/website.settings.get
+      summary: Get the settings of the public site.
+      description: >-
+        The homepage and the recipient of the contact form. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSettings"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+  /v1/website.settings.save:
+    post:
+      operationId: v1/website.settings.save
+      summary: Save the settings of the public site.
+      description: >-
+        Takes effect at once. An invalid address, and no homepage although one was chosen before, answer 400 with the pointer. Needs website.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteSettings"
+      responses:
+        "200":
+          description: The settings are saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownPage: no page has the ID of the homepage. NotPublished: the homepage must be a published page.
           content:
             application/problem+json:
               schema:
@@ -377,6 +528,7 @@ components:
         - 10
         - 11
         - 12
+        - 13
       x-enum-varnames:
         - UnknownPage
         - SlugTaken
@@ -385,6 +537,7 @@ components:
         - StillPublished
         - IsHomepage
         - UnknownRevision
+        - NotPublished
         - UnknownImage
         - ImageInUse
         - UnsupportedImage
@@ -491,6 +644,115 @@ components:
         - title
         - slug
       additionalProperties: false
+    WebsiteSlugInput:
+      type: object
+      description: >-
+        The new address of a page.
+      properties:
+        pageId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        slug:
+          type: string
+          description: >-
+            The address below the root, such as "ueber-uns": at most 100 lower-case letters, digits, and inner hyphens.
+          maxLength: 1000
+      required:
+        - pageId
+        - slug
+      additionalProperties: false
+    WebsiteNavigation:
+      type: object
+      description: >-
+        The navigation of the public pages.
+      properties:
+        entries:
+          type: array
+          description: The entries in their order.
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/WebsiteNavigationEntry"
+      required:
+        - entries
+      additionalProperties: false
+    WebsiteNavigationEntry:
+      type: object
+      description: >-
+        An entry that leads to a page or to an external address; the other one is null.
+      properties:
+        label:
+          type: string
+          description: One line of at most 100 characters.
+          maxLength: 1000
+        pageId:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+        url:
+          type:
+            - string
+            - "null"
+          description: An https address of at most 2000 characters.
+          maxLength: 10000
+      required:
+        - label
+        - pageId
+        - url
+      additionalProperties: false
+    WebsiteSettings:
+      type: object
+      description: >-
+        The settings of the public site.
+      properties:
+        homepageId:
+          type:
+            - string
+            - "null"
+          description: The page at "/", null until one is chosen.
+          maxLength: 36
+        contactEmail:
+          type:
+            - string
+            - "null"
+          description: Who gets the messages of the contact form, null while nobody does.
+          maxLength: 1000
+      required:
+        - homepageId
+        - contactEmail
+      additionalProperties: false
+    WebsiteSeo:
+      type: object
+      description: >-
+        What a revision tells search engines and social networks. An empty text is not set; the titles then follow the title of the page, and the social ones the ones for search results.
+      properties:
+        searchTitle:
+          type: string
+          description: One line of at most 200 characters.
+          maxLength: 1000
+        description:
+          type: string
+          description: One line of at most 500 characters.
+          maxLength: 2000
+        socialTitle:
+          type: string
+          description: One line of at most 200 characters.
+          maxLength: 1000
+        socialDescription:
+          type: string
+          description: One line of at most 500 characters.
+          maxLength: 2000
+        isIndexed:
+          type: boolean
+          description: Whether search engines may list the page.
+      required:
+        - searchTitle
+        - description
+        - socialTitle
+        - socialDescription
+        - isIndexed
+      additionalProperties: false
     WebsiteRevisionReference:
       type: object
       description: >-
@@ -530,6 +792,8 @@ components:
           maxItems: 100
           items:
             $ref: "#/components/schemas/WebsiteBlock"
+        seo:
+          $ref: "#/components/schemas/WebsiteSeo"
       required:
         - pageId
         - baseRevision
@@ -642,6 +906,8 @@ components:
         canPublish:
           type: boolean
           description: Whether the caller may publish and unpublish pages.
+        seo:
+          $ref: "#/components/schemas/WebsiteSeo"
       required:
         - id
         - slug
@@ -652,6 +918,7 @@ components:
         - blocks
         - blockTypes
         - canPublish
+        - seo
       additionalProperties: false
     WebsiteBlock:
       type: object
@@ -688,6 +955,8 @@ components:
           maxLength: 1000
         text:
           type: string
+        number:
+          type: integer
         choice:
           type: string
           description: The value of one of the options of the field.
@@ -704,6 +973,111 @@ components:
             $ref: "#/components/schemas/WebsiteListEntry"
       required:
         - name
+      additionalProperties: false
+    WebsiteBlockType:
+      type: object
+      description: >-
+        A block type with the fields of its form (ADR 023).
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        fields:
+          type: array
+          description: The fields in the order of the form.
+          items:
+            $ref: "#/components/schemas/WebsiteField"
+      required:
+        - type
+        - label
+        - fields
+      additionalProperties: false
+    WebsiteField:
+      type: object
+      description: >-
+        One field of a block type. A rule that a kind does not have is null.
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          description: Which control the editor shows and which value it sends.
+          enum:
+            - text
+            - richText
+            - number
+            - image
+            - choice
+            - link
+            - list
+        isRequired:
+          type: boolean
+        maxLength:
+          type:
+            - integer
+            - "null"
+          description: The most characters of a text.
+        minimum:
+          type:
+            - integer
+            - "null"
+          description: The lowest number.
+        maximum:
+          type:
+            - integer
+            - "null"
+          description: The highest number.
+        default:
+          type:
+            - integer
+            - "null"
+          description: The number a new block starts with.
+        options:
+          type:
+            - array
+            - "null"
+          description: What a choice offers, in its order; the first is the default.
+          items:
+            $ref: "#/components/schemas/WebsiteFieldOption"
+        entryLabel:
+          type:
+            - string
+            - "null"
+          description: The name of one entry of a list.
+        fields:
+          type:
+            - array
+            - "null"
+          description: The fields of each entry of a list; none of them is a list.
+          items:
+            $ref: "#/components/schemas/WebsiteField"
+        minEntries:
+          type:
+            - integer
+            - "null"
+          description: The fewest entries of a list.
+        maxEntries:
+          type:
+            - integer
+            - "null"
+          description: The most entries of a list.
+      required:
+        - name
+        - label
+        - kind
+        - isRequired
+        - maxLength
+        - minimum
+        - maximum
+        - default
+        - options
+        - entryLabel
+        - fields
+        - minEntries
+        - maxEntries
       additionalProperties: false
     WebsiteImageValue:
       type: object
@@ -765,92 +1139,6 @@ components:
             $ref: "#/components/schemas/WebsiteFieldValue"
       required:
         - values
-      additionalProperties: false
-    WebsiteBlockType:
-      type: object
-      description: >-
-        A block type with the fields of its form (ADR 023).
-      properties:
-        type:
-          type: string
-        label:
-          type: string
-        fields:
-          type: array
-          description: The fields in the order of the form.
-          items:
-            $ref: "#/components/schemas/WebsiteField"
-      required:
-        - type
-        - label
-        - fields
-      additionalProperties: false
-    WebsiteField:
-      type: object
-      description: >-
-        One field of a block type. A rule that a kind does not have is null.
-      properties:
-        name:
-          type: string
-        label:
-          type: string
-        kind:
-          type: string
-          description: Which control the editor shows and which value it sends.
-          enum:
-            - text
-            - richText
-            - image
-            - choice
-            - link
-            - list
-        isRequired:
-          type: boolean
-        maxLength:
-          type:
-            - integer
-            - "null"
-          description: The most characters of a text.
-        options:
-          type:
-            - array
-            - "null"
-          description: What a choice offers, in its order; the first is the default.
-          items:
-            $ref: "#/components/schemas/WebsiteFieldOption"
-        entryLabel:
-          type:
-            - string
-            - "null"
-          description: The name of one entry of a list.
-        fields:
-          type:
-            - array
-            - "null"
-          description: The fields of each entry of a list; none of them is a list.
-          items:
-            $ref: "#/components/schemas/WebsiteField"
-        minEntries:
-          type:
-            - integer
-            - "null"
-          description: The fewest entries of a list.
-        maxEntries:
-          type:
-            - integer
-            - "null"
-          description: The most entries of a list.
-      required:
-        - name
-        - label
-        - kind
-        - isRequired
-        - maxLength
-        - options
-        - entryLabel
-        - fields
-        - minEntries
-        - maxEntries
       additionalProperties: false
     WebsiteFieldOption:
       type: object

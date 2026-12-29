@@ -99,6 +99,18 @@ final class MailerTest extends TestCase
         self::assertSame([['BIMI-Selector', 'v=BIMI1; s=kcms']], array_map(static fn (MailHeader $header): array => [$header->name, $header->value], $mail->headers));
     }
 
+    public function testTheReplyAddressIsPassedToTheTransportAndTheSenderStays(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure();
+
+        self::assertNull($this->mailer($transport, null)->send(self::mail(MailFixtures::recipient('gast@example.org', 'Gast'))));
+        self::assertNull($this->mailer($transport, null)->send(self::mail()));
+
+        self::assertSame(['kcms@verein.example', 'gast@example.org', 'Gast'], [$transport->sent[0][1]->senderAddress, $transport->sent[0][1]->replyTo?->address, $transport->sent[0][1]->replyTo?->name]);
+        self::assertNull($transport->sent[1][1]->replyTo);
+    }
+
     public function testASendThatCannotBeRecordedIsStillSent(): void
     {
         $transport = new RecordingTransport();
@@ -350,7 +362,7 @@ final class MailerTest extends TestCase
         );
     }
 
-    private static function mail(): TemplateMail
+    private static function mail(?Recipient $replyTo = null): TemplateMail
     {
         return new TemplateMail(
             MailFixtures::recipient('anna@verein.example', 'Anna'),
@@ -359,6 +371,7 @@ final class MailerTest extends TestCase
             new NoticeState('Anna'),
             'Du erhältst diese E-Mail, weil dein Konto angelegt wurde.',
             'access',
+            $replyTo,
         );
     }
 }

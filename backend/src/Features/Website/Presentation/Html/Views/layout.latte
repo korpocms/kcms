@@ -6,6 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta n:if="!$isIndexed" name="robots" content="noindex">
     <title>{$documentTitle}</title>
+{if $metadata !== null}
+    <meta n:if="$metadata->description !== null" name="description" content="{$metadata->description}">
+    <link n:if="$metadata->canonicalUrl !== null" rel="canonical" href="{$metadata->canonicalUrl}">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="de_DE">
+    <meta n:if="$metadata->siteName !== null" property="og:site_name" content="{$metadata->siteName}">
+    <meta property="og:title" content="{$metadata->socialTitle}">
+    <meta n:if="$metadata->socialDescription !== null" property="og:description" content="{$metadata->socialDescription}">
+    <meta n:if="$metadata->canonicalUrl !== null" property="og:url" content="{$metadata->canonicalUrl}">
+{/if}
     <link rel="icon" href="/content/association/favicon">
     <link rel="stylesheet" href="/content/website/public.css">
   </head>
@@ -13,6 +23,11 @@
     <p n:if="$isPreview" class="preview-note">Vorschau des letzten gespeicherten Stands. Besucher sehen ihn erst, wenn er veröffentlicht ist.</p>
     <header class="site-header">
       <a href="/">{$siteName}</a>
+      <nav n:if="$navigation !== []" aria-label="Hauptnavigation">
+        <ul>
+          <li n:foreach="$navigation as $item"><a href="{$item->href}" n:attr="aria-current: $item->isCurrent ? page : null">{$item->label}</a></li>
+        </ul>
+      </nav>
     </header>
     <main>
       {$content}

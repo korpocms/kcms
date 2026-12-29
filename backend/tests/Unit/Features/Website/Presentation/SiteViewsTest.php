@@ -5,20 +5,25 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Website\Presentation;
 
 use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
-use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
+use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
+use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure;
 use Kcms\Features\Website\Domain\Internal\BlockCatalog;
 use Kcms\Features\Website\Domain\Model\MediaImage;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
 use Kcms\Features\Website\Domain\PublicApi\PageImage;
+use Kcms\Features\Website\Domain\PublicApi\PageSeo;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockContext;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderBlockFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPageFailure;
+use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPreviewFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\SiteViews;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use Kcms\Tests\Unit\Features\Website\Fakes\BlockViewsFixture;
+use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Latte\Engine;
 use Latte\Feature;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +93,38 @@ final class SiteViewsTest extends TestCase
 
         self::assertStringContainsString('<title>Über &lt;uns&gt;</title>', $html);
         self::assertStringContainsString('<a href="/">Startseite</a>', $html);
+        self::assertStringNotContainsString('og:site_name', $html);
+    }
+
+    public function testSharedLinksFallBackToTheTextsOfTheSearch(): void
+    {
+        $views = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), 'Rhenania', 'https://verein.example');
+        $head = static function (PageSeo $seo, bool $isHomepage = false) use ($views): string {
+            $html = $views->renderPage(new PageContent('haus', $isHomepage, 'Haus', [], seo: $seo));
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+
+            return (string) $html;
+        };
+
+        $plain = $head(new PageSeo(), isHomepage: true);
+        self::assertStringContainsString('<title>Haus – Rhenania</title>', $plain);
+        self::assertStringContainsString('<meta property="og:title" content="Haus">', $plain);
+        self::assertStringContainsString('<link rel="canonical" href="https://verein.example/">', $plain);
+        self::assertStringContainsString('<meta property="og:site_name" content="Rhenania">', $plain);
+        self::assertStringNotContainsString('description', $plain);
+
+        $search = $head(new PageSeo('Suchtitel', 'Suchtext'));
+        self::assertStringContainsString('<title>Suchtitel</title>', $search);
+        self::assertStringContainsString('<h1>Haus</h1>', $search);
+        self::assertStringContainsString('<meta property="og:title" content="Suchtitel">', $search);
+        self::assertStringContainsString('<meta property="og:description" content="Suchtext">', $search);
+
+        $social = $head(new PageSeo('Suchtitel', 'Suchtext', 'Teilen', 'Komm "vorbei"', isIndexed: false));
+        self::assertStringContainsString('<meta name="description" content="Suchtext">', $social);
+        self::assertStringContainsString('<meta property="og:title" content="Teilen">', $social);
+        self::assertStringContainsString('<meta property="og:description" content="Komm &quot;vorbei&quot;">', $social);
+        self::assertStringContainsString('<meta property="og:url" content="https://verein.example/haus">', $social);
+        self::assertStringContainsString('<meta name="robots" content="noindex">', $social);
     }
 
     public function testABlockOfAnUnknownTypeIsLeftOut(): void
@@ -110,6 +147,18 @@ final class SiteViewsTest extends TestCase
         self::assertStringContainsString('<h1>Über &lt;uns&gt;</h1>', $second);
         foreach ([$first, $second] as $html) {
             self::assertSame(1, substr_count($html, '<h1'));
+        }
+    }
+
+    public function testAHeroAtTheStartLeavesTheTitleOfTheDocument(): void
+    {
+        $blocks = [self::block('core/hero/v1', ['title' => 'Willkommen'])];
+        foreach (['' => 'Haus – Rhenania', 'Studentenhaus in Bonn' => 'Studentenhaus in Bonn'] as $searchTitle => $expected) {
+            $html = $this->views('Rhenania')->renderPage(new PageContent('haus', false, 'Haus', $blocks, seo: new PageSeo($searchTitle)));
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+            self::assertStringContainsString("<title>{$expected}</title>", (string) $html);
+            self::assertStringContainsString('<h1>Willkommen</h1>', (string) $html);
+            self::assertSame(1, substr_count((string) $html, '<h1'));
         }
     }
 
@@ -156,6 +205,48 @@ final class SiteViewsTest extends TestCase
         self::assertStringContainsString('<strong>Fett</strong>', $untitled);
     }
 
+    public function testTheEventsBlockShowsTheNextDates(): void
+    {
+        $block = self::block('core/events/v1', ['title' => 'Termine', 'text' => 'Gäste sind **willkommen**.', 'count' => 2]);
+        $html = $this->page(null, [$block], new FixedUpcomingEvents([
+            self::event('Kneipe <laut>', 'Kneipsaal', 'Hauptstraße 1'),
+            self::event('Vortrag', '', '', isCancelled: true),
+            self::event('Zu viel', '', ''),
+        ]));
+
+        self::assertStringContainsString('<h2>Termine</h2>', $html);
+        self::assertStringContainsString('<strong>willkommen</strong>', $html);
+        self::assertStringContainsString('Kneipe &lt;laut&gt;', $html);
+        self::assertStringContainsString('<time class="event-when" datetime="2027-01-16T20:15+01:00">Sa, 16.01.2027, 20 Uhr c.t. bis 23 Uhr</time>', $html);
+        self::assertStringContainsString('<p class="event-place">Kneipsaal, Hauptstraße 1</p>', $html);
+        self::assertSame(1, substr_count($html, 'event-place'), 'No line for an unknown place.');
+        self::assertSame(1, substr_count($html, 'abgesagt'));
+        self::assertStringNotContainsString('Zu viel', $html);
+    }
+
+    public function testTheEventsBlockSaysWhenNothingIsPlanned(): void
+    {
+        $html = $this->page(null, [self::block('core/events/v1', ['count' => 5])]);
+
+        self::assertStringContainsString('Zurzeit sind keine Veranstaltungen geplant.', $html);
+        self::assertStringNotContainsString('<h2', $html);
+        self::assertStringNotContainsString('<ul', $html);
+    }
+
+    public function testAFailingEventSourceLeavesOutOnlyItsBlock(): void
+    {
+        $blocks = [self::block('core/events/v1', ['title' => 'Termine', 'count' => 5]), self::block('core/text/v1', ['text' => 'Sichtbar'])];
+        $source = new FixedUpcomingEvents(UpcomingEventsFailure::Failed);
+
+        $html = $this->page(null, $blocks, $source);
+        self::assertStringContainsString('Sichtbar', $html);
+        self::assertStringNotContainsString('Termine', $html);
+
+        $preview = $this->views(null, $source)->renderPreview(new PageContent('ueber-uns', false, 'Über uns', $blocks));
+        self::assertNotInstanceOf(RenderPreviewFailure::class, $preview);
+        self::assertStringContainsString('Dieser Baustein kann nicht angezeigt werden.', (string) $preview);
+    }
+
     public function testNotFoundOffersTheLoginOnlyWithAnAddress(): void
     {
         $visitor = $this->views(null)->renderNotFound('/app/login?next=%2Fhaus');
@@ -175,9 +266,9 @@ final class SiteViewsTest extends TestCase
     /**
      * @param list<PageBlock> $blocks
      */
-    private function page(?string $siteName, array $blocks): string
+    private function page(?string $siteName, array $blocks, FixedUpcomingEvents $events = new FixedUpcomingEvents()): string
     {
-        $html = $this->views($siteName)->renderPage(new PageContent('ueber-uns', false, 'Über <uns>', $blocks, [
+        $html = $this->views($siteName, $events)->renderPage(new PageContent('ueber-uns', false, 'Über <uns>', $blocks, [
             'i1' => PageImage::of(new MediaImage('i1', 'Haus.jpg', 'image/jpeg', 1600, 900, 1, 'a1', new \DateTimeImmutable('2026-12-29'))),
         ], ['p1' => '/ueber-uns']));
         self::assertNotInstanceOf(RenderPageFailure::class, $html);
@@ -185,19 +276,24 @@ final class SiteViewsTest extends TestCase
         return (string) $html;
     }
 
-    private function views(?string $siteName): SiteViews
+    private function views(?string $siteName, FixedUpcomingEvents $events = new FixedUpcomingEvents()): SiteViews
     {
-        return new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), $siteName);
+        return new SiteViews($this->renderer(), $this->blocks($events), new NullLogger(), $siteName);
     }
 
-    private function blocks(): BlockViews
+    private function blocks(FixedUpcomingEvents $events = new FixedUpcomingEvents()): BlockViews
     {
-        return new BlockViews($this->renderer(), new MarkdownRenderer());
+        return BlockViewsFixture::create($this->renderer(), $events);
     }
 
     private function renderer(): HtmlRenderer
     {
         return new HtmlRenderer($this->cache->path, (string) realpath(self::SOURCE), new NullLogger());
+    }
+
+    private static function event(string $title, string $locationName, string $address, bool $isCancelled = false): UpcomingEvent
+    {
+        return new UpcomingEvent($title, new \DateTimeImmutable('2027-01-16T19:15:00Z'), new \DateTimeImmutable('2027-01-16T22:00:00Z'), false, $locationName, $address, $isCancelled);
     }
 
     /**

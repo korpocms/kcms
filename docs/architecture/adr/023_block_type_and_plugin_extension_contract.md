@@ -162,16 +162,16 @@ additional blocks:
 
 A block that needs data from another feature receives it through an
 extension port of the website feature, implemented by an adapter in
-`App/Workflows` with that feature's facade (ADR 026). The event
-calendar block is the first case: the website feature defines an event
-source port with its own types, and `App/Workflows` implements it with
-the events feature's facade (ADR 038). The port receives the viewer's
-principal, and the events feature decides what it may see: public
-events for everyone, internal events as well for principals with
-`events.view`. Search engines and visitors who are not logged in
-therefore see only public events. The block also answers the addresses
-of single events below its page (ADR 021); an event the viewer may not
-see answers like a missing one.
+`App/Workflows` with that feature's facade (ADR 026). The events block
+is the first case: the website feature defines an event source port with
+its own types, and `App/Workflows` implements it with the events
+feature's facade (ADR 038). The events feature decides by the principal
+of the request what it may see: public events for everyone, internal
+events as well for principals with `events.internal.view`. Search
+engines and visitors who are not logged in therefore see only public
+events. The block also answers the addresses of single events below its
+page (ADR 021); an event the viewer may not see answers like a missing
+one. These addresses are deferred.
 
 ## Rationale
 
@@ -212,7 +212,14 @@ preview using the same implementation.
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
     The block types are `core/text/v1`, `core/hero/v1`,
-    `core/image-text/v1`, `core/gallery/v1`, and `core/image-cards/v1`.
+    `core/image-text/v1`, `core/gallery/v1`, `core/image-cards/v1`,
+    `core/events/v1`, and `core/contact/v1`.
+-   `core/events/v1` has a title, a text, and the number of dates. It lists
+    the next dates that are not over, with a cancelled date marked and a
+    skipped one left out. Its port is `Domain/Extensions/UpcomingEvents`,
+    implemented by `App/Workflows/WebsiteUpcomingEvents`, which looks one
+    year ahead. If the events cannot be read, the failure is logged and
+    only this block is left out.
 -   The editor has no code for single block types. The API delivers each
     block type with its fields, and the kind of a field decides its
     control, its value, and its rules. A new kind extends the field types of
@@ -222,6 +229,8 @@ preview using the same implementation.
 -   The kinds of fields are:
     -   **`text`:** one line.
     -   **`richText`:** Markdown.
+    -   **`number`:** a whole number with a minimum, a maximum, and the
+        default of a new block.
     -   **`choice`:** one of the options of the definition.
     -   **`image`:** a page image (ADR 022) with alternative text, or
         marked as decorative.
@@ -231,8 +240,9 @@ preview using the same implementation.
     -   **`list`:** a group of fields repeated between a minimum and a
         maximum number of times. Its entries can be reordered.
 -   On the wire, a block has a list of values, each with the name of its
-    field and the one property that fits its kind, such as `text`. The
-    editor sends a value for every field in the order of the definition.
+    field and the one property that fits its kind, such as `text` or
+    `number`; a number that is still empty has none. The editor sends a
+    value for every field in the order of the definition.
     Refused values are answered with status `400` and a JSON pointer
     (ADR 032), such as `/blocks/0/values/1`, inside a list
     `/blocks/0/values/1/list/2/values/0`, or `/blocks/0` for a missing
@@ -240,6 +250,25 @@ preview using the same implementation.
 -   The editor shows a block of an unknown type as unavailable and can
     only remove or move it; the page cannot be saved while it contains
     one.
+-   **Contact form:** `core/contact/v1` has a title, a text, and a
+    privacy notice, all optional. Its form is plain HTML and posts to the
+    page (ADR 021). A message goes by mail (ADR 031) to the contact
+    address in `website_settings` and is stored nowhere; neither the log
+    nor the send log keeps anything about the visitor. The contact address
+    appears in no HTML. Without it or without mail settings, the public
+    page leaves the block out, and the preview says why.
+-   **Spam of the contact form:** a message is dropped with the same answer
+    as a success if a field that people do not see is filled, or if the
+    form was sent less than 3 seconds after it was shown. The form carries
+    that time with an HMAC under a random key in `website_settings`; a
+    missing or changed time counts as spam. The time does not expire, so
+    a form left open for long still works. After a refused value the first
+    time stays, so a quick correction is accepted.
+-   **Limit of the contact form:** 5 messages per client address and 60
+    overall within an hour; further ones are refused with `429`.
+    `website_form_submission` holds only a SHA-256 hash of the client
+    address, `REMOTE_ADDR` as for logins (ADR 030), and the end of the
+    hour, after which the expiry job deletes the row (ADR 033).
 -   Formatted text is stored as Markdown and rendered by
     `MarkdownRenderer` of core `Rendering` (ADR 028).
 -   Validate block types, attributes, and allowed child relationships
@@ -295,6 +324,13 @@ exceptions or stack traces to public visitors.
   ----------------------- ----------------------- -----------------------
   2026-12-29              Add images, choices,    Project stakeholders
                           links, and lists
+  2026-12-29              Record the events block Project stakeholders
+                          and the number field;
+                          internal events need
+                          events.internal.view;
+                          defer event addresses
+  2026-12-29              Record the contact      Project stakeholders
+                          form
   2026-12-29              Call the feature        Project stakeholders
                           Website
   2026-12-29              Record the field kinds  Project stakeholders

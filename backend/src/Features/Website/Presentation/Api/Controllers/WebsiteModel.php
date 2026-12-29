@@ -18,6 +18,7 @@ use Kcms\Features\Website\Domain\PublicApi\MediaPageView;
 use Kcms\Features\Website\Domain\PublicApi\MediaView;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageDraftView;
+use Kcms\Features\Website\Domain\PublicApi\PageSeo;
 use Kcms\Features\Website\Domain\PublicApi\PageSummaryView;
 use Kcms\Features\Website\Domain\PublicApi\RevisionProblem;
 use Kcms\Features\Website\Domain\PublicApi\RevisionProblemKind;
@@ -35,6 +36,7 @@ use Kcms\Features\Website\Presentation\Api\Models\WebsiteListEntry;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePage;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePageListEntry;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteRevisionInput;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteSeo;
 
 /**
  * Maps the views and refusals of the Website feature to its API. A new kind
@@ -80,7 +82,16 @@ final class WebsiteModel
                 array_map(self::field(...), $type->fields),
             ), $page->blockTypes),
             $page->canPublish,
+            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed),
         );
+    }
+
+    /**
+     * @return null|PageSeo null keeps the attributes of the latest revision
+     */
+    public static function seoInput(?WebsiteSeo $seo): ?PageSeo
+    {
+        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed);
     }
 
     public static function blockInput(WebsiteBlock $block): BlockInput
@@ -111,9 +122,10 @@ final class WebsiteModel
             RevisionProblemKind::AddressInvalid => 'The address must start with https://, mailto:, or tel:.',
             RevisionProblemKind::TooFewEntries => 'The list has too few entries.',
             RevisionProblemKind::TooManyEntries => 'The list has too many entries.',
+            RevisionProblemKind::ValueOutOfRange => 'The number is outside the bounds of the field.',
         };
         if (null === $problem->blockIndex) {
-            return new RequestViolation('/title', $detail);
+            return new RequestViolation('/'.implode('/', $problem->path), $detail);
         }
         $values = ($input->blocks[$problem->blockIndex] ?? null)->values ?? [];
 
@@ -171,6 +183,11 @@ final class WebsiteModel
         return Problem::businessError(WebsiteErrorCode::SlugTaken->value, 'Another page has this slug.');
     }
 
+    public static function slugMalformed(): Problem
+    {
+        return Problem::fromViolations([new RequestViolation('/slug', 'The slug has 1 to 100 lower-case letters, digits, and inner hyphens.')]);
+    }
+
     public static function slugReserved(): Problem
     {
         return Problem::businessError(WebsiteErrorCode::SlugReserved->value, 'This address belongs to another part of KCMS.');
@@ -189,6 +206,11 @@ final class WebsiteModel
     public static function isHomepage(): Problem
     {
         return Problem::businessError(WebsiteErrorCode::IsHomepage->value, 'The homepage stays published and is never deleted.');
+    }
+
+    public static function notPublished(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::NotPublished->value, 'Only a published page can be the homepage.');
     }
 
     public static function unknownRevision(): Problem
@@ -223,6 +245,9 @@ final class WebsiteModel
             self::kind($field->kind),
             $field->isRequired,
             $field->maxLength,
+            $field->minimum,
+            $field->maximum,
+            $field->default,
             null === $field->options ? null : array_map(static fn (FieldOptionView $option): WebsiteFieldOption => new WebsiteFieldOption($option->value, $option->label), $field->options),
             $field->entryLabel,
             null === $field->fields ? null : array_map(self::field(...), $field->fields),
@@ -249,15 +274,15 @@ final class WebsiteModel
     /**
      * The value a block gets from the API; null counts as no value.
      *
-     * @return null|array<mixed>|string
+     * @return null|array<mixed>|int|string
      */
-    private static function valueOf(WebsiteFieldValue $value): array|string|null
+    private static function valueOf(WebsiteFieldValue $value): array|int|string|null
     {
         return match (true) {
             null !== $value->image => ['id' => $value->image->id, 'alt' => $value->image->alt, 'isDecorative' => $value->image->isDecorative],
             null !== $value->link => ['label' => $value->link->label, 'pageId' => $value->link->pageId, 'url' => $value->link->url],
             null !== $value->list => array_map(static fn (WebsiteListEntry $entry): array => self::valuesOf($entry->values), $value->list),
-            default => $value->text ?? $value->choice,
+            default => $value->text ?? $value->choice ?? $value->number,
         };
     }
 
@@ -282,6 +307,7 @@ final class WebsiteModel
                 static fn (BlockValues $entry): WebsiteListEntry => new WebsiteListEntry(self::values($field->fields ?? [], $entry)),
                 $values->entries($field->name),
             )),
+            FieldKind::Number => new WebsiteFieldValue($field->name, number: $values->number($field->name) ?? $field->default),
         };
     }
 
@@ -296,7 +322,7 @@ final class WebsiteModel
     }
 
     /**
-     * @return 'choice'|'image'|'link'|'list'|'richText'|'text'
+     * @return 'choice'|'image'|'link'|'list'|'number'|'richText'|'text'
      */
     private static function kind(FieldKind $kind): string
     {
@@ -307,6 +333,7 @@ final class WebsiteModel
             FieldKind::Choice => 'choice',
             FieldKind::Link => 'link',
             FieldKind::List => 'list',
+            FieldKind::Number => 'number',
         };
     }
 }

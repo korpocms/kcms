@@ -11,6 +11,7 @@ import {
   type PublicationOutcome,
   pageStatus,
   type RevisionProblem,
+  type SeoTextField,
   titleIssue,
 } from "../../domain/public-api/website-facade";
 import type { EditorChange } from "../views/editor-field";
@@ -27,9 +28,16 @@ import {
   isValid,
   moved,
   type PageDraft,
+  seoForm,
   withChange,
 } from "./page-draft";
-import { imagesRead, pageRead, pagesRead } from "./pages-queries";
+import {
+  imagesRead,
+  navigationRead,
+  pageRead,
+  pagesRead,
+} from "./pages-queries";
+import { useAddressChange } from "./use-address-change";
 import { useImagePickerViewModel } from "./use-image-picker-view-model";
 
 /**
@@ -76,6 +84,7 @@ export function usePageEditorViewModel(
           store({
             title: content.title.trim(),
             blocks: content.blocks,
+            seo: content.seo,
             latestRevision: outcome.latestRevision,
           });
           // What was typed while saving stays, on top of the new revision.
@@ -162,6 +171,8 @@ export function usePageEditorViewModel(
         case "unknownPage":
           isDeleted.current = true;
           void cache.invalidate(pagesRead(facade).key);
+          // An entry of the navigation goes with its page.
+          void cache.invalidate(navigationRead(facade).key);
           return;
         case "stillPublished":
           setNotice("still-published");
@@ -180,6 +191,15 @@ export function usePageEditorViewModel(
       }
     },
   });
+
+  const { address, ...addressActions } = useAddressChange(
+    facade,
+    page,
+    (slug) => {
+      store({ slug });
+      show({ kind: "moved-page" });
+    },
+  );
 
   const isDirty = draft !== null;
   const isBusy = save.isRunning || publish.isRunning || unpublish.isRunning;
@@ -219,6 +239,7 @@ export function usePageEditorViewModel(
         type,
         label,
       })),
+      seo: seoForm(content.seo, checked, refused),
       changes: isDirty ? "unsaved" : "none",
       notice,
       saveState: save.isRunning ? "pending" : isDirty ? "enabled" : "disabled",
@@ -267,11 +288,29 @@ export function usePageEditorViewModel(
   return {
     state: {
       content,
+      address,
       dialog: blocker.status === "blocked" ? "leave" : dialog,
       dialogState:
         unpublish.isRunning || remove.isRunning ? "pending" : "enabled",
       toast,
     } satisfies PageEditorState,
+    ...addressActions,
+    onSeoTextChange: (field: SeoTextField, text: string) => {
+      edit((current) => ({
+        ...current,
+        seo: { ...current.seo, [field]: text },
+      }));
+      setRefused((all) =>
+        all.filter(
+          (problem) => problem.kind !== "seo" || problem.field !== field,
+        ),
+      );
+    },
+    onIndexingChange: (indexing: "listed" | "hidden") =>
+      edit((current) => ({
+        ...current,
+        seo: { ...current.seo, isIndexed: indexing === "listed" },
+      })),
     onTitleChange: (title: string) => {
       edit((current) => ({ ...current, title }));
       setRefused((all) => all.filter((problem) => problem.kind !== "title"));

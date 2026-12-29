@@ -108,6 +108,32 @@ final readonly class Request
     }
 
     /**
+     * Whether the request is a plain HTML form as browsers send it.
+     */
+    public function isUrlEncodedForm(): bool
+    {
+        return 'application/x-www-form-urlencoded' === strtolower(trim(explode(';', $this->header('content-type') ?? '', 2)[0]));
+    }
+
+    /**
+     * The fields of an application/x-www-form-urlencoded body by name, as
+     * valid UTF-8. Unlike $_POST, names stay as sent, every value is a
+     * text, and the last of several fields with one name counts.
+     *
+     * @return array<array-key, string>
+     */
+    public function urlEncodedFields(): array
+    {
+        $fields = [];
+        foreach ($this->isUrlEncodedForm() ? explode('&', $this->body) : [] as $pair) {
+            [$name, $value] = [...explode('=', $pair, 2), ''];
+            $fields[urldecode($name)] = mb_scrub(urldecode($value), 'UTF-8');
+        }
+
+        return $fields;
+    }
+
+    /**
      * The file of a field of a multipart/form-data request.
      */
     #[\NoDiscard]

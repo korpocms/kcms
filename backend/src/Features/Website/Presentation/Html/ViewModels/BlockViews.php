@@ -9,6 +9,7 @@ use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Core\Rendering\PublicApi\RenderHtmlFailure;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
+use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 
 /**
  * Renders a block with the view of its type (ADR 023). A new block type
@@ -26,17 +27,26 @@ final readonly class BlockViews
 
     private ImageCardsBlock $imageCards;
 
-    public function __construct(private HtmlRenderer $renderer, MarkdownRenderer $markdown)
+    private EventsBlock $events;
+
+    private ContactBlock $contact;
+
+    public function __construct(private HtmlRenderer $renderer, MarkdownRenderer $markdown, WebsiteFacade $website)
     {
         $this->text = new TextBlock($markdown);
         $this->hero = new HeroBlock($markdown);
         $this->imageText = new ImageTextBlock($markdown);
         $this->gallery = new GalleryBlock();
         $this->imageCards = new ImageCardsBlock($markdown);
+        $this->events = new EventsBlock($website, $markdown);
+        $this->contact = new ContactBlock($markdown);
     }
 
+    /**
+     * @param null|ContactForm $contact the form of the contact blocks; null shows none
+     */
     #[\NoDiscard]
-    public function render(PageBlock $block, BlockContext $context): Html|RenderBlockFailure
+    public function render(PageBlock $block, BlockContext $context, ?ContactForm $contact = null): Html|RenderBlockFailure
     {
         $view = match ($block->type) {
             TextBlock::TYPE => [TextBlock::TEMPLATE, $this->text->state($block->values)],
@@ -44,12 +54,17 @@ final readonly class BlockViews
             ImageTextBlock::TYPE => [ImageTextBlock::TEMPLATE, $this->imageText->state($block->values, $context)],
             GalleryBlock::TYPE => [GalleryBlock::TEMPLATE, $this->gallery->state($block->values, $context)],
             ImageCardsBlock::TYPE => [ImageCardsBlock::TEMPLATE, $this->imageCards->state($block->values, $context)],
+            EventsBlock::TYPE => [EventsBlock::TEMPLATE, $this->events->state($block->values)],
+            ContactBlock::TYPE => [ContactBlock::TEMPLATE, $this->contact->state($block, $contact)],
             default => null,
         };
         if (null === $view) {
             return RenderBlockFailure::UnknownType;
         }
         [$template, $state] = $view;
+        if ($state instanceof EventsStateFailure) {
+            return RenderBlockFailure::DataUnavailable;
+        }
         $html = $this->renderer->render(SiteViews::TEMPLATES.$template, $state);
 
         return $html instanceof RenderHtmlFailure ? RenderBlockFailure::RenderingFailed : $html;

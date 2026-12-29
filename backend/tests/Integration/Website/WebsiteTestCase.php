@@ -13,6 +13,7 @@ use Kcms\Features\Website\DataAccess\SqlPageStore;
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\Page;
 use Kcms\Features\Website\Domain\Model\Revision;
+use Kcms\Features\Website\Domain\Model\Seo;
 use Kcms\Features\Website\Domain\Model\Slug;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -22,7 +23,7 @@ use Psr\Log\NullLogger;
 /**
  * Pages in the test database, stored through the port of the Website
  * feature, and kernels that answer for them. The test removes its pages
- * and restores the homepage.
+ * and restores the homepage, the contact address, and the navigation.
  */
 abstract class WebsiteTestCase extends DatabaseTestCase
 {
@@ -39,7 +40,11 @@ abstract class WebsiteTestCase extends DatabaseTestCase
 
     protected SqlPageStore $store;
 
-    private ?string $homepage = null;
+    /** @var array<string, mixed> */
+    private array $settings = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $navigation = [];
 
     /** @var list<Kernel> */
     private array $kernels = [];
@@ -50,9 +55,10 @@ abstract class WebsiteTestCase extends DatabaseTestCase
         $this->migrateCore();
         $this->setAsideAccessRows();
         $this->store = new SqlPageStore($this->persistence, new NullLogger());
-        $homepage = $this->persistence->connection()->fetchOne('SELECT homepage_page_id FROM website_settings');
-        $this->homepage = is_string($homepage) ? $homepage : null;
-        $this->selectNoHomepage();
+        $connection = $this->persistence->connection();
+        $this->settings = $connection->fetchAssociative('SELECT homepage_page_id, contact_email FROM website_settings') ?: [];
+        $this->navigation = $connection->fetchAllAssociative('SELECT position, label, page_id, url FROM website_navigation');
+        $this->clearSite();
         $this->deletePages();
         $this->data = new TemporaryDirectory();
         self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
@@ -66,9 +72,12 @@ abstract class WebsiteTestCase extends DatabaseTestCase
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
             $kernel->persistence()?->connection()->close();
         }
-        $this->selectNoHomepage();
+        $this->clearSite();
         $this->deletePages();
-        $connection->executeStatement('UPDATE website_settings SET homepage_page_id = ?', [$this->homepage]);
+        $connection->update('website_settings', $this->settings, ['id' => 1]);
+        foreach ($this->navigation as $entry) {
+            $connection->insert('website_navigation', $entry);
+        }
         $this->restoreAccessRows();
         $this->data->remove();
         parent::tearDown();
@@ -94,9 +103,9 @@ abstract class WebsiteTestCase extends DatabaseTestCase
     /**
      * @param list<Block> $blocks
      */
-    protected static function revision(string $pageId, int $number, array $blocks): Revision
+    protected static function revision(string $pageId, int $number, array $blocks, Seo $seo = new Seo()): Revision
     {
-        return new Revision(self::uuid(), $pageId, $number, self::AUTHOR, new \DateTimeImmutable('2026-12-29 12:00:00', new \DateTimeZone('UTC')), 'Titel', $blocks);
+        return new Revision(self::uuid(), $pageId, $number, self::AUTHOR, new \DateTimeImmutable('2026-12-29 12:00:00', new \DateTimeZone('UTC')), 'Titel', $blocks, $seo);
     }
 
     protected static function slug(string $name): Slug
@@ -149,9 +158,10 @@ abstract class WebsiteTestCase extends DatabaseTestCase
         return $match[1];
     }
 
-    private function selectNoHomepage(): void
+    private function clearSite(): void
     {
-        $this->persistence->connection()->executeStatement('UPDATE website_settings SET homepage_page_id = NULL');
+        $this->persistence->connection()->executeStatement('UPDATE website_settings SET homepage_page_id = NULL, contact_email = NULL');
+        $this->persistence->connection()->executeStatement('DELETE FROM website_navigation');
     }
 
     private function deletePages(): void

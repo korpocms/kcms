@@ -10,6 +10,7 @@ use Kcms\Features\Website\Domain\Model\ChoiceOption;
 use Kcms\Features\Website\Domain\Model\ImageField;
 use Kcms\Features\Website\Domain\Model\LinkField;
 use Kcms\Features\Website\Domain\Model\ListField;
+use Kcms\Features\Website\Domain\Model\NumberField;
 use Kcms\Features\Website\Domain\Model\RichTextField;
 use Kcms\Features\Website\Domain\Model\TextField;
 
@@ -63,6 +64,16 @@ final readonly class BlockCatalog
                     new TextField('title', 'Titel', isRequired: true),
                     new RichTextField('text', 'Text', maxLength: 2000),
                 ], minEntries: 1, maxEntries: 12),
+            ]),
+            new BlockDefinition('core/events/v1', 'Nächste Veranstaltungen', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text'),
+                new NumberField('count', 'Anzahl der Termine', minimum: 1, maximum: 20, default: 5),
+            ]),
+            new BlockDefinition(ContactForm::BLOCK_TYPE, 'Kontaktformular', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text'),
+                new RichTextField('privacy', 'Datenschutzhinweis'),
             ]),
         ];
     }

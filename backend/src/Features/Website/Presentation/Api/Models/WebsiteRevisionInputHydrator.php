@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class WebsiteRevisionInputHydrator
 {
-    private const array PROPERTIES = ['pageId', 'baseRevision', 'title', 'blocks'];
+    private const array PROPERTIES = ['pageId', 'baseRevision', 'title', 'blocks', 'seo'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -135,6 +135,14 @@ final class WebsiteRevisionInputHydrator
             $valid = false;
         }
 
+        $seoValue = null;
+        if (array_key_exists('seo', $input)) {
+            $seoValue = WebsiteSeoHydrator::hydrateAt($input['seo'], $pointer.'/seo', $violations);
+            if (null === $seoValue) {
+                $valid = false;
+            }
+        }
+
         if (!$valid) {
             return null;
         }
@@ -144,6 +152,7 @@ final class WebsiteRevisionInputHydrator
             baseRevision: $baseRevisionValue,
             title: $titleValue,
             blocks: $blocksValue,
+            seo: $seoValue,
         );
     }
 }

@@ -26,7 +26,23 @@ export type Page = {
   /** The block types the editor offers. */
   readonly blockTypes: readonly BlockType[];
   readonly canPublish: boolean;
+  readonly seo: Seo;
 };
+
+/**
+ * What a revision tells search engines and social networks. An empty
+ * text is not set.
+ */
+export type Seo = {
+  readonly searchTitle: string;
+  readonly description: string;
+  readonly socialTitle: string;
+  readonly socialDescription: string;
+  /** Whether search engines may list the page. */
+  readonly isIndexed: boolean;
+};
+
+export type SeoTextField = Exclude<keyof Seo, "isIndexed">;
 
 /** What the API declares about a type of block (ADR 023). */
 export type BlockType = {
@@ -44,6 +60,13 @@ type FieldOf<Kind extends string, Rules = unknown> = {
 
 type TextRules = { readonly maxLength: number | null };
 
+type NumberRules = {
+  readonly minimum: number | null;
+  readonly maximum: number | null;
+  /** The number a new block starts with. */
+  readonly default: number | null;
+};
+
 /**
  * A field of a block type. The kind decides its rules, its value, and
  * the control that edits it, so a new kind is a new member here and an
@@ -52,6 +75,7 @@ type TextRules = { readonly maxLength: number | null };
 export type Field =
   | FieldOf<"text", TextRules>
   | FieldOf<"richText", TextRules>
+  | FieldOf<"number", NumberRules>
   | FieldOf<"image">
   | FieldOf<"choice", { readonly options: readonly ChoiceOption[] }>
   | FieldOf<"link">
@@ -72,6 +96,8 @@ type ListRules = {
 /** The value of a field. Fields of several kinds may share one. */
 export type FieldValue =
   | { readonly kind: "text"; readonly text: string }
+  /** Null while the input is empty. */
+  | { readonly kind: "number"; readonly number: number | null }
   | { readonly kind: "choice"; readonly choice: string }
   | ImageValue
   | LinkValue
@@ -126,11 +152,13 @@ export type RevisionDraft = {
   readonly baseRevision: number;
   readonly title: string;
   readonly blocks: readonly Block[];
+  readonly seo: Seo;
 };
 
 /** A value or block the server refused. */
 export type RevisionProblem =
   | { readonly kind: "title" }
+  | { readonly kind: "seo"; readonly field: SeoTextField }
   | { readonly kind: "block"; readonly blockId: string }
   | {
       readonly kind: "field";

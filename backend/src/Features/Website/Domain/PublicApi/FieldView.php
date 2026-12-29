@@ -10,6 +10,7 @@ use Kcms\Features\Website\Domain\Model\Field;
 use Kcms\Features\Website\Domain\Model\ImageField;
 use Kcms\Features\Website\Domain\Model\LinkField;
 use Kcms\Features\Website\Domain\Model\ListField;
+use Kcms\Features\Website\Domain\Model\NumberField;
 use Kcms\Features\Website\Domain\Model\RichTextField;
 use Kcms\Features\Website\Domain\Model\TextField;
 
@@ -27,6 +28,9 @@ final readonly class FieldView
      * @param null|list<self>            $fields     those of each entry, for a list
      * @param null|int                   $minEntries for a list
      * @param null|int                   $maxEntries for a list
+     * @param null|int                   $minimum    the lowest number
+     * @param null|int                   $maximum    the highest number
+     * @param null|int                   $default    the number a new block starts with
      */
     private function __construct(
         public string $name,
@@ -39,6 +43,9 @@ final readonly class FieldView
         public ?array $fields = null,
         public ?int $minEntries = null,
         public ?int $maxEntries = null,
+        public ?int $minimum = null,
+        public ?int $maximum = null,
+        public ?int $default = null,
     ) {}
 
     public static function of(Field $field): self
@@ -65,6 +72,7 @@ final readonly class FieldView
                 minEntries: $field->minEntries,
                 maxEntries: $field->maxEntries,
             ),
+            $field instanceof NumberField => new self($field->name, $field->label, FieldKind::Number, $field->isRequired, minimum: $field->minimum, maximum: $field->maximum, default: $field->default),
         };
     }
 }

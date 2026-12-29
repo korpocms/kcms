@@ -13,7 +13,9 @@
   --kcms-color-background: #FFFFFF;
   --kcms-color-on-surface: #111014;
   --kcms-color-on-surface-muted: #605F69;
+  --kcms-color-outline: #7C7B86;
   --kcms-color-outline-subtle: #E1E1E7;
+  --kcms-color-danger: #A32222;
   --kcms-color-primary: var(--kcms-brand-700, #452C96);
   --kcms-color-primary-hover: var(--kcms-brand-800, #39257A);
   --kcms-color-on-primary: #FFFFFF;
@@ -26,7 +28,9 @@
     --kcms-color-background: #17161B;
     --kcms-color-on-surface: #F0F0F5;
     --kcms-color-on-surface-muted: #A7A7B2;
+    --kcms-color-outline: #7C7B86;
     --kcms-color-outline-subtle: #2D2D35;
+    --kcms-color-danger: #EC7070;
     --kcms-color-primary: var(--kcms-brand-300, #B3A5EA);
     --kcms-color-primary-hover: var(--kcms-brand-200, #D3CBF3);
     --kcms-color-on-primary: var(--kcms-brand-950, #1B1240);
@@ -68,14 +72,50 @@ body {
 }
 
 .site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 2rem;
   border-bottom: 1px solid var(--kcms-color-outline-subtle);
 }
 
-.site-header a {
+.site-header > a {
   color: var(--kcms-color-on-surface);
   font-size: 1.25rem;
   font-weight: 600;
   text-decoration: none;
+}
+
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tall enough to tap, also where the entries wrap onto several lines. */
+.site-header li a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--kcms-color-on-surface);
+  text-decoration: none;
+}
+
+.site-header li a:hover {
+  color: var(--kcms-color-primary-hover);
+  text-decoration: underline;
+}
+
+.site-header li a[aria-current] {
+  color: var(--kcms-color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.375rem;
 }
 
 .site-footer {
@@ -166,6 +206,59 @@ a:focus-visible {
   padding: 1rem;
   border: 1px dashed var(--kcms-color-outline-subtle);
   color: var(--kcms-color-on-surface-muted);
+}
+
+.block-events .rich-text {
+  margin-bottom: 1rem;
+}
+
+.events {
+  padding: 0;
+  border-top: 1px solid var(--kcms-color-outline-subtle);
+  list-style: none;
+}
+
+.event {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--kcms-color-outline-subtle);
+}
+
+.event p {
+  margin: 0;
+}
+
+.event-title {
+  font-weight: 600;
+}
+
+.event-when {
+  text-wrap: balance;
+}
+
+.event-when,
+.event-place,
+.events-empty {
+  color: var(--kcms-color-on-surface-muted);
+}
+
+.event-cancelled .event-name {
+  text-decoration: line-through;
+}
+
+.event-badge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 40rem) {
+  .event {
+    grid-template-columns: 18rem 1fr;
+  }
 }
 
 .rich-text > :last-child {
@@ -384,4 +477,94 @@ main img {
   .gallery-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* The contact form (ADR 023). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.form {
+  max-width: 32rem;
+  margin-top: 1rem;
+}
+
+.form-field {
+  margin-bottom: 1.25rem;
+}
+
+.form-field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.form-optional {
+  color: var(--kcms-color-on-surface-muted);
+  font-weight: 400;
+}
+
+.form-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--kcms-color-outline);
+  border-radius: 0.625rem;
+  background: var(--kcms-color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field [aria-invalid="true"] {
+  border-color: var(--kcms-color-danger);
+}
+
+.form :is(input, textarea, button):focus-visible {
+  outline: 2px solid var(--kcms-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.form .button {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-error {
+  margin: 0.25rem 0 0;
+  color: var(--kcms-color-danger);
+  font-size: 0.875rem;
+}
+
+.form-notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--kcms-color-outline-subtle);
+  border-radius: 0.625rem;
+  background: var(--kcms-color-ground);
+}
+
+.form-notice-error {
+  border-color: var(--kcms-color-danger);
+  color: var(--kcms-color-danger);
+}
+
+.form-privacy {
+  margin-bottom: 1rem;
+  color: var(--kcms-color-on-surface-muted);
+  font-size: 0.875rem;
 }

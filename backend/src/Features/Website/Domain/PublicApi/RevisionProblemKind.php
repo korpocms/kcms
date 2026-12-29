@@ -27,6 +27,7 @@ enum RevisionProblemKind
     case AddressInvalid;
     case TooFewEntries;
     case TooManyEntries;
+    case ValueOutOfRange;
 
     public static function of(BlockProblemKind $kind): self
     {
@@ -47,6 +48,7 @@ enum RevisionProblemKind
             BlockProblemKind::AddressInvalid => self::AddressInvalid,
             BlockProblemKind::TooFewEntries => self::TooFewEntries,
             BlockProblemKind::TooManyEntries => self::TooManyEntries,
+            BlockProblemKind::ValueOutOfRange => self::ValueOutOfRange,
         };
     }
 }

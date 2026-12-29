@@ -26,5 +26,6 @@ final readonly class PageDraftView
         public array $blocks,
         public array $blockTypes,
         public bool $canPublish,
+        public PageSeo $seo,
     ) {}
 }

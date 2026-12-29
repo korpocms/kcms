@@ -19,6 +19,7 @@ final readonly class WebsiteRevisionInput implements \JsonSerializable
         public int $baseRevision,
         public string $title,
         public array $blocks,
+        public ?WebsiteSeo $seo = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -28,6 +29,9 @@ final readonly class WebsiteRevisionInput implements \JsonSerializable
         $data->baseRevision = $this->baseRevision;
         $data->title = $this->title;
         $data->blocks = $this->blocks;
+        if (null !== $this->seo) {
+            $data->seo = $this->seo;
+        }
 
         return $data;
     }

@@ -13,10 +13,12 @@ import type {
   FieldError,
   FieldResources,
   ListControl,
+  NumberControl,
 } from "./editor-field";
 import { FieldNotices } from "./field-notices";
 import { ImageField } from "./image-field";
 import { LinkField } from "./link-field";
+import { numberOf, numberText } from "./number-input";
 
 type Messages = (typeof websiteMessages)["de-DE"];
 
@@ -52,6 +54,19 @@ export function BlockField(props: {
           hint={messages.editor.richTextHint}
           error={textError(error, control.maxLength, messages)}
           onChange={(text) => props.onChange({ kind: "text", text })}
+        />
+      );
+    case "number":
+      return (
+        <MolTextField
+          label={label}
+          value={numberText(control.number)}
+          isRequired={isRequired}
+          inputMode="numeric"
+          error={numberError(error, control, messages)}
+          onChange={(text) =>
+            props.onChange({ kind: "number", number: numberOf(text) })
+          }
         />
       );
     case "choice":
@@ -172,12 +187,37 @@ function listErrors(
       return [messages.fieldErrors.tooMany(list.maxEntries)];
     case "required":
     case "too-long":
+    case "out-of-range":
     case "refused":
     case "alt-missing":
     case "label-missing":
     case "target-missing":
     case "address-invalid":
       return [messages.fieldErrors.refused];
+  }
+}
+
+/** What is wrong with a number, or undefined. */
+function numberError(
+  error: FieldError,
+  control: NumberControl,
+  messages: Messages,
+): string | undefined {
+  switch (error) {
+    case "none":
+      return undefined;
+    case "required":
+    case "out-of-range":
+      return messages.fieldErrors.outOfRange(control.minimum, control.maximum);
+    case "too-long":
+    case "refused":
+    case "alt-missing":
+    case "label-missing":
+    case "target-missing":
+    case "address-invalid":
+    case "too-few":
+    case "too-many":
+      return messages.fieldErrors.refused;
   }
 }
 
@@ -194,6 +234,7 @@ export function textError(
       return messages.fieldErrors.required;
     case "too-long":
       return messages.fieldErrors.tooLong(maxLength);
+    case "out-of-range":
     case "refused":
     case "alt-missing":
     case "label-missing":

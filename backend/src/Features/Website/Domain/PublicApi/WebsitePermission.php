@@ -55,7 +55,7 @@ enum WebsitePermission: string implements Permission
     {
         return match ($this) {
             self::Edit => 'Öffentliche Seiten anlegen, ändern, in der Vorschau ansehen und unveröffentlichte Seiten löschen.',
-            self::Publish => 'Festlegen, welcher Stand einer Seite öffentlich ist, und Seiten zurückziehen.',
+            self::Publish => 'Festlegen, welcher Stand einer Seite öffentlich ist, Seiten zurückziehen, Adressen veröffentlichter Seiten ändern, und Navigation, Startseite und Kontaktadresse festlegen.',
         };
     }
 

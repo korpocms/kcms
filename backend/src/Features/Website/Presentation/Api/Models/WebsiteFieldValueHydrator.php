@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class WebsiteFieldValueHydrator
 {
-    private const array PROPERTIES = ['name', 'text', 'choice', 'image', 'link', 'list'];
+    private const array PROPERTIES = ['name', 'text', 'number', 'choice', 'image', 'link', 'list'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -80,6 +80,16 @@ final class WebsiteFieldValueHydrator
             }
         }
 
+        $numberValue = null;
+        if (array_key_exists('number', $input)) {
+            if (is_int($input['number'])) {
+                $numberValue = $input['number'];
+            } else {
+                $violations[] = new RequestViolation($pointer.'/number', 'must be an integer');
+                $valid = false;
+            }
+        }
+
         $choiceValue = null;
         if (array_key_exists('choice', $input)) {
             if (is_string($input['choice'])) {
@@ -141,6 +151,7 @@ final class WebsiteFieldValueHydrator
         return new WebsiteFieldValue(
             name: $nameValue,
             text: $textValue,
+            number: $numberValue,
             choice: $choiceValue,
             image: $imageValue,
             link: $linkValue,

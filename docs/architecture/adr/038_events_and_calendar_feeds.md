@@ -209,7 +209,9 @@ It needs its own decision when repetitions get an API again.
 The display rule of PRD 007, full hour as "20 Uhr s.t." and a quarter
 past as "20 Uhr c.t.", applies to start times on screen only. It exists
 once in PHP for the website and once in TypeScript for the app, both
-tested against the same table of cases. Feeds and stored data use the
+tested against the same table of cases: `EventTime` of the website
+feature with `EventTimeTest`, and `event-time.ts` of the events feature
+with its stories. Feeds and stored data use the
 exact time.
 
 ### The page "Veranstaltungen"
@@ -225,6 +227,10 @@ exact time.
     `/events/<slug>`; the app's links then move there.
 
 ### The website's list and calendar
+
+The first block is `core/events/v1`, a plain list of the next dates
+without links (ADR 023). The calendar below and the pages of single
+events on the website are deferred.
 
 -   The event calendar block of the website feature renders a list and a
     month grid from the event source port (ADR 023). Query parameters
@@ -332,6 +338,9 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the list of next Project stakeholders
+                          dates on the website;
+                          defer its calendar
   2026-12-29              Call the pages feature  Project stakeholders
                           Website (ADR 023)
   2026-12-24              Point default           Project stakeholders

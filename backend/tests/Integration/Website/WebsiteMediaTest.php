@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Website;
 
 use Kcms\Core\Clock\PublicApi\SystemClock;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\FormFile;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
@@ -16,7 +17,11 @@ use Kcms\Features\Website\Domain\PublicApi\UploadMediaDenied;
 use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteErrorCode;
 use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Psr\Log\NullLogger;
 
 /**
@@ -158,7 +163,7 @@ final class WebsiteMediaTest extends WebsiteTestCase
         foreach ([Principal::anonymous(), Principal::user(TestUserReference::of('visitor'), ['photos.view'])] as $principal) {
             $security = new Security(new NullLogger());
             $security->authenticate($principal);
-            $facade = new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path);
+            $facade = new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path, new FixedUpcomingEvents(), MailFixtures::mailer(ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE), new RecordingTransport()));
 
             self::assertInstanceOf(MediaDenied::class, $facade->media());
             self::assertInstanceOf(UploadMediaDenied::class, $facade->uploadMedia('Haus.jpg', '/dev/null'));

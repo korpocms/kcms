@@ -209,6 +209,18 @@ final class RequestTest extends TestCase
         self::assertSame(MultipartJsonFailure::Missing, $request->multipartJson('other'));
     }
 
+    public function testTheFieldsOfAPlainFormAreRead(): void
+    {
+        $form = static fn (string $body, string $type = 'application/x-www-form-urlencoded'): Request => new Request('POST', '/', ['content-type' => $type], $body);
+
+        self::assertSame(
+            ['name' => 'Jörg & Söhne', 'a.b[]' => "x\r\ny", 'leer' => '', 'nackt' => '', 'kaputt' => '?'],
+            $form('name=alt&name=J%C3%B6rg+%26+S%C3%B6hne&a.b%5B%5D=x%0D%0Ay&leer=&nackt&kaputt=%FF')->urlEncodedFields(),
+        );
+        self::assertSame(['a' => 'b=c'], $form('a=b=c', 'Application/X-WWW-Form-Urlencoded; charset=utf-8')->urlEncodedFields());
+        self::assertSame([], $form('a=b', 'text/plain')->urlEncodedFields());
+    }
+
     /**
      * @param array<string, string>   $fields
      * @param array<string, FormFile> $files

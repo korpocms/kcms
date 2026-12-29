@@ -34,6 +34,8 @@ final readonly class SmtpTransport implements Transport
                 $mail->subject,
                 $mail->body,
                 self::headers($mail->headers),
+                $mail->replyTo->address ?? '',
+                $mail->replyTo->name ?? '',
             ),
         );
 

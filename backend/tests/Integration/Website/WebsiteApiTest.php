@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Website;
 
 use Kcms\Core\Clock\PublicApi\SystemClock;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
@@ -22,7 +23,11 @@ use Kcms\Features\Website\Domain\PublicApi\UnpublishDenied;
 use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteErrorCode;
 use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Psr\Log\NullLogger;
 
 /**
@@ -45,12 +50,19 @@ final class WebsiteApiTest extends WebsiteTestCase
         $page = self::string($this->call('website.pages.create', ['title' => ' Unser Haus ', 'slug' => $slug]), 'pageId');
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
+        $noRules = ['minimum' => null, 'maximum' => null, 'default' => null, 'options' => null, 'entryLabel' => null, 'fields' => null, 'minEntries' => null, 'maxEntries' => null];
         self::assertIsArray($created['blockTypes']);
-        $rest = ['options' => null, 'entryLabel' => null, 'fields' => null, 'minEntries' => null, 'maxEntries' => null];
-        self::assertEquals(['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
-            ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200, ...$rest],
-            ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000, ...$rest],
-        ]], $created['blockTypes'][0] ?? null);
+        self::assertEquals([
+            ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noRules,
+            ]],
+            ['type' => 'core/events/v1', 'label' => 'Nächste Veranstaltungen', 'fields' => [
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => false, 'maxLength' => 20000] + $noRules,
+                ['name' => 'count', 'label' => 'Anzahl der Termine', 'kind' => 'number', 'isRequired' => true, 'maxLength' => null, 'minimum' => 1, 'maximum' => 20, 'default' => 5] + $noRules,
+            ]],
+        ], array_values(array_filter($created['blockTypes'], static fn (mixed $type): bool => is_array($type) && in_array($type['type'] ?? null, ['core/text/v1', 'core/events/v1'], true))));
 
         $blocks = [self::text('b1', 'Geschichte', 'Erbaut **1901**.'), self::text('b2', '', 'Mehr')];
         self::assertSame(['latestRevision' => 2], $this->call('website.revisions.save', ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Das Haus', 'blocks' => $blocks]));
@@ -100,6 +112,22 @@ final class WebsiteApiTest extends WebsiteTestCase
         self::assertSame(400, $response->status);
         self::assertSame(['/title', '/blocks/0/values/0', '/blocks/0/values/1', '/blocks/1', '/blocks/2'], self::pointers($response));
         self::assertSame(1, $this->call('website.pages.get', ['pageId' => $page])['latestRevision']);
+    }
+
+    public function testANumberIsSavedWithinItsBounds(): void
+    {
+        $this->cookie = $this->logInAdministrator();
+        $page = $this->storePage('termine', []);
+        $save = fn (array $count): array => ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Termine', 'blocks' => [
+            ['id' => 'b1', 'type' => 'core/events/v1', 'values' => [['name' => 'title', 'text' => ''], ['name' => 'text', 'text' => ''], ['name' => 'count', ...$count]]],
+        ]];
+
+        foreach ([['number' => 0], ['number' => 21], ['text' => '3'], []] as $invalid) {
+            self::assertSame(['/blocks/0/values/2'], self::pointers($this->respond('website.revisions.save', $save($invalid))));
+        }
+        $valid = $save(['number' => 3]);
+        $this->call('website.revisions.save', $valid);
+        self::assertEquals($valid['blocks'], $this->call('website.pages.get', ['pageId' => $page])['blocks']);
     }
 
     public function testAnInvalidAddressIsRefused(): void
@@ -175,7 +203,7 @@ final class WebsiteApiTest extends WebsiteTestCase
         $security = new Security(new NullLogger());
         $security->authenticate($principal);
 
-        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path);
+        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path, new FixedUpcomingEvents(), MailFixtures::mailer(ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE), new RecordingTransport()));
     }
 
     /**

@@ -115,6 +115,12 @@ set, mails have no display name and the layout names KCMS. A name that
 cannot be read, for example while the database fails, counts as none:
 the mail still goes out, and the log records the failure.
 
+A system mail can name a `Reply-To` as well. The contact form of the
+public pages (ADR 023) sets it to the visitor, for the same reason that
+the writer of a circular is never the sender. It is a checked
+`Recipient`, an address and a name without control characters, and is
+set only through PHPMailer's `addReplyTo`.
+
 A circular (PRD 010) is also sent from `sender_address`, but under the
 name of the member who writes it: `<writer> via <association>`, such
 as "Max Muster via Corps Example", or only the writer's name while the
@@ -342,6 +348,9 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add Reply-To to system  Project stakeholders
+                          mails for the contact
+                          form
   2026-12-22              Send circulars under    Project stakeholders
                           the writer's name with
                           Reply-To, without

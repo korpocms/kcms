@@ -37,4 +37,6 @@ enum BlockProblemKind
     case TooFewEntries;
 
     case TooManyEntries;
+
+    case ValueOutOfRange;
 }

@@ -15,6 +15,9 @@ enum FieldKind
     /** Several paragraphs in the Markdown subset of MarkdownRenderer. */
     case RichText;
 
+    /** A whole number within the bounds of the field. */
+    case Number;
+
     /** An uploaded image with an alternative text. */
     case Image;
 

@@ -3,6 +3,7 @@ export type FieldError =
   | "none"
   | "required"
   | "too-long"
+  | "out-of-range"
   | "refused"
   | "alt-missing"
   | "label-missing"
@@ -23,6 +24,7 @@ export type EditorLinkTarget =
  */
 export type EditorChange =
   | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "number"; readonly number: number | null }
   | { readonly kind: "choice"; readonly choice: string }
   | EditorImage
   | EditorLink
@@ -68,6 +70,14 @@ type TextControl<Kind extends string> = {
   readonly maxLength: number | null;
 };
 
+export type NumberControl = {
+  readonly kind: "number";
+  /** Null while the input is empty. */
+  readonly number: number | null;
+  readonly minimum: number | null;
+  readonly maximum: number | null;
+};
+
 /**
  * A field of a block with its value and what is wrong with it. The kind
  * decides the control, so a new kind is a new member here and an arm in
@@ -81,6 +91,7 @@ export type EditorField = {
   readonly control:
     | TextControl<"text">
     | TextControl<"richText">
+    | NumberControl
     | {
         readonly kind: "choice";
         readonly choice: string;

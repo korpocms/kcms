@@ -31,7 +31,16 @@ function gatewayWith(result: RequestResult<unknown>) {
 
 const signal = new AbortController().signal;
 
+const seo = {
+  searchTitle: "Unser Haus",
+  description: "",
+  socialTitle: "",
+  socialDescription: "",
+  isIndexed: true,
+};
+
 const draft: RevisionDraft = {
+  seo,
   pageId: "p-1",
   baseRevision: 3,
   title: "Haus",
@@ -43,6 +52,14 @@ const draft: RevisionDraft = {
       values: [
         { name: "title", value: { kind: "text", text: "" } },
         { name: "text", value: { kind: "text", text: "Hallo" } },
+      ],
+    },
+    {
+      id: "b3",
+      type: "core/events/v1",
+      values: [
+        { name: "count", value: { kind: "number", number: 3 } },
+        { name: "empty", value: { kind: "number", number: null } },
       ],
     },
   ],
@@ -72,7 +89,13 @@ describe("saving", () => {
             { name: "text", text: "Hallo" },
           ],
         },
+        {
+          id: "b3",
+          type: "core/events/v1",
+          values: [{ name: "count", number: 3 }, { name: "empty" }],
+        },
       ],
+      seo,
     });
   });
 
@@ -80,6 +103,7 @@ describe("saving", () => {
     const { gateway } = gatewayWith(
       refused(400, null, [
         "/title",
+        "/seo/description",
         "/blocks/0",
         "/blocks/1/values/1",
         "/blocks/1/values/1/items/0",
@@ -91,6 +115,7 @@ describe("saving", () => {
       kind: "rejected",
       problems: [
         { kind: "title" },
+        { kind: "seo", field: "description" },
         { kind: "block", blockId: "b1" },
         { kind: "field", blockId: "b2", path: ["text"] },
         { kind: "field", blockId: "b2", path: ["text"] },
@@ -118,6 +143,47 @@ describe("a page", () => {
     await expect(
       gatewayWith(refused(422, 1)).gateway.page("p-1", signal),
     ).resolves.toEqual({ kind: "success", data: null });
+  });
+
+  it("has the number and the bounds of a number field", async () => {
+    const field = {
+      name: "count",
+      label: "Anzahl",
+      kind: "number",
+      isRequired: true,
+      minimum: 1,
+      maximum: 20,
+      default: 5,
+    };
+    const { gateway } = gatewayWith({
+      kind: "success",
+      data: {
+        blocks: [
+          {
+            id: "b1",
+            type: "core/events/v1",
+            values: [{ name: "count", number: 3 }],
+          },
+        ],
+        blockTypes: [
+          {
+            type: "core/events/v1",
+            label: "Veranstaltungen",
+            fields: [{ ...field, maxLength: null }],
+          },
+        ],
+      },
+    });
+    await expect(gateway.page("p-1", signal)).resolves.toMatchObject({
+      data: {
+        blocks: [
+          {
+            values: [{ name: "count", value: { kind: "number", number: 3 } }],
+          },
+        ],
+        blockTypes: [{ fields: [field] }],
+      },
+    });
   });
 
   it("is refused creation by its address or its values", async () => {
@@ -242,8 +308,8 @@ describe("an image", () => {
   it("stays while pages show it", async () => {
     const remove = (failure: RequestFailure) =>
       gatewayWith(failure).gateway.deleteImage("i-1");
-    await expect(remove(refused(422, 9))).resolves.toEqual({ kind: "inUse" });
-    await expect(remove(refused(422, 8))).resolves.toEqual({
+    await expect(remove(refused(422, 10))).resolves.toEqual({ kind: "inUse" });
+    await expect(remove(refused(422, 9))).resolves.toEqual({
       kind: "unknownImage",
     });
   });

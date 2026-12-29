@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save the next revision of a page.
-     * @description Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
+     * @description Saves the title, the blocks, and the SEO attributes as a new revision, the draft; visitors keep seeing the published one. Without seo, the revision keeps the attributes of the latest one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
      */
     readonly post: operations["v1/website.revisions.save"];
     readonly delete?: never;
@@ -135,6 +135,106 @@ export interface paths {
      * @description Takes the page away from visitors; its revisions stay. A page that is not published stays so. Needs website.publish.
      */
     readonly post: operations["v1/website.revisions.unpublish"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.pages.changeSlug": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Change the address of a page.
+     * @description Moves the page to another address; the old one answers 404. An invalid slug answers 400 with its pointer. Needs website.edit, and website.publish for a published page.
+     */
+    readonly post: operations["v1/website.pages.changeSlug"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.navigation.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the navigation to edit.
+     * @description Every entry in its order, also those that visitors do not see because their page is not published. Needs website.publish.
+     */
+    readonly post: operations["v1/website.navigation.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.navigation.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save the navigation.
+     * @description Replaces all entries; visitors see the change at once. Every invalid entry answers 400 with its pointer, such as /entries/0/url. Needs website.publish.
+     */
+    readonly post: operations["v1/website.navigation.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the settings of the public site.
+     * @description The homepage and the recipient of the contact form. Needs website.publish.
+     */
+    readonly post: operations["v1/website.settings.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save the settings of the public site.
+     * @description Takes effect at once. An invalid address, and no homepage although one was chosen before, answer 400 with the pointer. Needs website.publish.
+     */
+    readonly post: operations["v1/website.settings.save"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -249,10 +349,23 @@ export interface components {
        * @description Which control the editor shows and which value it sends.
        * @enum {string}
        */
-      readonly kind: "text" | "richText" | "image" | "choice" | "link" | "list";
+      readonly kind:
+        | "text"
+        | "richText"
+        | "number"
+        | "image"
+        | "choice"
+        | "link"
+        | "list";
       readonly isRequired: boolean;
       /** @description The most characters of a text. */
       readonly maxLength: number | null;
+      /** @description The lowest number. */
+      readonly minimum: number | null;
+      /** @description The highest number. */
+      readonly maximum: number | null;
+      /** @description The number a new block starts with. */
+      readonly default: number | null;
       /** @description What a choice offers, in its order; the first is the default. */
       readonly options:
         | readonly components["schemas"]["WebsiteFieldOption"][]
@@ -276,6 +389,7 @@ export interface components {
       /** @description The name of the field. */
       readonly name: string;
       readonly text?: string;
+      readonly number?: number;
       /** @description The value of one of the options of the field. */
       readonly choice?: string;
       readonly image?: components["schemas"]["WebsiteImageValue"];
@@ -333,6 +447,19 @@ export interface components {
       /** @description The values of the fields of the entry that have one. */
       readonly values: readonly components["schemas"]["WebsiteFieldValue"][];
     };
+    /** @description The navigation of the public pages. */
+    readonly WebsiteNavigation: {
+      /** @description The entries in their order. */
+      readonly entries: readonly components["schemas"]["WebsiteNavigationEntry"][];
+    };
+    /** @description An entry that leads to a page or to an external address; the other one is null. */
+    readonly WebsiteNavigationEntry: {
+      /** @description One line of at most 100 characters. */
+      readonly label: string;
+      readonly pageId: string | null;
+      /** @description An https address of at most 2000 characters. */
+      readonly url: string | null;
+    };
     /** @description A page with the content of its latest revision. */
     readonly WebsitePage: {
       readonly id: string;
@@ -349,6 +476,7 @@ export interface components {
       readonly blockTypes: readonly components["schemas"]["WebsiteBlockType"][];
       /** @description Whether the caller may publish and unpublish pages. */
       readonly canPublish: boolean;
+      readonly seo: components["schemas"]["WebsiteSeo"];
     };
     /** @description A page to create. */
     readonly WebsitePageInput: {
@@ -397,6 +525,7 @@ export interface components {
       readonly title: string;
       /** @description The blocks in their order. */
       readonly blocks: readonly components["schemas"]["WebsiteBlock"][];
+      readonly seo?: components["schemas"]["WebsiteSeo"];
     };
     /** @description Names a revision of a page. */
     readonly WebsiteRevisionReference: {
@@ -407,6 +536,32 @@ export interface components {
     readonly WebsiteSavedRevision: {
       /** @description The number of the latest revision, the draft. */
       readonly latestRevision: number;
+    };
+    /** @description What a revision tells search engines and social networks. An empty text is not set; the titles then follow the title of the page, and the social ones the ones for search results. */
+    readonly WebsiteSeo: {
+      /** @description One line of at most 200 characters. */
+      readonly searchTitle: string;
+      /** @description One line of at most 500 characters. */
+      readonly description: string;
+      /** @description One line of at most 200 characters. */
+      readonly socialTitle: string;
+      /** @description One line of at most 500 characters. */
+      readonly socialDescription: string;
+      /** @description Whether search engines may list the page. */
+      readonly isIndexed: boolean;
+    };
+    /** @description The settings of the public site. */
+    readonly WebsiteSettings: {
+      /** @description The page at "/", null until one is chosen. */
+      readonly homepageId: string | null;
+      /** @description Who gets the messages of the contact form, null while nobody does. */
+      readonly contactEmail: string | null;
+    };
+    /** @description The new address of a page. */
+    readonly WebsiteSlugInput: {
+      readonly pageId: string;
+      /** @description The address below the root, such as "ueber-uns": at most 100 lower-case letters, digits, and inner hyphens. */
+      readonly slug: string;
     };
   };
   responses: {
@@ -678,6 +833,168 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
       /** @description WebsiteErrorCode UnknownPage: no page has this ID. IsHomepage: the homepage stays published. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/website.pages.changeSlug": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["WebsiteSlugInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The page is at the new address. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+      /** @description WebsiteErrorCode UnknownPage: no page has this ID. SlugTaken: another page has the slug. SlugReserved: the address belongs to another part of KCMS (ADR 021). */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/website.navigation.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The navigation. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["WebsiteNavigation"];
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/website.navigation.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["WebsiteNavigation"];
+      };
+    };
+    readonly responses: {
+      /** @description The navigation is saved. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+      /** @description WebsiteErrorCode UnknownPage: an entry leads to a page that does not exist; nothing was saved. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/website.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The settings. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["WebsiteSettings"];
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/website.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["WebsiteSettings"];
+      };
+    };
+    readonly responses: {
+      /** @description The settings are saved. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+      /** @description WebsiteErrorCode UnknownPage: no page has the ID of the homepage. NotPublished: the homepage must be a published page. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

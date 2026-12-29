@@ -16,7 +16,12 @@ import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
 import { FilesRoute } from "./files-route";
-import { PageEditorRoute, PagesRoute } from "./pages-route";
+import {
+  PageEditorRoute,
+  PagesNavigationRoute,
+  PagesRoute,
+  PagesSettingsRoute,
+} from "./pages-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
@@ -88,6 +93,8 @@ export type AppUser = {
   readonly seesPhotos: boolean;
   /** Whether they may edit the public pages: website.edit. */
   readonly editsPages: boolean;
+  /** Whether they may change what visitors see: website.publish. */
+  readonly publishesPages: boolean;
   /** Whether they may manage the photos of every album: photos.all.manage. */
   readonly managesPhotos: boolean;
   /**
@@ -349,14 +356,27 @@ const photoAlbumRoute = createRoute({
 });
 
 /**
- * The public pages (PRD 001): the list, and the editor of one. The API
- * checks website.edit; the navigation only hides the entry from users
+ * The public pages (PRD 001): the list, the navigation and the settings of
+ * the site, and the editor of one page, whose ID is never one of those
+ * words. The API checks the permissions; the navigation only hides the entry from users
  * without it.
  */
 const pagesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/pages",
   component: PagesRoute,
+});
+
+const pagesNavigationRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages/navigation",
+  component: PagesNavigationRoute,
+});
+
+const pagesSettingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pages/settings",
+  component: PagesSettingsRoute,
 });
 
 const pageEditorRoute = createRoute({
@@ -546,6 +566,8 @@ const routeTree = rootRoute.addChildren([
     photosRoute,
     photoAlbumRoute,
     pagesRoute,
+    pagesNavigationRoute,
+    pagesSettingsRoute,
     pageEditorRoute,
     settingsRoute,
     manageRoute.addChildren([

@@ -11,6 +11,7 @@ use Kcms\Features\Website\Domain\Model\ImageField;
 use Kcms\Features\Website\Domain\Model\LinkAddress;
 use Kcms\Features\Website\Domain\Model\LinkField;
 use Kcms\Features\Website\Domain\Model\ListField;
+use Kcms\Features\Website\Domain\Model\NumberField;
 use Kcms\Features\Website\Domain\Model\RichTextField;
 use Kcms\Features\Website\Domain\Model\TextField;
 
@@ -67,6 +68,7 @@ final readonly class BlockValidator
                 count($value ?? []) > $field->maxEntries => BlockProblemKind::TooManyEntries,
                 default => null,
             },
+            $field instanceof NumberField => self::numberProblem($value, $field),
         };
     }
 
@@ -184,6 +186,16 @@ final readonly class BlockValidator
         return match (true) {
             mb_strlen($value, 'UTF-8') > $maxLength => BlockProblemKind::ValueTooLong,
             1 === preg_match('/[\x00-\x1F\x7F]/', $value) => BlockProblemKind::ValueNotOneLine,
+            default => null,
+        };
+    }
+
+    private static function numberProblem(mixed $value, NumberField $field): ?BlockProblemKind
+    {
+        return match (true) {
+            null === $value => BlockProblemKind::ValueMissing,
+            !is_int($value) => BlockProblemKind::ValueOfWrongType,
+            $value < $field->minimum || $value > $field->maximum => BlockProblemKind::ValueOutOfRange,
             default => null,
         };
     }

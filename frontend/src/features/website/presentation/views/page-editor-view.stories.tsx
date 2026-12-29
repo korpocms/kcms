@@ -6,6 +6,8 @@ import {
   PageEditorView,
   type PageEditorState,
 } from "./page-editor-view";
+import type { AddressState } from "./address-section";
+import type { SeoText } from "./seo-fields";
 
 const textBlock = (id: string, title: string, text: string): EditorBlock => ({
   kind: "known",
@@ -30,6 +32,18 @@ const textBlock = (id: string, title: string, text: string): EditorBlock => ({
   ],
 });
 
+const seoText = (text: string, maxLength: number): SeoText => ({
+  text,
+  maxLength,
+  error: "none",
+});
+
+const address: AddressState = {
+  address: "/unser-haus",
+  change: "enabled",
+  dialog: { kind: "closed" },
+};
+
 const saved: EditorForm = {
   pageTitle: "Unser Haus",
   address: "/unser-haus",
@@ -43,6 +57,15 @@ const saved: EditorForm = {
     textBlock("b-2", "", "Im Garten feiern wir jeden Sommer."),
   ],
   blockTypes: [{ type: "core/text/v1", label: "Text" }],
+  seo: {
+    texts: {
+      searchTitle: seoText("", 200),
+      description: seoText("Zimmer, Garten und Kneipe mitten in Köln.", 500),
+      socialTitle: seoText("", 200),
+      socialDescription: seoText("", 500),
+    },
+    indexing: "listed",
+  },
   changes: "none",
   notice: "none",
   saveState: "disabled",
@@ -56,6 +79,7 @@ const loaded = (
   dialog: PageEditorState["dialog"] = "none",
 ): PageEditorState => ({
   content: { kind: "loaded", form: { ...saved, ...form } },
+  address,
   dialog,
   dialogState: "enabled",
   toast: { kind: "none" },
@@ -63,6 +87,7 @@ const loaded = (
 
 const without = (content: PageEditorState["content"]): PageEditorState => ({
   content,
+  address,
   dialog: "none",
   dialogState: "enabled",
   toast: { kind: "none" },
@@ -90,6 +115,12 @@ const meta = preview.meta({
     },
     onPickImage: fn(),
     onTitleChange: fn(),
+    onSeoTextChange: fn(),
+    onIndexingChange: fn(),
+    onAddressOpen: fn(),
+    onAddressClose: fn(),
+    onAddressChange: fn(),
+    onAddressSave: fn(),
     onValueChange: fn(),
     onAddBlock: fn(),
     onMoveBlock: fn(),
@@ -120,6 +151,14 @@ export const Saved = meta.story({
     await expect(
       canvas.getAllByRole("link", { name: "Vorschau (neuer Tab)" })[0],
     ).toHaveAttribute("href", "/unser-haus?view=preview");
+    await userEvent.click(
+      canvas.getAllByRole("checkbox", {
+        name: "In Suchmaschinen anzeigen",
+      })[0] as HTMLElement,
+    );
+    await expect(args.onIndexingChange).toHaveBeenCalledWith("hidden");
+    await press("Ändern");
+    await expect(args.onAddressOpen).toHaveBeenCalledTimes(1);
     (document.activeElement as HTMLElement).blur();
   },
 });
@@ -215,16 +254,19 @@ export const Outdated = meta.story({
 /** The homepage for someone who may edit but not publish. */
 export const Homepage = meta.story({
   args: {
-    state: loaded({
-      pageTitle: "Willkommen",
-      title: "Willkommen",
-      address: "/start",
-      place: "homepage",
-      status: "published",
-      publish: "hidden",
-      unpublish: "hidden",
-      remove: "homepage",
-    }),
+    state: {
+      ...loaded({
+        pageTitle: "Willkommen",
+        title: "Willkommen",
+        address: "/start",
+        place: "homepage",
+        status: "published",
+        publish: "hidden",
+        unpublish: "hidden",
+        remove: "homepage",
+      }),
+      address: { ...address, address: "/start", change: "hidden" },
+    },
   },
 });
 
@@ -232,6 +274,27 @@ export const Leaving = meta.story({
   parameters: { overlay: true },
   args: {
     state: loaded({ changes: "unsaved", saveState: "enabled" }, "leave"),
+  },
+});
+
+/** A published page moves, so its old address stops working. */
+export const ChangingAddress = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...loaded({}),
+      address: {
+        ...address,
+        dialog: {
+          kind: "open",
+          slug: "haus",
+          slugError: "taken",
+          oldAddress: "public",
+          notice: "none",
+          saveState: "enabled",
+        },
+      },
+    },
   },
 });
 

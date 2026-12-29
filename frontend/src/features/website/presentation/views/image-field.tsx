@@ -128,6 +128,7 @@ function imageErrors(error: FieldError, messages: Messages): readonly string[] {
       return [messages.fieldErrors.refused];
     case "none":
     case "too-long":
+    case "out-of-range":
     case "alt-missing":
     case "label-missing":
     case "target-missing":
@@ -147,6 +148,7 @@ function altError(
     case "alt-missing":
       return messages.fieldErrors.altMissing;
     case "too-long":
+    case "out-of-range":
       return messages.fieldErrors.tooLong(maxLength);
     case "none":
     case "required":

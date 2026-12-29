@@ -21,6 +21,9 @@ final readonly class WebsiteField implements \JsonSerializable
         public string $kind,
         public bool $isRequired,
         public ?int $maxLength,
+        public ?int $minimum,
+        public ?int $maximum,
+        public ?int $default,
         public ?array $options,
         public ?string $entryLabel,
         public ?array $fields,
@@ -36,6 +39,9 @@ final readonly class WebsiteField implements \JsonSerializable
         $data->kind = $this->kind;
         $data->isRequired = $this->isRequired;
         $data->maxLength = $this->maxLength;
+        $data->minimum = $this->minimum;
+        $data->maximum = $this->maximum;
+        $data->default = $this->default;
         $data->options = $this->options;
         $data->entryLabel = $this->entryLabel;
         $data->fields = $this->fields;

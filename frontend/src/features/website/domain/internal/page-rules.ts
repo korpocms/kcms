@@ -9,6 +9,8 @@ import type {
   NamedValue,
   Page,
   PageSummary,
+  Seo,
+  SeoTextField,
 } from "../model/pages";
 
 /** The most characters of the title of a page, as the backend allows. */
@@ -41,6 +43,21 @@ export function titleIssue(title: string): TitleIssue {
   return textIssue(title.trim(), true, MAX_TITLE_LENGTH);
 }
 
+/** The most characters of each text for search engines, as the backend allows. */
+export const MAX_SEO_LENGTHS: Readonly<Record<SeoTextField, number>> = {
+  searchTitle: 200,
+  description: 500,
+  socialTitle: 200,
+  socialDescription: 500,
+};
+
+/** What is wrong with a text for search engines or social networks. */
+export function seoIssue(seo: Seo, field: SeoTextField): "none" | "too-long" {
+  return textIssue(seo[field].trim(), false, MAX_SEO_LENGTHS[field]) === "none"
+    ? "none"
+    : "too-long";
+}
+
 /** The slug of a title (ADR 021), empty when no letter or digit is left. */
 export function slugOf(title: string): string {
   return title
@@ -61,12 +78,14 @@ export function isSlug(slug: string): boolean {
   return slug.length <= MAX_SLUG_LENGTH && SLUG.test(slug);
 }
 
-/** The value of a field nobody filled in yet. */
+/** The value a field of a new block starts with. */
 export function emptyValue(field: Field): FieldValue {
   switch (field.kind) {
     case "text":
     case "richText":
       return { kind: "text", text: "" };
+    case "number":
+      return { kind: "number", number: field.default };
     case "choice":
       return { kind: "choice", choice: field.options[0]?.value ?? "" };
     case "image":
@@ -108,6 +127,7 @@ export type FieldIssue =
   | "none"
   | "required"
   | "too-long"
+  | "out-of-range"
   | "alt-missing"
   | "label-missing"
   | "target-missing"
@@ -133,6 +153,10 @@ export function fieldIssue(field: Field, value: FieldValue): FieldIssue {
     case "list":
       return field.kind === "list"
         ? listIssue(value.entries.length, field.minEntries, field.maxEntries)
+        : "none";
+    case "number":
+      return field.kind === "number"
+        ? numberIssue(value.number, field)
         : "none";
   }
 }
@@ -220,6 +244,19 @@ function completedValue(
         })),
       }
     : value;
+}
+
+function numberIssue(
+  number: number | null,
+  field: Extract<Field, { kind: "number" }>,
+): "none" | "required" | "out-of-range" {
+  if (number === null) {
+    return field.isRequired ? "required" : "none";
+  }
+  return (field.minimum !== null && number < field.minimum) ||
+    (field.maximum !== null && number > field.maximum)
+    ? "out-of-range"
+    : "none";
 }
 
 function textIssue(

@@ -12,6 +12,7 @@ import type {
   NamedValue,
   Page,
   RevisionProblem,
+  SeoTextField,
 } from "../domain/model/pages";
 import type { WebsiteGateway } from "../domain/ports/website-gateway";
 import { preparePageImage } from "./page-image-preparation";
@@ -34,17 +35,25 @@ const OUTDATED_REVISION = 4;
 const STILL_PUBLISHED = 5;
 const IS_HOMEPAGE = 6;
 const UNKNOWN_REVISION = 7;
-const UNKNOWN_IMAGE = 8;
-const IMAGE_IN_USE = 9;
-const UNSUPPORTED_IMAGE = 10;
-const IMAGE_TOO_LARGE = 11;
-const PROCESSING_UNAVAILABLE = 12;
+const UNKNOWN_IMAGE = 9;
+const IMAGE_IN_USE = 10;
+const UNSUPPORTED_IMAGE = 11;
+const IMAGE_TOO_LARGE = 12;
+const PROCESSING_UNAVAILABLE = 13;
 
 /** A refused block, and the way to the refused value within it. */
 const BLOCK_POINTER = /^\/blocks\/(\d+)(.*)$/;
 
 /** A value, and the entry within it if it is a list, and the rest. */
 const VALUE_POINTER = /^\/values\/(\d+)(?:\/list\/(\d+)(.*))?/;
+
+/** A refused text for search engines or social networks. */
+const SEO_FIELDS: Readonly<Record<string, SeoTextField>> = {
+  "/seo/searchTitle": "searchTitle",
+  "/seo/description": "description",
+  "/seo/socialTitle": "socialTitle",
+  "/seo/socialDescription": "socialDescription",
+};
 
 /**
  * The WebsiteGateway on the Website operations of the API. Refused values
@@ -119,6 +128,7 @@ export function createWebsiteApiGateway(rpc: RpcClient): WebsiteGateway {
           ...block,
           values: block.values.map(sentValue),
         })),
+        seo: draft.seo,
       };
       const result = await rpc.call<Schemas["WebsiteSavedRevision"]>(
         "v1/website.revisions.save",
@@ -298,6 +308,16 @@ function fieldOf(field: Schemas["WebsiteField"]): Field {
     case "text":
     case "richText":
       return { kind, name, label, isRequired, maxLength: field.maxLength };
+    case "number":
+      return {
+        kind,
+        name,
+        label,
+        isRequired,
+        minimum: field.minimum,
+        maximum: field.maximum,
+        default: field.default,
+      };
     case "image":
     case "link":
       return { kind, name, label, isRequired };
@@ -328,6 +348,9 @@ function receivedValue(
 function fieldValueOf(value: Schemas["WebsiteFieldValue"]): FieldValue | null {
   if (value.text !== undefined) {
     return { kind: "text", text: value.text };
+  }
+  if (value.number !== undefined) {
+    return { kind: "number", number: value.number };
   }
   if (value.choice !== undefined) {
     return { kind: "choice", choice: value.choice };
@@ -368,6 +391,8 @@ function sentValue({ name, value }: NamedValue): Schemas["WebsiteFieldValue"] {
   switch (value.kind) {
     case "text":
       return { name, text: value.text };
+    case "number":
+      return value.number === null ? { name } : { name, number: value.number };
     case "choice":
       return { name, choice: value.choice };
     case "image": {
@@ -410,6 +435,10 @@ function problemAt(
 ): RevisionProblem {
   if (error.pointer === "/title") {
     return { kind: "title" };
+  }
+  const seoField = SEO_FIELDS[error.pointer];
+  if (seoField !== undefined) {
+    return { kind: "seo", field: seoField };
   }
   const match = BLOCK_POINTER.exec(error.pointer);
   const block = match === null ? undefined : blocks[Number(match[1])];
