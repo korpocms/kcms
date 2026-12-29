@@ -56,12 +56,13 @@ export function notFoundReason(data: unknown): NotFoundReason {
 /**
  * Where the login leads once signed in: the address it was opened for,
  * or the overview. Only the app itself is within the router; a public
- * page loads as a page.
+ * page loads as a page. It checks next itself, because the router also
+ * passes on search parameters that the validation of a route left out.
  */
-export function afterLogin(next: string | undefined): {
+export function afterLogin(next: unknown): {
   readonly href: string;
   readonly reloadDocument: boolean;
 } {
-  const href = next ?? OVERVIEW;
+  const href = returnAddress(next) ?? OVERVIEW;
   return { href, reloadDocument: !isInApp(href) };
 }

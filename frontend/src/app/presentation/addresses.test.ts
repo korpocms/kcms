@@ -63,9 +63,14 @@ describe("afterLogin", () => {
       href: "/haus",
       reloadDocument: true,
     });
-    expect(afterLogin(undefined)).toEqual({
-      href: "/app/",
-      reloadDocument: false,
-    });
+  });
+
+  it("leads to the overview without an acceptable address", () => {
+    for (const next of [undefined, "//example.org", "/app/login"]) {
+      expect(afterLogin(next)).toEqual({
+        href: "/app/",
+        reloadDocument: false,
+      });
+    }
   });
 });
