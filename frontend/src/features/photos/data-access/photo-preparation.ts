@@ -53,12 +53,22 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto | null> {
   if (blob === null) {
     return null;
   }
-  const takenAt =
-    file.type === "image/jpeg" ? exifTakenAt(await file.arrayBuffer()) : null;
   return {
     file: new File([blob], jpegName(file.name), { type: "image/jpeg" }),
-    takenAt,
+    takenAt: file.type === "image/jpeg" ? await takenAtOf(file) : null,
   };
+}
+
+/** When the photo was taken, or null if the file does not say. */
+async function takenAtOf(file: File): Promise<string | null> {
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch {
+    // The file was moved or deleted after the browser decoded it.
+    return null;
+  }
+  return exifTakenAt(bytes);
 }
 
 /** The name with the extension of a JPEG, such as "IMG_2041.jpg". */

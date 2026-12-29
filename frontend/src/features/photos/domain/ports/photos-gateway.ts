@@ -1,11 +1,13 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  Album,
   AlbumList,
   AlbumRange,
-  AlbumOutcome,
   ChangeOutcome,
   EventChoice,
   PhotoSize,
   UploadOutcome,
+  UploadProgress,
 } from "../model/photos";
 
 /**
@@ -13,17 +15,26 @@ import type {
  * implements.
  */
 export type PhotosGateway = {
-  albums(range: AlbumRange): Promise<AlbumList>;
-  album(eventId: string): Promise<AlbumOutcome>;
-  eventChoices(): Promise<readonly EventChoice[]>;
+  albums(
+    range: AlbumRange,
+    signal: AbortSignal,
+  ): Promise<RequestResult<AlbumList>>;
+  /** The album; null when it is missing or the user may not see it. */
+  album(
+    eventId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<Album | null>>;
+  eventChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly EventChoice[]>>;
   /**
-   * Prepares the image in the browser and uploads it into the album;
-   * onProgress reports the share of its bytes sent, from 0 to 1.
+   * Prepares the image in the browser and uploads it into the album,
+   * reporting when the upload starts and the share of its bytes sent.
    */
   upload(
     eventId: string,
     file: File,
-    onProgress: (fraction: number) => void,
+    progress: UploadProgress,
   ): Promise<UploadOutcome>;
   setVisibility(
     eventId: string,
