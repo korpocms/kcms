@@ -40,6 +40,7 @@ import {
   toggleCell,
   toggleGlyph,
 } from "./atom-table.css.ts";
+import { reorderedIndex } from "./reordered-index.ts";
 import type { TableAlignRole } from "./roles/table-align-role.ts";
 import type { TableSelectionRole } from "./roles/table-selection-role.ts";
 
@@ -136,13 +137,13 @@ export function AtomTable(props: AtomTableProps): ReactElement {
     ),
     onReorder: (event) => {
       const id = String([...event.keys][0]);
-      const ids = props.rows.map((entry) => entry.id);
-      const from = ids.indexOf(id);
-      const target = ids.indexOf(String(event.target.key));
-      const after = event.target.dropPosition === "after" ? 1 : 0;
-      // Removing the row first shifts every later index down by one.
-      const toIndex = target + after - (from < target ? 1 : 0);
-      if (from !== toIndex) {
+      const toIndex = reorderedIndex(
+        props.rows.map((entry) => entry.id),
+        id,
+        String(event.target.key),
+        event.target.dropPosition,
+      );
+      if (toIndex !== null) {
         onMove?.(id, toIndex);
       }
     },

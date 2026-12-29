@@ -4,6 +4,7 @@ import {
   BookOpen,
   Utensils,
   GraduationCap,
+  GripVertical,
   Handshake,
   Heart,
   Music,
@@ -85,6 +86,7 @@ export const glyphs: {
   readonly plus: IconGlyph;
   readonly info: IconGlyph;
   readonly more: IconGlyph;
+  readonly grip: IconGlyph;
   readonly chevronLeft: IconGlyph;
   readonly chevronRight: IconGlyph;
   readonly chevronDown: IconGlyph;
@@ -146,6 +148,7 @@ export const glyphs: {
   plus: glyph("plus", Plus),
   info: glyph("info", Info),
   more: glyph("more", Ellipsis),
+  grip: glyph("grip", GripVertical),
   chevronLeft: glyph("chevron-left", ChevronLeft),
   chevronRight: glyph("chevron-right", ChevronRight),
   chevronDown: glyph("chevron-down", ChevronDown),
