@@ -118,7 +118,8 @@ final readonly class SqlMediaStore implements MediaStore
     public function usage(): array|MediaUsageFailure
     {
         $rows = $this->persistence->fetchAll(
-            'SELECT page.id, latest.title, latest.blocks, published.blocks AS published_blocks
+            'SELECT page.id, latest.title, CONCAT(latest.blocks, latest.seo) AS content,
+                CONCAT(published.blocks, published.seo) AS published_content
             FROM website_page page
             JOIN website_revision latest ON latest.page_id = page.id
                 AND latest.number = (SELECT MAX(number) FROM website_revision WHERE page_id = page.id)
@@ -133,8 +134,8 @@ final readonly class SqlMediaStore implements MediaStore
         $usage = [];
         foreach ($rows as $row) {
             $use = new PageUse(self::string($row, 'id'), self::string($row, 'title'));
-            $published = null === ($row['published_blocks'] ?? null) ? '' : self::string($row, 'published_blocks');
-            preg_match_all(self::UUID, self::string($row, 'blocks').$published, $matches);
+            $published = null === ($row['published_content'] ?? null) ? '' : self::string($row, 'published_content');
+            preg_match_all(self::UUID, self::string($row, 'content').$published, $matches);
             foreach (array_unique($matches[0]) as $id) {
                 $usage[$id][] = $use;
             }

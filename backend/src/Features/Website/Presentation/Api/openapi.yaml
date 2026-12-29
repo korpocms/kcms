@@ -725,7 +725,7 @@ components:
     WebsiteSeo:
       type: object
       description: >-
-        What a revision tells search engines and social networks. An empty text is not set; the titles then follow the title of the page, and the social ones the ones for search results.
+        What a revision tells search engines and social networks. An empty text and an image without an ID are not set; the titles then follow the title of the page, and the social ones the ones for search results.
       properties:
         searchTitle:
           type: string
@@ -746,12 +746,15 @@ components:
         isIndexed:
           type: boolean
           description: Whether search engines may list the page.
+        image:
+          $ref: "#/components/schemas/WebsiteImageValue"
       required:
         - searchTitle
         - description
         - socialTitle
         - socialDescription
         - isIndexed
+        - image
       additionalProperties: false
     WebsiteRevisionReference:
       type: object

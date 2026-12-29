@@ -16,9 +16,14 @@ import {
   type Seo,
   type SeoTextField,
   seoIssue,
+  socialImageIssue,
   titleIssue,
 } from "../../domain/public-api/website-facade";
-import type { EditorChange, EditorField } from "../views/editor-field";
+import type {
+  EditorChange,
+  EditorField,
+  ImageControl,
+} from "../views/editor-field";
 import type { EditorBlock } from "../views/page-editor-view";
 import type { SeoForm, SeoText } from "../views/seo-fields";
 
@@ -180,6 +185,7 @@ export function isValid(
     Object.values(seoForm(draft.seo, true, []).texts).every(
       (text) => text.error === "none",
     ) &&
+    socialImageIssue(draft.seo) === "none" &&
     editorBlocks(draft, types, true, []).every(
       (block) => block.kind === "known" && block.fields.every(hasNoError),
     )
@@ -248,7 +254,14 @@ export function seoForm(
       error: issue === "none" && isRefused ? "refused" : issue,
     };
   };
+  const imageIssue = checked ? socialImageIssue(seo) : "none";
+  const isImageRefused = refused.some(
+    (problem) => problem.kind === "seo" && problem.field === "image",
+  );
   return {
+    image: imageControl(seo.image),
+    imageError:
+      imageIssue === "none" && isImageRefused ? "refused" : imageIssue,
     texts: {
       searchTitle: text("searchTitle"),
       description: text("description"),
@@ -293,6 +306,21 @@ function editorFields(
   });
 }
 
+/** An image with its preview. */
+function imageControl(value: Seo["image"]): ImageControl {
+  return {
+    ...value,
+    preview:
+      value.imageId === null
+        ? { kind: "none" }
+        : {
+            kind: value.isDecorative ? "decorative" : "described",
+            src: imagePreviewUrl(value.imageId),
+          },
+    maxLength: MAX_ALT_LENGTH,
+  };
+}
+
 /** The control of a field with its value, or null if they do not match. */
 function controlOf(
   field: Field,
@@ -315,19 +343,7 @@ function controlOf(
         ? { ...value, options: field.options }
         : null;
     case "image":
-      return value.kind === "image"
-        ? {
-            ...value,
-            preview:
-              value.imageId === null
-                ? { kind: "none" }
-                : {
-                    kind: value.isDecorative ? "decorative" : "described",
-                    src: imagePreviewUrl(value.imageId),
-                  },
-            maxLength: MAX_ALT_LENGTH,
-          }
-        : null;
+      return value.kind === "image" ? imageControl(value) : null;
     case "link":
       return value.kind === "link"
         ? {

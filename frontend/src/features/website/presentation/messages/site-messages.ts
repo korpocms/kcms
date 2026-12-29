@@ -82,6 +82,7 @@ export const siteMessages = defineCatalog({
       description: "Beschreibung in Suchmaschinen",
       socialTitle: "Titel beim Teilen",
       socialDescription: "Beschreibung beim Teilen",
+      socialImage: "Bild beim Teilen",
       socialHint: "Ohne Angabe wie in Suchmaschinen.",
       isIndexed: "In Suchmaschinen anzeigen",
     },

@@ -14,6 +14,7 @@ import {
   pageStatus,
   seoIssue,
   slugOf,
+  socialImageIssue,
   type TitleIssue,
   titleIssue,
   withAllValues,
@@ -99,6 +100,7 @@ export {
   pageStatus,
   seoIssue,
   slugOf,
+  socialImageIssue,
   titleIssue,
 };
 

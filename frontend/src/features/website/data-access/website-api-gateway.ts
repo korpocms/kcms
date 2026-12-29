@@ -8,6 +8,7 @@ import type {
   Block,
   Field,
   FieldValue,
+  ImageValue,
   LinkTarget,
   NamedValue,
   Page,
@@ -47,12 +48,13 @@ const BLOCK_POINTER = /^\/blocks\/(\d+)(.*)$/;
 /** A value, and the entry within it if it is a list, and the rest. */
 const VALUE_POINTER = /^\/values\/(\d+)(?:\/list\/(\d+)(.*))?/;
 
-/** A refused text for search engines or social networks. */
-const SEO_FIELDS: Readonly<Record<string, SeoTextField>> = {
+/** A refused value for search engines or social networks. */
+const SEO_FIELDS: Readonly<Record<string, SeoTextField | "image">> = {
   "/seo/searchTitle": "searchTitle",
   "/seo/description": "description",
   "/seo/socialTitle": "socialTitle",
   "/seo/socialDescription": "socialDescription",
+  "/seo/image": "image",
 };
 
 /**
@@ -128,7 +130,7 @@ export function createWebsiteApiGateway(rpc: RpcClient): WebsiteGateway {
           ...block,
           values: block.values.map(sentValue),
         })),
-        seo: draft.seo,
+        seo: { ...draft.seo, image: sentImage(draft.seo.image) },
       };
       const result = await rpc.call<Schemas["WebsiteSavedRevision"]>(
         "v1/website.revisions.save",
@@ -291,6 +293,7 @@ function isRejected(
 function pageOf(page: Schemas["WebsitePage"]): Page {
   return {
     ...page,
+    seo: { ...page.seo, image: receivedImage(page.seo.image) },
     blocks: page.blocks.map((block) => ({
       ...block,
       values: block.values.flatMap(receivedValue),
@@ -356,8 +359,7 @@ function fieldValueOf(value: Schemas["WebsiteFieldValue"]): FieldValue | null {
     return { kind: "choice", choice: value.choice };
   }
   if (value.image !== undefined) {
-    const { id, alt, isDecorative } = value.image;
-    return { kind: "image", imageId: id, alt, isDecorative };
+    return receivedImage(value.image);
   }
   if (value.link !== undefined) {
     return {
@@ -378,6 +380,22 @@ function fieldValueOf(value: Schemas["WebsiteFieldValue"]): FieldValue | null {
   return null;
 }
 
+function receivedImage({
+  id,
+  alt,
+  isDecorative,
+}: Schemas["WebsiteImageValue"]): ImageValue {
+  return { kind: "image", imageId: id, alt, isDecorative };
+}
+
+function sentImage({
+  imageId,
+  alt,
+  isDecorative,
+}: ImageValue): Schemas["WebsiteImageValue"] {
+  return { id: imageId, alt, isDecorative };
+}
+
 function targetOf(link: Schemas["WebsiteLinkValue"]): LinkTarget {
   if (link.pageId !== null) {
     return { kind: "page", pageId: link.pageId };
@@ -395,10 +413,8 @@ function sentValue({ name, value }: NamedValue): Schemas["WebsiteFieldValue"] {
       return value.number === null ? { name } : { name, number: value.number };
     case "choice":
       return { name, choice: value.choice };
-    case "image": {
-      const { imageId, alt, isDecorative } = value;
-      return { name, image: { id: imageId, alt, isDecorative } };
-    }
+    case "image":
+      return { name, image: sentImage(value) };
     case "link":
       return { name, link: sentLink(value.label, value.target) };
     case "list":

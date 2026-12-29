@@ -163,7 +163,7 @@ The first version lets administrators build simple pages:
 - **Address of a page:** it can change at any time. The old address then
   leads nowhere, and the editor says so before a published page moves.
 - **Search and sharing:** search title, description, social title, social
-  description, and whether search engines may list the page. They belong to
+  description, social image, and whether search engines may list the page. They belong to
   the revision, so they show once it is published. The site offers a
   sitemap of its published, indexable pages.
 - **Contact form:** visitors write to the association with their name,
@@ -179,7 +179,7 @@ The first version lets administrators build simple pages:
 
 Later versions add nested layouts, further blocks, pages of single
 events, redirects from old addresses, nested navigation entries, the
-social image, the revision history, locks, page access, and plugin
+revision history, locks, page access, and plugin
 blocks.
 
 ## Deferred to TDD

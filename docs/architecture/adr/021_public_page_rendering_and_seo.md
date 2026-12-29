@@ -271,8 +271,9 @@ leaves the public site without explanation.
 -   The document title is the search title as written, or else the title
     of the page with the name of the association. A shared link shows the
     social title, else the search title, else the title of the page, and
-    the social description, else the description. Previews carry none of
-    this metadata.
+    the social description, else the description. `og:image` is the
+    absolute URL of the social image, so it needs the main address.
+    Previews carry none of this metadata.
 -   PHP answers `/robots.txt` and `/sitemap.xml`; a file of that name in
     `public/` would shadow them. `lastmod` is when the published revision
     was saved. The names contain a dot, so no page can have them.
@@ -301,8 +302,7 @@ content.
 
 -   [ ] Which core blocks belong in the first release (ADR 023)? The SEO
     attributes of the first version are the search title, description,
-    social title, social description, and indexing choice. The social
-    image is open until pages can hold images.
+    social title, social description, social image, and indexing choice.
 -   [x] What page-level HTTP behavior should be used for restricted
     pages for users who are not signed in? A `404` page in the public
     design with a hint and a login button (see Missing and restricted
@@ -325,6 +325,8 @@ content.
   Date        Change              Author
   ----------  ------------------  -------------------
   2026-12-29  Share the theme     Project stakeholders
+  2026-12-29  Add social image    Project stakeholders
+  2026-12-29  Share design tokens Project stakeholders
   2026-12-29  Settle the headings Project stakeholders
   2026-12-29  Record SEO, sitemap Project stakeholders
   2026-12-29  Defer subpaths      Project stakeholders

@@ -54,7 +54,6 @@ use Kcms\Features\Website\Domain\Model\NavigationEntry;
 use Kcms\Features\Website\Domain\Model\PageSummary;
 use Kcms\Features\Website\Domain\Model\PageUse;
 use Kcms\Features\Website\Domain\Model\Revision;
-use Kcms\Features\Website\Domain\Model\Seo;
 use Kcms\Features\Website\Domain\Model\Slug;
 use Kcms\Features\Website\Domain\Model\VisibleEntry;
 use Psr\Log\LoggerInterface;
@@ -275,7 +274,7 @@ final class WebsiteFacade
             $title,
             array_map(static fn (BlockInput $block): Block => new Block($block->id, $block->type, $block->values), $blocks),
             $user->value,
-            null === $seo ? null : new Seo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed),
+            $seo?->toSeo(),
         );
         if ($saved instanceof SaveDraftFailure) {
             return match (true) {

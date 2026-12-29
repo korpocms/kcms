@@ -140,6 +140,7 @@ describe("values", () => {
         socialTitle: "",
         socialDescription: "",
         isIndexed: true,
+        image: { kind: "image", imageId: null, alt: "", isDecorative: false },
       },
       blocks: [
         {

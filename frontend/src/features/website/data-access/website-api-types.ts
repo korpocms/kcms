@@ -537,7 +537,7 @@ export interface components {
       /** @description The number of the latest revision, the draft. */
       readonly latestRevision: number;
     };
-    /** @description What a revision tells search engines and social networks. An empty text is not set; the titles then follow the title of the page, and the social ones the ones for search results. */
+    /** @description What a revision tells search engines and social networks. An empty text and an image without an ID are not set; the titles then follow the title of the page, and the social ones the ones for search results. */
     readonly WebsiteSeo: {
       /** @description One line of at most 200 characters. */
       readonly searchTitle: string;
@@ -549,6 +549,7 @@ export interface components {
       readonly socialDescription: string;
       /** @description Whether search engines may list the page. */
       readonly isIndexed: boolean;
+      readonly image: components["schemas"]["WebsiteImageValue"];
     };
     /** @description The settings of the public site. */
     readonly WebsiteSettings: {

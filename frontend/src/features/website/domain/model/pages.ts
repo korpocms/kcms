@@ -40,9 +40,11 @@ export type Seo = {
   readonly socialDescription: string;
   /** Whether search engines may list the page. */
   readonly isIndexed: boolean;
+  /** The image of a shared link. */
+  readonly image: ImageValue;
 };
 
-export type SeoTextField = Exclude<keyof Seo, "isIndexed">;
+export type SeoTextField = Exclude<keyof Seo, "isIndexed" | "image">;
 
 /** What the API declares about a type of block (ADR 023). */
 export type BlockType = {
@@ -158,7 +160,7 @@ export type RevisionDraft = {
 /** A value or block the server refused. */
 export type RevisionProblem =
   | { readonly kind: "title" }
-  | { readonly kind: "seo"; readonly field: SeoTextField }
+  | { readonly kind: "seo"; readonly field: SeoTextField | "image" }
   | { readonly kind: "block"; readonly blockId: string }
   | {
       readonly kind: "field";

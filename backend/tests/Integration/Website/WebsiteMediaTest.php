@@ -158,6 +158,23 @@ final class WebsiteMediaTest extends WebsiteTestCase
         self::assertStringContainsString($link, $this->get('/'.self::SLUG_PREFIX.'haus', ['cookie' => $this->cookie], 'view=preview')->body);
     }
 
+    public function testTheImageOfASharedLinkCountsAsUsed(): void
+    {
+        $image = $this->uploaded(self::jpeg(40, 20), 'Haus.jpg');
+        $page = $this->storePage('haus', []);
+        $save = static fn (string $id): array => ['pageId' => $page, 'title' => 'Haus', 'baseRevision' => 1, 'blocks' => [], 'seo' => [
+            'searchTitle' => '', 'description' => '', 'socialTitle' => '', 'socialDescription' => '', 'isIndexed' => true,
+            'image' => ['id' => $id, 'alt' => 'Das Haus', 'isDecorative' => false],
+        ]];
+
+        $unknown = $this->respond('website.revisions.save', $save(self::uuid()));
+        self::assertSame(400, $unknown->status);
+        self::assertStringContainsString('"/seo/image"', $unknown->body);
+        $this->call('website.revisions.save', $save($image['id']));
+        self::assertSame([['id' => $page, 'title' => 'Haus']], $this->listed($image['id'])['pages'] ?? null);
+        self::assertSame(WebsiteErrorCode::ImageInUse, self::code($this->respond('website.media.delete', ['imageId' => $image['id']])));
+    }
+
     public function testImagesNeedThePermissionToEdit(): void
     {
         foreach ([Principal::anonymous(), Principal::user(TestUserReference::of('visitor'), ['photos.view'])] as $principal) {

@@ -7,6 +7,7 @@ import {
   type PageEditorState,
 } from "./page-editor-view";
 import type { AddressState } from "./address-section";
+import { noImage } from "./image.stories-data";
 import type { SeoText } from "./seo-fields";
 
 const textBlock = (id: string, title: string, text: string): EditorBlock => ({
@@ -58,6 +59,8 @@ const saved: EditorForm = {
   ],
   blockTypes: [{ type: "core/text/v1", label: "Text" }],
   seo: {
+    image: noImage,
+    imageError: "none",
     texts: {
       searchTitle: seoText("", 200),
       description: seoText("Zimmer, Garten und Kneipe mitten in Köln.", 500),
@@ -116,6 +119,7 @@ const meta = preview.meta({
     onPickImage: fn(),
     onTitleChange: fn(),
     onSeoTextChange: fn(),
+    onSocialImageChange: fn(),
     onIndexingChange: fn(),
     onAddressOpen: fn(),
     onAddressClose: fn(),

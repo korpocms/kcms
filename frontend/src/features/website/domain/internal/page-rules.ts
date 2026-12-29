@@ -51,6 +51,11 @@ export const MAX_SEO_LENGTHS: Readonly<Record<SeoTextField, number>> = {
   socialDescription: 500,
 };
 
+/** What is wrong with the image of a shared link. */
+export function socialImageIssue(seo: Seo): FieldIssue {
+  return imageIssue(seo.image, false);
+}
+
 /** What is wrong with a text for search engines or social networks. */
 export function seoIssue(seo: Seo, field: SeoTextField): "none" | "too-long" {
   return textIssue(seo[field].trim(), false, MAX_SEO_LENGTHS[field]) === "none"

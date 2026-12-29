@@ -29,7 +29,10 @@ final readonly class ReferenceResolver
     public function resolve(Revision $revision, bool $includesUnpublished): ResolvedReferences|ResolveReferencesFailure
     {
         $imageIds = self::ids($this->references->images($revision->blocks));
-        $images = [] === $imageIds ? [] : $this->media->byIds($imageIds);
+        if (null !== $revision->seo->image) {
+            $imageIds[] = $revision->seo->image->id;
+        }
+        $images = [] === $imageIds ? [] : $this->media->byIds(array_values(array_unique($imageIds)));
         $pages = [] === $this->references->pages($revision->blocks) ? [] : $this->pages->summaries();
         if ($images instanceof MediaByIdsFailure || $pages instanceof SummariesFailure) {
             return ResolveReferencesFailure::DatabaseFailed;

@@ -49,6 +49,7 @@ const page: Page = {
     socialTitle: "",
     socialDescription: "",
     isIndexed: true,
+    image: { kind: "image", imageId: null, alt: "", isDecorative: false },
   },
 };
 const draft = draftOf(page);
@@ -179,4 +180,15 @@ it("shows which texts for search engines are too long", () => {
   expect(errors(false)).toEqual(["refused", "none", "none", "none"]);
   expect(errors(true)).toEqual(["refused", "too-long", "none", "none"]);
   expect(isValid({ ...draft, seo: long }, [type])).toBe(false);
+});
+
+it("asks for a description of the image of a shared link", () => {
+  const seo = {
+    ...draft.seo,
+    image: { ...draft.seo.image, imageId: "i-1" },
+  };
+  expect(seoForm(seo, true, []).imageError).toBe("alt-missing");
+  expect(isValid({ ...draft, seo }, [type])).toBe(false);
+  const refused = seoForm(draft.seo, false, [{ kind: "seo", field: "image" }]);
+  expect(refused.imageError).toBe("refused");
 });

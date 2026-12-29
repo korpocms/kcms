@@ -154,9 +154,10 @@ final class SiteTest extends WebsiteTestCase
         $this->cookie = $this->logInAdministrator();
         $page = $this->storePage('haus', []);
         $save = static fn (int $base): array => ['pageId' => $page, 'baseRevision' => $base, 'title' => 'Haus', 'blocks' => []];
-        $seo = ['searchTitle' => 'Unser Haus in Köln', 'description' => 'Zimmer & Garten', 'socialTitle' => '', 'socialDescription' => '', 'isIndexed' => true];
+        $noImage = ['id' => null, 'alt' => '', 'isDecorative' => false];
+        $seo = ['searchTitle' => 'Unser Haus in Köln', 'description' => 'Zimmer & Garten', 'socialTitle' => '', 'socialDescription' => '', 'isIndexed' => true, 'image' => $noImage];
 
-        self::assertEquals(['searchTitle' => '', 'description' => '', 'socialTitle' => '', 'socialDescription' => '', 'isIndexed' => true], $this->succeed('website.pages.get', ['pageId' => $page])['seo']);
+        self::assertEquals(['searchTitle' => '', 'description' => '', 'socialTitle' => '', 'socialDescription' => '', 'isIndexed' => true, 'image' => $noImage], $this->succeed('website.pages.get', ['pageId' => $page])['seo']);
         $this->succeed('website.revisions.save', [...$save(1), 'seo' => $seo]);
         $this->succeed('website.revisions.save', $save(2));
         self::assertEquals($seo, $this->succeed('website.pages.get', ['pageId' => $page])['seo']);

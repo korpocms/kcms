@@ -6,6 +6,7 @@ namespace Kcms\Features\Website\DataAccess;
 
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Website\Domain\Model\Seo;
+use Kcms\Features\Website\Domain\Model\SocialImage;
 
 /**
  * The JSON of the SEO attributes in a revision (ADR 022). An attribute
@@ -39,9 +40,26 @@ final readonly class SeoJson
         $socialTitle = $stored['socialTitle'] ?? '';
         $socialDescription = $stored['socialDescription'] ?? '';
         $isIndexed = $stored['isIndexed'] ?? true;
+        $image = self::image($stored['image'] ?? null);
+        if (null === $image && isset($stored['image'])) {
+            return DecodeSeoFailure::UnexpectedShape;
+        }
 
         return is_string($searchTitle) && is_string($description) && is_string($socialTitle) && is_string($socialDescription) && is_bool($isIndexed)
-            ? new Seo($searchTitle, $description, $socialTitle, $socialDescription, $isIndexed)
+            ? new Seo($searchTitle, $description, $socialTitle, $socialDescription, $isIndexed, $image)
             : DecodeSeoFailure::UnexpectedShape;
+    }
+
+    /**
+     * @return null|SocialImage null if there is none or it has another shape
+     */
+    private static function image(mixed $stored): ?SocialImage
+    {
+        if (!is_array($stored)) {
+            return null;
+        }
+        [$id, $alt, $isDecorative] = [$stored['id'] ?? null, $stored['alt'] ?? null, $stored['isDecorative'] ?? null];
+
+        return is_string($id) && is_string($alt) && is_bool($isDecorative) ? new SocialImage($id, $alt, $isDecorative) : null;
     }
 }

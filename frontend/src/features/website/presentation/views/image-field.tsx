@@ -148,9 +148,9 @@ function altError(
     case "alt-missing":
       return messages.fieldErrors.altMissing;
     case "too-long":
-    case "out-of-range":
       return messages.fieldErrors.tooLong(maxLength);
     case "none":
+    case "out-of-range":
     case "required":
     case "refused":
     case "label-missing":

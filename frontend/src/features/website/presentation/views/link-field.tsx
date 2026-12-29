@@ -178,9 +178,9 @@ function labelError(
     case "label-missing":
       return messages.fieldErrors.required;
     case "too-long":
-    case "out-of-range":
       return messages.fieldErrors.tooLong(maxLength);
     case "none":
+    case "out-of-range":
     case "required":
     case "refused":
     case "alt-missing":

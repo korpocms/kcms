@@ -31,12 +31,24 @@ function gatewayWith(result: RequestResult<unknown>) {
 
 const signal = new AbortController().signal;
 
-const seo = {
+const seo: RevisionDraft["seo"] = {
   searchTitle: "Unser Haus",
   description: "",
   socialTitle: "",
   socialDescription: "",
   isIndexed: true,
+  image: {
+    kind: "image",
+    imageId: "i-9",
+    alt: "Das Haus",
+    isDecorative: false,
+  },
+};
+
+/** The SEO attributes as the API carries them. */
+const sentSeo = {
+  ...seo,
+  image: { id: "i-9", alt: "Das Haus", isDecorative: false },
 };
 
 const draft: RevisionDraft = {
@@ -95,7 +107,7 @@ describe("saving", () => {
           values: [{ name: "count", number: 3 }, { name: "empty" }],
         },
       ],
-      seo,
+      seo: sentSeo,
     });
   });
 
@@ -158,6 +170,7 @@ describe("a page", () => {
     const { gateway } = gatewayWith({
       kind: "success",
       data: {
+        seo: sentSeo,
         blocks: [
           {
             id: "b1",
@@ -282,10 +295,14 @@ describe("the values of a block", () => {
     );
     const { gateway } = gatewayWith({
       kind: "success",
-      data: { blocks: [{ ...block, values: sent }], blockTypes: [] },
+      data: {
+        seo: sentSeo,
+        blocks: [{ ...block, values: sent }],
+        blockTypes: [],
+      },
     });
     await expect(gateway.page("p-1", signal)).resolves.toMatchObject({
-      data: { blocks: [{ values: named }] },
+      data: { seo, blocks: [{ values: named }] },
     });
   });
 

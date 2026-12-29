@@ -10,6 +10,7 @@ use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure;
 use Kcms\Features\Website\Domain\Internal\BlockCatalog;
 use Kcms\Features\Website\Domain\Model\MediaImage;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
+use Kcms\Features\Website\Domain\PublicApi\ImageValue;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
 use Kcms\Features\Website\Domain\PublicApi\PageImage;
@@ -136,6 +137,23 @@ final class SiteViewsTest extends TestCase
         self::assertStringContainsString('<meta property="og:description" content="Komm &quot;vorbei&quot;">', $social);
         self::assertStringContainsString('<meta property="og:url" content="https://verein.example/haus">', $social);
         self::assertStringContainsString('<meta name="robots" content="noindex">', $social);
+    }
+
+    public function testSharedLinksShowTheirImageWithAnAbsoluteAddress(): void
+    {
+        $page = new PageContent('haus', false, 'Haus', [], [
+            'i1' => PageImage::of(new MediaImage('i1', 'Haus.jpg', 'image/jpeg', 1600, 900, 1, 'a1', new \DateTimeImmutable('2026-12-29'))),
+        ], seo: new PageSeo(image: new ImageValue('i1', 'Das Haus', false)));
+        $head = function (?string $mainAddress) use ($page): string {
+            $html = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), null, $mainAddress)->renderPage($page);
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+
+            return (string) $html;
+        };
+
+        self::assertStringContainsString('<meta property="og:image" content="https://verein.example/content/website/media/i1">', $head('https://verein.example'));
+        self::assertStringContainsString('<meta property="og:image:alt" content="Das Haus">', $head('https://verein.example'));
+        self::assertStringNotContainsString('og:image', $head(null));
     }
 
     public function testABlockOfAnUnknownTypeIsLeftOut(): void

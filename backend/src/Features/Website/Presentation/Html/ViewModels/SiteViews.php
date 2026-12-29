@@ -14,6 +14,7 @@ use Kcms\Features\Website\Presentation\Html\Views\NavigationItem;
 use Kcms\Features\Website\Presentation\Html\Views\NotFoundState;
 use Kcms\Features\Website\Presentation\Html\Views\PageMetadata;
 use Kcms\Features\Website\Presentation\Html\Views\PageState;
+use Kcms\Features\Website\Presentation\Html\Views\SocialImageState;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -127,7 +128,17 @@ final readonly class SiteViews
             $firstSet($seo->socialDescription, $seo->description),
             $this->siteName,
             null === $this->mainAddress ? null : $this->mainAddress.$path,
+            $this->socialImage($page),
         );
+    }
+
+    private function socialImage(PageContent $page): ?SocialImageState
+    {
+        $picture = new BlockContext(images: $page->images)->picture($page->seo->image, '');
+
+        return null === $this->mainAddress || null === $picture
+            ? null
+            : new SocialImageState($this->mainAddress.$picture->src, $picture->width, $picture->height, $picture->alt);
     }
 
     private function titled(string $title): string

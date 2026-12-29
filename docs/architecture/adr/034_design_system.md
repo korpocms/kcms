@@ -763,6 +763,11 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Give the pages of the   Project stakeholders
+                          Website feature the
+                          tokens for outlines,
+                          errors, and buttons
+
   2026-12-29              Turn the greys with     Project stakeholders
                           the hue of the primary
                           colour

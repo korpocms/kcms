@@ -82,7 +82,7 @@ final class WebsiteModel
                 array_map(self::field(...), $type->fields),
             ), $page->blockTypes),
             $page->canPublish,
-            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed),
+            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed, self::imageValue($page->seo->image)),
         );
     }
 
@@ -91,7 +91,7 @@ final class WebsiteModel
      */
     public static function seoInput(?WebsiteSeo $seo): ?PageSeo
     {
-        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed);
+        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed, new ImageValue($seo->image->id, $seo->image->alt, $seo->image->isDecorative));
     }
 
     public static function blockInput(WebsiteBlock $block): BlockInput

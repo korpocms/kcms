@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\BlockDefinition;
 use Kcms\Features\Website\Domain\Model\DraftRevision;
+use Kcms\Features\Website\Domain\Model\ImageField;
 use Kcms\Features\Website\Domain\Model\Page;
 use Kcms\Features\Website\Domain\Model\PageSummary;
 use Kcms\Features\Website\Domain\Model\ParseSlugFailure;
@@ -189,8 +190,12 @@ final readonly class PageService
         if ($referenceProblems instanceof CheckReferencesFailure) {
             return SaveDraftRefused::DatabaseFailed;
         }
-        if ([] !== $referenceProblems) {
-            return new DraftInvalid(null, $referenceProblems);
+        $knowsImage = null === $seo?->image ? true : $this->references->knowsImage($seo->image->id);
+        if ($knowsImage instanceof KnowsImageFailure) {
+            return SaveDraftRefused::DatabaseFailed;
+        }
+        if ([] !== $referenceProblems || !$knowsImage) {
+            return new DraftInvalid(null, $referenceProblems, $knowsImage ? [] : ['image' => BlockProblemKind::ImageUnknown]);
         }
         $draft = $this->pages->draft($pageId);
         if ($draft instanceof DraftRevisionFailure) {
@@ -317,12 +322,13 @@ final readonly class PageService
             'description' => BlockValidator::problemOf(new TextField('description', 'Beschreibung', maxLength: self::MAX_DESCRIPTION_LENGTH), $seo->description),
             'socialTitle' => BlockValidator::problemOf(new TextField('socialTitle', 'Titel beim Teilen'), $seo->socialTitle),
             'socialDescription' => BlockValidator::problemOf(new TextField('socialDescription', 'Beschreibung beim Teilen', maxLength: self::MAX_DESCRIPTION_LENGTH), $seo->socialDescription),
+            'image' => null === $seo->image ? null : BlockValidator::problemOf(new ImageField('image', 'Bild beim Teilen'), get_object_vars($seo->image)),
         ], static fn (?BlockProblemKind $problem): bool => null !== $problem);
     }
 
     private static function trimmed(Seo $seo): Seo
     {
-        return new Seo(trim($seo->searchTitle), trim($seo->description), trim($seo->socialTitle), trim($seo->socialDescription), $seo->isIndexed);
+        return new Seo(trim($seo->searchTitle), trim($seo->description), trim($seo->socialTitle), trim($seo->socialDescription), $seo->isIndexed, $seo->image);
     }
 
     private static function titleProblem(string $title): ?BlockProblemKind

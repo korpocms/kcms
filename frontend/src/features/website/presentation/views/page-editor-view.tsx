@@ -28,6 +28,7 @@ import { BlockField } from "./block-field";
 import type {
   EditorChange,
   EditorField,
+  EditorImage,
   FieldError,
   FieldResources,
 } from "./editor-field";
@@ -131,6 +132,7 @@ type EditorActions = FieldResources &
   AddressActions & {
     onSeoTextChange: (name: SeoTextName, text: string) => void;
     onIndexingChange: (indexing: SeoForm["indexing"]) => void;
+    onSocialImageChange: (image: EditorImage) => void;
     onTitleChange: (title: string) => void;
     onValueChange: (
       blockId: string,
@@ -237,6 +239,8 @@ export function PageEditorView(
                 form={form.seo}
                 onTextChange={props.onSeoTextChange}
                 onIndexingChange={props.onIndexingChange}
+                onPickImage={props.onPickImage}
+                onImageChange={props.onSocialImageChange}
               />
               <AddressSection {...props} state={props.state.address} />
               <OrgDangerZone

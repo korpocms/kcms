@@ -1,5 +1,6 @@
 import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import { noImage } from "./image.stories-data";
 import { SeoFields, type SeoText } from "./seo-fields";
 
 const text = (value: string, error: SeoText["error"] = "none"): SeoText => ({
@@ -14,6 +15,8 @@ const meta = preview.meta({
   parameters: { layout: "padded", screenshot: { widths: [390, 1280] } },
   args: {
     form: {
+      image: noImage,
+      imageError: "none",
       texts: {
         searchTitle: text("Unser Haus in Köln"),
         description: text("Zimmer, Garten und Kneipe mitten in Köln."),
@@ -24,6 +27,8 @@ const meta = preview.meta({
     },
     onTextChange: fn(),
     onIndexingChange: fn(),
+    onPickImage: fn(),
+    onImageChange: fn(),
   },
 });
 
@@ -39,6 +44,8 @@ export const Listed = meta.story({
 export const HiddenAndTooLong = meta.story({
   args: {
     form: {
+      image: noImage,
+      imageError: "none",
       texts: {
         searchTitle: text("x".repeat(201), "too-long"),
         description: text(""),

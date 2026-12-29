@@ -53,4 +53,12 @@ final readonly class ReferenceValidator
 
         return $problems;
     }
+
+    #[\NoDiscard]
+    public function knowsImage(string $id): bool|KnowsImageFailure
+    {
+        $known = $this->media->byIds([$id]);
+
+        return $known instanceof MediaByIdsFailure ? KnowsImageFailure::DatabaseFailed : array_key_exists($id, $known);
+    }
 }

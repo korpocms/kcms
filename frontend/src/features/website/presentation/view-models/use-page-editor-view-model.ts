@@ -14,7 +14,7 @@ import {
   type SeoTextField,
   titleIssue,
 } from "../../domain/public-api/website-facade";
-import type { EditorChange } from "../views/editor-field";
+import type { EditorChange, EditorImage } from "../views/editor-field";
 import type {
   EditorDialog,
   EditorForm,
@@ -303,6 +303,14 @@ export function usePageEditorViewModel(
       setRefused((all) =>
         all.filter(
           (problem) => problem.kind !== "seo" || problem.field !== field,
+        ),
+      );
+    },
+    onSocialImageChange: (image: EditorImage) => {
+      edit((current) => ({ ...current, seo: { ...current.seo, image } }));
+      setRefused((all) =>
+        all.filter(
+          (problem) => problem.kind !== "seo" || problem.field !== "image",
         ),
       );
     },
