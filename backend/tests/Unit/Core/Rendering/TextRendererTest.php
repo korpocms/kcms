@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Core\Rendering;
 
+use Kcms\Core\Rendering\Internal\RenderTemplateFailure;
 use Kcms\Core\Rendering\PublicApi\RenderFailure;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -114,7 +115,7 @@ final class TextRendererTest extends TestCase
         self::assertCount(1, $this->logged);
         self::assertSame('Template rendering failed', $this->logged[0]['message']);
         self::assertSame('broken.latte', $this->logged[0]['context']['template'] ?? null);
-        self::assertSame(RenderFailure::TemplateInvalid, $this->logged[0]['context']['failure'] ?? null);
+        self::assertSame(RenderTemplateFailure::TemplateInvalid, $this->logged[0]['context']['failure'] ?? null);
     }
 
     public function testATemplateThatDoesNotExistFails(): void

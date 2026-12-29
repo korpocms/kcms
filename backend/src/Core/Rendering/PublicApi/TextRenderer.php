@@ -4,15 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Rendering\PublicApi;
 
-use Kcms\Core\Rendering\Internal\TemplatePath;
-use Kcms\Core\Result\PublicApi\Unrecoverable;
-use Latte\CompileException;
+use Kcms\Core\Rendering\Internal\RenderTemplateFailure;
+use Kcms\Core\Rendering\Internal\TemplateEngine;
 use Latte\ContentType;
-use Latte\Engine;
-use Latte\Feature;
-use Latte\Loaders\FileLoader;
-use Latte\RuntimeException;
-use Latte\TemplateNotFoundException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -25,9 +19,9 @@ use Psr\Log\LoggerInterface;
  * variables. Templates must lie inside the template root; template paths
  * are fixed by the code, so one outside it is a bug.
  */
-final class TextRenderer
+final readonly class TextRenderer
 {
-    private readonly Engine $engine;
+    private TemplateEngine $engine;
 
     /**
      * @param string $cacheDirectory where compiled templates are written;
@@ -35,25 +29,9 @@ final class TextRenderer
      * @param string $templateRoot   absolute directory that every template
      *                               path must stay inside
      */
-    public function __construct(
-        private readonly string $cacheDirectory,
-        private readonly string $templateRoot,
-        private readonly LoggerInterface $logger,
-    ) {
-        if (!str_starts_with($templateRoot, '/')) {
-            throw new Unrecoverable(sprintf('The template root is an absolute path, but "%s" is not.', $templateRoot));
-        }
-        $this->engine = new Engine()
-            ->setContentType(ContentType::Text)
-            ->setFeature(Feature::StrictTypes)
-            ->setFeature(Feature::StrictParsing)
-            ->setLoader(new FileLoader($templateRoot))
-            ->setCacheDirectory($cacheDirectory)
-            // The cache directory is not yet separated per code generation
-            // (ADR 028), so compiled templates are checked against their
-            // source to never serve those of an older release.
-            ->setAutoRefresh(true)
-        ;
+    public function __construct(string $cacheDirectory, string $templateRoot, LoggerInterface $logger)
+    {
+        $this->engine = new TemplateEngine($cacheDirectory, $templateRoot, $logger, ContentType::Text);
     }
 
     /**
@@ -64,31 +42,15 @@ final class TextRenderer
     #[\NoDiscard]
     public function render(string $templatePath, object $state): RenderFailure|string
     {
-        $template = TemplatePath::inside($this->templateRoot, $templatePath);
-        // Latte creates only the last directory of the cache path.
-        if (!is_dir($this->cacheDirectory) && !@mkdir($this->cacheDirectory, 0o775, true) && !is_dir($this->cacheDirectory)) {
-            return $this->failed($template, RenderFailure::FileAccessFailed, null);
+        $text = $this->engine->render($templatePath, $state);
+        if ($text instanceof RenderTemplateFailure) {
+            return match ($text) {
+                RenderTemplateFailure::TemplateMissing => RenderFailure::TemplateMissing,
+                RenderTemplateFailure::TemplateInvalid => RenderFailure::TemplateInvalid,
+                RenderTemplateFailure::FileAccessFailed => RenderFailure::FileAccessFailed,
+            };
         }
 
-        try {
-            return $this->engine->renderToString($template->name, $state);
-        } catch (TemplateNotFoundException $error) {
-            return $this->failed($template, RenderFailure::TemplateMissing, $error);
-        } catch (RuntimeException $error) {
-            return $this->failed($template, RenderFailure::FileAccessFailed, $error);
-        } catch (CompileException $error) {
-            return $this->failed($template, RenderFailure::TemplateInvalid, $error);
-        }
-    }
-
-    /**
-     * Logs the engine's explanation, which callers never see.
-     */
-    #[\NoDiscard]
-    private function failed(TemplatePath $template, RenderFailure $failure, ?\Exception $error): RenderFailure
-    {
-        $this->logger->error('Template rendering failed', ['template' => $template->name, 'failure' => $failure, 'exception' => $error, 'cacheDirectory' => $this->cacheDirectory]);
-
-        return $failure;
+        return $text;
     }
 }
