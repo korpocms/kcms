@@ -33,6 +33,7 @@ const meta = preview.meta({
     onProfile: fn(),
     onSettings: fn(),
     onSignOut: fn(),
+    transferNotice: "hidden",
     search: (
       <MolSearchTrigger
         label="Suchen"
@@ -110,6 +111,24 @@ export const ManyEntries = meta.story({
       },
     ],
     menuBadgeLabel: "Menü, 3 offene Registrierungen",
+  },
+});
+
+const transferNotice = "Dateien werden übertragen, anderes wartet.";
+
+// An upload or a download keeps the page waiting: the notice lies over the
+// page, away from the progress of the uploads in the bottom corner, and a
+// press goes through it.
+export const TransferNotice = meta.story({
+  args: { transferNotice: "shown" },
+  play: async ({ canvas }) => {
+    for (const region of canvas.getAllByRole("status")) {
+      await expect(region).toHaveTextContent(transferNotice);
+      await expect(region).toHaveStyle({
+        position: "fixed",
+        pointerEvents: "none",
+      });
+    }
   },
 });
 

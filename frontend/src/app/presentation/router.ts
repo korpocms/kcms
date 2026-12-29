@@ -43,6 +43,7 @@ import { validateSemesterSearch } from "./semester-origin";
 import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
+import type { TransferNoticeStore } from "./transfer-notice";
 
 /**
  * The signed-in user as the app's pages show them.
@@ -111,6 +112,8 @@ export type AppUser = {
 export type AppRouterContext = {
   /** The theme the user chose for this browser. */
   readonly colorScheme: ColorSchemeStore;
+  /** Whether an upload or a download keeps the user waiting. */
+  readonly transferNotice: TransferNoticeStore;
   /**
    * Whether the browser keeps the Secure cookies of the setup and the
    * session; without them, neither can work.

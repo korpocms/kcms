@@ -10,6 +10,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
 import { homeHref } from "./navigation";
+import type { TransferNoticeState } from "./transfer-notice";
 
 /**
  * The frame of every page for signed-in users: brandName, the name of
@@ -21,7 +22,8 @@ import { homeHref } from "./navigation";
  * content. search, the global search, sits between the name and the
  * navigation, in the sidebar or, on a phone, in the menu that also holds
  * the navigation and the account; menuBadgeLabel names its button while
- * something waits in it.
+ * something waits in it. While transferNotice is shown, a notice says that
+ * an upload or a download keeps the page waiting.
  */
 export function ShellPage(props: {
   brandName: string;
@@ -33,6 +35,7 @@ export function ShellPage(props: {
   onProfile: () => void;
   onSettings: () => void;
   onSignOut: () => void;
+  transferNotice: TransferNoticeState;
   search: ReactNode;
   content: ReactNode;
 }): ReactElement {
@@ -93,6 +96,7 @@ export function ShellPage(props: {
         />
       }
       content={props.content}
+      notice={noticeText(props.transferNotice, messages)}
       menu={{
         label: messages.menu,
         closeLabel: messages.closeMenu,
@@ -102,4 +106,16 @@ export function ShellPage(props: {
       }}
     />
   );
+}
+
+function noticeText(
+  state: TransferNoticeState,
+  messages: (typeof appMessages)["de-DE"]["shell"],
+): string | undefined {
+  switch (state) {
+    case "shown":
+      return messages.transferNotice;
+    case "hidden":
+      return undefined;
+  }
 }
