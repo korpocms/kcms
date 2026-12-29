@@ -99,7 +99,6 @@ export function useCircularsViewModel(facade: CircularsFacade) {
       case "outcomeUnknown":
         return outcome;
       case "serverError":
-      case "invalidResponse":
         return { kind: "failed" };
     }
   };

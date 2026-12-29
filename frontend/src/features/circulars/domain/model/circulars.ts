@@ -97,7 +97,9 @@ export type CircularSendOutcome =
   | { readonly kind: "outcomeUnknown" }
   | Exclude<
       RequestFailure,
-      { readonly kind: "timeout" } | { readonly kind: "unreachable" }
+      | { readonly kind: "timeout" }
+      | { readonly kind: "unreachable" }
+      | { readonly kind: "invalidResponse" }
     >;
 
 /**

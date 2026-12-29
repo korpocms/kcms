@@ -39,6 +39,9 @@ export function mutationOptionsOf<Outcome extends ChangeOutcome, Input>(
     ) => change.onSettled?.(input),
     // Failures are outcomes, so only a bug rejects.
     throwOnError: true,
+    // Without a connection the change fails at once. TanStack Query would
+    // otherwise hold it back and send it later, when nobody expects it.
+    networkMode: "always" as const,
   };
 }
 

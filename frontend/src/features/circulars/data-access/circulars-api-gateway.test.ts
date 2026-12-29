@@ -42,9 +42,15 @@ describe("sending a circular", () => {
     );
   });
 
-  it("has an unknown outcome without an answer", async () => {
-    for (const kind of ["timeout", "unreachable"] as const) {
-      await expect(send({ kind }).outcome).resolves.toEqual({
+  it("has an unknown outcome without an answer of the app", async () => {
+    for (const failure of [
+      { kind: "timeout" },
+      { kind: "unreachable" },
+      { kind: "invalidResponse" },
+      serverError(502, null),
+      serverError(504, null),
+    ] as const) {
+      await expect(send(failure).outcome).resolves.toEqual({
         kind: "outcomeUnknown",
       });
     }

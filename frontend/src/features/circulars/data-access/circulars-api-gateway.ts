@@ -13,6 +13,8 @@ type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
 const TOO_LARGE = 413;
+/** A gateway answers for PHP, which may still be sending. */
+const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 504]);
 
 /** Sending waits for the mail server once per batch of recipients. */
 const SEND_TIMEOUT_SECONDS = 120;
@@ -30,8 +32,8 @@ const REFUSALS: Readonly<Partial<Record<number, CircularRefusal>>> = {
 
 /**
  * The CircularsGateway on the Circulars operations of the API. A refusal
- * of sending becomes its reason, and a request without an answer an
- * unknown outcome, as the server may have sent the circular.
+ * of sending becomes its reason, and a request without an answer of
+ * the app an unknown outcome, as the server may have sent the circular.
  */
 export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
   return {
@@ -66,12 +68,15 @@ export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
           return { kind: "sent", ...result.data };
         case "timeout":
         case "unreachable":
+        case "invalidResponse":
           return { kind: "outcomeUnknown" };
         case "serverError": {
+          if (GATEWAY_STATUSES.has(result.status)) {
+            return { kind: "outcomeUnknown" };
+          }
           const reason = refusalOf(result);
           return reason === undefined ? result : { kind: "refused", reason };
         }
-        case "invalidResponse":
         case "cancelled":
           return result;
       }

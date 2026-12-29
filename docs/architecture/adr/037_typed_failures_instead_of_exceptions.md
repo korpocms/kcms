@@ -338,9 +338,10 @@ The same principle applies to TypeScript:
     would need a second check for the reason, and failure classes would
     be compared by identity, which plain data does not need.
 -   **Operations that must not run twice** name the case that no answer
-    came. A timeout or a lost connection leaves the outcome unknown, so
-    the gateway turns both into a kind such as `outcomeUnknown`, and the
-    page asks the user to check before trying again.
+    came. A timeout, a lost connection, or an answer that is not the
+    app's, such as a 502 or 504 of a gateway, leaves the outcome unknown,
+    so the API gateway turns them into a kind such as `outcomeUnknown`,
+    and the page asks the user to check before trying again.
 -   The `network` core module's RPC client returns failures instead of
     rejecting with `ApiProblem` or `ApiUnreachable`, and gateways
     return them instead of rethrowing.
