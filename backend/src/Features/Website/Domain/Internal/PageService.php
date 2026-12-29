@@ -35,6 +35,7 @@ final readonly class PageService
         private PageStore $pages,
         private BlockCatalog $catalog,
         private BlockValidator $validator,
+        private ReferenceValidator $references,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
@@ -176,6 +177,13 @@ final readonly class PageService
         $invalid = $this->validator->validate($blocks);
         if (null !== $titleProblem || null !== $invalid) {
             return new DraftInvalid($titleProblem, $invalid->problems ?? []);
+        }
+        $referenceProblems = $this->references->problems($blocks);
+        if ($referenceProblems instanceof CheckReferencesFailure) {
+            return SaveDraftRefused::DatabaseFailed;
+        }
+        if ([] !== $referenceProblems) {
+            return new DraftInvalid(null, $referenceProblems);
         }
         $draft = $this->pages->draft($pageId);
         if ($draft instanceof DraftRevisionFailure) {

@@ -14,4 +14,16 @@ enum FieldKind
 
     /** Several paragraphs in the Markdown subset of MarkdownRenderer. */
     case RichText;
+
+    /** An uploaded image with an alternative text. */
+    case Image;
+
+    /** One of a few options. */
+    case Choice;
+
+    /** A label and a page of the website or another address. */
+    case Link;
+
+    /** Entries that repeat the same fields. */
+    case List;
 }

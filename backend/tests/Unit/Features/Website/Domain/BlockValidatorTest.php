@@ -72,6 +72,84 @@ final class BlockValidatorTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $values of a hero with a title
+     */
+    #[DataProvider('heroValues')]
+    public function testValuesOfHeroFields(array $values, ?string $field, ?BlockProblemKind $kind): void
+    {
+        $expected = null === $field || null === $kind ? null : new BlocksInvalid([new BlockProblem(0, [$field], $kind)]);
+
+        self::assertEquals($expected, self::validate([new Block('a', 'core/hero/v1', ['layout' => 'centered', 'title' => 'Titel', ...$values])]));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, null|string, null|BlockProblemKind}>
+     */
+    public static function heroValues(): iterable
+    {
+        $image = static fn (?string $id, string $alt, bool $isDecorative): array => ['image' => ['id' => $id, 'alt' => $alt, 'isDecorative' => $isDecorative]];
+        $link = static fn (string $label, ?string $pageId, ?string $url): array => ['primaryLink' => ['label' => $label, 'pageId' => $pageId, 'url' => $url]];
+
+        yield 'unknown option' => [['layout' => 'diagonal'], 'layout', BlockProblemKind::ValueOfWrongType];
+
+        yield 'no option' => [['layout' => null], 'layout', BlockProblemKind::ValueMissing];
+
+        yield 'no image' => [$image(null, '', false), null, null];
+
+        yield 'described image' => [$image('i', 'Das Haus', false), null, null];
+
+        yield 'decorative image' => [$image('i', '', true), null, null];
+
+        yield 'image without a description' => [$image('i', ' ', false), 'image', BlockProblemKind::AltMissing];
+
+        yield 'long description' => [$image('i', str_repeat('ä', 301), false), 'image', BlockProblemKind::ValueTooLong];
+
+        yield 'image with another key' => [['image' => ['id' => 'i', 'alt' => 'x', 'isDecorative' => false, 'url' => 'x']], 'image', BlockProblemKind::ValueOfWrongType];
+
+        yield 'image as text' => [['image' => 'i'], 'image', BlockProblemKind::ValueOfWrongType];
+
+        yield 'empty link' => [$link('', null, ''), null, null];
+
+        yield 'link to a page' => [$link('Mehr', 'p', null), null, null];
+
+        yield 'link to an address' => [$link('Mehr', null, 'https://verein.example/ü?a=b#c'), null, null];
+
+        yield 'link to a mail address' => [$link('Schreib uns', null, 'mailto:info@verein.example'), null, null];
+
+        yield 'link to a telephone' => [$link('Ruf an', null, 'tel:+49-30-1234'), null, null];
+
+        yield 'link without a label' => [$link(' ', 'p', null), 'primaryLink', BlockProblemKind::LinkIncomplete];
+
+        yield 'link without a target' => [$link('Mehr', null, null), 'primaryLink', BlockProblemKind::LinkIncomplete];
+
+        yield 'link with two targets' => [$link('Mehr', 'p', 'https://verein.example'), 'primaryLink', BlockProblemKind::ValueOfWrongType];
+
+        foreach (['javascript:alert(1)', 'JavaScript:alert(1)', "java\nscript:alert(1)", 'data:text/html,x', 'http://verein.example', '//verein.example', '/app/', 'https:verein.example', "https://verein.example\njavascript:x", 'mailto:', 'vbscript:x'] as $address) {
+            yield 'link to '.json_encode($address) => [$link('Mehr', null, $address), 'primaryLink', BlockProblemKind::AddressInvalid];
+        }
+    }
+
+    public function testAProblemInsideAListNamesItsEntry(): void
+    {
+        $image = ['id' => 'i', 'alt' => 'Haus', 'isDecorative' => false];
+        $cards = static fn (mixed $cards): Block => new Block('a', 'core/image-cards/v1', ['cards' => $cards]);
+
+        self::assertNull(self::validate([$cards([['image' => $image, 'title' => 'Eins']])]));
+        self::assertEquals(new BlocksInvalid([
+            new BlockProblem(0, ['cards', 0, 'color'], BlockProblemKind::FieldUnknown),
+            new BlockProblem(0, ['cards', 0, 'title'], BlockProblemKind::ValueMissing),
+            new BlockProblem(0, ['cards', 1, 'image'], BlockProblemKind::ValueMissing),
+            new BlockProblem(0, ['cards', 2], BlockProblemKind::ValueOfWrongType),
+        ]), self::validate([$cards([['image' => $image, 'color' => 'red'], ['title' => 'Zwei'], 'drei'])]));
+        self::assertEquals(new BlocksInvalid([new BlockProblem(0, ['cards'], BlockProblemKind::TooFewEntries)]), self::validate([$cards([])]));
+        self::assertEquals(new BlocksInvalid([new BlockProblem(0, ['cards'], BlockProblemKind::ValueOfWrongType)]), self::validate([$cards(['x' => []])]));
+        self::assertEquals(
+            new BlocksInvalid([new BlockProblem(0, ['cards'], BlockProblemKind::TooManyEntries)]),
+            self::validate([$cards(array_fill(0, 13, ['image' => $image, 'title' => 'Karte']))]),
+        );
+    }
+
+    /**
      * @param list<Block> $blocks
      */
     private static function validate(array $blocks): ?BlocksInvalid
