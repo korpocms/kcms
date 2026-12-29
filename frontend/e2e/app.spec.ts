@@ -447,6 +447,53 @@ function rgb(color: string): string {
   return `rgb(${red}, ${green}, ${blue})`;
 }
 
+test("the administrator publishes a page that visitors read", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/app/login");
+  await logIn(page);
+  await page.getByRole("link", { name: "Seiten" }).click();
+  await expect(page).toHaveURL(/\/app\/pages$/);
+
+  await page.getByRole("button", { name: "Seite anlegen" }).first().click();
+  await page.getByLabel("Titel").fill("Unser Haus");
+  await page.getByLabel("Adresse").fill("unser-haus");
+  await page.getByRole("button", { name: "Anlegen", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Unser Haus" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Baustein hinzufügen" }).click();
+  await page.getByRole("menuitem", { name: "Text", exact: true }).click();
+  await page.getByLabel("Überschrift").fill("Geschichte");
+  await page.getByLabel("Text", { exact: true }).fill("Erbaut **1901**.");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  const publish = page.getByRole("button", { name: "Veröffentlichen" });
+  await expect(publish).toBeEnabled();
+  await expectAccessible(page);
+
+  // Saving alone shows visitors nothing.
+  const visitor = await browser.newContext();
+  const visitorPage = await visitor.newPage();
+  const address = new URL("/unser-haus", page.url()).href;
+  expect((await visitorPage.goto(address))?.status()).toBe(404);
+
+  await publish.click();
+  await expect(page.getByText("Veröffentlicht", { exact: true })).toBeVisible();
+
+  expect((await visitorPage.goto(address))?.status()).toBe(200);
+  await expect(
+    visitorPage.getByRole("heading", { level: 1, name: "Unser Haus" }),
+  ).toBeVisible();
+  await expect(
+    visitorPage.getByRole("heading", { level: 2, name: "Geschichte" }),
+  ).toBeVisible();
+  await expect(visitorPage.getByText("Erbaut 1901.")).toBeVisible();
+  await expectAccessible(visitorPage);
+  await visitor.close();
+});
+
 /**
  * The code of the setup code file, which the first status request of the
  * setup writes. An administrator reads it through FTP.
