@@ -493,6 +493,16 @@ test("the administrator publishes a page that visitors read", async ({
   await expect(visitorPage.getByText("Erbaut 1901.")).toBeVisible();
   await expect(visitorPage.locator(".band-primary")).toHaveCount(1);
   await expectAccessible(visitorPage);
+
+  // On a phone the menu opens from the bar at the top.
+  await visitorPage.setViewportSize({ width: 390, height: 844 });
+  const login = visitorPage.getByRole("link", { name: "Login" });
+  await expect(login).toBeHidden();
+  await visitorPage.locator("summary", { hasText: "Menü" }).click();
+  await expect(login).toBeVisible();
+  await expectAccessible(visitorPage);
+  await login.click();
+  await expect(visitorPage).toHaveURL(/\/app\/login$/);
   await visitor.close();
 });
 

@@ -10,10 +10,12 @@ export const BLOCK_ICONS_FILE =
   "backend/src/Features/Website/Presentation/Html/Views/icon.latte";
 
 /**
- * The glyphs that blocks draw. Authors choose among all but the first two,
- * by the names in BlockCatalog of the website feature.
+ * The glyphs that the pages draw. Authors choose among all but the first
+ * four, by the names in BlockCatalog of the website feature.
  */
 const blockGlyphs = [
+  "menu",
+  "close",
   "check",
   "chevronDown",
   "home",

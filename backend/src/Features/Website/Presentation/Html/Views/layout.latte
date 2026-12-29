@@ -31,17 +31,20 @@
     <p n:if="$isPreview" class="preview-note">Vorschau des letzten gespeicherten Stands. Besucher sehen ihn erst, wenn er veröffentlicht ist.</p>
     <header class="site-header">
       <a href="/">{$siteName}</a>
-      <nav n:if="$navigation !== []" aria-label="Hauptnavigation">
-        <ul>
-          <li n:foreach="$navigation as $item"><a href="{$item->href}" n:attr="aria-current: $item->isCurrent ? page : null">{$item->label}</a></li>
-        </ul>
-      </nav>
+      <details class="site-menu">
+        <summary><span class="visually-hidden">Menü</span>{include 'icon.latte', icon: 'menu'}{include 'icon.latte', icon: 'close'}</summary>
+      </details>
+      <div class="site-menu-content">
+        <nav n:if="$navigation !== []" aria-label="Hauptnavigation">
+          <ul>
+            <li n:foreach="$navigation as $item"><a href="{$item->href}" n:attr="aria-current: $item->isCurrent ? page : null">{$item->label}</a></li>
+          </ul>
+        </nav>
+        <a class="button" href="/app/login">Login</a>
+      </div>
     </header>
     <main>
       {$content}
     </main>
-    <footer class="site-footer">
-      <a href="/app/">Interner Bereich</a>
-    </footer>
   </body>
 </html>

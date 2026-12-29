@@ -98,6 +98,18 @@ final class SiteViewsTest extends TestCase
         self::assertStringNotContainsString('og:site_name', $html);
     }
 
+    public function testEveryDocumentLeadsToTheLogin(): void
+    {
+        $notFound = $this->views(null)->renderNotFound(null);
+        self::assertNotInstanceOf(RenderNotFoundFailure::class, $notFound);
+
+        // Also without a navigation.
+        foreach ([$this->page(null, []), (string) $notFound] as $html) {
+            self::assertStringContainsString('<a class="button" href="/app/login">Login</a>', $html);
+            self::assertStringNotContainsString('<nav', $html);
+        }
+    }
+
     public function testEveryDocumentShowsTheColoursOfTheInstallation(): void
     {
         $notFound = $this->views(null)->renderNotFound(null);

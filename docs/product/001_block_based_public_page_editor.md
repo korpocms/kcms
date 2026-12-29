@@ -164,7 +164,9 @@ The first version lets administrators build simple pages:
 - **Navigation:** a flat, ordered list in the header of every public page.
   An entry has a text and leads to a page or to an external https address.
   Changes show as soon as they are saved. Visitors do not see entries to
-  pages that are not published.
+  pages that are not published. On a phone the entries are in a menu that
+  opens from the bar at the top; the name of the site stays visible.
+- **Login:** a button beside the navigation leads to the login of the app.
 - **Settings of the site:** the homepage, chosen among the published pages,
   and the address that gets the messages of the contact form. Once a
   homepage is chosen there always is one; until then `/` shows a

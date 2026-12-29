@@ -277,10 +277,11 @@ leaves the public site without explanation.
 -   PHP answers `/robots.txt` and `/sitemap.xml`; a file of that name in
     `public/` would shadow them. `lastmod` is when the published revision
     was saved. The names contain a dot, so no page can have them.
--   The navigation in the header is a list that wraps on narrow screens,
-    without JavaScript. The entry of the current page carries
-    `aria-current="page"`. If it cannot be read, the page is shown
-    without it.
+-   The header names the site and holds the menu: the navigation and a
+    button to `/app/login`. On a phone it stays in view, and a `details`
+    element opens the menu below it, without JavaScript. The entry of the current page carries
+    `aria-current="page"`. If the navigation cannot be read, the page
+    is shown without it.
 -   Filter sitemap entries by publication state, access policy, and
     indexing choice.
 -   Link `/content/appearance/theme.css` and `/app/public-site.css` in
@@ -324,6 +325,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Move login to menu  Project stakeholders
   2026-12-29  Share the theme     Project stakeholders
   2026-12-29  Add social image    Project stakeholders
   2026-12-29  Share design tokens Project stakeholders
