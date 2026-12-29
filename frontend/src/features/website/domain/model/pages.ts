@@ -44,15 +44,28 @@ type FieldOf<Kind extends string, Rules = unknown> = {
 
 type TextRules = { readonly maxLength: number | null };
 
+type NumberRules = {
+  readonly minimum: number | null;
+  readonly maximum: number | null;
+  /** The number a new block starts with. */
+  readonly default: number | null;
+};
+
 /**
  * A field of a block type. The kind decides its rules, its value, and
  * the control that edits it, so a new kind is a new member here and an
  * arm in every switch over kind.
  */
-export type Field = FieldOf<"text", TextRules> | FieldOf<"richText", TextRules>;
+export type Field =
+  | FieldOf<"text", TextRules>
+  | FieldOf<"richText", TextRules>
+  | FieldOf<"number", NumberRules>;
 
 /** The value of a field. Fields of several kinds may share one. */
-export type FieldValue = { readonly kind: "text"; readonly text: string };
+export type FieldValue =
+  | { readonly kind: "text"; readonly text: string }
+  /** Null while the input is empty. */
+  | { readonly kind: "number"; readonly number: number | null };
 
 export type NamedValue = {
   readonly name: string;

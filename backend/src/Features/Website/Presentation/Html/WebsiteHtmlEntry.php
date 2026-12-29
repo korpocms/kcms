@@ -46,7 +46,7 @@ final readonly class WebsiteHtmlEntry
         LoggerInterface $logger,
         ?string $siteName,
     ) {
-        $this->views = new SiteViews($renderer, new BlockViews($renderer, $markdown), $logger, $siteName);
+        $this->views = new SiteViews($renderer, new BlockViews($renderer, $markdown, $pages), $logger, $siteName);
     }
 
     /**
@@ -75,7 +75,8 @@ final readonly class WebsiteHtmlEntry
         }
         $html = $this->views->renderPage($page);
 
-        // A new revision is visible at once.
+        // A new revision is visible at once. Always private, never shared
+        // by caches: blocks show what this visitor may see (ADR 021).
         return $html instanceof RenderPageFailure
             ? Problem::internalError()->toResponse()
             : Response::html((string) $html)->withHeader('Cache-Control', 'private, no-cache');

@@ -20,6 +20,7 @@ enum RevisionProblemKind
     case ValueOfWrongType;
     case ValueTooLong;
     case ValueNotOneLine;
+    case ValueOutOfRange;
 
     public static function of(BlockProblemKind $kind): self
     {
@@ -33,6 +34,7 @@ enum RevisionProblemKind
             BlockProblemKind::ValueOfWrongType => self::ValueOfWrongType,
             BlockProblemKind::ValueTooLong => self::ValueTooLong,
             BlockProblemKind::ValueNotOneLine => self::ValueNotOneLine,
+            BlockProblemKind::ValueOutOfRange => self::ValueOutOfRange,
         };
     }
 }

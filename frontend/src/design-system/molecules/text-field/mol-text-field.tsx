@@ -15,7 +15,8 @@ import { field } from "./mol-text-field.css.ts";
  * browser and password managers what the field holds, so they can fill it.
  * With suggestions, the browser offers them while the user types; any
  * other text stays allowed. With isMultiline, the field takes several
- * lines, such as a description, and offers no suggestions.
+ * lines, such as a description, and offers no suggestions. The numeric
+ * inputMode makes touch keyboards show digits; the caller drops others.
  */
 export function MolTextField(props: {
   label: string;
@@ -38,6 +39,7 @@ export function MolTextField(props: {
     | "new-password";
   suggestions?: readonly string[];
   isMultiline?: boolean;
+  inputMode?: "numeric";
 }): ReactElement {
   return (
     <TextField
@@ -45,6 +47,7 @@ export function MolTextField(props: {
       value={props.value}
       onChange={props.onChange}
       type={props.type ?? "text"}
+      inputMode={props.inputMode}
       autoComplete={props.autoComplete}
       isRequired={props.isRequired ?? false}
       isInvalid={props.error !== undefined}

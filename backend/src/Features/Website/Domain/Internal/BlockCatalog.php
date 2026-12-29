@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Website\Domain\Internal;
 
 use Kcms\Features\Website\Domain\Model\BlockDefinition;
+use Kcms\Features\Website\Domain\Model\NumberField;
 use Kcms\Features\Website\Domain\Model\RichTextField;
 use Kcms\Features\Website\Domain\Model\TextField;
 
@@ -23,6 +24,11 @@ final readonly class BlockCatalog
             new BlockDefinition('core/text/v1', 'Text', [
                 new TextField('title', 'Überschrift'),
                 new RichTextField('text', 'Text', isRequired: true),
+            ]),
+            new BlockDefinition('core/events/v1', 'Nächste Veranstaltungen', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text'),
+                new NumberField('count', 'Anzahl der Termine', minimum: 1, maximum: 20, default: 5),
             ]),
         ];
     }

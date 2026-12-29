@@ -8,7 +8,7 @@ namespace Kcms\Features\Website\Domain\Model;
  * One attribute of a block type (ADR 023): its name in the stored
  * attributes, the label the editor shows, and the rules for its value.
  *
- * @phpstan-sealed TextField|RichTextField
+ * @phpstan-sealed TextField|RichTextField|NumberField
  */
 interface Field
 {

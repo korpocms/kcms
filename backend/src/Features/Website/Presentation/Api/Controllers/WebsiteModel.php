@@ -98,6 +98,7 @@ final class WebsiteModel
             RevisionProblemKind::ValueOfWrongType => 'The value does not fit the kind of the field.',
             RevisionProblemKind::ValueTooLong => 'The text is too long.',
             RevisionProblemKind::ValueNotOneLine => 'The text has more than one line.',
+            RevisionProblemKind::ValueOutOfRange => 'The number is outside the bounds of the field.',
         };
         if (null === $problem->blockIndex) {
             return new RequestViolation('/title', $detail);
@@ -147,15 +148,15 @@ final class WebsiteModel
 
     private static function field(FieldView $field): WebsiteField
     {
-        return new WebsiteField($field->name, $field->label, self::kind($field->kind), $field->isRequired, $field->maxLength);
+        return new WebsiteField($field->name, $field->label, self::kind($field->kind), $field->isRequired, $field->maxLength, $field->minimum, $field->maximum, $field->default);
     }
 
     /**
      * The value a block gets from the API; null does not fit any field.
      */
-    private static function valueOf(WebsiteFieldValue $value): ?string
+    private static function valueOf(WebsiteFieldValue $value): int|string|null
     {
-        return $value->text;
+        return $value->text ?? $value->number;
     }
 
     /**
@@ -172,17 +173,19 @@ final class WebsiteModel
     {
         return match ($field->kind) {
             FieldKind::Text, FieldKind::RichText => new WebsiteFieldValue($field->name, text: $values->text($field->name)),
+            FieldKind::Number => new WebsiteFieldValue($field->name, number: $values->number($field->name) ?? $field->default),
         };
     }
 
     /**
-     * @return 'richText'|'text'
+     * @return 'number'|'richText'|'text'
      */
     private static function kind(FieldKind $kind): string
     {
         return match ($kind) {
             FieldKind::Text => 'text',
             FieldKind::RichText => 'richText',
+            FieldKind::Number => 'number',
         };
     }
 }

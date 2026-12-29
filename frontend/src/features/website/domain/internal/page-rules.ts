@@ -57,23 +57,31 @@ export function isSlug(slug: string): boolean {
   return slug.length <= MAX_SLUG_LENGTH && SLUG.test(slug);
 }
 
-/** The value of a field nobody filled in yet. */
+/** The value a field of a new block starts with. */
 export function emptyValue(field: Field): FieldValue {
   switch (field.kind) {
     case "text":
     case "richText":
       return { kind: "text", text: "" };
+    case "number":
+      return { kind: "number", number: field.default };
   }
 }
 
-export type FieldIssue = "none" | "required" | "too-long";
+export type FieldIssue = "none" | "required" | "too-long" | "out-of-range";
 
 /** What is wrong with a value, as the backend checks it (ADR 023). */
 export function fieldIssue(field: Field, value: FieldValue): FieldIssue {
   switch (field.kind) {
     case "text":
     case "richText":
-      return textIssue(value.text, field.isRequired, field.maxLength);
+      return textIssue(
+        value.kind === "text" ? value.text : "",
+        field.isRequired,
+        field.maxLength,
+      );
+    case "number":
+      return numberIssue(value.kind === "number" ? value.number : null, field);
   }
 }
 
@@ -103,6 +111,19 @@ function completed(block: Block, type: BlockType): Block {
         emptyValue(field),
     })),
   };
+}
+
+function numberIssue(
+  number: number | null,
+  field: Extract<Field, { kind: "number" }>,
+): "none" | "required" | "out-of-range" {
+  if (number === null) {
+    return field.isRequired ? "required" : "none";
+  }
+  return (field.minimum !== null && number < field.minimum) ||
+    (field.maximum !== null && number > field.maximum)
+    ? "out-of-range"
+    : "none";
 }
 
 function textIssue(

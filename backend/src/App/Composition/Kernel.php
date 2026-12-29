@@ -40,6 +40,7 @@ use Kcms\App\Workflows\PhotosPersonNames;
 use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
+use Kcms\App\Workflows\WebsiteUpcomingEvents;
 use Kcms\App\Workflows\WorkerParallelRequestLimit;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -1103,13 +1104,20 @@ final class Kernel implements Entry
 
     /**
      * The Website facade, the public pages, or null while no database is
-     * configured.
+     * configured. It sees events through the Events facade (ADR 023).
      */
     public function website(): ?WebsiteFacade
     {
         $persistence = $this->persistence();
+        $events = $this->events();
 
-        return null === $persistence ? null : $this->website ??= new WebsiteFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('website'));
+        return null === $persistence || null === $events ? null : $this->website ??= new WebsiteFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('website'),
+            new WebsiteUpcomingEvents($events, $this->clock(), $this->log()->channel('website')),
+        );
     }
 
     /**

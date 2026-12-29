@@ -45,6 +45,14 @@ const draft: RevisionDraft = {
         { name: "text", value: { kind: "text", text: "Hallo" } },
       ],
     },
+    {
+      id: "b3",
+      type: "core/events/v1",
+      values: [
+        { name: "count", value: { kind: "number", number: 3 } },
+        { name: "empty", value: { kind: "number", number: null } },
+      ],
+    },
   ],
 };
 
@@ -71,6 +79,11 @@ describe("saving", () => {
             { name: "title", text: "" },
             { name: "text", text: "Hallo" },
           ],
+        },
+        {
+          id: "b3",
+          type: "core/events/v1",
+          values: [{ name: "count", number: 3 }, { name: "empty" }],
         },
       ],
     });
@@ -118,6 +131,47 @@ describe("a page", () => {
     await expect(
       gatewayWith(refused(422, 1)).gateway.page("p-1", signal),
     ).resolves.toEqual({ kind: "success", data: null });
+  });
+
+  it("has the number and the bounds of a number field", async () => {
+    const field = {
+      name: "count",
+      label: "Anzahl",
+      kind: "number",
+      isRequired: true,
+      minimum: 1,
+      maximum: 20,
+      default: 5,
+    };
+    const { gateway } = gatewayWith({
+      kind: "success",
+      data: {
+        blocks: [
+          {
+            id: "b1",
+            type: "core/events/v1",
+            values: [{ name: "count", number: 3 }],
+          },
+        ],
+        blockTypes: [
+          {
+            type: "core/events/v1",
+            label: "Veranstaltungen",
+            fields: [{ ...field, maxLength: null }],
+          },
+        ],
+      },
+    });
+    await expect(gateway.page("p-1", signal)).resolves.toMatchObject({
+      data: {
+        blocks: [
+          {
+            values: [{ name: "count", value: { kind: "number", number: 3 } }],
+          },
+        ],
+        blockTypes: [{ fields: [field] }],
+      },
+    });
   });
 
   it("is refused creation by its address or its values", async () => {

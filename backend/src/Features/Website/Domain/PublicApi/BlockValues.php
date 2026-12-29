@@ -25,4 +25,14 @@ final readonly class BlockValues
 
         return is_string($value) ? trim($value) : '';
     }
+
+    /**
+     * The value of a number field, or null without one.
+     */
+    public function number(string $field): ?int
+    {
+        $value = $this->values[$field] ?? null;
+
+        return is_int($value) ? $value : null;
+    }
 }

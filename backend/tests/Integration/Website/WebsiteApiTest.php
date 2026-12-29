@@ -23,6 +23,7 @@ use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteErrorCode;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Psr\Log\NullLogger;
 
 /**
@@ -45,10 +46,16 @@ final class WebsiteApiTest extends WebsiteTestCase
         $page = self::string($this->call('website.pages.create', ['title' => ' Unser Haus ', 'slug' => $slug]), 'pageId');
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
+        $noBounds = ['minimum' => null, 'maximum' => null, 'default' => null];
         self::assertEquals([
             ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
-                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200],
-                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000],
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noBounds,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noBounds,
+            ]],
+            ['type' => 'core/events/v1', 'label' => 'Nächste Veranstaltungen', 'fields' => [
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noBounds,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => false, 'maxLength' => 20000] + $noBounds,
+                ['name' => 'count', 'label' => 'Anzahl der Termine', 'kind' => 'number', 'isRequired' => true, 'maxLength' => null, 'minimum' => 1, 'maximum' => 20, 'default' => 5],
             ]],
         ], $created['blockTypes']);
 
@@ -100,6 +107,22 @@ final class WebsiteApiTest extends WebsiteTestCase
         self::assertSame(400, $response->status);
         self::assertSame(['/title', '/blocks/0/values/0', '/blocks/0/values/1', '/blocks/1', '/blocks/2'], self::pointers($response));
         self::assertSame(1, $this->call('website.pages.get', ['pageId' => $page])['latestRevision']);
+    }
+
+    public function testANumberIsSavedWithinItsBounds(): void
+    {
+        $this->cookie = $this->logInAdministrator();
+        $page = $this->storePage('termine', []);
+        $save = fn (array $count): array => ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Termine', 'blocks' => [
+            ['id' => 'b1', 'type' => 'core/events/v1', 'values' => [['name' => 'title', 'text' => ''], ['name' => 'text', 'text' => ''], ['name' => 'count', ...$count]]],
+        ]];
+
+        foreach ([['number' => 0], ['number' => 21], ['text' => '3'], []] as $invalid) {
+            self::assertSame(['/blocks/0/values/2'], self::pointers($this->respond('website.revisions.save', $save($invalid))));
+        }
+        $valid = $save(['number' => 3]);
+        $this->call('website.revisions.save', $valid);
+        self::assertEquals($valid['blocks'], $this->call('website.pages.get', ['pageId' => $page])['blocks']);
     }
 
     public function testAnInvalidAddressIsRefused(): void
@@ -175,7 +198,7 @@ final class WebsiteApiTest extends WebsiteTestCase
         $security = new Security(new NullLogger());
         $security->authenticate($principal);
 
-        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger());
+        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new FixedUpcomingEvents());
     }
 
     /**

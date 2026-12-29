@@ -181,6 +181,9 @@ answer addresses, so plugins still cannot claim public URLs. The sub-page
 uses the template and the access rules of its page, and the block
 supplies its title, content, and metadata.
 
+This is deferred: the events block (ADR 023) lists dates without links,
+and every address below a page answers like a missing one.
+
 ### Return address of the login
 
 `next` in `/app/login?next=<path>` is a path of the site from its root,
@@ -233,7 +236,9 @@ leaves the public site without explanation.
     missing page. The homepage is previewed at its slug; `/` ignores the
     parameter.
 -   Pages are sent with `Cache-Control: private, no-cache`, so a
-    publication is visible at once. The slug of the homepage answers
+    publication is visible at once. They are never `public`: blocks such
+    as the events block show what the principal of the request may see.
+    The slug of the homepage answers
     with a temporary redirect to `/`.
 -   Serve the React application at `/app/`, reserve `/api/` for the
     PHP API, `/content/` for delivered content (ADR 041), `/feeds/`
@@ -283,6 +288,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Defer subpaths      Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Define login return Project stakeholders
   2026-12-29  Record the preview  Project stakeholders
