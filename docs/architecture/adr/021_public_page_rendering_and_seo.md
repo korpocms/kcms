@@ -221,7 +221,7 @@ leaves the public site without explanation.
 
 -   The Website feature answers every public path through `WebsiteHtmlEntry`
     once the setup is finished. Before that, and at `/` until a homepage
-    is published, a placeholder page stands in. Installation does not
+    is chosen, a placeholder page stands in. Installation does not
     provision a homepage yet.
 -   Public pages load no JavaScript. Their style sheet is
     `/content/website/public.css` (ADR 041).
@@ -242,8 +242,22 @@ leaves the public site without explanation.
 -   Return correct HTTP status codes for published, unpublished,
     redirected, and missing pages; restricted content answers like
     missing content.
--   Use canonical public URLs in page metadata and sitemap entries.
--   Update `robots.txt` to identify the generated sitemap.
+-   The canonical URL, `og:url`, and the sitemap use the main address of
+    the association settings, the first instance origin (ADR 030), never
+    the `Host` header. Without a main address pages carry neither URL,
+    `/sitemap.xml` answers `404`, and `/robots.txt` names no sitemap.
+-   The document title is the search title as written, or else the title
+    of the page with the name of the association. A shared link shows the
+    social title, else the search title, else the title of the page, and
+    the social description, else the description. Previews carry none of
+    this metadata.
+-   PHP answers `/robots.txt` and `/sitemap.xml`; a file of that name in
+    `public/` would shadow them. `lastmod` is when the published revision
+    was saved. The names contain a dot, so no page can have them.
+-   The navigation in the header is a list that wraps on narrow screens,
+    without JavaScript. The entry of the current page carries
+    `aria-current="page"`. If it cannot be read, the page is shown
+    without it.
 -   Filter sitemap entries by publication state, access policy, and
     indexing choice.
 -   Keep instance-level site identity and shared template metadata
@@ -260,10 +274,10 @@ content.
 
 ## Open Questions
 
--   [ ] Which core blocks and defined SEO attributes belong in the first
-    release? Postponed with the block-based page editor (ADR 023); the
-    first development release shows only a placeholder homepage
-    (ADR 001).
+-   [ ] Which core blocks belong in the first release (ADR 023)? The SEO
+    attributes of the first version are the search title, description,
+    social title, social description, and indexing choice. The social
+    image is open until pages can hold images.
 -   [x] What page-level HTTP behavior should be used for restricted
     pages for users who are not signed in? A `404` page in the public
     design with a hint and a login button (see Missing and restricted
@@ -283,6 +297,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Record SEO, sitemap Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Define login return Project stakeholders
   2026-12-29  Record the preview  Project stakeholders
