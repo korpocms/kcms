@@ -3,6 +3,8 @@ import { vars } from "../../tokens/contract.css.ts";
 
 // A row of a menu: the label at the start, the tick at the end.
 export const option = style({
+  // Holds the hidden input, which otherwise makes the document scroll.
+  position: "relative",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
