@@ -11,7 +11,7 @@ export const list = style({
 });
 
 // A framed group, so several groups of the same fields stay apart. It
-// takes the focus only from code, after it was added.
+// takes the focus only from code, after another one was removed.
 export const group = style({
   display: "flex",
   flexDirection: "column",

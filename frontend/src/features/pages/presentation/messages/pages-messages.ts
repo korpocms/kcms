@@ -133,6 +133,7 @@ export const pagesMessages = defineCatalog({
       saved: "Gespeichert.",
       published: "Veröffentlicht.",
       unpublished: "Zurückgezogen.",
+      added: "Der Baustein steht jetzt am Ende der Seite.",
       moved: (position: number, count: number): string =>
         `Der Baustein steht jetzt an Stelle ${position} von ${count}.`,
     },

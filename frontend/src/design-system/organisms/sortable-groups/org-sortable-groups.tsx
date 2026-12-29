@@ -28,9 +28,8 @@ export type SortableGroup = {
  * page. Buttons move a group one place up or down, or remove it, so
  * pointer and keyboard work alike; onMove gets the group and its new
  * index, and the caller reorders the groups. The pressed button keeps the
- * focus while its group moves, so pressing on moves it further. A group
- * that is added takes the focus, and after a removal the group that takes
- * its place. emptyText shows while there are none.
+ * focus while its group moves, so pressing on moves it further. After a
+ * removal, the group that takes its place has the focus. emptyText shows while there are none.
  */
 export function OrgSortableGroups(props: {
   label: string;
@@ -45,7 +44,7 @@ export function OrgSortableGroups(props: {
   const shownIds = useRef(props.groups.map((entry) => entry.id));
   const ids = props.groups.map((entry) => entry.id);
 
-  // Moving an element in the document takes the focus from its content.
+  // Moving or removing an element in the document takes the focus from its content.
   useLayoutEffect(() => {
     const before = shownIds.current;
     if (before.join() === ids.join()) {
@@ -60,19 +59,14 @@ export function OrgSortableGroups(props: {
       }
       return;
     }
-    const at =
-      ids.length > before.length
-        ? ids.findIndex((id) => !before.includes(id))
-        : Math.min(
-            before.findIndex((id) => !ids.includes(id)),
-            ids.length - 1,
-          );
-    const target = listElement.current?.children.item(at);
-    if (
-      target instanceof HTMLElement &&
-      (ids.length > before.length || button !== null)
-    ) {
-      target.focus();
+    if (button !== null && ids.length < before.length) {
+      const at = before.findIndex((id) => !ids.includes(id));
+      const next = listElement.current?.children.item(
+        Math.min(at, ids.length - 1),
+      );
+      if (next instanceof HTMLElement) {
+        next.focus();
+      }
     }
   });
 

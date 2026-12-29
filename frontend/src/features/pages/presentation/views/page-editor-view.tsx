@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
@@ -64,7 +63,7 @@ export type EditorDialog =
 export type EditorToast =
   | { readonly kind: "none" }
   | {
-      readonly kind: "saved" | "published" | "unpublished";
+      readonly kind: "saved" | "published" | "unpublished" | "added";
       readonly key: string;
     }
   | {
@@ -190,11 +189,10 @@ export function PageEditorView(
                 opensInNewTab
               />
             ),
-            secondaryActions: publishAction(
-              form.publish,
-              props.onPublish,
-              messages,
-            ),
+            secondaryActions: [
+              ...reloadAction(form.notice, props.onAsk, messages),
+              ...publishAction(form.publish, props.onPublish, messages),
+            ],
             primaryAction: {
               label: messages.editor.save,
               onPress: props.onSave,
@@ -203,10 +201,7 @@ export function PageEditorView(
           }}
           content={
             <>
-              <EditorNoticeBox
-                notice={form.notice}
-                onReload={() => props.onAsk("discard")}
-              />
+              <EditorNoticeBox notice={form.notice} />
               <Unsaved changes={form.changes} />
               <MolTextField
                 label={messages.editor.title}
@@ -232,6 +227,32 @@ export function PageEditorView(
         />
       );
     }
+  }
+}
+
+/** After a refused save, the header offers what someone else saved. */
+function reloadAction(
+  notice: EditorNotice,
+  onAsk: EditorActions["onAsk"],
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (notice) {
+    case "outdated":
+      return [
+        {
+          label: messages.notices.loadCurrent,
+          onPress: () => onAsk("discard"),
+        },
+      ];
+    case "none":
+    case "rejected":
+    case "gone":
+    case "homepage":
+    case "save-failed":
+    case "publication-failed":
+    case "still-published":
+    case "delete-failed":
+      return [];
   }
 }
 
@@ -264,10 +285,7 @@ function Unsaved(props: {
   }
 }
 
-function EditorNoticeBox(props: {
-  notice: EditorNotice;
-  onReload: () => void;
-}): ReactElement | null {
+function EditorNoticeBox(props: { notice: EditorNotice }): ReactElement | null {
   const { notices } = useMessages(pagesMessages);
   const danger = (text: string) => <MolNotice tone="danger" text={text} />;
   switch (props.notice) {
@@ -276,16 +294,7 @@ function EditorNoticeBox(props: {
     case "rejected":
       return danger(notices.rejected);
     case "outdated":
-      return (
-        <>
-          {danger(notices.outdated)}
-          <AtomButton
-            label={notices.loadCurrent}
-            appearance="secondary"
-            onPress={props.onReload}
-          />
-        </>
-      );
+      return danger(notices.outdated);
     case "gone":
       return danger(notices.gone);
     case "homepage":
@@ -518,6 +527,7 @@ function toastState(toast: EditorToast, messages: Messages): ToastState {
     case "saved":
     case "published":
     case "unpublished":
+    case "added":
       return {
         status: "shown",
         key: toast.key,

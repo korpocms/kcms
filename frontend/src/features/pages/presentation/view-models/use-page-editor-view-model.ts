@@ -288,6 +288,7 @@ export function usePageEditorViewModel(
       if (added !== undefined) {
         const block = newBlock(crypto.randomUUID(), added);
         edit((current) => ({ ...current, blocks: [...current.blocks, block] }));
+        show({ kind: "added" });
       }
     },
     onMoveBlock: (id: string, toIndex: number) => {
