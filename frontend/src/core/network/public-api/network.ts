@@ -20,7 +20,8 @@ export type Network = {
 
 /**
  * Whether to tell the user that an upload or a download slows the app
- * down: it holds a slot while another request has waited over a second.
+ * down: it holds a slot while a request the user is waiting for, of
+ * priority Default or higher, has waited over a second.
  */
 export type TransferNotice = {
   /** Calls listener on every change until the returned function runs. */

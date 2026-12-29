@@ -116,8 +116,9 @@ Adopt option 1.
 -   A request holds its slot only while it runs, never while it waits for
     a retry or for the end of an update pause.
 -   Uploads and downloads count like every other request. The network
-    module reports when one of them holds a slot while another request
-    has waited for over a second, so the app can explain the delay.
+    module reports when one of them holds a slot while a request of
+    priority `Default` or higher has waited for over a second, so the app
+    can explain the delay. Background requests are allowed to wait.
 
 ### The limit
 
@@ -256,5 +257,9 @@ signed-in users.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-29              Initial proposal        Project stakeholders
+
+  2026-12-29              Background requests     Project stakeholders
+                          do not count for the
+                          notice about transfers
 
   -----------------------------------------------------------------------

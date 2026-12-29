@@ -19,8 +19,8 @@ export type RequestQueue = {
    */
   setLimit(limit: number): void;
   /**
-   * Whether an upload or a download keeps another request waiting for
-   * more than a second.
+   * Whether an upload or a download keeps a request of priority Default
+   * or higher waiting for more than a second. Others are meant to wait.
    */
   isBlockedByTransfer(): boolean;
   /** Calls listener whenever isBlockedByTransfer() changed. */
@@ -39,6 +39,9 @@ type WaitingRequest = {
   readonly start: () => void;
   isOverdue: boolean;
 };
+
+/** RequestPriority.Default: below it are requests that may wait. */
+const DEFAULT_PRIORITY = 0;
 
 /** How long a request waits behind a transfer before it is worth a word. */
 const OVERDUE_AFTER_MILLISECONDS = 1000;
@@ -117,12 +120,14 @@ export function createRequestQueue(initialLimit: number): RequestQueue {
           updateBlocked();
           resolve(null);
         };
-        const overdueTimer = isTransfer
-          ? undefined
-          : setTimeout(() => {
-              request.isOverdue = true;
-              updateBlocked();
-            }, OVERDUE_AFTER_MILLISECONDS);
+        // Transfers and background requests are allowed to wait.
+        const overdueTimer =
+          priority < DEFAULT_PRIORITY
+            ? undefined
+            : setTimeout(() => {
+                request.isOverdue = true;
+                updateBlocked();
+              }, OVERDUE_AFTER_MILLISECONDS);
         signal?.addEventListener("abort", leave);
         enqueue(request);
         startWaiting();

@@ -158,6 +158,18 @@ describe("the notice about transfers", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it("stays away while only background requests wait", async () => {
+    const queue = createRequestQueue(1);
+    const { add } = harness(queue);
+    add("upload", -10, { isTransfer: true });
+    add("member photo", -20);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(queue.isBlockedByTransfer()).toBe(false);
+    add("page");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(queue.isBlockedByTransfer()).toBe(true);
+  });
+
   it("stays away when only transfers wait or no transfer runs", async () => {
     const queue = createRequestQueue(1);
     const { add, finish } = harness(queue);
