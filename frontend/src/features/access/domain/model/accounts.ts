@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * An account as the user administration shows it.
  */
@@ -23,13 +25,15 @@ export type Account = {
 
 /**
  * How a change of an account ended: done, refused because it is the last
- * active administrator, or refused for another reason.
+ * active administrator or has no member, refused for another reason, or
+ * failed.
  */
 export type AccountChangeOutcome =
-  | "done"
-  | "last-administrator"
-  | "no-member"
-  | "refused";
+  | { readonly kind: "done" }
+  | { readonly kind: "last-administrator" }
+  | { readonly kind: "no-member" }
+  | { readonly kind: "refused" }
+  | RequestFailure;
 
 /**
  * Why a password link was not mailed (ADR 030): the instance lacks its

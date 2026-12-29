@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createInstallationApiGateway } from "../../../data-access/installation-api-gateway";
 import { InstallationService } from "../installation-service";
 
@@ -14,7 +14,7 @@ export type InstallationAssembly = {
  * abstractions the facade receives. Shared objects are created once.
  */
 export function createInstallationAssembly(
-  rpc: LegacyRpcClient,
+  rpc: RpcClient,
 ): InstallationAssembly {
   let installationService: InstallationService | null = null;
   return {

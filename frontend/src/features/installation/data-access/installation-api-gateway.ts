@@ -1,6 +1,13 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
-import type { SetupInterruption, SetupStatus } from "../domain/model/setup";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { RequestFailure } from "../../../core/result/public-api/request-result";
+import type {
+  AdministratorOutcome,
+  ClaimOutcome,
+  DatabaseOutcome,
+  MigrationOutcome,
+  SetupInterruption,
+  SetupStatus,
+} from "../domain/model/setup";
 import type { InstallationGateway } from "../domain/ports/installation-gateway";
 import type { components, operations } from "./installation-api-types";
 
@@ -27,48 +34,54 @@ const SLOW_STEP = { timeoutSeconds: 60 };
 
 /**
  * The InstallationGateway on the Installation operations of the API
- * (ADR 025). Business errors become outcomes; other errors reject.
+ * (ADR 025). Business errors get their own kinds; other failures are
+ * passed on.
  */
 export function createInstallationApiGateway(
-  rpc: LegacyRpcClient,
+  rpc: RpcClient,
 ): InstallationGateway {
   return {
-    async status() {
+    async status(signal) {
       const body: Body<"v1/installation.status"> = {};
-      return statusOf(
-        await rpc.call<ApiStatus>("v1/installation.status", body),
-      );
+      const result = await rpc.call<ApiStatus>("v1/installation.status", body, {
+        signal,
+      });
+      return result.kind === "success"
+        ? { kind: "success", data: statusOf(result.data) }
+        : result;
     },
 
-    async claim(code) {
+    async claim(code): Promise<ClaimOutcome> {
       const body: Body<"v1/installation.claim"> = { code };
-      try {
-        const status = await rpc.call<ApiStatus>(
-          "v1/installation.claim",
-          body,
-          ONCE,
-        );
-        return { kind: "claimed", status: statusOf(status) };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === TOO_MANY_REQUESTS) {
-          return {
-            kind: "throttled",
-            retryAfterSeconds:
-              error.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
-          };
-        }
-        switch (businessError(error)) {
-          case WRONG_CODE:
-            return { kind: "wrong-code" };
-          case WRONG_STATE:
-            return { kind: "wrong-state" };
-          default:
-            throw error;
-        }
+      const result = await rpc.call<ApiStatus>(
+        "v1/installation.claim",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return { kind: "claimed", status: statusOf(result.data) };
+      }
+      if (
+        result.kind === "serverError" &&
+        result.status === TOO_MANY_REQUESTS
+      ) {
+        return {
+          kind: "throttled",
+          retryAfterSeconds:
+            result.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
+        };
+      }
+      switch (businessError(result)) {
+        case WRONG_CODE:
+          return { kind: "wrong-code" };
+        case WRONG_STATE:
+          return { kind: "wrong-state" };
+        default:
+          return result;
       }
     },
 
-    async configureDatabase(connection) {
+    async configureDatabase(connection): Promise<DatabaseOutcome> {
       const body: Body<"v1/installation.database.configure"> = {
         host: connection.host,
         port: connection.port,
@@ -76,82 +89,75 @@ export function createInstallationApiGateway(
         user: connection.user,
         password: connection.password,
       };
-      try {
-        const status = await rpc.call<ApiStatus>(
-          "v1/installation.database.configure",
-          body,
-          SLOW_STEP,
-        );
-        return { kind: "configured", status: statusOf(status) };
-      } catch (error) {
-        switch (businessError(error)) {
-          case CONNECTION_FAILED:
-            return { kind: "connection-failed" };
-          case PRIVILEGE_MISSING:
-            return { kind: "privilege-missing" };
-          default:
-            return interruptionOf(error);
-        }
+      const result = await rpc.call<ApiStatus>(
+        "v1/installation.database.configure",
+        body,
+        SLOW_STEP,
+      );
+      if (result.kind === "success") {
+        return { kind: "configured", status: statusOf(result.data) };
+      }
+      switch (businessError(result)) {
+        case CONNECTION_FAILED:
+          return { kind: "connection-failed" };
+        case PRIVILEGE_MISSING:
+          return { kind: "privilege-missing" };
+        default:
+          return interruptionOr(result);
       }
     },
 
-    async migrate() {
+    async migrate(): Promise<MigrationOutcome> {
       const body: Body<"v1/installation.migrate"> = {};
-      try {
-        const status = await rpc.call<ApiStatus>(
-          "v1/installation.migrate",
-          body,
-          SLOW_STEP,
-        );
-        return { kind: "migrated", status: statusOf(status) };
-      } catch (error) {
-        return interruptionOf(error);
-      }
+      const result = await rpc.call<ApiStatus>(
+        "v1/installation.migrate",
+        body,
+        SLOW_STEP,
+      );
+      return result.kind === "success"
+        ? { kind: "migrated", status: statusOf(result.data) }
+        : interruptionOr(result);
     },
 
-    async createAdministrator(administrator) {
+    async createAdministrator(administrator): Promise<AdministratorOutcome> {
       const body: Body<"v1/installation.administrator.create"> = {
         email: administrator.email,
         displayName: administrator.displayName,
         password: administrator.password,
       };
-      try {
-        const status = await rpc.call<ApiStatus>(
-          "v1/installation.administrator.create",
-          body,
-          ONCE,
-        );
-        return { kind: "created", status: statusOf(status) };
-      } catch (error) {
-        if (businessError(error) === ADMINISTRATOR_REJECTED) {
-          return { kind: "rejected" };
-        }
-        return interruptionOf(error);
+      const result = await rpc.call<ApiStatus>(
+        "v1/installation.administrator.create",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return { kind: "created", status: statusOf(result.data) };
       }
+      return businessError(result) === ADMINISTRATOR_REJECTED
+        ? { kind: "rejected" }
+        : interruptionOr(result);
     },
   };
 }
 
-/**
- * The business error code of a 422 problem, or null for any other error.
- */
-function businessError(error: unknown): number | null {
-  return error instanceof ApiProblem && error.status === UNPROCESSABLE
-    ? error.code
+/** The business error code of a 422, or null for any other failure. */
+function businessError(failure: RequestFailure): number | null {
+  return failure.kind === "serverError" && failure.status === UNPROCESSABLE
+    ? failure.code
     : null;
 }
 
-/**
- * The interruption a step error stands for; rethrows any other error.
- */
-function interruptionOf(error: unknown): SetupInterruption {
-  switch (businessError(error)) {
+/** The interruption a failed step stands for, or the failure as it is. */
+function interruptionOr(
+  failure: RequestFailure,
+): SetupInterruption | RequestFailure {
+  switch (businessError(failure)) {
     case CLAIM_MISSING:
       return { kind: "claim-missing" };
     case WRONG_STATE:
       return { kind: "wrong-state" };
     default:
-      throw error;
+      return failure;
   }
 }
 

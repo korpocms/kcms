@@ -1,5 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  defineRead,
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   AccessDevice,
   AccessFacade,
@@ -15,7 +22,11 @@ import { davx5Link } from "./davx5-link";
 const MAX_DEVICES = 10;
 const MAX_NAME_LENGTH = 100;
 
-const queryKey = ["access", "devices"] as const;
+const devicesRead = (facade: AccessFacade) =>
+  defineRead({
+    key: ["access", "devices"],
+    run: (signal) => facade.devices(signal),
+  });
 
 type NameProblem = Extract<DevicesDialog, { kind: "naming" }>["problem"];
 
@@ -47,54 +58,76 @@ type OpenDialog =
  * adding a device, which shows its login once, and revoking one.
  */
 export function useDevicesViewModel(facade: AccessFacade) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [dialog, setDialog] = useState<OpenDialog>({ kind: "closed" });
   const [toast, setToast] = useState<DevicesState["toast"]>({ kind: "none" });
-  const devices = useQuery({ queryKey, queryFn: () => facade.devices() });
-  const reload = (): Promise<void> =>
-    queryClient.invalidateQueries({ queryKey });
+  const devices = useRead(devicesRead(facade));
+  const reload = (): Promise<void> => cache.invalidate(devicesRead(facade).key);
   const refuse = (problem: NameProblem): void =>
     setDialog((last) => (last.kind === "naming" ? { ...last, problem } : last));
 
-  const creation = useMutation({
-    // Resolves without the login: TanStack Query keeps the result of a
-    // mutation in its cache, and the password must not outlive the dialog.
-    mutationFn: async (name: string): Promise<void> => {
+  const creation = useChange({
+    // Resolves without the login: the cache keeps the outcome of a change,
+    // and the password must not outlive the dialog.
+    run: async (name: string) => {
       const result = await facade.createDevice(name);
+      if (result.kind !== "created") {
+        return result;
+      }
+      setDialog({
+        kind: "created",
+        name: result.device.name,
+        username: result.username,
+        password: result.password,
+      });
+      return { kind: "created" } as const;
+    },
+    onOutcome: (result) => {
       switch (result.kind) {
         case "created":
-          setDialog({
-            kind: "created",
-            name: result.device.name,
-            username: result.username,
-            password: result.password,
-          });
+          void reload();
           return;
         case "invalid-name":
           refuse("invalid");
+          void reload();
           return;
         case "too-many-devices":
           refuse("too-many-devices");
+          void reload();
           return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          refuse("failed");
+          return;
+        default:
+          result satisfies never;
       }
     },
-    onSuccess: () => {
-      void reload();
-    },
-    onError: () => refuse("failed"),
   });
 
-  const revocation = useMutation({
-    mutationFn: (device: AccessDevice) => facade.revokeDevice(device.id),
-    onSuccess: (result, device) => {
+  const revocation = useChange({
+    run: (device: AccessDevice) => facade.revokeDevice(device.id),
+    onOutcome: (result, device) => {
       switch (result.kind) {
         case "revoked":
-          queryClient.setQueryData(queryKey, result.devices);
+          cache.set(devicesRead(facade), result.devices);
           break;
         // Revoked elsewhere, which is what the user wanted.
         case "unknown-device":
           void reload();
           break;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setDialog((last) =>
+            last.kind === "revoking" ? { ...last, notice: "failed" } : last,
+          );
+          return;
+        default:
+          result satisfies never;
       }
       setToast((last) => ({
         kind: "removed",
@@ -103,23 +136,11 @@ export function useDevicesViewModel(facade: AccessFacade) {
       }));
       setDialog({ kind: "closed" });
     },
-    onError: () =>
-      setDialog((last) =>
-        last.kind === "revoking" ? { ...last, notice: "failed" } : last,
-      ),
   });
 
-  const isBusy = creation.isPending || revocation.isPending;
+  const isBusy = creation.isRunning || revocation.isRunning;
   const state: DevicesState = {
-    list: devices.isPending
-      ? { kind: "loading" }
-      : devices.isError
-        ? { kind: "failed" }
-        : {
-            kind: "loaded",
-            devices: devices.data.map(entry),
-            isLimitReached: devices.data.length >= MAX_DEVICES,
-          },
+    list: listOf(devices),
     dialog: shown(dialog),
     busy: isBusy ? "pending" : "enabled",
     toast,
@@ -142,17 +163,17 @@ export function useDevicesViewModel(facade: AccessFacade) {
         refuse(name === "" ? "missing" : "invalid");
         return;
       }
-      creation.mutate(name);
+      creation.start(name);
     },
     onRevoke: (id: string) => {
-      const device = devices.data?.find((other) => other.id === id);
+      const device = latestData(devices)?.find((other) => other.id === id);
       if (device !== undefined) {
         setDialog({ kind: "revoking", device, notice: "none" });
       }
     },
     onRevokeConfirm: () => {
       if (dialog.kind === "revoking" && !isBusy) {
-        revocation.mutate(dialog.device);
+        revocation.start(dialog.device);
       }
     },
     onClose: () => {
@@ -161,6 +182,24 @@ export function useDevicesViewModel(facade: AccessFacade) {
       }
     },
   };
+}
+
+function listOf(
+  devices: ReadState<readonly AccessDevice[]>,
+): DevicesState["list"] {
+  switch (devices.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return {
+        kind: "loaded",
+        devices: devices.data.map(entry),
+        isLimitReached: devices.data.length >= MAX_DEVICES,
+      };
+  }
 }
 
 function entry(device: AccessDevice): DeviceEntry {

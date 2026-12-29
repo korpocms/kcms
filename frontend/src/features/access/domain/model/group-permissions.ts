@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * The permissions a group grants its members, and every permission it
  * could grant, in catalog order.
@@ -18,9 +20,10 @@ export type GroupPermissions = {
 };
 
 /**
- * How a change of a group's permissions ended: done, or refused because
- * a permission can no longer be granted.
+ * How a change of a group's permissions ended: done, refused because a
+ * permission can no longer be granted, or failed.
  */
 export type GroupPermissionsChangeOutcome =
   | { readonly kind: "done"; readonly permissions: GroupPermissions }
-  | { readonly kind: "unknown-permission" };
+  | { readonly kind: "unknown-permission" }
+  | RequestFailure;

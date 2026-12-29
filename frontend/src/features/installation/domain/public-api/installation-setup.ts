@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * How far the setup has come, as this browser sees it (ADR 025):
  * nobody holds a claim, someone else holds it, this browser holds it and
@@ -63,37 +65,41 @@ export type StepInterrupted =
   | { readonly kind: "wrong-state" };
 
 /**
- * How entering the setup code ended. Other failures reject the promise.
+ * How entering the setup code ended. The results of all steps include the
+ * failures of the request.
  */
 export type ClaimResult =
   | { readonly kind: "claimed"; readonly status: InstallationStatus }
   | { readonly kind: "wrong-code" }
   | { readonly kind: "throttled"; readonly retryAfterSeconds: number }
-  | { readonly kind: "wrong-state" };
+  | { readonly kind: "wrong-state" }
+  | RequestFailure;
 
 /**
- * How connecting the database ended. Other failures reject the promise.
+ * How connecting the database ended.
  */
 export type DatabaseResult =
   | { readonly kind: "configured"; readonly status: InstallationStatus }
   | { readonly kind: "connection-failed" }
   | { readonly kind: "privilege-missing" }
-  | StepInterrupted;
+  | StepInterrupted
+  | RequestFailure;
 
 /**
- * How running the core migrations ended. Other failures reject the
- * promise.
+ * How running the core migrations ended.
  */
 export type MigrationResult =
   | { readonly kind: "migrated"; readonly status: InstallationStatus }
-  | StepInterrupted;
+  | StepInterrupted
+  | RequestFailure;
 
 /**
  * How creating the first administrator ended: created, which finishes the
  * setup, or rejected because the server did not accept the data or a user
- * exists already. Other failures reject the promise.
+ * exists already.
  */
 export type AdministratorResult =
   | { readonly kind: "created"; readonly status: InstallationStatus }
   | { readonly kind: "rejected" }
-  | StepInterrupted;
+  | StepInterrupted
+  | RequestFailure;

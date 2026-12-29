@@ -1,4 +1,8 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../../core/result/public-api/request-result";
 import { createAccessAssembly } from "../internal/assembly/access-assembly";
 import type { LinkUseOutcome } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
@@ -7,20 +11,21 @@ import type { AccessSession, LoginResult } from "./access-session";
 /**
  * The Access feature for the rest of the frontend: the current session,
  * login, and logout (ADR 030). A plain object; app/composition creates it
- * and passes it to the feature's screens through AccessFacadeProvider.
+ * and passes it to the feature's screens through AccessFacadeProvider. A
+ * read runs until its signal cancels it.
  */
 export type AccessFacade = {
   /** The current session; its user is null without a valid session. */
-  session(): Promise<AccessSession>;
+  session(signal: AbortSignal): Promise<RequestResult<AccessSession>>;
   /** Logs in with an e-mail address and a password. */
   login(email: string, password: string): Promise<LoginResult>;
   /** Ends the current session. It succeeds without a session as well. */
-  logout(): Promise<void>;
+  logout(): Promise<RequestResult<unknown>>;
   /**
    * Every account, and whether password links can be mailed now; needs
    * access.users.manage.
    */
-  users(): Promise<AccessAccountDirectory>;
+  users(signal: AbortSignal): Promise<RequestResult<AccessAccountDirectory>>;
   /** Grants or revokes administration of an account. */
   setAdministrator(
     id: string,
@@ -49,14 +54,17 @@ export type AccessFacade = {
    */
   requestPasswordReset(email: string): Promise<PasswordResetRequestResult>;
   /** The account of a password link, without using the link up. */
-  inspectPasswordLink(token: string): Promise<PasswordLinkCheckResult>;
+  inspectPasswordLink(
+    token: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<PasswordLinkCheckResult>>;
   /** Sets the password with a link and signs in with a new session. */
   setPasswordWithLink(
     token: string,
     password: string,
   ): Promise<PasswordLinkUseResult>;
   /** The caller's devices that sync contacts, newest first (ADR 046). */
-  devices(): Promise<readonly AccessDevice[]>;
+  devices(signal: AbortSignal): Promise<RequestResult<readonly AccessDevice[]>>;
   /**
    * Adds a device with a password of its own. The result carries the
    * password, which is never available again, so do not cache it.
@@ -65,7 +73,10 @@ export type AccessFacade = {
   /** Revokes a device of the caller; its contacts go at its next sync. */
   revokeDevice(id: string): Promise<DeviceRevocationResult>;
   /** The permissions a group grants; needs access.groupPermissions.manage. */
-  groupPermissions(group: string): Promise<AccessGroupPermissions>;
+  groupPermissions(
+    group: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<AccessGroupPermissions>>;
   /** Replaces the permissions a group grants. */
   setGroupPermissions(
     group: string,
@@ -94,12 +105,13 @@ export type AccessGroupPermissions = {
 };
 
 /**
- * How a change of a group's permissions ended: done, or refused because
- * a permission can no longer be granted.
+ * How a change of a group's permissions ended: done, refused because a
+ * permission can no longer be granted, or failed.
  */
 export type GroupPermissionsChangeResult =
   | { readonly kind: "done"; readonly permissions: AccessGroupPermissions }
-  | { readonly kind: "unknown-permission" };
+  | { readonly kind: "unknown-permission" }
+  | RequestFailure;
 
 /**
  * An account as the user administration shows it.
@@ -149,13 +161,15 @@ export type AccessAccountDirectory = {
 
 /**
  * How a change of an account ended: done, refused because it is the last
- * active administrator, or refused for another reason.
+ * active administrator or has no member, refused for another reason, or
+ * failed.
  */
 export type AccountChangeResult =
-  | "done"
-  | "last-administrator"
-  | "no-member"
-  | "refused";
+  | { readonly kind: "done" }
+  | { readonly kind: "last-administrator" }
+  | { readonly kind: "no-member" }
+  | { readonly kind: "refused" }
+  | RequestFailure;
 
 /**
  * What a password link is for: activation sets the first password of an
@@ -166,8 +180,9 @@ export type PasswordLinkKind = "activation" | "reset";
 /**
  * How issuing a password link ended: shown with its address, which is
  * never available again, mailed, issued but its mail failed, so it is
- * shown instead, refused because links cannot be mailed now, or refused
- * because the account no longer exists.
+ * shown instead, refused because links cannot be mailed now, refused
+ * because the account no longer exists, or failed without a link. It may
+ * carry the link, so do not cache it.
  */
 export type PasswordLinkIssueResult =
   | {
@@ -189,14 +204,17 @@ export type PasswordLinkIssueResult =
       readonly expiresAt: Date;
     }
   | { readonly kind: "mail-unavailable" }
-  | { readonly kind: "unknown-account" };
+  | { readonly kind: "unknown-account" }
+  | RequestFailure;
 
 /**
  * How sending an invitation ended: mailed, failed after its link was
  * issued, or not mailed because links cannot be mailed now. A failed or
  * unavailable invitation carries its link, shown only this once, only
- * for those who may see links. It is refused for accounts with a
- * password, blocked accounts, and accounts that no longer exist.
+ * for those who may see links, so do not cache it. It is refused for
+ * accounts with a password, blocked accounts, and accounts that no longer
+ * exist. A request failure means that the server did not say how it
+ * ended.
  */
 export type InvitationResult =
   | { readonly kind: "sent"; readonly expiresAt: Date }
@@ -210,18 +228,20 @@ export type InvitationResult =
     }
   | { readonly kind: "has-password" }
   | { readonly kind: "blocked" }
-  | { readonly kind: "unknown-account" };
+  | { readonly kind: "unknown-account" }
+  | RequestFailure;
 
 /**
  * How asking for a reset link ended: requested, which says nothing about
  * whether the address belongs to an account, refused because links
- * cannot be mailed now, or refused for retryAfterSeconds after too many
- * requests (ADR 030). Other failures reject the promise.
+ * cannot be mailed now, refused for retryAfterSeconds after too many
+ * requests (ADR 030), or failed.
  */
 export type PasswordResetRequestResult =
   | { readonly kind: "requested" }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "throttled"; readonly retryAfterSeconds: number };
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number }
+  | RequestFailure;
 
 /**
  * Whether a password link can be used, and for which account. Unknown,
@@ -238,13 +258,13 @@ export type PasswordLinkCheckResult =
 
 /**
  * How setting a password with a link ended: signed in, the link is no
- * longer valid, or the password breaks a rule. Other failures reject the
- * promise.
+ * longer valid, the password breaks a rule, or failed.
  */
 export type PasswordLinkUseResult =
   | { readonly kind: "signed-in"; readonly session: AccessSession }
   | { readonly kind: "invalid-link" }
-  | { readonly kind: "password-rejected" };
+  | { readonly kind: "password-rejected" }
+  | RequestFailure;
 
 /**
  * A device of the caller that syncs contacts with a password of its own.
@@ -258,8 +278,9 @@ export type AccessDevice = {
 };
 
 /**
- * How adding a device ended: created, with the login its app needs, or
- * refused because of its name or because the account has too many devices.
+ * How adding a device ended: created, with the login its app needs,
+ * refused because of its name or because the account has too many devices,
+ * or failed.
  */
 export type DeviceCreationResult =
   | {
@@ -269,24 +290,29 @@ export type DeviceCreationResult =
       readonly password: string;
     }
   | { readonly kind: "invalid-name" }
-  | { readonly kind: "too-many-devices" };
+  | { readonly kind: "too-many-devices" }
+  | RequestFailure;
 
 /**
- * How revoking a device ended: revoked, with the devices left, or it was
- * revoked before.
+ * How revoking a device ended: revoked, with the devices left, revoked
+ * before, or failed.
  */
 export type DeviceRevocationResult =
   | { readonly kind: "revoked"; readonly devices: readonly AccessDevice[] }
-  | { readonly kind: "unknown-device" };
+  | { readonly kind: "unknown-device" }
+  | RequestFailure;
 
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createAccessFacade(rpc: LegacyRpcClient): AccessFacade {
+export function createAccessFacade(rpc: RpcClient): AccessFacade {
   const assembly = createAccessAssembly(rpc);
   return {
-    async session() {
-      return externalSession(await assembly.accessService().session());
+    async session(signal) {
+      const result = await assembly.accessService().session(signal);
+      return result.kind === "success"
+        ? { kind: "success", data: externalSession(result.data) }
+        : result;
     },
     async login(email, password) {
       return externalLoginResult(
@@ -296,8 +322,8 @@ export function createAccessFacade(rpc: LegacyRpcClient): AccessFacade {
     logout() {
       return assembly.accessService().logout();
     },
-    users() {
-      return assembly.accessService().users();
+    users(signal) {
+      return assembly.accessService().users(signal);
     },
     setAdministrator(id, administrator) {
       return assembly.accessService().setAdministrator(id, administrator);
@@ -314,16 +340,16 @@ export function createAccessFacade(rpc: LegacyRpcClient): AccessFacade {
     requestPasswordReset(email) {
       return assembly.accessService().requestPasswordReset(email);
     },
-    inspectPasswordLink(token) {
-      return assembly.accessService().inspectPasswordLink(token);
+    inspectPasswordLink(token, signal) {
+      return assembly.accessService().inspectPasswordLink(token, signal);
     },
     async setPasswordWithLink(token, password) {
       return externalLinkUseResult(
         await assembly.accessService().setPasswordWithLink(token, password),
       );
     },
-    devices() {
-      return assembly.accessService().devices();
+    devices(signal) {
+      return assembly.accessService().devices(signal);
     },
     createDevice(name) {
       return assembly.accessService().createDevice(name);
@@ -331,8 +357,8 @@ export function createAccessFacade(rpc: LegacyRpcClient): AccessFacade {
     revokeDevice(id) {
       return assembly.accessService().revokeDevice(id);
     },
-    groupPermissions(group) {
-      return assembly.accessService().groupPermissions(group);
+    groupPermissions(group, signal) {
+      return assembly.accessService().groupPermissions(group, signal);
     },
     setGroupPermissions(group, permissions) {
       return assembly.accessService().setGroupPermissions(group, permissions);
@@ -356,26 +382,13 @@ function externalSession(session: Session): AccessSession {
 }
 
 function externalLoginResult(outcome: LoginOutcome): LoginResult {
-  switch (outcome.kind) {
-    case "signed-in":
-      return { kind: "signed-in", session: externalSession(outcome.session) };
-    case "invalid-credentials":
-      return { kind: "invalid-credentials" };
-    case "throttled":
-      return {
-        kind: "throttled",
-        retryAfterSeconds: outcome.retryAfterSeconds,
-      };
-  }
+  return outcome.kind === "signed-in"
+    ? { kind: "signed-in", session: externalSession(outcome.session) }
+    : outcome;
 }
 
 function externalLinkUseResult(outcome: LinkUseOutcome): PasswordLinkUseResult {
-  switch (outcome.kind) {
-    case "signed-in":
-      return { kind: "signed-in", session: externalSession(outcome.session) };
-    case "invalid-link":
-      return { kind: "invalid-link" };
-    case "password-rejected":
-      return { kind: "password-rejected" };
-  }
+  return outcome.kind === "signed-in"
+    ? { kind: "signed-in", session: externalSession(outcome.session) }
+    : outcome;
 }

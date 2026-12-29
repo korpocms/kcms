@@ -1,12 +1,9 @@
-import {
-  useMutation,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
 import { useReducer } from "react";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useLoadedRead } from "../../../../core/query/public-api/use-read";
 import type { InstallationFacade } from "../../domain/public-api/installation-facade";
 import type {
-  AdministratorAccount,
   InstallationStatus,
   StepInterrupted,
   SuggestedDatabase,
@@ -23,7 +20,7 @@ import type {
 } from "../views/database-view";
 import type { MigrationState, MigrationStatus } from "../views/migration-view";
 import type { SetupCodeState, SetupCodeStatus } from "../views/setup-code-view";
-import { SETUP_STATUS_QUERY_KEY, setupStatusQuery } from "./setup-status-query";
+import { setupStatusRead } from "./setup-status-query";
 
 /**
  * The step of the setup the screen shows, with the state of its view.
@@ -130,26 +127,25 @@ export function useSetupViewModel(
   facade: InstallationFacade,
   onShowLogin: () => void,
 ): { readonly state: SetupState; readonly actions: SetupActions } {
-  const queryClient = useQueryClient();
-  const { data: status } = useSuspenseQuery(setupStatusQuery(facade));
+  const cache = useReadCache();
+  const status = useLoadedRead(setupStatusRead(facade));
   const [forms, dispatch] = useReducer(reduce, status, initialForms);
 
   const advance = (next: InstallationStatus): void => {
-    queryClient.setQueryData(SETUP_STATUS_QUERY_KEY, next);
+    cache.set(setupStatusRead(facade), next);
   };
   const interrupted = (interruption: StepInterrupted): void => {
     if (interruption.kind === "claim-missing") {
       dispatch({ kind: "claim-lost" });
     }
-    void queryClient.invalidateQueries({ queryKey: SETUP_STATUS_QUERY_KEY });
+    void cache.invalidate(setupStatusRead(facade).key);
   };
 
-  const claim = useMutation({
-    mutationFn: (code: string) => facade.claim(code),
-    onMutate: () => {
-      dispatch({ kind: "code-status", status: { kind: "submitting" } });
-    },
-    onSuccess: (result) => {
+  const claim = useChange({
+    // Takes no input, as the cache would keep the secret with it; so do the
+    // steps with a password.
+    run: () => facade.claim(forms.code.code),
+    onOutcome: (result) => {
       switch (result.kind) {
         case "claimed":
           dispatch({ kind: "claimed", status: result.status });
@@ -171,26 +167,30 @@ export function useSetupViewModel(
           dispatch({ kind: "code-status", status: { kind: "idle" } });
           interrupted(result);
           return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          dispatch({ kind: "code-status", status: { kind: "failed" } });
+          return;
+        default:
+          result satisfies never;
       }
-    },
-    onError: () => {
-      dispatch({ kind: "code-status", status: { kind: "failed" } });
     },
   });
 
-  const configureDatabase = useMutation({
-    mutationFn: (values: DatabaseState["values"]) =>
-      facade.configureDatabase({
-        host: values.host,
-        port: Number.parseInt(values.port, 10),
-        name: values.name,
-        user: values.user,
-        password: values.password,
-      }),
-    onMutate: () => {
-      dispatch({ kind: "database-status", status: { kind: "submitting" } });
+  const configureDatabase = useChange({
+    run: () => {
+      const { host, port, name, user, password } = forms.database.values;
+      return facade.configureDatabase({
+        host,
+        port: Number.parseInt(port, 10),
+        name,
+        user,
+        password,
+      });
     },
-    onSuccess: (result) => {
+    onOutcome: (result) => {
       switch (result.kind) {
         case "configured":
           dispatch({ kind: "database-status", status: { kind: "idle" } });
@@ -213,19 +213,21 @@ export function useSetupViewModel(
           dispatch({ kind: "database-status", status: { kind: "idle" } });
           interrupted(result);
           return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          dispatch({ kind: "database-status", status: { kind: "failed" } });
+          return;
+        default:
+          result satisfies never;
       }
-    },
-    onError: () => {
-      dispatch({ kind: "database-status", status: { kind: "failed" } });
     },
   });
 
-  const migrate = useMutation({
-    mutationFn: () => facade.migrate(),
-    onMutate: () => {
-      dispatch({ kind: "migration-status", status: { kind: "running" } });
-    },
-    onSuccess: (result) => {
+  const migrate = useChange({
+    run: () => facade.migrate(),
+    onOutcome: (result) => {
       dispatch({ kind: "migration-status", status: { kind: "idle" } });
       switch (result.kind) {
         case "migrated":
@@ -239,23 +241,24 @@ export function useSetupViewModel(
         case "wrong-state":
           interrupted(result);
           return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          dispatch({ kind: "migration-status", status: { kind: "failed" } });
+          return;
+        default:
+          result satisfies never;
       }
-    },
-    onError: () => {
-      dispatch({ kind: "migration-status", status: { kind: "failed" } });
     },
   });
 
-  const createAdministrator = useMutation({
-    mutationFn: (account: AdministratorAccount) =>
-      facade.createAdministrator(account),
-    onMutate: () => {
-      dispatch({
-        kind: "administrator-status",
-        status: { kind: "submitting" },
-      });
+  const createAdministrator = useChange({
+    run: () => {
+      const { email, displayName, password } = forms.administrator.values;
+      return facade.createAdministrator({ email, displayName, password });
     },
-    onSuccess: (result) => {
+    onOutcome: (result) => {
       switch (result.kind) {
         case "created":
           dispatch({ kind: "administrator-status", status: { kind: "idle" } });
@@ -272,10 +275,18 @@ export function useSetupViewModel(
           dispatch({ kind: "administrator-status", status: { kind: "idle" } });
           interrupted(result);
           return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          dispatch({
+            kind: "administrator-status",
+            status: { kind: "failed" },
+          });
+          return;
+        default:
+          result satisfies never;
       }
-    },
-    onError: () => {
-      dispatch({ kind: "administrator-status", status: { kind: "failed" } });
     },
   });
 
@@ -284,19 +295,20 @@ export function useSetupViewModel(
     actions: {
       onCodeChange: (code) => dispatch({ kind: "code-changed", code }),
       onClaim: () => {
-        if (claim.isPending) {
+        if (claim.isRunning) {
           return;
         }
         if (forms.code.code.trim() === "") {
           dispatch({ kind: "code-missing" });
           return;
         }
-        claim.mutate(forms.code.code);
+        dispatch({ kind: "code-status", status: { kind: "submitting" } });
+        claim.start();
       },
       onDatabaseFieldChange: (field, value) =>
         dispatch({ kind: "database-changed", field, value }),
       onConfigureDatabase: () => {
-        if (configureDatabase.isPending) {
+        if (configureDatabase.isRunning) {
           return;
         }
         const problems = databaseProblems(forms.database.values);
@@ -304,30 +316,31 @@ export function useSetupViewModel(
           dispatch({ kind: "database-rejected-before-sending", problems });
           return;
         }
-        configureDatabase.mutate(forms.database.values);
+        dispatch({ kind: "database-status", status: { kind: "submitting" } });
+        configureDatabase.start();
       },
       onMigrate: () => {
-        if (!migrate.isPending) {
-          migrate.mutate();
+        if (!migrate.isRunning) {
+          dispatch({ kind: "migration-status", status: { kind: "running" } });
+          migrate.start();
         }
       },
       onAdministratorFieldChange: (field, value) =>
         dispatch({ kind: "administrator-changed", field, value }),
       onCreateAdministrator: () => {
-        if (createAdministrator.isPending) {
+        if (createAdministrator.isRunning) {
           return;
         }
-        const values = forms.administrator.values;
-        const problems = administratorProblems(values);
+        const problems = administratorProblems(forms.administrator.values);
         if (!hasNoProblem(problems)) {
           dispatch({ kind: "administrator-rejected-before-sending", problems });
           return;
         }
-        createAdministrator.mutate({
-          email: values.email,
-          displayName: values.displayName,
-          password: values.password,
+        dispatch({
+          kind: "administrator-status",
+          status: { kind: "submitting" },
         });
+        createAdministrator.start();
       },
       onShowLogin,
     },

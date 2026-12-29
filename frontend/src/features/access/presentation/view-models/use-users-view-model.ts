@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   AccessAccount,
   AccessAccountDirectory,
@@ -20,7 +26,11 @@ import type {
 import { usePageFilters } from "../../../../core/search-query/public-api/page-filters";
 import { USER_STANDINGS } from "../views/users-view";
 
-const USERS_QUERY_KEY = ["access", "users"] as const;
+const usersRead = (facade: AccessFacade) =>
+  defineRead({
+    key: ["access", "users"],
+    run: (signal) => facade.users(signal),
+  });
 
 /**
  * The state and actions of the user administration: the accounts,
@@ -34,7 +44,8 @@ export function useUsersViewModel(
   facade: AccessFacade,
   rights: { readonly issuesLinks: boolean; readonly administers: boolean },
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
+  const reload = (): Promise<void> => cache.invalidate(usersRead(facade).key);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<UsersState["notice"]>("none");
   const [confirm, setConfirm] = useState<UsersState["confirm"]>("none");
@@ -49,89 +60,80 @@ export function useUsersViewModel(
   const [invitationDialog, setInvitationDialog] = useState<InvitationDialog>({
     kind: "closed",
   });
-  const users = useQuery({
-    queryKey: USERS_QUERY_KEY,
-    queryFn: () => facade.users(),
-  });
-  const change = useMutation({
-    mutationFn: async (input: {
-      user: AccessAccount;
-      change: UserChange;
-    }): Promise<AccountChangeResult> => apply(facade, input),
-    onSuccess: (result, input) => {
-      if (result === "done") {
+  const users = useRead(usersRead(facade));
+  const change = useChange({
+    run: (input: { user: AccessAccount; change: UserChange }) =>
+      apply(facade, input),
+    onOutcome: (result, input) => {
+      setNotice(noticeOf(result));
+      if (result.kind === "done") {
         const key = saves + 1;
         setSaves(key);
-        setNotice("none");
         setToast({
           kind: "saved",
           key: String(key),
           change: input.change,
           name: input.user.displayName,
         });
-      } else {
-        setNotice(result);
       }
     },
-    onError: () => setNotice("failed"),
     onSettled: () => {
       setConfirm("none");
-      return queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
+      return reload();
     },
   });
-  const issue = useMutation({
-    mutationFn: (input: {
+  const issue = useChange({
+    // Shows the outcome itself and resolves without it: the cache keeps
+    // the outcome of a change, and the link must not outlive the dialog.
+    run: async (input: {
       user: AccessAccount;
       delivery: LinkDeliveryChoice;
       mail: LinkMailState;
-    }): Promise<PasswordLinkIssueResult> =>
-      facade.issuePasswordLink(input.user.id, input.delivery),
-    onMutate: (input) =>
-      setLinkDialog(choosing(input.delivery, input.mail, "pending", "none")),
-    onSuccess: (result, input) => {
+    }) => {
+      const result = await facade.issuePasswordLink(
+        input.user.id,
+        input.delivery,
+      );
       setLinkDialog(dialogAfter(result, input.delivery, input.mail));
+      return { kind: "shown" };
     },
-    onError: (_error, input) =>
-      setLinkDialog(choosing(input.delivery, input.mail, "enabled", "failed")),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
+    onSettled: reload,
   });
-  const invite = useMutation({
-    mutationFn: (user: AccessAccount): Promise<InvitationResult> =>
-      facade.sendInvitation(user.id),
-    onMutate: () =>
-      setInvitationDialog({
-        kind: "confirming",
-        busy: "pending",
-        notice: "none",
-      }),
-    onSuccess: (result) => setInvitationDialog(invitationAfter(result)),
-    onError: () =>
-      setInvitationDialog({
-        kind: "confirming",
-        busy: "enabled",
-        notice: "failed",
-      }),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
+  const invite = useChange({
+    // Resolves without the outcome, which can carry a link, as above.
+    run: async (user: AccessAccount) => {
+      setInvitationDialog(
+        invitationAfter(await facade.sendInvitation(user.id)),
+      );
+      return { kind: "shown" };
+    },
+    onSettled: reload,
   });
-  const selected = users.data?.accounts.find((user) => user.id === selectedId);
-  const linkMail = linkMailOf(users.data);
+  const directory = latestData(users);
+  const selected = directory?.accounts.find((user) => user.id === selectedId);
+  const linkMail = linkMailOf(directory);
+  const list = ((): UsersState["list"] => {
+    switch (users.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return {
+          kind: "loaded",
+          users: users.data.accounts
+            .map(entry)
+            .filter((user) =>
+              filters.selected("standing").includes(user.standing),
+            ),
+        };
+    }
+  })();
 
   const state: UsersState = {
     filterSections: filters.sections,
-    list: users.isPending
-      ? { kind: "loading" }
-      : users.isError
-        ? { kind: "failed" }
-        : {
-            kind: "loaded",
-            users: users.data.accounts
-              .map(entry)
-              .filter((user) =>
-                filters.selected("standing").includes(user.standing),
-              ),
-          },
+    list,
     selected:
       selected === undefined
         ? { kind: "none" }
@@ -139,7 +141,7 @@ export function useUsersViewModel(
     notice,
     confirm,
     toast,
-    busy: change.isPending ? "pending" : "enabled",
+    busy: change.isRunning ? "pending" : "enabled",
     linkIssue:
       selected !== undefined &&
       rights.issuesLinks &&
@@ -155,8 +157,8 @@ export function useUsersViewModel(
   };
 
   const run = (userChange: UserChange) => {
-    if (selected !== undefined && !change.isPending) {
-      change.mutate({ user: selected, change: userChange });
+    if (selected !== undefined && !change.isRunning) {
+      change.start({ user: selected, change: userChange });
     }
   };
 
@@ -181,7 +183,7 @@ export function useUsersViewModel(
       }
     },
     onCancel: () => {
-      if (!change.isPending) {
+      if (!change.isRunning) {
         setConfirm("none");
       }
     },
@@ -190,7 +192,7 @@ export function useUsersViewModel(
         choosing(defaultDelivery(linkMail), linkMail, "enabled", "none"),
       ),
     onLinkDeliveryChange: (value: string) => {
-      if (linkDialog.kind === "choosing" && !issue.isPending) {
+      if (linkDialog.kind === "choosing" && !issue.isRunning) {
         setLinkDialog({
           ...linkDialog,
           delivery: value === "mail" ? "mail" : "show",
@@ -202,9 +204,10 @@ export function useUsersViewModel(
       if (
         selected !== undefined &&
         linkDialog.kind === "choosing" &&
-        !issue.isPending
+        !issue.isRunning
       ) {
-        issue.mutate({
+        setLinkDialog({ ...linkDialog, busy: "pending", notice: "none" });
+        issue.start({
           user: selected,
           delivery: linkDialog.delivery,
           mail: linkDialog.mail,
@@ -212,7 +215,7 @@ export function useUsersViewModel(
       }
     },
     onLinkClose: () => {
-      if (!issue.isPending) {
+      if (!issue.isRunning) {
         setLinkDialog({ kind: "closed" });
       }
     },
@@ -227,17 +230,40 @@ export function useUsersViewModel(
         selected !== undefined &&
         invitationDialog.kind === "confirming" &&
         invitationDialog.busy === "enabled" &&
-        !invite.isPending
+        !invite.isRunning
       ) {
-        invite.mutate(selected);
+        setInvitationDialog({
+          kind: "confirming",
+          busy: "pending",
+          notice: "none",
+        });
+        invite.start(selected);
       }
     },
     onInvitationClose: () => {
-      if (!invite.isPending) {
+      if (!invite.isRunning) {
         setInvitationDialog({ kind: "closed" });
       }
     },
   };
+}
+
+function noticeOf(
+  result: ReportedOutcome<AccountChangeResult>,
+): UsersState["notice"] {
+  switch (result.kind) {
+    case "done":
+      return "none";
+    case "last-administrator":
+    case "no-member":
+    case "refused":
+      return result.kind;
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
 }
 
 /** Mail is the default, unless links cannot be mailed now. */
@@ -290,6 +316,12 @@ function dialogAfter(
       return choosing("show", mail, "enabled", "mail-unavailable");
     case "unknown-account":
       return choosing(delivery, mail, "enabled", "unknown-account");
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return choosing(delivery, mail, "enabled", "failed");
   }
 }
 
@@ -311,6 +343,12 @@ function invitationAfter(result: InvitationResult): InvitationDialog {
     case "blocked":
     case "unknown-account":
       return { kind: "confirming", busy: "disabled", notice: result.kind };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+    case "cancelled":
+      return { kind: "confirming", busy: "enabled", notice: "failed" };
   }
 }
 

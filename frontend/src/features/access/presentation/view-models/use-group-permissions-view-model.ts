@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useChange } from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   AccessFacade,
   AccessGroupPermissions,
-  GroupPermissionsChangeResult,
 } from "../../domain/public-api/access-facade";
 import type {
   GroupPermissionsState,
@@ -27,8 +29,11 @@ export type GroupPermissionsTarget = {
 
 type Notice = "none" | "unknown-permission" | "failed";
 
-const queryKey = (group: string) =>
-  ["access", "groupPermissions", group] as const;
+const permissionsRead = (facade: AccessFacade, group: string) =>
+  defineRead({
+    key: ["access", "groupPermissions", group],
+    run: (signal) => facade.groupPermissions(group, signal),
+  });
 
 /**
  * The state and actions of a group's permissions: the granted ones as a
@@ -40,7 +45,7 @@ export function useGroupPermissionsViewModel(
   facade: AccessFacade,
   target: GroupPermissionsTarget,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   // The group the panel is open for; it closes when the group changes.
   const [openGroup, setOpenGroup] = useState<string>();
   // The ticks as changed, for the group they were changed for.
@@ -53,14 +58,11 @@ export function useGroupPermissionsViewModel(
     kind: "none",
   });
   const group = target.group;
-  const permissions = useQuery({
-    queryKey: queryKey(group),
-    queryFn: () => facade.groupPermissions(group),
-  });
+  const permissions = useRead(permissionsRead(facade, group));
   const selected =
     draft !== undefined && draft.group === group
       ? draft.permissions
-      : (permissions.data?.permissions ?? []);
+      : (latestData(permissions)?.permissions ?? []);
 
   const close = (): void => {
     setDraft(undefined);
@@ -68,44 +70,58 @@ export function useGroupPermissionsViewModel(
     setOpenGroup(undefined);
   };
 
-  const save = useMutation({
-    mutationFn: (input: {
+  const save = useChange({
+    run: (input: {
       target: GroupPermissionsTarget;
       permissions: readonly string[];
-    }): Promise<GroupPermissionsChangeResult> =>
-      facade.setGroupPermissions(input.target.group, input.permissions),
-    onSuccess: (result, input) => {
-      if (result.kind === "unknown-permission") {
-        setNotice("unknown-permission");
-        return queryClient.invalidateQueries({
-          queryKey: queryKey(input.target.group),
-        });
+    }) => facade.setGroupPermissions(input.target.group, input.permissions),
+    onOutcome: (result, input): Promise<void> | undefined => {
+      const saved = permissionsRead(facade, input.target.group);
+      switch (result.kind) {
+        case "done":
+          cache.set(saved, result.permissions);
+          setToast((last) => ({
+            kind: "saved",
+            key: last.kind === "saved" ? last.key + 1 : 1,
+            name: input.target.name,
+          }));
+          close();
+          return undefined;
+        case "unknown-permission":
+          setNotice("unknown-permission");
+          return cache.invalidate(saved.key);
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("failed");
+          return undefined;
       }
-      queryClient.setQueryData(
-        queryKey(input.target.group),
-        result.permissions,
-      );
-      setToast((last) => ({
-        kind: "saved",
-        key: last.kind === "saved" ? last.key + 1 : 1,
-        name: input.target.name,
-      }));
-      close();
     },
-    onError: () => setNotice("failed"),
   });
 
-  const content: PermissionsContent = permissions.isPending
-    ? { kind: "loading" }
-    : permissions.isError
-      ? { kind: "failed" }
-      : { kind: "loaded", sections: sections(permissions.data, selected) };
+  const { granted, content } = ((): {
+    readonly granted: GroupPermissionsState["granted"];
+    readonly content: PermissionsContent;
+  } => {
+    switch (permissions.kind) {
+      case "idle":
+      case "loading":
+        return { granted: { kind: "loading" }, content: { kind: "loading" } };
+      case "failed":
+        return { granted: { kind: "failed" }, content: { kind: "failed" } };
+      case "loaded":
+        return {
+          granted: { kind: "loaded", labels: grantedLabels(permissions.data) },
+          content: {
+            kind: "loaded",
+            sections: sections(permissions.data, selected),
+          },
+        };
+    }
+  })();
   const state: GroupPermissionsState = {
-    granted: permissions.isPending
-      ? { kind: "loading" }
-      : permissions.isError
-        ? { kind: "failed" }
-        : { kind: "loaded", labels: granted(permissions.data) },
+    granted,
     description: target.description,
     editing: target.isLocked === true ? "locked" : "allowed",
     panel:
@@ -116,7 +132,7 @@ export function useGroupPermissionsViewModel(
             groupName: target.name,
             content,
             notice,
-            submitState: save.isPending
+            submitState: save.isRunning
               ? "pending"
               : content.kind === "loaded"
                 ? "enabled"
@@ -142,19 +158,19 @@ export function useGroupPermissionsViewModel(
       });
     },
     onSubmit: () => {
-      if (permissions.isSuccess && !save.isPending) {
+      if (permissions.kind === "loaded" && !save.isRunning) {
         // Only names the catalog still lists; the server refuses others.
         const catalog = new Set(
           permissions.data.catalog.map((entry) => entry.name),
         );
-        save.mutate({
+        save.start({
           target,
           permissions: selected.filter((name) => catalog.has(name)),
         });
       }
     },
     onClose: () => {
-      if (!save.isPending) {
+      if (!save.isRunning) {
         close();
       }
     },
@@ -165,7 +181,7 @@ export function useGroupPermissionsViewModel(
  * The labels of the granted permissions the catalog lists, with those they
  * include, in its order.
  */
-function granted(data: AccessGroupPermissions): readonly string[] {
+function grantedLabels(data: AccessGroupPermissions): readonly string[] {
   return data.catalog
     .filter(
       (entry) =>

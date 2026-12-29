@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   CreationOutcome,
   DecisionOutcome,
@@ -26,12 +27,17 @@ export class RegistrationService {
     });
   }
 
-  requests(archived: boolean): Promise<readonly RequestRecord[]> {
-    return this.gateway.requests(archived);
+  requests(
+    archived: boolean,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly RequestRecord[]>> {
+    return this.gateway.requests(archived, signal);
   }
 
-  memberChoices(): Promise<MemberChoices | "not-permitted"> {
-    return this.gateway.memberChoices();
+  memberChoices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<MemberChoices | "not-permitted">> {
+    return this.gateway.memberChoices(signal);
   }
 
   create(

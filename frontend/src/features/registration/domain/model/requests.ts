@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A registration request, open or archived.
  */
@@ -27,9 +29,13 @@ export type RequestDraft = {
 };
 
 /**
- * How submitting a request ended: received, or refused as invalid.
+ * How submitting a request ended: received, refused as invalid, or
+ * failed.
  */
-export type SubmitOutcome = "received" | "invalid";
+export type SubmitOutcome =
+  | { readonly kind: "received" }
+  | { readonly kind: "invalid" }
+  | RequestFailure;
 
 /**
  * A member an account can be linked to.
@@ -104,20 +110,21 @@ export type Invitation =
 
 /**
  * How creating an account from a request ended: created, with what
- * became of its invitation, or refused like any decision.
+ * became of its invitation, or refused or failed like any decision.
  */
 export type CreationOutcome =
   | { readonly kind: "created"; readonly invitation: Invitation }
-  | { readonly kind: Exclude<DecisionOutcome, "done"> };
+  | Exclude<DecisionOutcome, { readonly kind: "done" }>;
 
 /**
  * How a decision on a request ended: done, refused because an account has
  * the address, because the chosen member has an account, because the
- * caller lacks a permission, or for another reason.
+ * caller lacks a permission, or for another reason, or failed.
  */
 export type DecisionOutcome =
-  | "done"
-  | "email-taken"
-  | "member-has-account"
-  | "not-permitted"
-  | "refused";
+  | { readonly kind: "done" }
+  | { readonly kind: "email-taken" }
+  | { readonly kind: "member-has-account" }
+  | { readonly kind: "not-permitted" }
+  | { readonly kind: "refused" }
+  | RequestFailure;

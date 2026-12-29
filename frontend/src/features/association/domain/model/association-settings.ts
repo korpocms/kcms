@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * The general settings of the association: its name, which mails carry
  * as their sender, and the addresses under which members reach KCMS. The
@@ -29,11 +31,12 @@ export type AssociationSettingsProblem =
   | { readonly kind: "settings" };
 
 /**
- * How saving ended: saved, or refused with the refused values.
+ * How saving ended: saved, refused with the refused values, or failed.
  */
 export type AssociationSaveOutcome =
   | { readonly kind: "saved"; readonly settings: AssociationSettings }
   | {
       readonly kind: "rejected";
       readonly problems: readonly AssociationSettingsProblem[];
-    };
+    }
+  | RequestFailure;

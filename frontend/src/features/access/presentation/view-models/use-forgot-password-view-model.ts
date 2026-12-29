@@ -1,5 +1,8 @@
-import { useMutation } from "@tanstack/react-query";
 import { useReducer } from "react";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
 import type {
   AccessFacade,
   PasswordResetRequestResult,
@@ -34,31 +37,24 @@ export function useForgotPasswordViewModel(facade: AccessFacade): {
   readonly onSubmit: () => void;
 } {
   const [state, dispatch] = useReducer(reduce, INITIAL_STATE);
-  const request = useMutation({
-    mutationFn: (email: string) => facade.requestPasswordReset(email),
-    onMutate: () => {
-      dispatch({ kind: "status-changed", status: { kind: "submitting" } });
-    },
-    onSuccess: (result) => {
-      dispatch(actionAfter(result));
-    },
-    onError: () => {
-      dispatch({ kind: "status-changed", status: { kind: "failed" } });
-    },
+  const request = useChange({
+    run: (email: string) => facade.requestPasswordReset(email),
+    onOutcome: (result) => dispatch(actionAfter(result)),
   });
 
   return {
     state,
     onEmailChange: (email) => dispatch({ kind: "email-changed", email }),
     onSubmit: () => {
-      if (request.isPending || state.kind !== "form") {
+      if (request.isRunning || state.kind !== "form") {
         return;
       }
       if (state.email.trim() === "") {
         dispatch({ kind: "rejected-before-sending" });
         return;
       }
-      request.mutate(state.email);
+      dispatch({ kind: "status-changed", status: { kind: "submitting" } });
+      request.start(state.email);
     },
   };
 }
@@ -82,7 +78,9 @@ function reduce(
   }
 }
 
-function actionAfter(result: PasswordResetRequestResult): Action {
+function actionAfter(
+  result: ReportedOutcome<PasswordResetRequestResult>,
+): Action {
   switch (result.kind) {
     case "requested":
       return { kind: "requested" };
@@ -96,5 +94,10 @@ function actionAfter(result: PasswordResetRequestResult): Action {
           retryAfterSeconds: result.retryAfterSeconds,
         },
       };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return { kind: "status-changed", status: { kind: "failed" } };
   }
 }
