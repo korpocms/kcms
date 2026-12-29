@@ -22,7 +22,7 @@ export function OrgEmptyState(props: {
   return (
     <div className={emptyState}>
       <AtomIcon glyph={props.glyph} size="l" color="muted" />
-      <MolTitleMessage title={props.title} message={props.message} />
+      <MolTitleMessage title={props.title} message={props.message} isCentered />
       {props.action !== undefined && (
         <AtomButton
           label={props.action.label}

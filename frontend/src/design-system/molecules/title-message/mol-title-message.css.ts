@@ -1,4 +1,4 @@
-import { style } from "@vanilla-extract/css";
+import { globalStyle, style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 export const titleMessage = style({
@@ -21,3 +21,10 @@ export const header = style({
   justifyContent: "space-between",
   gap: vars.space.element.regular,
 });
+
+export const centered = style({
+  justifyContent: "center",
+  textAlign: "center",
+});
+
+globalStyle(`${centered} ${titleLine}`, { justifyContent: "center" });
