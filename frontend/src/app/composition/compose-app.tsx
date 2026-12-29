@@ -1,10 +1,10 @@
-import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import {
   createLegacyFileClient,
   createLegacyRpcClient,
 } from "../../core/network/public-api/legacy-clients";
 import { createNetwork } from "../../core/network/public-api/network";
+import { createReadCache } from "../../core/query/public-api/read-cache";
 import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
@@ -84,13 +84,8 @@ export function composeApp(): ReactElement {
   const circularsFacade = createCircularsFacade(rpc);
   const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      // The network client already repeats requests where that is safe
-      // (ADR 051); errors it passes on are shown, not repeated.
-      queries: { retry: false },
-    },
-  });
+  const readCache = createReadCache();
+  const queryClient = readCache.client;
   const router = createAppRouter({
     colorScheme,
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
@@ -201,7 +196,7 @@ export function composeApp(): ReactElement {
                                     >
                                       <App
                                         router={router}
-                                        queryClient={queryClient}
+                                        readCache={readCache}
                                         colorScheme={colorScheme}
                                       />
                                     </OmnisearchFacadeProvider>

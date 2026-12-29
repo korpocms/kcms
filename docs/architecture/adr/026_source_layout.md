@@ -256,6 +256,7 @@ are not listed: their dependencies are the core module tables.
 | `clock` | cross-cutting | | nothing |
 | `i18n` | cross-cutting | yes | nothing |
 | `logging` | cross-cutting | | `clock` |
+| `query` | cross-cutting | | `result` |
 | `search-query` | cross-cutting | | nothing |
 | `network` | data-access | | `logging`, `result` |
 | `storage` | data-access | | `logging` |
@@ -333,6 +334,9 @@ ADRs:
 -   `Result`: the `Failure` marker and the `Unrecoverable` error
     (ADR 037); `result` in TypeScript holds the result of a request
     (ADR 051).
+-   `query`, only in TypeScript: loading, caching, and changing server
+    data for the view models, as the adapter of TanStack Query
+    (ADR 037).
 
 Cross-cutting modules may be used by every layer. Foundation modules,
 such as `Result` in PHP, hold the types that every unit and every core
@@ -563,6 +567,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add the TypeScript      Project stakeholders
+                          query core module (ADR
+                          037)
   2026-12-29              Add the TypeScript      Project stakeholders
                           result core module in a
                           foundation layer (ADR

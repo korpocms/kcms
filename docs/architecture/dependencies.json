@@ -249,6 +249,7 @@
         "clock": { "layer": "cross-cutting", "uses": [] },
         "i18n": { "layer": "cross-cutting", "restricted": true, "uses": [] },
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
+        "query": { "layer": "cross-cutting", "uses": ["result"] },
         "search-query": { "layer": "cross-cutting", "uses": [] },
         "network": { "layer": "data-access", "uses": ["logging", "result"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
