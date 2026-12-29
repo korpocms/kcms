@@ -1,12 +1,14 @@
 import type { ReactElement } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { MolFieldGroup } from "../../../../design-system/molecules/field-group/mol-field-group.tsx";
 import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgSortableGroups } from "../../../../design-system/organisms/sortable-groups/org-sortable-groups.tsx";
 import { websiteMessages } from "../messages/website-messages";
 import type {
+  ChoiceControl,
   EditorChange,
   EditorField,
   EntriesChange,
@@ -71,10 +73,9 @@ export function BlockField(props: {
       );
     case "choice":
       return (
-        <MolRadioGroup
+        <ChoiceField
           label={label}
-          options={control.options}
-          value={control.choice}
+          choice={control}
           error={textError(error, null, messages)}
           onChange={(choice) => props.onChange({ kind: "choice", choice })}
         />
@@ -108,6 +109,42 @@ export function BlockField(props: {
           resources={props.resources}
           onChange={props.onChange}
         />
+      );
+  }
+}
+
+/** One of several options, all in view or in a select. */
+function ChoiceField(props: {
+  label: string;
+  choice: ChoiceControl;
+  error: string | undefined;
+  onChange: (choice: string) => void;
+}): ReactElement {
+  const { appearance, options, choice } = props.choice;
+  switch (appearance) {
+    case "radios":
+      return (
+        <MolRadioGroup
+          label={props.label}
+          options={options}
+          value={choice}
+          error={props.error}
+          onChange={props.onChange}
+        />
+      );
+    case "select":
+      return (
+        <>
+          <FieldNotices
+            texts={[props.error].filter((text) => text !== undefined)}
+          />
+          <AtomSelect
+            label={props.label}
+            options={options}
+            value={choice}
+            onChange={props.onChange}
+          />
+        </>
       );
   }
 }

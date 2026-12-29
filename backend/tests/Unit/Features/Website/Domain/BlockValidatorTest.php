@@ -164,6 +164,45 @@ final class BlockValidatorTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $entry  with only its required values
+     * @param array<string, mixed> $values of the block besides the list
+     */
+    #[DataProvider('listBlocks')]
+    public function testAListHoldsAFixedNumberOfEntries(string $type, string $list, array $entry, int $maximum, array $values = []): void
+    {
+        $block = static fn (int $count): Block => new Block('a', $type, [...$values, $list => array_fill(0, $count, $entry)]);
+
+        self::assertNull(self::validate([$block(1)]));
+        self::assertNull(self::validate([$block($maximum)]));
+        self::assertEquals(new BlocksInvalid([new BlockProblem(0, [$list], BlockProblemKind::TooFewEntries)]), self::validate([$block(0)]));
+        self::assertEquals(new BlocksInvalid([new BlockProblem(0, [$list], BlockProblemKind::TooManyEntries)]), self::validate([$block($maximum + 1)]));
+        foreach (array_keys($entry) as $field) {
+            self::assertEquals(
+                new BlocksInvalid([new BlockProblem(0, [$list, 0, $field], BlockProblemKind::ValueMissing)]),
+                self::validate([new Block('a', $type, [...$values, $list => [array_diff_key($entry, [$field => true])]])]),
+            );
+        }
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: array<string, mixed>, 3: int, 4?: array<string, mixed>}>
+     */
+    public static function listBlocks(): iterable
+    {
+        yield 'features' => ['core/features/v1', 'features', ['icon' => 'home', 'title' => 'Zimmer'], 12, ['layout' => 'icons']];
+
+        yield 'checklist' => ['core/checklist/v1', 'points', ['point' => 'Garten'], 20];
+
+        yield 'timeline' => ['core/timeline/v1', 'entries', ['date' => '1901', 'title' => 'Gründung'], 30];
+
+        yield 'statistics' => ['core/statistics/v1', 'statistics', ['number' => 'über 300', 'label' => 'Mitglieder'], 8];
+
+        yield 'quotes' => ['core/quotes/v1', 'quotes', ['quote' => 'Schön.', 'name' => 'Max'], 12];
+
+        yield 'faq' => ['core/faq/v1', 'entries', ['question' => 'Wo?', 'answer' => 'Hier.'], 30];
+    }
+
+    /**
      * @param list<Block> $blocks
      */
     private static function validate(array $blocks): ?BlocksInvalid

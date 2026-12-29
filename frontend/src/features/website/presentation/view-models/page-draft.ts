@@ -27,6 +27,9 @@ import type {
 import type { EditorBlock } from "../views/page-editor-view";
 import type { SeoForm, SeoText } from "../views/seo-fields";
 
+/** The most options that a choice shows at once. */
+const MOST_RADIOS = 5;
+
 /**
  * The content being edited, on top of the revision it was read from. It
  * keeps that number while the page loads again in the background, so
@@ -340,7 +343,12 @@ function controlOf(
         : null;
     case "choice":
       return value.kind === "choice"
-        ? { ...value, options: field.options }
+        ? {
+            ...value,
+            options: field.options,
+            appearance:
+              field.options.length <= MOST_RADIOS ? "radios" : "select",
+          }
         : null;
     case "image":
       return value.kind === "image" ? imageControl(value) : null;

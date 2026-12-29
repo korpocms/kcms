@@ -1,4 +1,15 @@
 import {
+  Beer,
+  BedDouble,
+  BookOpen,
+  Utensils,
+  GraduationCap,
+  Handshake,
+  Heart,
+  Music,
+  Swords,
+  TreeDeciduous,
+  Trophy,
   Cake,
   BriefcaseBusiness,
   Camera,
@@ -111,6 +122,17 @@ export const glyphs: {
   readonly mailCheck: IconGlyph;
   readonly mapPin: IconGlyph;
   readonly mapPinHouse: IconGlyph;
+  readonly beer: IconGlyph;
+  readonly bed: IconGlyph;
+  readonly book: IconGlyph;
+  readonly cutlery: IconGlyph;
+  readonly graduationCap: IconGlyph;
+  readonly handshake: IconGlyph;
+  readonly heart: IconGlyph;
+  readonly music: IconGlyph;
+  readonly swords: IconGlyph;
+  readonly tree: IconGlyph;
+  readonly trophy: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -157,6 +179,17 @@ export const glyphs: {
   mailCheck: glyph("mail-check", MailCheck),
   mapPin: glyph("map-pin", MapPin),
   mapPinHouse: glyph("map-pin-house", MapPinHouse),
+  beer: glyph("beer", Beer),
+  bed: glyph("bed", BedDouble),
+  book: glyph("book", BookOpen),
+  cutlery: glyph("cutlery", Utensils),
+  graduationCap: glyph("graduation-cap", GraduationCap),
+  handshake: glyph("handshake", Handshake),
+  heart: glyph("heart", Heart),
+  music: glyph("music", Music),
+  swords: glyph("swords", Swords),
+  tree: glyph("tree", TreeDeciduous),
+  trophy: glyph("trophy", Trophy),
 };
 
 /**

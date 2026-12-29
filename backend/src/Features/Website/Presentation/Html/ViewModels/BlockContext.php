@@ -16,6 +16,9 @@ use Kcms\Features\Website\Presentation\Html\Views\PictureState;
  */
 final readonly class BlockContext
 {
+    /** The sizes of an image beside a text in the column of the page. */
+    public const string HALF_WIDTH = '(min-width: 51rem) 23rem, (min-width: 40rem) 50vw, 100vw';
+
     private const string MEDIA = '/content/website/media/';
 
     /**

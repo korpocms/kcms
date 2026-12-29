@@ -1,0 +1,11 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\TimelineBlockState}
+<section class="block">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <ol class="timeline">
+    <li n:foreach="$entries as $entry">
+      <p class="timeline-date">{$entry->date}</p>
+      {include 'entry-title.latte', text: $entry->title, isBelowHeading: $title !== null}
+      <div n:if="$entry->text !== null" class="rich-text">{$entry->text}</div>
+    </li>
+  </ol>
+</section>

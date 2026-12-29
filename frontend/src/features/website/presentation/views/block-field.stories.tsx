@@ -155,6 +155,7 @@ export const Choice = meta.story({
       control: {
         kind: "choice",
         choice: "imageLeft",
+        appearance: "radios",
         options: [
           { value: "imageLeft", label: "Bild links" },
           { value: "imageRight", label: "Bild rechts" },
@@ -168,6 +169,40 @@ export const Choice = meta.story({
     await expect(args.onChange).toHaveBeenCalledWith({
       kind: "choice",
       choice: "imageRight",
+    });
+    (document.activeElement as HTMLElement).blur();
+  },
+});
+
+export const ManyChoices = meta.story({
+  args: {
+    field: {
+      name: "icon",
+      label: "Symbol",
+      isRequired: true,
+      error: "none",
+      control: {
+        kind: "choice",
+        choice: "home",
+        appearance: "select",
+        options: [
+          { value: "home", label: "Haus" },
+          { value: "bed", label: "Bett" },
+          { value: "tree", label: "Baum" },
+          { value: "beer", label: "Bierkrug" },
+          { value: "music", label: "Musiknoten" },
+          { value: "book", label: "Buch" },
+        ],
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("combobox", { name: /Symbol/ });
+    await expect(field).toHaveValue("home");
+    await userEvent.selectOptions(field as HTMLElement, "Buch");
+    await expect(args.onChange).toHaveBeenCalledWith({
+      kind: "choice",
+      choice: "book",
     });
     (document.activeElement as HTMLElement).blur();
   },

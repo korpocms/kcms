@@ -1,0 +1,10 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\StatisticsBlockState}
+<section class="block block-wide">
+  <h2 n:if="$title !== null">{$title}</h2>
+  <dl class="statistics">
+    <div n:foreach="$statistics as $statistic" class="statistic">
+      <dt>{$statistic->label}</dt>
+      <dd>{$statistic->number}</dd>
+    </div>
+  </dl>
+</section>

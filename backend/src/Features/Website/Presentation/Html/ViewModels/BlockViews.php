@@ -27,6 +27,18 @@ final readonly class BlockViews
 
     private ImageCardsBlock $imageCards;
 
+    private FeaturesBlock $features;
+
+    private ChecklistBlock $checklist;
+
+    private TimelineBlock $timeline;
+
+    private StatisticsBlock $statistics;
+
+    private QuotesBlock $quotes;
+
+    private FaqBlock $faq;
+
     private EventsBlock $events;
 
     private ContactBlock $contact;
@@ -38,6 +50,12 @@ final readonly class BlockViews
         $this->imageText = new ImageTextBlock($markdown);
         $this->gallery = new GalleryBlock();
         $this->imageCards = new ImageCardsBlock($markdown);
+        $this->features = new FeaturesBlock($markdown);
+        $this->checklist = new ChecklistBlock($markdown);
+        $this->timeline = new TimelineBlock($markdown);
+        $this->statistics = new StatisticsBlock();
+        $this->quotes = new QuotesBlock($markdown);
+        $this->faq = new FaqBlock($markdown);
         $this->events = new EventsBlock($website, $markdown);
         $this->contact = new ContactBlock($markdown);
     }
@@ -54,6 +72,12 @@ final readonly class BlockViews
             ImageTextBlock::TYPE => [ImageTextBlock::TEMPLATE, $this->imageText->state($block->values, $context)],
             GalleryBlock::TYPE => [GalleryBlock::TEMPLATE, $this->gallery->state($block->values, $context)],
             ImageCardsBlock::TYPE => [ImageCardsBlock::TEMPLATE, $this->imageCards->state($block->values, $context)],
+            FeaturesBlock::TYPE => [FeaturesBlock::TEMPLATE, $this->features->state($block->values)],
+            ChecklistBlock::TYPE => [ChecklistBlock::TEMPLATE, $this->checklist->state($block->values, $context)],
+            TimelineBlock::TYPE => [TimelineBlock::TEMPLATE, $this->timeline->state($block->values)],
+            StatisticsBlock::TYPE => [StatisticsBlock::TEMPLATE, $this->statistics->state($block->values)],
+            QuotesBlock::TYPE => [QuotesBlock::TEMPLATE, $this->quotes->state($block->values)],
+            FaqBlock::TYPE => [FaqBlock::TEMPLATE, $this->faq->state($block->values, $context)],
             EventsBlock::TYPE => [EventsBlock::TEMPLATE, $this->events->state($block->values)],
             ContactBlock::TYPE => [ContactBlock::TEMPLATE, $this->contact->state($block, $contact)],
             default => null,

@@ -8,11 +8,7 @@
       {include 'picture.latte', picture: $card->picture}
       {/if}
       <div class="card-content">
-        {if $title !== null}
-        <h3>{$card->title}</h3>
-        {else}
-        <h2 class="card-title">{$card->title}</h2>
-        {/if}
+        {include 'entry-title.latte', text: $card->title, isBelowHeading: $title !== null}
         <div n:if="$card->text !== null" class="rich-text">{$card->text}</div>
       </div>
     </article>

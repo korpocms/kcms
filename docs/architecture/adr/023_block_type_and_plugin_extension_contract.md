@@ -211,9 +211,20 @@ preview using the same implementation.
 -   `BlockCatalog` of the website feature holds the block definitions, each
     a type, a label, and a list of typed fields, and `BlockValidator`
     checks blocks against them. `BlockViews` chooses the view of a type.
-    The block types are `core/text/v1`, `core/hero/v1`,
+    The initial set has 13 block types: `core/text/v1`, `core/hero/v1`,
     `core/image-text/v1`, `core/gallery/v1`, `core/image-cards/v1`,
+    `core/features/v1`, `core/checklist/v1`, `core/timeline/v1`,
+    `core/statistics/v1`, `core/quotes/v1`, `core/faq/v1`,
     `core/events/v1`, and `core/contact/v1`.
+-   No block needs JavaScript on the public page: the answers of
+    `core/faq/v1` open with `details`, and the quotes of
+    `core/quotes/v1` scroll with CSS.
+-   The icons of `core/features/v1` are a fixed choice in `BlockCatalog`,
+    stored by a name of our own. `npm run icons:generate` writes their
+    drawings from the glyphs of the design system (ADR 034) into the
+    committed template `icon.latte`, with the licence of Lucide (ISC, and
+    MIT for the icons from Feather). The page contains them as inline SVG,
+    hidden from assistive technology, and loads no icon font.
 -   `core/events/v1` has a title, a text, and the number of dates. It lists
     the next dates that are not over, with a cancelled date marked and a
     skipped one left out. Its port is `Domain/Extensions/UpcomingEvents`,
@@ -231,7 +242,8 @@ preview using the same implementation.
     -   **`richText`:** Markdown.
     -   **`number`:** a whole number with a minimum, a maximum, and the
         default of a new block.
-    -   **`choice`:** one of the options of the definition.
+    -   **`choice`:** one of the options of the definition, shown as radio
+        buttons, or as a drop-down if there are more than five.
     -   **`image`:** a page image (ADR 022) with alternative text, or
         marked as decorative.
     -   **`link`:** a label with a page of the website or an `https`,
@@ -303,8 +315,8 @@ exceptions or stack traces to public visitors.
     block schemas, editor controls, renderers, and assets? Postponed:
     the block-based page editor, core blocks included, is not part of
     the first development versions.
--   [ ] Which layout and content blocks belong in the first release?
-    Postponed with the block-based page editor.
+-   [ ] Which layout blocks follow the initial set of content blocks?
+    Postponed with nested layouts.
 -   [ ] How should the plugin overview find and display affected page
     revisions efficiently? Postponed with the block-based page editor.
 
@@ -322,6 +334,11 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Complete the initial    Project stakeholders
+                          block set with
+                          features, checklist,
+                          timeline, statistics,
+                          quotes, and questions
   2026-12-29              Add images, choices,    Project stakeholders
                           links, and lists
   2026-12-29              Record the events block Project stakeholders

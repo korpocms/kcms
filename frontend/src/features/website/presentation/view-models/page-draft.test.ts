@@ -92,6 +92,39 @@ describe("a draft", () => {
   });
 });
 
+describe("a choice in a draft", () => {
+  it("shows all options at once only if they are few", () => {
+    const appearance = (count: number) => {
+      const choice: BlockType = {
+        type: "core/choice/v1",
+        label: "Auswahl",
+        fields: [
+          {
+            kind: "choice",
+            name: "choice",
+            label: "Auswahl",
+            isRequired: true,
+            options: Array.from({ length: count }, (_, index) => ({
+              value: `${index}`,
+              label: `${index}`,
+            })),
+          },
+        ],
+      };
+      const [block] = editorBlocks(
+        { ...draft, blocks: [newBlock("x", choice)] },
+        [choice],
+        false,
+        [],
+      );
+      return block?.kind === "known" ? block.fields[0]?.control : null;
+    };
+
+    expect(appearance(5)).toMatchObject({ appearance: "radios" });
+    expect(appearance(6)).toMatchObject({ appearance: "select" });
+  });
+});
+
 describe("a list in a draft", () => {
   const cards: BlockType = {
     type: "core/image-cards/v1",
