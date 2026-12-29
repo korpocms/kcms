@@ -30,6 +30,11 @@ final readonly class BlockCatalog
                 new RichTextField('text', 'Text'),
                 new NumberField('count', 'Anzahl der Termine', minimum: 1, maximum: 20, default: 5),
             ]),
+            new BlockDefinition(ContactForm::BLOCK_TYPE, 'Kontaktformular', [
+                new TextField('title', 'Überschrift'),
+                new RichTextField('text', 'Text'),
+                new RichTextField('privacy', 'Datenschutzhinweis'),
+            ]),
         ];
     }
 

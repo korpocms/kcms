@@ -4,26 +4,21 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Website\Presentation;
 
-use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
-use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
-use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure;
 use Kcms\Features\Website\Domain\Internal\BlockCatalog;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
-use Kcms\Features\Website\Domain\PublicApi\WebsiteFacade;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderBlockFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPageFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPreviewFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\SiteViews;
-use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
-use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Website\Fakes\BlockViewsFixture;
 use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Latte\Engine;
 use Latte\Feature;
@@ -178,15 +173,9 @@ final class SiteViewsTest extends TestCase
         return new SiteViews($this->renderer(), $this->blocks($events), new NullLogger(), $siteName);
     }
 
-    /**
-     * The views over a facade whose database cannot be reached: blocks
-     * need it only for the events.
-     */
     private function blocks(FixedUpcomingEvents $events = new FixedUpcomingEvents()): BlockViews
     {
-        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
-
-        return new BlockViews($this->renderer(), new MarkdownRenderer(), new WebsiteFacade($persistence, new FrozenClock(), new Security(new NullLogger()), new NullLogger(), $events));
+        return BlockViewsFixture::create($this->renderer(), $events);
     }
 
     private function renderer(): HtmlRenderer

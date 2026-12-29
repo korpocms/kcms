@@ -107,7 +107,7 @@ final readonly class Mailer
             return MailNotSent::RenderingFailed;
         }
 
-        $failure = $this->transport->deliver($settings, new OutgoingMail($settings->senderAddress, $senderName, $mail->recipient, $mail->subject, $text, $settings->headers));
+        $failure = $this->transport->deliver($settings, new OutgoingMail($settings->senderAddress, $senderName, $mail->recipient, $mail->subject, $text, $settings->headers, $mail->replyTo));
         if ($failure instanceof DeliverMailFailure) {
             $notDelivered = new MailNotDelivered($failure->step, $failure->smtpCode);
             $this->logger->warning('Mail not sent', ['feature' => $mail->feature, 'host' => $settings->host, 'failure' => $notDelivered]);

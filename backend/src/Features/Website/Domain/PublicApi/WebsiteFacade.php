@@ -6,6 +6,8 @@ namespace Kcms\Features\Website\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Mail\PublicApi\Mailer;
+use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
@@ -15,6 +17,7 @@ use Kcms\Features\Website\Domain\Internal\Assembly\WebsiteAssembly;
 use Kcms\Features\Website\Domain\Internal\CreatePageFailure;
 use Kcms\Features\Website\Domain\Internal\DraftInvalid;
 use Kcms\Features\Website\Domain\Internal\ListPagesFailure;
+use Kcms\Features\Website\Domain\Internal\OpenFailure;
 use Kcms\Features\Website\Domain\Internal\PublishDraftFailure;
 use Kcms\Features\Website\Domain\Internal\PublishedFailure as InternalPublishedFailure;
 use Kcms\Features\Website\Domain\Internal\ReadDraftFailure;
@@ -22,6 +25,10 @@ use Kcms\Features\Website\Domain\Internal\ReadPreviewFailure;
 use Kcms\Features\Website\Domain\Internal\RemovePageFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftRefused;
+use Kcms\Features\Website\Domain\Internal\SubmitFailure;
+use Kcms\Features\Website\Domain\Internal\SubmitInvalid;
+use Kcms\Features\Website\Domain\Internal\SubmitRefused;
+use Kcms\Features\Website\Domain\Internal\SubmitThrottled;
 use Kcms\Features\Website\Domain\Internal\WithdrawPageFailure;
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\PageSummary;
@@ -35,6 +42,9 @@ use Psr\Log\LoggerInterface;
  */
 final class WebsiteFacade
 {
+    /** Counts the messages of the contact form; its rows expire. */
+    private const string SUBMISSION_TABLE = 'website_form_submission';
+
     private ?WebsiteAssembly $assembly = null;
 
     public function __construct(
@@ -43,6 +53,7 @@ final class WebsiteFacade
         private readonly Security $security,
         private readonly LoggerInterface $logger,
         private readonly UpcomingEvents $events,
+        private readonly Mailer $mailer,
     ) {}
 
     /**
@@ -314,6 +325,67 @@ final class WebsiteFacade
     }
 
     /**
+     * Opens the contact form for a visitor. Pages leave the form out if it
+     * fails. The contact address itself is never given out.
+     *
+     * @return OpenContactFormFailure|string the token to send along, which proves when the form was shown
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function openContactForm(): OpenContactFormFailure|string
+    {
+        $token = $this->assembly()->contactForm()->open();
+        if ($token instanceof OpenFailure) {
+            return match ($token) {
+                OpenFailure::NoAddress => OpenContactFormFailure::NoAddress,
+                OpenFailure::MailNotConfigured => OpenContactFormFailure::MailNotConfigured,
+                OpenFailure::SettingsUnreadable => OpenContactFormFailure::SettingsUnreadable,
+            };
+        }
+
+        return $token;
+    }
+
+    /**
+     * Mails a visitor's message to the contact address, if the published
+     * page at the address below the root, or the homepage for null, has a
+     * contact form. Suspected spam is dropped and answered like a success.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function submitContact(?string $slug, ContactInput $input): ?SubmitContactFailure
+    {
+        $failure = $this->assembly()->contactForm()->submit($slug, $input->name, $input->email, $input->phone, $input->message, $input->honeypot, $input->token, $input->clientAddress);
+        if (!$failure instanceof SubmitFailure) {
+            return null;
+        }
+
+        return match (true) {
+            $failure instanceof SubmitInvalid => new SubmitContactInvalid(array_map(ContactProblem::of(...), $failure->problems)),
+            $failure instanceof SubmitThrottled => new SubmitContactThrottled($failure->retryAfterSeconds),
+            $failure instanceof SubmitRefused => match ($failure) {
+                SubmitRefused::NoForm => SubmitContactRefused::NoForm,
+                SubmitRefused::PageUnreadable => SubmitContactRefused::PageUnreadable,
+                SubmitRefused::Closed => SubmitContactRefused::Closed,
+                SubmitRefused::NotSent => SubmitContactRefused::NotSent,
+                SubmitRefused::DatabaseFailed => SubmitContactRefused::DatabaseFailed,
+            },
+        };
+    }
+
+    /**
+     * The tables whose rows expire (ADR 033): the counted messages of the
+     * contact form.
+     *
+     * @return list<ExpiringTable>
+     */
+    #[Unprotected]
+    public static function expiringTables(): array
+    {
+        return [new ExpiringTable(self::SUBMISSION_TABLE)];
+    }
+
+    /**
      * @return list<PageBlock>
      */
     private static function blocks(Revision $revision): array
@@ -334,6 +406,6 @@ final class WebsiteFacade
 
     private function assembly(): WebsiteAssembly
     {
-        return $this->assembly ??= new WebsiteAssembly($this->persistence, $this->clock, $this->logger);
+        return $this->assembly ??= new WebsiteAssembly($this->persistence, $this->clock, $this->logger, $this->mailer);
     }
 }
