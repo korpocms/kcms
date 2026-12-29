@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { KvProfileOutcome, KvSaveOutcome } from "../model/kv-profile";
 
 /**
@@ -5,7 +6,10 @@ import type { KvProfileOutcome, KvSaveOutcome } from "../model/kv-profile";
  * implements.
  */
 export type KartellverbandGateway = {
-  profile(memberId: string): Promise<KvProfileOutcome>;
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<KvProfileOutcome>>;
   saveProfile(
     memberId: string,
     kvNumber: string | null,
