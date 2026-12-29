@@ -468,6 +468,7 @@ test("the administrator publishes a page that visitors read", async ({
   await page.getByRole("menuitem", { name: "Text", exact: true }).click();
   await page.getByLabel("Überschrift").fill("Geschichte");
   await page.getByLabel("Text", { exact: true }).fill("Erbaut **1901**.");
+  await page.getByText("Vereinsfarbe", { exact: true }).click();
   await page.getByRole("button", { name: "Speichern" }).click();
   const publish = page.getByRole("button", { name: "Veröffentlichen" });
   await expect(publish).toBeEnabled();
@@ -490,6 +491,7 @@ test("the administrator publishes a page that visitors read", async ({
     visitorPage.getByRole("heading", { level: 2, name: "Geschichte" }),
   ).toBeVisible();
   await expect(visitorPage.getByText("Erbaut 1901.")).toBeVisible();
+  await expect(visitorPage.locator(".band-primary")).toHaveCount(1);
   await expectAccessible(visitorPage);
   await visitor.close();
 });

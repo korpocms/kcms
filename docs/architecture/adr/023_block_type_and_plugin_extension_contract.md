@@ -251,6 +251,13 @@ preview using the same implementation.
         other scheme.
     -   **`list`:** a group of fields repeated between a minimum and a
         maximum number of times. Its entries can be reordered.
+-   **Background:** every block type ends with the choice `background`,
+    which `BlockCatalog` adds. The options are automatic, light, tinted,
+    and the primary colour of the installation; there are no free
+    colours, so text stays readable in every theme and in dark mode.
+    `BandTone` resolves it when the page is rendered: automatic is tinted
+    after a light block and light otherwise. A block stored before the
+    field existed is automatic, so the types keep their version.
 -   On the wire, a block has a list of values, each with the name of its
     field and the one property that fits its kind, such as `text` or
     `number`; a number that is still empty has none. The editor sends a
@@ -334,6 +341,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Give every block a      Project stakeholders
+                          background
   2026-12-29              Complete the initial    Project stakeholders
                           block set with
                           features, checklist,

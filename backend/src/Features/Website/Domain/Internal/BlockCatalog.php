@@ -25,6 +25,27 @@ final readonly class BlockCatalog
      */
     public function definitions(): array
     {
+        return array_map(
+            static fn (BlockDefinition $type): BlockDefinition => new BlockDefinition($type->type, $type->label, [...$type->fields, self::background()]),
+            self::types(),
+        );
+    }
+
+    /**
+     * The definition of the type, or null if this release has none.
+     */
+    public function definition(string $type): ?BlockDefinition
+    {
+        return array_find($this->definitions(), static fn (BlockDefinition $definition): bool => $definition->type === $type);
+    }
+
+    /**
+     * The types with the fields of their own.
+     *
+     * @return list<BlockDefinition>
+     */
+    private static function types(): array
+    {
         return [
             new BlockDefinition('core/text/v1', 'Text', [
                 new TextField('title', 'Überschrift'),
@@ -132,11 +153,17 @@ final readonly class BlockCatalog
     }
 
     /**
-     * The definition of the type, or null if this release has none.
+     * What every block lies on. BandTone gives each option its colour;
+     * a block stored before the field existed is automatic.
      */
-    public function definition(string $type): ?BlockDefinition
+    private static function background(): ChoiceField
     {
-        return array_find($this->definitions(), static fn (BlockDefinition $definition): bool => $definition->type === $type);
+        return new ChoiceField('background', 'Hintergrund', [
+            new ChoiceOption('automatic', 'Automatisch'),
+            new ChoiceOption('light', 'Hell'),
+            new ChoiceOption('tinted', 'Getönt'),
+            new ChoiceOption('primary', 'Vereinsfarbe'),
+        ]);
     }
 
     /**

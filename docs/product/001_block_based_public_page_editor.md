@@ -136,6 +136,9 @@ The first version lets administrators build simple pages:
   such as "Mai 1949"; large numbers with what they count; quotes with a name
   and an optional addition, such as an office; and frequent questions whose answers open on demand, with an
   optional image.
+- **Backgrounds:** the author chooses the background of every block: light,
+  tinted, the colour of the association, or automatic, which sets a block
+  off from the one above it. New blocks are automatic.
 - **Images:** every image field opens the same picker, which offers the
   images of the website and uploads new ones. The editor asks for a
   description of each image unless it is marked as decorative. An image

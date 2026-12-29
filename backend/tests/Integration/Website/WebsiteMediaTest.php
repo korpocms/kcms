@@ -102,6 +102,7 @@ final class WebsiteMediaTest extends WebsiteTestCase
         $gallery = static fn (string $id): array => ['id' => 'b1', 'type' => 'core/gallery/v1', 'values' => [
             ['name' => 'title', 'text' => ''],
             ['name' => 'images', 'list' => [['values' => [['name' => 'image', 'image' => ['id' => $id, 'alt' => 'Das Haus', 'isDecorative' => false]]]]]],
+            ['name' => 'background', 'choice' => 'automatic'],
         ]];
         $save = ['pageId' => $page, 'title' => 'Unser Haus'];
 
@@ -140,6 +141,7 @@ final class WebsiteMediaTest extends WebsiteTestCase
             ['name' => 'layout', 'choice' => 'centered'],
             ['name' => 'title', 'text' => 'Willkommen'],
             ['name' => 'primaryLink', 'link' => ['label' => 'Mehr', 'pageId' => $pageId, 'url' => $url]],
+            ['name' => 'background', 'choice' => 'automatic'],
         ]];
         $save = ['pageId' => $page, 'title' => 'Haus'];
 

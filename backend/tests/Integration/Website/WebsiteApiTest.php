@@ -51,16 +51,24 @@ final class WebsiteApiTest extends WebsiteTestCase
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
         $noRules = ['minimum' => null, 'maximum' => null, 'default' => null, 'options' => null, 'entryLabel' => null, 'fields' => null, 'minEntries' => null, 'maxEntries' => null];
+        $background = ['name' => 'background', 'label' => 'Hintergrund', 'kind' => 'choice', 'isRequired' => true, 'maxLength' => null, 'options' => [
+            ['value' => 'automatic', 'label' => 'Automatisch'],
+            ['value' => 'light', 'label' => 'Hell'],
+            ['value' => 'tinted', 'label' => 'Getönt'],
+            ['value' => 'primary', 'label' => 'Vereinsfarbe'],
+        ]] + $noRules;
         self::assertIsArray($created['blockTypes']);
         self::assertEquals([
             ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
                 ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
                 ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noRules,
+                $background,
             ]],
             ['type' => 'core/events/v1', 'label' => 'Nächste Veranstaltungen', 'fields' => [
                 ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noRules,
                 ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => false, 'maxLength' => 20000] + $noRules,
                 ['name' => 'count', 'label' => 'Anzahl der Termine', 'kind' => 'number', 'isRequired' => true, 'maxLength' => null, 'minimum' => 1, 'maximum' => 20, 'default' => 5] + $noRules,
+                $background,
             ]],
         ], array_values(array_filter($created['blockTypes'], static fn (mixed $type): bool => is_array($type) && in_array($type['type'] ?? null, ['core/text/v1', 'core/events/v1'], true))));
 
@@ -105,7 +113,7 @@ final class WebsiteApiTest extends WebsiteTestCase
 
         $response = $this->respond('website.revisions.save', ['pageId' => $page, 'baseRevision' => 1, 'title' => ' ', 'blocks' => [
             self::text('b1', "zwei\nZeilen", ' '),
-            ['id' => 'b2', 'type' => 'core/text/v1', 'values' => []],
+            ['id' => 'b2', 'type' => 'core/text/v1', 'values' => [['name' => 'background', 'choice' => 'automatic']]],
             ['id' => 'b3', 'type' => 'publisher/unknown/v1', 'values' => []],
         ]]);
 
@@ -119,7 +127,7 @@ final class WebsiteApiTest extends WebsiteTestCase
         $this->cookie = $this->logInAdministrator();
         $page = $this->storePage('termine', []);
         $save = fn (array $count): array => ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Termine', 'blocks' => [
-            ['id' => 'b1', 'type' => 'core/events/v1', 'values' => [['name' => 'title', 'text' => ''], ['name' => 'text', 'text' => ''], ['name' => 'count', ...$count]]],
+            ['id' => 'b1', 'type' => 'core/events/v1', 'values' => [['name' => 'title', 'text' => ''], ['name' => 'text', 'text' => ''], ['name' => 'count', ...$count], ['name' => 'background', 'choice' => 'automatic']]],
         ]];
 
         foreach ([['number' => 0], ['number' => 21], ['text' => '3'], []] as $invalid) {
@@ -207,11 +215,11 @@ final class WebsiteApiTest extends WebsiteTestCase
     }
 
     /**
-     * @return array{id: string, type: string, values: list<array{name: string, text: string}>}
+     * @return array{id: string, type: string, values: list<array<string, string>>}
      */
     private static function text(string $id, string $title, string $text): array
     {
-        return ['id' => $id, 'type' => 'core/text/v1', 'values' => [['name' => 'title', 'text' => $title], ['name' => 'text', 'text' => $text]]];
+        return ['id' => $id, 'type' => 'core/text/v1', 'values' => [['name' => 'title', 'text' => $title], ['name' => 'text', 'text' => $text], ['name' => 'background', 'choice' => 'automatic']]];
     }
 
     /**

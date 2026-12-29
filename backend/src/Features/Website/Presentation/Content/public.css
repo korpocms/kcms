@@ -9,6 +9,15 @@
   /* Header, blocks, and footer share one width, as in Bootstrap's container. */
   --kcms-container-width: 81rem;
   --kcms-container-padding: max(1.5rem, (100% - var(--kcms-container-width)) / 2);
+
+  /* The colours of the page, for what changes them within a band. */
+  --kcms-page-on-surface: var(--kcms-color-on-surface);
+  --kcms-page-on-surface-muted: var(--kcms-color-on-surface-muted);
+  --kcms-page-outline-subtle: var(--kcms-color-outline-subtle);
+  --kcms-page-focus-ring: var(--kcms-color-focus-ring);
+  --kcms-page-primary: var(--kcms-color-primary);
+  --kcms-page-primary-hover: var(--kcms-color-primary-hover);
+  --kcms-page-on-primary: var(--kcms-color-on-primary);
 }
 
 *,
@@ -105,7 +114,7 @@ main {
 }
 
 /* The title of a page and the text of a page without blocks. */
-main > :not(.block) {
+main > :not(.band, .block) {
   margin-inline: var(--kcms-container-padding);
 }
 
@@ -172,24 +181,71 @@ p {
 }
 
 /*
- * A block is a band across the window, every second one tinted. What lies
- * on it takes --kcms-color-inset to stand out from either.
+ * A block lies on a band across the window, in a tone of BandTone. What
+ * stands out from the band takes --kcms-color-inset.
  */
-.block {
+.band {
   --kcms-color-inset: var(--kcms-color-ground);
-
-  padding: 3rem var(--kcms-container-padding);
 }
 
-section.block:nth-of-type(even) {
+.band-tinted {
   --kcms-color-inset: var(--kcms-color-background);
 
   background: var(--kcms-color-ground);
 }
 
-/* The first block belongs to the title of the page above it. */
-main > h1 + .block {
+/* Everything takes the colour of text on the primary colour. */
+.band-primary {
+  --kcms-color-on-surface: var(--kcms-page-on-primary);
+  --kcms-color-on-surface-muted: var(--kcms-page-on-primary);
+  --kcms-color-outline-subtle: color-mix(in srgb, var(--kcms-page-on-primary) 40%, transparent);
+  --kcms-color-focus-ring: var(--kcms-page-on-primary);
+  --kcms-color-primary: var(--kcms-page-on-primary);
+  --kcms-color-primary-hover: var(--kcms-page-on-primary);
+  --kcms-color-on-primary: var(--kcms-page-primary);
+  --kcms-color-inset: var(--kcms-page-primary-hover);
+
+  background: var(--kcms-page-primary);
+  color: var(--kcms-page-on-primary);
+}
+
+.band-primary .button:hover {
+  text-decoration: underline;
+}
+
+/* A card on it keeps the colours of the page. */
+.band-primary :is(.card, .features-cards .feature, .quote, .form) {
+  --kcms-color-on-surface: var(--kcms-page-on-surface);
+  --kcms-color-on-surface-muted: var(--kcms-page-on-surface-muted);
+  --kcms-color-outline-subtle: var(--kcms-page-outline-subtle);
+  --kcms-color-focus-ring: var(--kcms-page-focus-ring);
+  --kcms-color-primary: var(--kcms-page-primary);
+  --kcms-color-primary-hover: var(--kcms-page-primary-hover);
+  --kcms-color-on-primary: var(--kcms-page-on-primary);
+  --kcms-color-inset: var(--kcms-color-ground);
+
+  color: var(--kcms-page-on-surface);
+}
+
+/* The form is on a card here, so its errors stay readable. */
+.band-primary .form {
+  max-width: 35rem;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: var(--kcms-color-background);
+}
+
+.block {
+  padding: 3rem var(--kcms-container-padding);
+}
+
+/* A block without a background of its own belongs to the title above it. */
+main > h1 + .band-light .block {
   padding-top: 0.75rem;
+}
+
+main > h1:has(+ .band:not(.band-light)) {
+  margin-bottom: 2.5rem;
 }
 
 .block > :last-child,

@@ -27,6 +27,7 @@ use Kcms\Tests\Unit\Features\Website\Fakes\BlockViewsFixture;
 use Kcms\Tests\Unit\Features\Website\Fakes\FixedUpcomingEvents;
 use Latte\Engine;
 use Latte\Feature;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -162,6 +163,45 @@ final class SiteViewsTest extends TestCase
 
         self::assertStringContainsString('Sichtbar', $html);
         self::assertStringNotContainsString('Verborgen', $html);
+    }
+
+    /**
+     * @param list<null|string> $backgrounds null for a block stored before the field existed
+     * @param list<string>      $tones
+     */
+    #[DataProvider('backgrounds')]
+    public function testABlockLiesOnTheBackgroundItsAuthorChose(array $backgrounds, array $tones): void
+    {
+        $html = $this->page(null, array_map(
+            static fn (?string $background): PageBlock => self::block('core/text/v1', ['text' => 'Text'] + (null === $background ? [] : ['background' => $background])),
+            $backgrounds,
+        ));
+
+        self::assertSame($tones, self::tones($html));
+    }
+
+    /**
+     * @return iterable<string, array{list<null|string>, list<string>}>
+     */
+    public static function backgrounds(): iterable
+    {
+        yield 'automatic alternates' => [['automatic', 'automatic', 'automatic'], ['light', 'tinted', 'light']];
+
+        yield 'missing or unknown is automatic' => [[null, null, 'red'], ['light', 'tinted', 'light']];
+
+        yield 'chosen stays' => [['tinted', 'tinted', 'primary', 'light'], ['tinted', 'tinted', 'primary', 'light']];
+
+        yield 'automatic differs from the block above' => [['tinted', 'automatic', 'light', 'automatic', 'primary', 'automatic'], ['tinted', 'light', 'light', 'tinted', 'primary', 'light']];
+    }
+
+    public function testABlockWithoutOutputHasNoBackground(): void
+    {
+        $text = self::block('core/text/v1', ['text' => 'Text']);
+
+        // The contact block has no form, and this release does not know the gallery.
+        $html = $this->page(null, [$text, self::block('core/contact/v1', []), self::block('publisher/gallery/v1', []), $text]);
+
+        self::assertSame(['light', 'tinted'], self::tones($html));
     }
 
     public function testAHeroAtTheStartHasTheHeadingOfThePage(): void
@@ -331,6 +371,16 @@ final class SiteViewsTest extends TestCase
     private static function image(string $id, string $alt): array
     {
         return ['id' => $id, 'alt' => $alt, 'isDecorative' => false];
+    }
+
+    /**
+     * @return list<string> the backgrounds of the blocks from top to bottom
+     */
+    private static function tones(string $html): array
+    {
+        preg_match_all('/<div class="band band-([a-z]+)">/', $html, $matches);
+
+        return $matches[1];
     }
 
     /**

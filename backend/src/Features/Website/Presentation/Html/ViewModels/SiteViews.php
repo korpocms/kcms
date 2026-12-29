@@ -9,6 +9,8 @@ use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\RenderHtmlFailure;
 use Kcms\Features\Website\Domain\PublicApi\NavigationLink;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
+use Kcms\Features\Website\Presentation\Html\Views\BandState;
+use Kcms\Features\Website\Presentation\Html\Views\BandTone;
 use Kcms\Features\Website\Presentation\Html\Views\LayoutState;
 use Kcms\Features\Website\Presentation\Html\Views\NavigationItem;
 use Kcms\Features\Website\Presentation\Html\Views\NotFoundState;
@@ -86,7 +88,8 @@ final readonly class SiteViews
     #[\NoDiscard]
     private function page(PageContent $page, ?ContactForm $contact, bool $isPreview): Html|RenderHtmlFailure
     {
-        $blocks = [];
+        $bands = [];
+        $tone = null;
         // Every page has one h1: the title of a hero at its start, else its own.
         $hasHeading = false;
         foreach ($page->blocks as $index => $block) {
@@ -94,12 +97,17 @@ final readonly class SiteViews
             if ($html instanceof RenderBlockFailure) {
                 $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
                 if ($isPreview) {
-                    $blocks[] = null;
+                    $bands[] = null;
                 }
 
                 continue;
             }
-            $blocks[] = $html;
+            // A contact block that cannot receive messages is empty.
+            if ('' === trim((string) $html)) {
+                continue;
+            }
+            $tone = BandTone::after($tone, $block->values->choice('background'));
+            $bands[] = new BandState($tone, $html);
             $hasHeading = $hasHeading || (0 === $index && HeroBlock::TYPE === $block->type);
         }
 
@@ -107,7 +115,7 @@ final readonly class SiteViews
 
         return $this->document(
             'page.latte',
-            new PageState($hasHeading ? null : $page->title, $blocks),
+            new PageState($hasHeading ? null : $page->title, $bands),
             // Search engines show the search title as it is written.
             '' === $page->seo->searchTitle ? $this->titled($page->title) : $page->seo->searchTitle,
             isIndexed: !$isPreview && $page->seo->isIndexed,

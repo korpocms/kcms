@@ -77,6 +77,22 @@ final class BlockValidatorTest extends TestCase
         yield 'number too high' => [new Block('a', self::EVENTS, ['count' => 21]), 'count', BlockProblemKind::ValueOutOfRange];
     }
 
+    public function testEveryTypeHasABackground(): void
+    {
+        foreach (new BlockCatalog()->definitions() as $definition) {
+            self::assertSame('background', array_last($definition->fields)?->name, $definition->type);
+        }
+        foreach (['automatic', 'light', 'tinted', 'primary'] as $background) {
+            self::assertNull(self::validate([new Block('a', self::TEXT, ['text' => 'Text', 'background' => $background])]));
+        }
+        foreach ([['red', BlockProblemKind::ValueOfWrongType], [null, BlockProblemKind::ValueMissing]] as [$background, $kind]) {
+            self::assertEquals(
+                new BlocksInvalid([new BlockProblem(0, ['background'], $kind)]),
+                self::validate([new Block('a', self::TEXT, ['text' => 'Text', 'background' => $background])]),
+            );
+        }
+    }
+
     public function testEveryProblemIsReported(): void
     {
         self::assertEquals(new BlocksInvalid([
@@ -203,10 +219,13 @@ final class BlockValidatorTest extends TestCase
     }
 
     /**
-     * @param list<Block> $blocks
+     * @param list<Block> $blocks a missing background is automatic
      */
     private static function validate(array $blocks): ?BlocksInvalid
     {
-        return new BlockValidator(new BlockCatalog())->validate($blocks);
+        return new BlockValidator(new BlockCatalog())->validate(array_map(
+            static fn (Block $block): Block => new Block($block->id, $block->type, $block->attributes + ['background' => 'automatic'], $block->children),
+            $blocks,
+        ));
     }
 }
