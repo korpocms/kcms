@@ -278,8 +278,8 @@ lists them as ARCH-31 to ARCH-37.
         outside tests (ARCH-36);
     -   one failure type per function (ARCH-37).
 -   **Scope:** `backend/src`, `backend/bin`, `backend/bootstrap.php`,
-    `backend/migrations`, and `public/`. `frontend/src` follows once the
-    TypeScript details are decided (see Open Questions).
+    `backend/migrations`, and `public/`. `frontend/src` follows once
+    every feature returns failures.
 -   **Not covered:** tests, which may throw, catch, and use `(void)`
     freely, and `tools/`.
 
@@ -325,11 +325,22 @@ known and accepted for now; review catches them instead:
 
 ### Frontend
 
-The same principle applies to TypeScript. The details are still being
-designed (see Open Questions); these parts are agreed:
+The same principle applies to TypeScript:
 
--   Failures are discriminated unions with a `kind` field. Handling is
-    checked for exhaustiveness through `never`.
+-   **One union with a `kind` field** holds the success and every
+    failure. The success of a request has the kind `success` and the
+    data; the types are in the core module `result` (ADR 051). A
+    function whose success has a name of its own uses that, such as
+    `sent` or `saved`, next to its refusals and the failures of the
+    request. One `switch` over `kind` then handles everything, and
+    TypeScript checks that it is complete: the switch returns a value,
+    or its `default` assigns to `never`. A wrapper with an `ok` flag
+    would need a second check for the reason, and failure classes would
+    be compared by identity, which plain data does not need.
+-   **Operations that must not run twice** name the case that no answer
+    came. A timeout or a lost connection leaves the outcome unknown, so
+    the gateway turns both into a kind such as `outcomeUnknown`, and the
+    page asks the user to check before trying again.
 -   The `network` core module's RPC client returns failures instead of
     rejecting with `ApiProblem` or `ApiUnreachable`, and gateways
     return them instead of rethrowing.
@@ -342,9 +353,17 @@ designed (see Open Questions); these parts are agreed:
     internally with the typed failure value, never wrapped in an
     `Error`, so TanStack's mechanics work. It exposes its own hooks and
     helpers with its own discriminated state instead of TanStack's
-    flags: loading, failed with the previous data, or loaded with a
-    refreshing flag. Throwing and rejecting are allowed inside this
+    flags: idle, loading, failed with the previous data, or loaded, the
+    last two with a refreshing flag. A cancelled request never shows as
+    a state. Throwing and rejecting are allowed inside this
     adapter, because it adapts to the library's signalling.
+-   **Loading before a route shows:** a `beforeLoad` or a loader reads
+    through `load()` of the cache in `core/query`, which rejects with the
+    typed failure. The router then shows the `errorComponent` of the
+    route, the page that offers to try again. Routes handle no failures
+    themselves.
+-   **Bugs in a read or a change** are thrown while rendering, so they
+    reach the same error page instead of looking like a failure.
 -   **Router:** TanStack Router is used directly. `throw redirect()` and
     `throw notFound()` are allowed only in `app/presentation/router.ts`
     and route definitions.
@@ -422,11 +441,6 @@ keeps them from crossing modules, and checked exceptions without
 
 ## Open Questions
 
--   [ ] How does TypeScript code tell success from failure?
-    -   (a) a wrapper `{ ok: true; value } | { ok: false; failure }`;
-    -   (b) failure classes checked with `instanceof`, like PHP;
-    -   (c) branded plain objects with an `isFailure()` guard.
--   [ ] How do loading failures in a router `beforeLoad` reach the UI?
 -   [ ] When plugins return, how does the plugin boundary work? Plugin
     code may throw anything, so the boundary has to convert it
     (ADRs 009 to 013).
@@ -471,5 +485,12 @@ keeps them from crossing modules, and checked exceptions without
                           enforcement; public
                           pages answer a 500
                           problem
+
+  2026-12-29              Decide the TypeScript   Project stakeholders
+                          details: one union with
+                          the kind success, and
+                          loading failures reach
+                          the error page of the
+                          route
 
   -----------------------------------------------------------------------
