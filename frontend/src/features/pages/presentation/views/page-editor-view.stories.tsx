@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type EditorBlock,
@@ -126,8 +126,11 @@ export const NewDraft = meta.story({
       name: "Baustein hinzufügen",
     });
     await userEvent.click(add as HTMLElement);
-    const item = canvasElement.ownerDocument.querySelector("[role=menuitem]");
-    await userEvent.click(item as HTMLElement);
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+        name: "Text",
+      }),
+    );
     await expect(args.onAddBlock).toHaveBeenCalledWith("core/text/v1");
     (document.activeElement as HTMLElement).blur();
   },
