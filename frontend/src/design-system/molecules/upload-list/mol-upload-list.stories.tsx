@@ -42,6 +42,30 @@ export const Uploading: Story = {
   },
 };
 
+/** An upload that waits for its turn says so instead of showing a bar. */
+export const Waiting: Story = {
+  args: {
+    uploads: [
+      {
+        id: "1",
+        name: "Stammtisch_01.jpg",
+        status: { kind: "sending", fraction: 0.4 },
+      },
+      {
+        id: "2",
+        name: "Stammtisch_02.jpg",
+        status: { kind: "waiting", text: "Wartet" },
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Wartet")).not.toHaveLength(0);
+    await expect(
+      canvas.queryAllByRole("progressbar", { name: "Stammtisch_02.jpg" }),
+    ).toHaveLength(0);
+  },
+};
+
 /** Without uploads the list shows nothing but stays for announcements. */
 export const Empty: Story = {
   play: async ({ canvas }) => {

@@ -15,8 +15,8 @@ export type UploadListEntry = {
 
 /**
  * The uploads of a place, such as an album, each with how it stands:
- * a progress bar while it is sent, then a short text that it is done or
- * why it failed. Changes are announced politely to assistive technology,
+ * a short text while it waits for its turn, a progress bar while it is
+ * sent, then a short text that it is done or why it failed. Changes are announced politely to assistive technology,
  * so the list stays in place even while it is empty.
  */
 export function MolUploadList(props: {
@@ -26,11 +26,11 @@ export function MolUploadList(props: {
   return (
     <ul className={uploads} aria-label={props.label} aria-live="polite">
       {props.uploads.map((entry) => {
-        const done = finished(entry.status);
+        const words = inWords(entry.status);
         return (
           <li key={entry.id} className={upload}>
             <AtomText text={entry.name} font="body" />
-            {done === null ? (
+            {words === null ? (
               <progress
                 className={progress}
                 value={
@@ -41,11 +41,11 @@ export function MolUploadList(props: {
               />
             ) : (
               <div className={status}>
-                <AtomIcon glyph={done.glyph} size="s" color={done.color} />
+                <AtomIcon glyph={words.glyph} size="s" color={words.color} />
                 <AtomText
-                  text={done.text}
+                  text={words.text}
                   font="body-small"
-                  color={done.color === "danger" ? "danger" : "muted"}
+                  color={words.color === "danger" ? "danger" : "muted"}
                 />
               </div>
             )}
@@ -56,13 +56,15 @@ export function MolUploadList(props: {
   );
 }
 
-/** How a finished upload ended, or null while it is sent. */
-function finished(state: UploadListEntryState): {
+/** How an upload stands in words, or null while it is sent. */
+function inWords(state: UploadListEntryState): {
   readonly glyph: IconGlyph;
-  readonly color: "success" | "danger";
+  readonly color: "muted" | "success" | "danger";
   readonly text: string;
 } | null {
   switch (state.kind) {
+    case "waiting":
+      return { glyph: glyphs.clock, color: "muted", text: state.text };
     case "sending":
       return null;
     case "done":
