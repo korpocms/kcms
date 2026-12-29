@@ -1,5 +1,6 @@
-import type { LegacyFileClient } from "../../../../core/network/public-api/legacy-clients";
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { FileClient } from "../../../../core/network/public-api/file-client";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createActivityAssembly } from "../internal/assembly/activity-assembly";
 import type {
   LogExportRecord,
@@ -37,7 +38,8 @@ export type ActivityLogExport = LogExportRecord;
 /**
  * The Activity feature for the rest of the frontend: the log of ADR 035.
  * A plain object; app/composition creates it and passes it to the
- * feature's screens through ActivityFacadeProvider.
+ * feature's screens through ActivityFacadeProvider. signal cancels what
+ * is read.
  */
 export type ActivityFacade = {
   /**
@@ -47,32 +49,34 @@ export type ActivityFacade = {
   log(
     filter: ActivityLogFilter,
     before: number | null,
-  ): Promise<ActivityLogPage>;
+    signal: AbortSignal,
+  ): Promise<RequestResult<ActivityLogPage>>;
   /**
    * The channels of the stored entries, each once, sorted: the choices
    * of the channel filter. Needs activity.log.read.
    */
-  channels(): Promise<readonly string[]>;
+  channels(signal: AbortSignal): Promise<RequestResult<readonly string[]>>;
   /**
    * The entries the filter matches as a JSON Lines file, newest first:
    * at most 10,000 entries and 20 MB, users by ID only. cutOffAt names
    * the oldest entry in the file when a limit left out older ones.
    * Needs activity.log.read.
    */
-  export(filter: ActivityLogFilter): Promise<ActivityLogExport>;
+  export(filter: ActivityLogFilter): Promise<RequestResult<ActivityLogExport>>;
 };
 
 /**
  * Creates the facade on the API and file clients of the installation.
  */
 export function createActivityFacade(
-  rpc: LegacyRpcClient,
-  files: LegacyFileClient,
+  rpc: RpcClient,
+  files: FileClient,
 ): ActivityFacade {
   const assembly = createActivityAssembly(rpc, files);
   return {
-    log: (filter, before) => assembly.gateway().log(filter, before),
-    channels: () => assembly.gateway().channels(),
+    log: (filter, before, signal) =>
+      assembly.gateway().log(filter, before, signal),
+    channels: (signal) => assembly.gateway().channels(signal),
     export: (filter) => assembly.gateway().export(filter),
   };
 }

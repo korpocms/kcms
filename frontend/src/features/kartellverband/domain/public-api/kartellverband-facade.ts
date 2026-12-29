@@ -1,4 +1,8 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../../core/result/public-api/request-result";
 import { createKartellverbandAssembly } from "../internal/assembly/kartellverband-assembly";
 
 /**
@@ -19,13 +23,14 @@ export type KvProfileResult =
   | { readonly kind: "hidden" };
 
 /**
- * How saving a number ended: saved, or refused because it is malformed or
- * another member has it.
+ * How saving a number ended: saved, refused because it is malformed or
+ * another member has it, or a failed request.
  */
 export type KvSaveResult =
   | { readonly kind: "saved"; readonly profile: KvProfileView }
   | { readonly kind: "malformed" }
-  | { readonly kind: "taken" };
+  | { readonly kind: "taken" }
+  | RequestFailure;
 
 /**
  * The Kartellverband feature for the rest of the frontend: the KV section
@@ -33,7 +38,11 @@ export type KvSaveResult =
  * it and passes it to the section through KartellverbandFacadeProvider.
  */
 export type KartellverbandFacade = {
-  profile(memberId: string): Promise<KvProfileResult>;
+  /** The section of the member, until signal cancels it. */
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<KvProfileResult>>;
   /** Saves the number; an empty one removes it. */
   saveProfile(memberId: string, kvNumber: string): Promise<KvSaveResult>;
 };
@@ -42,11 +51,11 @@ export type KartellverbandFacade = {
  * Creates the facade on the API client of the installation.
  */
 export function createKartellverbandFacade(
-  rpc: LegacyRpcClient,
+  rpc: RpcClient,
 ): KartellverbandFacade {
   const assembly = createKartellverbandAssembly(rpc);
   return {
-    profile: (memberId) => assembly.gateway().profile(memberId),
+    profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
     saveProfile: (memberId, kvNumber) => {
       const trimmed = kvNumber.trim();
       return assembly

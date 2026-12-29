@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { LeibLinkView } from "../../domain/public-api/bierfamilie-facade";
-import { linksQuery } from "../view-models/bierfamilie-queries";
+import { linksRead } from "../view-models/bierfamilie-queries";
 import { useBierfamilieFacade } from "./bierfamilie-facade-context";
 
 /**
@@ -13,5 +14,5 @@ export function useLeibLinks(
   from: string,
   to: string,
 ): readonly LeibLinkView[] | undefined {
-  return useQuery(linksQuery(useBierfamilieFacade(), from, to)).data;
+  return latestData(useRead(linksRead(useBierfamilieFacade(), from, to)));
 }

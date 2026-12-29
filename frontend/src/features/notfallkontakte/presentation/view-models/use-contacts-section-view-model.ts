@@ -1,7 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   ContactView,
+  ContactsProfileResult,
   ContactsSaveResult,
   NotfallkontakteFacade,
 } from "../../domain/public-api/notfallkontakte-facade";
@@ -30,8 +37,11 @@ type Dialog =
 
 const CLOSED: Dialog = { kind: "closed" };
 
-const queryKey = (memberId: string) =>
-  ["notfallkontakte", "profile", memberId] as const;
+const profileRead = (facade: NotfallkontakteFacade, memberId: string) =>
+  defineRead({
+    key: ["notfallkontakte", "profile", memberId],
+    run: (signal) => facade.profile(memberId, signal),
+  });
 
 /**
  * The state and actions of the emergency contacts section on a member's
@@ -42,67 +52,44 @@ export function useContactsSectionViewModel(
   facade: NotfallkontakteFacade,
   memberId: string,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [dialog, setDialog] = useState<Dialog>(CLOSED);
   // New contacts have no ID yet, so React tells them apart by this.
   const [nextKey, setNextKey] = useState(1);
   const [toast, setToast] = useState<ContactsSectionState["toast"]>({
     kind: "none",
   });
-  const profile = useQuery({
-    queryKey: queryKey(memberId),
-    queryFn: () => facade.profile(memberId),
-  });
+  const profile = useRead(profileRead(facade, memberId));
 
-  const save = useMutation({
-    mutationFn: (contacts: readonly Draft[]): Promise<ContactsSaveResult> =>
+  const save = useChange({
+    run: (contacts: readonly Draft[]) =>
       facade.saveContacts(memberId, contacts),
-    onSuccess: (result, contacts) => {
-      switch (result.kind) {
-        case "nameMissing":
-        case "tooLong":
-        case "emailMalformed":
-        case "unknownContact":
-        case "unknownMember":
-        case "tooManyContacts":
-          setDialog({ kind: "open", contacts, problem: result.kind });
-          return;
-        case "saved":
-          queryClient.setQueryData(queryKey(memberId), {
-            kind: "visible",
-            profile: result.profile,
-          });
-          setToast((last) => ({
-            kind: "saved",
-            key: last.kind === "saved" ? last.key + 1 : 1,
-          }));
-          setDialog(CLOSED);
+    onOutcome: (outcome, contacts) => {
+      if (outcome.kind !== "saved") {
+        setDialog({ kind: "open", contacts, problem: problemOf(outcome) });
+        return;
       }
+      cache.set(profileRead(facade, memberId), {
+        kind: "visible",
+        profile: outcome.profile,
+      });
+      setToast((last) => ({
+        kind: "saved",
+        key: last.kind === "saved" ? last.key + 1 : 1,
+      }));
+      setDialog(CLOSED);
     },
-    onError: (_error, contacts) =>
-      setDialog({ kind: "open", contacts, problem: "failed" }),
   });
 
   const section = ((): ContactsSectionState["section"] => {
-    if (profile.isPending) {
-      return { kind: "loading" };
-    }
-    if (profile.isError) {
-      return { kind: "failed" };
-    }
-    switch (profile.data.kind) {
-      case "hidden":
-        return { kind: "hidden" };
-      case "visible":
-        return {
-          kind: "loaded",
-          contacts: profile.data.profile.contacts.map((contact) => ({
-            id: contact.id,
-            name: contact.name,
-            details: detailsOf(contact),
-          })),
-          isEditable: profile.data.profile.canEdit,
-        };
+    switch (profile.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return loadedSection(profile.data);
     }
   })();
 
@@ -119,7 +106,7 @@ export function useContactsSectionViewModel(
                 dialog.problem === "nameMissing" && contact.name.trim() === "",
             })),
             problem: dialog.problem,
-            submitState: save.isPending ? "pending" : "enabled",
+            submitState: save.isRunning ? "pending" : "enabled",
             addState:
               dialog.contacts.length < MAX_CONTACTS ? "enabled" : "disabled",
           },
@@ -136,8 +123,8 @@ export function useContactsSectionViewModel(
   return {
     state,
     onEdit: () => {
-      const current =
-        profile.data?.kind === "visible" ? profile.data.profile.contacts : [];
+      const data = latestData(profile);
+      const current = data?.kind === "visible" ? data.profile.contacts : [];
       setDialog({
         kind: "open",
         contacts: current.map((contact) => ({
@@ -175,11 +162,49 @@ export function useContactsSectionViewModel(
       edit((contacts) => contacts.filter((contact) => contact.key !== key)),
     onSubmit: () => {
       if (dialog.kind === "open") {
-        save.mutate(dialog.contacts);
+        save.start(dialog.contacts);
       }
     },
     onClose: () => setDialog(CLOSED),
   };
+}
+
+function loadedSection(
+  result: ContactsProfileResult,
+): ContactsSectionState["section"] {
+  switch (result.kind) {
+    case "hidden":
+      return { kind: "hidden" };
+    case "visible":
+      return {
+        kind: "loaded",
+        contacts: result.profile.contacts.map((contact) => ({
+          id: contact.id,
+          name: contact.name,
+          details: detailsOf(contact),
+        })),
+        isEditable: result.profile.canEdit,
+      };
+  }
+}
+
+function problemOf(
+  outcome: Exclude<ReportedOutcome<ContactsSaveResult>, { kind: "saved" }>,
+): ContactsProblem {
+  switch (outcome.kind) {
+    case "nameMissing":
+    case "tooLong":
+    case "emailMalformed":
+    case "unknownContact":
+    case "unknownMember":
+    case "tooManyContacts":
+      return outcome.kind;
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
 }
 
 /**

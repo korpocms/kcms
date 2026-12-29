@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * One emergency contact of a member. Only the name is required.
  */
@@ -38,15 +40,20 @@ export type ContactsProfileOutcome =
   | { readonly kind: "hidden" };
 
 /**
- * How saving the contacts ended: saved, or refused because a contact has
- * no name, a value is too long, an e-mail address is not one, or a
- * contact no longer exists.
+ * Why the server refused the contacts.
+ */
+export type ContactsRefusal =
+  | "nameMissing"
+  | "tooLong"
+  | "emailMalformed"
+  | "unknownContact"
+  | "unknownMember"
+  | "tooManyContacts";
+
+/**
+ * How saving the contacts ended: saved, refused, or a failed request.
  */
 export type ContactsSaveOutcome =
   | { readonly kind: "saved"; readonly profile: ContactsProfile }
-  | { readonly kind: "nameMissing" }
-  | { readonly kind: "tooLong" }
-  | { readonly kind: "emailMalformed" }
-  | { readonly kind: "unknownContact" }
-  | { readonly kind: "unknownMember" }
-  | { readonly kind: "tooManyContacts" };
+  | { readonly kind: ContactsRefusal }
+  | RequestFailure;

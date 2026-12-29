@@ -1,6 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import {
+  createReadCache,
+  ReadCacheProvider,
+} from "../../../../core/query/public-api/read-cache";
 import type {
   ActivityFacade,
   ActivityLogEntry,
@@ -27,21 +30,23 @@ const entry: ActivityLogEntry = {
 
 /** Reads a log that holds the one entry above. */
 const log = fn<ActivityFacade["log"]>(async () => ({
-  entries: [entry],
-  next: null,
-  namesUnavailable: false,
+  kind: "success",
+  data: { entries: [entry], next: null, namesUnavailable: false },
 }));
 
 /** A facade whose log holds the one entry above. */
 const facade: ActivityFacade = {
   log,
-  channels: async () => ["mail"],
+  channels: async () => ({ kind: "success", data: ["mail"] }),
   // A cut export whose oldest entry is from 18 December.
-  export: fn(async () => ({
-    blob: new Blob([""], { type: "application/x-ndjson" }),
-    fileName: "kcms-log-20261215-20261222.jsonl",
-    entries: 0,
-    cutOffAt: new Date(2026, 11, 18, 14, 5),
+  export: fn<ActivityFacade["export"]>(async () => ({
+    kind: "success",
+    data: {
+      blob: new Blob([""], { type: "application/x-ndjson" }),
+      fileName: "kcms-log-20261215-20261222.jsonl",
+      entries: 0,
+      cutOffAt: new Date(2026, 11, 18, 14, 5),
+    },
   })),
 };
 
@@ -61,9 +66,7 @@ async function expectLogRead(
 
 const MINUTE_MS = 60_000;
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false } },
-});
+const cache = createReadCache();
 
 const meta = preview.meta({
   title: "Features/Activity/LogScreen",
@@ -75,11 +78,11 @@ const meta = preview.meta({
   args: { search: {}, onSearchChange: fn() },
   decorators: [
     (Story) => (
-      <QueryClientProvider client={queryClient}>
+      <ReadCacheProvider cache={cache}>
         <ActivityFacadeProvider facade={facade}>
           <Story />
         </ActivityFacadeProvider>
-      </QueryClientProvider>
+      </ReadCacheProvider>
     ),
   ],
 });

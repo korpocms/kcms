@@ -1,14 +1,24 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import {
+  usePagedRead,
+  useRead,
+} from "../../../../core/query/public-api/use-read";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   ActivityFacade,
   ActivityLogEntry,
+  ActivityLogExport,
 } from "../../domain/public-api/activity-facade";
 import type {
   LogDetailItem,
   LogExportState,
   LogFilterBar,
-  LogMore,
   LogRow,
   LogState,
   LogTimeLabel,
@@ -29,11 +39,23 @@ import {
   type TimeWindow,
   timeWindow,
 } from "./log-filter";
-import { logChannelsQuery, logPagesQuery } from "./log-queries";
+import { logChannelsRead, logPagesRead } from "./log-queries";
 import { saveFile } from "./save-file";
 
 /** How long the correlation field waits after a keystroke to filter. */
 const CORRELATION_DELAY_MS = 300;
+
+/** How the last export ended, until the next one is prepared. */
+type ExportResult =
+  | { readonly kind: "none" }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "saved";
+      readonly entries: number;
+      readonly cutOffAt: Date | null;
+    };
+
+const NOT_EXPORTED: ExportResult = { kind: "none" };
 
 /**
  * The state and actions of the technical log: its filter, which the
@@ -55,17 +77,23 @@ export function useLogViewModel(
   const clock = useClock(JSON.stringify(search));
   const times = timeWindow(values.time, clock.now);
   const filter = activityLogFilter(values, times);
-  const pages = useInfiniteQuery(logPagesQuery(facade, filter));
-  const channels = useQuery(logChannelsQuery(facade));
+  const cache = useReadCache();
+  const read = logPagesRead(facade, filter);
+  const { state: pages, loadMore } = usePagedRead(read);
+  const channels = useRead(logChannelsRead(facade));
   const correlation = useCorrelationDraft(values.correlation);
   const expansion = useExpansion(JSON.stringify(values));
   const [timeOpen, setTimeOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const exporter = useMutation({
-    mutationFn: () => facade.export(filter),
-    onSuccess: (file) => {
-      saveFile(file.blob, file.fileName);
-      setExportOpen(false);
+  const [exported, setExported] = useState<ExportResult>(NOT_EXPORTED);
+  const exporter = useChange({
+    run: () => facade.export(filter),
+    onOutcome: (outcome) => {
+      if (outcome.kind === "success") {
+        saveFile(outcome.data.blob, outcome.data.fileName);
+        setExportOpen(false);
+      }
+      setExported(exportResultOf(outcome));
     },
   });
   const pending = useDelay();
@@ -83,17 +111,34 @@ export function useLogViewModel(
     );
   };
 
-  const more: LogMore = pages.isFetchNextPageError
-    ? "failed"
-    : pages.isFetchingNextPage
-      ? "loading"
-      : pages.hasNextPage
-        ? "available"
-        : "none";
-  const loadedPages = pages.data?.pages ?? [];
-  const rows = loadedPages.flatMap((page) =>
-    page.entries.map((entry) => row(entry, page.namesUnavailable)),
-  );
+  const list = ((): LogState["list"] => {
+    switch (pages.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return {
+          kind: "failed",
+          retry: pages.isRefreshing ? "pending" : "enabled",
+        };
+      case "loaded": {
+        const rows = pages.data.flatMap((page) =>
+          page.entries.map((entry) => row(entry, page.namesUnavailable)),
+        );
+        return rows.length === 0
+          ? { kind: "empty" }
+          : {
+              kind: "loaded",
+              rows,
+              more: pages.more,
+              expanded: expansion.ids,
+              notice: pages.data.some((page) => page.namesUnavailable)
+                ? "namesUnavailable"
+                : "none",
+            };
+      }
+    }
+  })();
   const filterBar: LogFilterBar = {
     correlation: correlation.text,
     time: {
@@ -109,14 +154,14 @@ export function useLogViewModel(
     },
     minLevel: values.minLevel,
     channel: values.channel,
-    channels: channelChoices(channels.data ?? [], values.channel),
+    channels: channelChoices(latestData(channels) ?? [], values.channel),
   };
   const exportState: LogExportState = {
     menu: exportOpen
       ? {
           kind: "open",
-          download: exporter.isPending ? "pending" : "enabled",
-          failed: exporter.isError,
+          download: exporter.isRunning ? "pending" : "enabled",
+          failed: exported.kind === "failed",
         }
       : { kind: "closed" },
     summary: {
@@ -128,30 +173,16 @@ export function useLogViewModel(
       range: range(times),
     },
     result:
-      exporter.data === undefined || exportOpen
+      exported.kind !== "saved" || exportOpen
         ? { kind: "none" }
-        : exporter.data.cutOffAt === null
-          ? { kind: "complete", entries: exporter.data.entries }
-          : { kind: "cutOff", until: exporter.data.cutOffAt },
+        : exported.cutOffAt === null
+          ? { kind: "complete", entries: exported.entries }
+          : { kind: "cutOff", until: exported.cutOffAt },
   };
   const state: LogState = {
     filter: filterBar,
     export: exportState,
-    list: pages.isPending
-      ? { kind: "loading" }
-      : pages.isError && !pages.isFetchNextPageError
-        ? { kind: "failed", retry: pages.isRefetching ? "pending" : "enabled" }
-        : rows.length === 0
-          ? { kind: "empty" }
-          : {
-              kind: "loaded",
-              rows,
-              more,
-              expanded: expansion.ids,
-              notice: loadedPages.some((page) => page.namesUnavailable)
-                ? "namesUnavailable"
-                : "none",
-            },
+    list,
   };
 
   return {
@@ -162,17 +193,13 @@ export function useLogViewModel(
       if (followsNow(values.time)) {
         clock.tick();
       } else {
-        void pages.refetch();
+        void cache.invalidate(read.key);
       }
     },
     onRetry: () => {
-      void pages.refetch();
+      void cache.invalidate(read.key);
     },
-    onLoadMore: () => {
-      if (!pages.isFetchingNextPage) {
-        void pages.fetchNextPage();
-      }
-    },
+    onLoadMore: loadMore,
     onCorrelationChange: (text: string) => {
       const typed = text.slice(0, MAX_CORRELATION_LENGTH);
       correlation.edit(typed);
@@ -209,26 +236,27 @@ export function useLogViewModel(
     },
     onExpandedChange: expansion.set,
     onExportOpen: () => {
-      exporter.reset();
+      setExported(NOT_EXPORTED);
       setExportOpen(true);
     },
     onExportClose: () => {
-      if (!exporter.isPending) {
+      if (!exporter.isRunning) {
         setExportOpen(false);
       }
     },
     onExportDownload: () => {
-      if (!exporter.isPending) {
-        exporter.mutate();
+      if (!exporter.isRunning) {
+        setExported(NOT_EXPORTED);
+        exporter.start();
       }
     },
     onExportNarrow: () => {
       // The range ends a second after the oldest exported entry, so the
       // next export reaches the older entries and also those of that
       // second the limit left out.
-      const until = exporter.data?.cutOffAt;
-      if (until !== null && until !== undefined) {
-        exporter.reset();
+      const until = exported.kind === "saved" ? exported.cutOffAt : null;
+      if (until !== null) {
+        setExported(NOT_EXPORTED);
         change({
           time: {
             kind: "exact",
@@ -248,6 +276,24 @@ export function useLogViewModel(
 }
 
 const SECOND_MS = 1000;
+
+function exportResultOf(
+  outcome: ReportedOutcome<RequestResult<ActivityLogExport>>,
+): ExportResult {
+  switch (outcome.kind) {
+    case "success":
+      return {
+        kind: "saved",
+        entries: outcome.data.entries,
+        cutOffAt: outcome.data.cutOffAt,
+      };
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return { kind: "failed" };
+  }
+}
 
 /**
  * The moment quick ranges are resolved against: when the page opened,

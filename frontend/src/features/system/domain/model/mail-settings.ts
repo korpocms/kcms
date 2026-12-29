@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * How the connection to the mail server is encrypted.
  */
@@ -76,21 +78,24 @@ export type MailSettingsProblem =
   | { readonly kind: "settings" };
 
 /**
- * How saving ended: saved, or refused with the refused values.
+ * How saving ended: saved, refused with the refused values, or a failed
+ * request.
  */
 export type MailSaveOutcome =
   | { readonly kind: "saved"; readonly settings: MailSettings }
   | {
       readonly kind: "rejected";
       readonly problems: readonly MailSettingsProblem[];
-    };
+    }
+  | RequestFailure;
 
 /**
  * How the test mail ended: sent to the caller's address, not sent
- * because no mail server is configured, or refused by the server with
- * its reason.
+ * because no mail server is configured, refused by the server with its
+ * reason, or a failed request.
  */
 export type TestMailOutcome =
   | { readonly kind: "sent"; readonly recipient: string }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "failed"; readonly reason: string };
+  | { readonly kind: "failed"; readonly reason: string }
+  | RequestFailure;

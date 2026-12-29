@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { HealthReport, WorkerLimitSaveOutcome } from "../model/health";
 import type {
   MailSaveOutcome,
@@ -11,9 +12,13 @@ import type {
  * implements.
  */
 export type SystemGateway = {
-  mailSettings(): Promise<MailSettings>;
+  mailSettings(signal: AbortSignal): Promise<RequestResult<MailSettings>>;
   saveMailSettings(draft: MailSettingsDraft): Promise<MailSaveOutcome>;
   sendTestMail(): Promise<TestMailOutcome>;
-  health(from: Date, to: Date): Promise<HealthReport>;
+  health(
+    from: Date,
+    to: Date,
+    signal: AbortSignal,
+  ): Promise<RequestResult<HealthReport>>;
   saveWorkerLimit(workerLimit: number | null): Promise<WorkerLimitSaveOutcome>;
 };
