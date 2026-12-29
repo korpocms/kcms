@@ -130,6 +130,12 @@ The first version lets administrators build simple pages:
   the number of images; and image cards. A page always has exactly one
   main heading: the heading of an opener at the start replaces the title
   of the page.
+- **Blocks for facts and voices:** features ("Merkmale") with an icon from
+  a fixed choice, beside the text or as cards; a list with check marks,
+  with an optional button and image; a timeline whose dates are free text,
+  such as "Mai 1949"; large numbers with what they count; quotes with a name
+  and an optional addition, such as an office; and frequent questions whose answers open on demand, with an
+  optional image.
 - **Images:** every image field opens the same picker, which offers the
   images of the website and uploads new ones. The editor asks for a
   description of each image unless it is marked as decorative. An image
