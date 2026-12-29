@@ -9,6 +9,7 @@ import type {
   NamedValue,
   Page,
   RevisionProblem,
+  SeoTextField,
 } from "../domain/model/pages";
 import type { WebsiteGateway } from "../domain/ports/website-gateway";
 import type { components, operations } from "./website-api-types";
@@ -28,6 +29,14 @@ const OUTDATED_REVISION = 4;
 const STILL_PUBLISHED = 5;
 const IS_HOMEPAGE = 6;
 const UNKNOWN_REVISION = 7;
+
+/** A refused text for search engines or social networks. */
+const SEO_FIELDS: Readonly<Record<string, SeoTextField>> = {
+  "/seo/searchTitle": "searchTitle",
+  "/seo/description": "description",
+  "/seo/socialTitle": "socialTitle",
+  "/seo/socialDescription": "socialDescription",
+};
 
 /** A refused block, and the refused value within it, if it is one. */
 const BLOCK_POINTER = /^\/blocks\/(\d+)(?:\/values\/(\d+))?/;
@@ -105,6 +114,7 @@ export function createWebsiteApiGateway(rpc: RpcClient): WebsiteGateway {
           ...block,
           values: block.values.map(sentValue),
         })),
+        seo: draft.seo,
       };
       const result = await rpc.call<Schemas["WebsiteSavedRevision"]>(
         "v1/website.revisions.save",
@@ -242,6 +252,10 @@ function problemAt(
 ): RevisionProblem {
   if (error.pointer === "/title") {
     return { kind: "title" };
+  }
+  const seoField = SEO_FIELDS[error.pointer];
+  if (seoField !== undefined) {
+    return { kind: "seo", field: seoField };
   }
   const match = BLOCK_POINTER.exec(error.pointer);
   const block = match === null ? undefined : blocks[Number(match[1])];

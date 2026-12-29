@@ -5,14 +5,17 @@ import {
   type FieldIssue,
   fieldIssue,
   isSlug,
+  MAX_SEO_LENGTHS,
   newBlock,
   type PageStatus,
   pageStatus,
+  seoIssue,
   slugOf,
   type TitleIssue,
   titleIssue,
   withAllValues,
 } from "../internal/page-rules";
+import { navigationProblems, trimmedEntry } from "../internal/site-rules";
 import type {
   Block,
   BlockType,
@@ -27,7 +30,18 @@ import type {
   RevisionDraft,
   RevisionProblem,
   SaveRevisionOutcome,
+  Seo,
+  SeoTextField,
 } from "../model/pages";
+import type {
+  ChangeSlugOutcome,
+  NavigationEntry,
+  NavigationProblem,
+  NavigationTarget,
+  SaveNavigationOutcome,
+  SaveSettingsOutcome,
+  SiteSettings,
+} from "../model/site";
 
 export type {
   Block,
@@ -45,15 +59,35 @@ export type {
   RevisionDraft,
   RevisionProblem,
   SaveRevisionOutcome,
+  ChangeSlugOutcome,
+  NavigationEntry,
+  NavigationProblem,
+  NavigationTarget,
+  SaveNavigationOutcome,
+  SaveSettingsOutcome,
+  Seo,
+  SeoTextField,
+  SiteSettings,
   TitleIssue,
 };
-export { fieldIssue, isSlug, newBlock, pageStatus, slugOf, titleIssue };
+export {
+  fieldIssue,
+  isSlug,
+  MAX_SEO_LENGTHS,
+  navigationProblems,
+  newBlock,
+  pageStatus,
+  seoIssue,
+  slugOf,
+  titleIssue,
+};
 
 /**
  * The Website feature for the rest of the frontend: the public pages and
- * their drafts (ADR 022). A plain object; app/composition creates it and
+ * their drafts, the navigation, and the settings of the site (ADR 022). A plain object; app/composition creates it and
  * passes it to the feature's screens through WebsiteFacadeProvider. All of
- * it needs website.edit; publishing and unpublishing need website.publish. A
+ * it needs website.edit; publishing, unpublishing, the address of a
+ * published page, the navigation, and the settings need website.publish. A
  * read runs until its signal cancels it.
  */
 export type WebsiteFacade = {
@@ -71,6 +105,17 @@ export type WebsiteFacade = {
   unpublish(pageId: string): Promise<PublicationOutcome>;
   /** Deletes a page with all revisions; it must not be published. */
   delete(pageId: string): Promise<DeletePageOutcome>;
+  /** Moves a page to another address; the old one leads nowhere. */
+  changeSlug(pageId: string, slug: string): Promise<ChangeSlugOutcome>;
+  navigation(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly NavigationEntry[]>>;
+  /** Replaces the navigation, which visitors see at once. */
+  saveNavigation(
+    entries: readonly NavigationEntry[],
+  ): Promise<SaveNavigationOutcome>;
+  settings(signal: AbortSignal): Promise<RequestResult<SiteSettings>>;
+  saveSettings(settings: SiteSettings): Promise<SaveSettingsOutcome>;
 };
 
 /**
@@ -93,5 +138,12 @@ export function createWebsiteFacade(rpc: RpcClient): WebsiteFacade {
     publish: (pageId, revision) => assembly.gateway().publish(pageId, revision),
     unpublish: (pageId) => assembly.gateway().unpublish(pageId),
     delete: (pageId) => assembly.gateway().delete(pageId),
+    changeSlug: (pageId, slug) =>
+      assembly.siteGateway().changeSlug(pageId, slug),
+    navigation: (signal) => assembly.siteGateway().navigation(signal),
+    saveNavigation: (entries) =>
+      assembly.siteGateway().saveNavigation(entries.map(trimmedEntry)),
+    settings: (signal) => assembly.siteGateway().settings(signal),
+    saveSettings: (settings) => assembly.siteGateway().saveSettings(settings),
   };
 }

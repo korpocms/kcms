@@ -26,6 +26,8 @@ export const websiteMessages = defineCatalog({
         savedAt: "Zuletzt gespeichert",
       },
       create: "Seite anlegen",
+      navigation: "Navigation",
+      settings: "Einstellungen",
     },
     create: {
       title: "Seite anlegen",
@@ -133,6 +135,7 @@ export const websiteMessages = defineCatalog({
       saved: "Gespeichert.",
       published: "Veröffentlicht.",
       unpublished: "Zurückgezogen.",
+      "moved-page": "Adresse geändert.",
       added: "Der Baustein steht jetzt am Ende der Seite.",
       moved: (position: number, count: number): string =>
         `Der Baustein steht jetzt an Stelle ${position} von ${count}.`,

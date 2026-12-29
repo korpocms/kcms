@@ -88,6 +88,13 @@ describe("values", () => {
       publishedRevision: null,
       blockTypes: [type],
       canPublish: true,
+      seo: {
+        searchTitle: "",
+        description: "",
+        socialTitle: "",
+        socialDescription: "",
+        isIndexed: true,
+      },
       blocks: [
         {
           id: "b1",
