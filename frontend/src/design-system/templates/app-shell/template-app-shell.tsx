@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { AtomFullScreenPanel } from "../../atoms/full-screen-panel/atom-full-screen-panel.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   type RecordPanelHost,
   RecordPanelHostContext,
@@ -15,6 +16,8 @@ import {
   actions,
   brand,
   content,
+  notice,
+  noticeSlot,
   page,
   recordSlot,
   hiddenSearch,
@@ -41,7 +44,10 @@ import {
  * rendered but hidden, so its keyboard shortcut still works. The page
  * stands on the ground of the window as a card; a record panel opened
  * from it (OrgRecordPanel) stands beside it as a second card where the
- * window is wide enough.
+ * window is wide enough. notice, a short text about the app as a whole,
+ * such as that something takes longer, lies over the top of the page while
+ * it is given, without moving anything or taking the focus; assistive
+ * technology announces it when the reader is idle.
  */
 export function TemplateAppShell(props: {
   brand: ReactNode;
@@ -49,6 +55,7 @@ export function TemplateAppShell(props: {
   actions: ReactNode;
   content: ReactNode;
   search?: ReactNode;
+  notice?: string;
   menu: {
     readonly label: string;
     readonly closeLabel: string;
@@ -109,6 +116,14 @@ export function TemplateAppShell(props: {
           <div className={content}>{props.content}</div>
         </RecordPanelHostContext.Provider>
         <div ref={setRecordElement} className={recordSlot} />
+      </div>
+      {/* Always there: a live region announces only changes. */}
+      <div className={noticeSlot} role="status">
+        {props.notice === undefined ? null : (
+          <div className={notice}>
+            <AtomText text={props.notice} font="body-small" />
+          </div>
+        )}
       </div>
     </div>
   );
