@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { touchFieldText } from "../../tokens/field-text.ts";
 
 export const group = style({
   display: "flex",
@@ -52,4 +53,5 @@ export const input = style({
     // The field draws its own icon; the browser's clear button would double Escape.
     "&::-webkit-search-cancel-button": { display: "none" },
   },
+  "@media": touchFieldText,
 });
