@@ -191,7 +191,9 @@ remain queryable and attributable in the database.
     which holds the selected homepage. The foreign key of the published
     revision covers the page ID too, so it is always a revision of the
     same page. Revisions are numbered per page, and the unique number
-    lets only one of two simultaneous saves succeed.
+    lets only one of two simultaneous saves succeed. `website_settings`
+    also holds the contact address and the key of the contact form, and
+    `website_form_submission` counts its messages (ADR 023).
 -   The block tree is a JSON list of
     `{"id", "type", "attributes", "children"}`. `children` is always
     empty until blocks can be nested.
@@ -263,6 +265,7 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Add contact tables  Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Record first editor Project stakeholders
   2026-12-29  Record the tables   Project stakeholders

@@ -1108,8 +1108,9 @@ final class Kernel implements Entry
     public function website(): ?WebsiteFacade
     {
         $persistence = $this->persistence();
+        $mailer = $this->mailer();
 
-        return null === $persistence ? null : $this->website ??= new WebsiteFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('website'));
+        return null === $persistence || null === $mailer ? null : $this->website ??= new WebsiteFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('website'), $mailer);
     }
 
     /**
@@ -1352,7 +1353,8 @@ final class Kernel implements Entry
      * The expiring tables of the core modules and features, whose expired
      * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
      * send log (ADR 031), sessions and login throttling records (ADR 030),
-     * and the activity log of the Dateiablage (ADR 040).
+     * the activity log of the Dateiablage (ADR 040), and the counted
+     * messages of the contact form (ADR 023).
      *
      * @return list<ExpiringTable>
      */
@@ -1365,6 +1367,7 @@ final class Kernel implements Entry
             new ExpiringTable(DatabasePerformanceStore::PEAK_TABLE),
             ...AccessFacade::expiringTables(),
             ...FilesFacade::expiringTables(),
+            ...WebsiteFacade::expiringTables(),
         ];
     }
 

@@ -213,7 +213,7 @@ Proposed overnight, pending review:
     batches of 500. Declared tables: `core_log` (ADR 035),
     `core_mail_send_log` (ADR 031), `access_session`,
     `access_login_attempt` (ADR 030), `access_device` (ADR 046),
-    `files_activity` (ADR 040), and
+    `files_activity` (ADR 040), `website_form_submission` (ADR 023), and
     `performance_hourly` and `performance_peak` (ADR 045).
 -   **Feature jobs:** `packages.update-check` and `packages.update-run`
     (ADR 018), `files.orphan-sweep`, weekly, which deletes stored
@@ -270,6 +270,9 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Declare the messages    Project stakeholders
+                          of the contact form as
+                          expiring table
   2026-12-24              Declare the devices as  Project stakeholders
                           an expiring table
   2026-12-23              Add the performance     Project stakeholders
