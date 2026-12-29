@@ -4,6 +4,15 @@ import { useState } from "react";
 const CHUNK = 3;
 
 /**
+ * How many chunks load on either side of the month in view: enough to
+ * fill a high screen even with months without events.
+ */
+const CHUNKS_AROUND = 3;
+
+/** The day range of one request, both YYYY-MM-DD, without its end. */
+export type MonthChunk = { readonly from: string; readonly to: string };
+
+/**
  * A month as a count of months since year 0, so neighbours differ by one.
  */
 export type MonthIndex = number;
@@ -30,6 +39,25 @@ export function firstDay(index: MonthIndex): string {
   return `${monthKey(index)}-01`;
 }
 
+/**
+ * The chunks to load: those around the one at centre, the closest first,
+ * and those kept, by their first day.
+ */
+export function chunksToLoad(
+  chunks: readonly MonthChunk[],
+  centre: number,
+  kept: ReadonlySet<string>,
+): readonly MonthChunk[] {
+  return chunks
+    .map((chunk, index) => ({ chunk, distance: Math.abs(index - centre) }))
+    .filter(
+      ({ chunk, distance }) =>
+        distance <= CHUNKS_AROUND || kept.has(chunk.from),
+    )
+    .sort((a, b) => a.distance - b.distance)
+    .map(({ chunk }) => chunk);
+}
+
 /** Today where the user is; month boundaries only pick what loads first. */
 function thisMonth(): MonthIndex {
   const now = new Date();
@@ -39,8 +67,9 @@ function thisMonth(): MonthIndex {
 /**
  * The months shown by an endless list or calendar: it opens on the
  * current month and grows by CHUNK months at either end. Each chunk is
- * the day range of one request. scrollTo asks the view to bring a month
- * to the top; each jump counts up.
+ * the day range of one request; chunksToLoad() says which to load.
+ * scrollTo asks the view to bring a month to the top; each jump counts
+ * up.
  */
 export function useMonthRange() {
   const [range, setRange] = useState(() => {
@@ -67,7 +96,7 @@ export function useMonthRange() {
     extendStart: () =>
       setRange((last) => ({ ...last, first: last.first - CHUNK })),
     extendEnd: () => setRange((last) => ({ ...last, last: last.last + CHUNK })),
-    /** Shows a month, loading the chunks up to it, and scrolls to it. */
+    /** Shows a month, adding the chunks up to it, and scrolls to it. */
     jumpTo: (month: MonthIndex) => {
       setRange((last) => ({
         first:

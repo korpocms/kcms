@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   EventPageEntry,
   EventsFacade,
 } from "../../domain/public-api/events-facade";
 import type { EventPageItem, EventPageState } from "../views/event-page-view";
-import { eventPageQuery } from "./event-queries";
+import { eventPageRead } from "./event-queries";
 
 /**
  * The state of the page of an event, or missing when the event does not
@@ -14,16 +14,18 @@ export function useEventPageViewModel(
   facade: EventsFacade,
   slug: string,
 ): { readonly state: EventPageState } | "missing" {
-  const page = useQuery(eventPageQuery(facade, slug));
-  if (page.isPending) {
-    return { state: { kind: "loading" } };
+  const page = useRead(eventPageRead(facade, slug));
+  switch (page.kind) {
+    case "idle":
+    case "loading":
+      return { state: { kind: "loading" } };
+    case "failed":
+      return { state: { kind: "failed" } };
+    case "loaded":
+      return page.data === null
+        ? "missing"
+        : { state: { kind: "loaded", event: eventPageItem(page.data) } };
   }
-  if (page.isError) {
-    return { state: { kind: "failed" } };
-  }
-  return page.data === null
-    ? "missing"
-    : { state: { kind: "loaded", event: eventPageItem(page.data) } };
 }
 
 /** The page of an event as the views show it. */

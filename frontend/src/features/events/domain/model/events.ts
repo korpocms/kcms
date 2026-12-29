@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * How binding an event is, such as hochoffiziell with the Kürzel ho.
  */
@@ -146,19 +148,26 @@ export type FeedLinks = {
   readonly personalFeedUrl: string;
 };
 
-/**
- * How a change ended: done, or refused because of the reason named.
- */
-export type ChangeOutcome =
-  | "done"
+/** Why the API refused a change. */
+export type ChangeRefusal =
   | "title-missing"
   | "ends-before-start"
   | "in-use"
   | "refused";
 
 /**
+ * How a change ended: done, refused because of the reason named, or a
+ * failure of the request.
+ */
+export type ChangeOutcome =
+  | { readonly kind: "done" }
+  | { readonly kind: ChangeRefusal }
+  | RequestFailure;
+
+/**
  * How saving ended: done with the ID of the saved one, or not done.
  */
 export type SaveOutcome =
-  | { readonly outcome: "done"; readonly id: string }
-  | { readonly outcome: Exclude<ChangeOutcome, "done"> };
+  | { readonly kind: "done"; readonly id: string }
+  | { readonly kind: ChangeRefusal }
+  | RequestFailure;

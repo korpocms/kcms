@@ -1,11 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import type { EventsFacade } from "../../domain/public-api/events-facade";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import type {
+  EventsFacade,
+  ObligationEntry,
+} from "../../domain/public-api/events-facade";
 import type {
   ObligationForm,
   ObligationsState,
 } from "../views/obligations-view";
-import { obligationsQuery } from "./event-queries";
+import { obligationsRead } from "./event-queries";
 import { useChange } from "./use-change";
 
 type Dialog = "none" | "create" | "edit" | "delete";
@@ -26,8 +33,8 @@ export function useObligationsViewModel(facade: EventsFacade) {
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<ObligationForm>(EMPTY_FORM);
   const change = useChange<"saved" | "deleted">();
-  const obligations = useQuery(obligationsQuery(facade));
-  const list = obligations.data ?? [];
+  const obligations = useRead(obligationsRead(facade));
+  const list = latestData(obligations) ?? [];
   const selected = list.find((obligation) => obligation.id === selectedId);
 
   const open = (next: Dialog): void => {
@@ -49,11 +56,7 @@ export function useObligationsViewModel(facade: EventsFacade) {
   };
 
   const state: ObligationsState = {
-    list: obligations.isPending
-      ? { kind: "loading" }
-      : obligations.isError
-        ? { kind: "failed" }
-        : { kind: "loaded", obligations: list },
+    list: listState(obligations),
     selectedId,
     detail:
       selected === undefined
@@ -147,4 +150,18 @@ export function useObligationsViewModel(facade: EventsFacade) {
     },
     onDialogClose: close,
   };
+}
+
+function listState(
+  obligations: ReadState<readonly ObligationEntry[]>,
+): ObligationsState["list"] {
+  switch (obligations.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return { kind: "loaded", obligations: obligations.data };
+  }
 }
