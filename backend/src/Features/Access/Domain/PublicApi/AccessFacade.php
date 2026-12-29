@@ -17,6 +17,7 @@ use Kcms\Features\Access\Domain\Extensions\GroupLock;
 use Kcms\Features\Access\Domain\Extensions\IsLockedFailure;
 use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
+use Kcms\Features\Access\Domain\Extensions\ParallelRequestLimit;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountPrincipalFailure as ResolveAccountPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\ActiveDevicesFailure;
@@ -76,6 +77,9 @@ use Psr\Log\LoggerInterface;
  */
 final class AccessFacade
 {
+    /** The parallel requests of visitors, who do not learn the size of the host (ADR 051). */
+    private const int VISITOR_PARALLEL_REQUESTS = 2;
+
     private ?AccessAssembly $assembly = null;
 
     /**
@@ -83,6 +87,7 @@ final class AccessFacade
      * @param Mailer                    $mailer                   sends password links and the notices about them
      * @param list<Permission>          $permissions              every registered permission: those of all features
      * @param list<Permission>          $alwaysGrantedPermissions those of them that every principal holds
+     * @param ParallelRequestLimit      $parallelRequestLimit     how many requests the app of a signed-in user may run at once
      * @param list<PermissionSource>    $permissionSources        the features that grant users further permissions and groups
      * @param list<GroupLock>           $groupLocks               the features that keep the permissions of some groups unchanged
      * @param ?MemberLink               $memberLink               the feature that links accounts to members; without it no account has one
@@ -96,6 +101,7 @@ final class AccessFacade
         private readonly Mailer $mailer,
         private readonly array $permissions,
         private readonly array $alwaysGrantedPermissions,
+        private readonly ParallelRequestLimit $parallelRequestLimit,
         private readonly array $permissionSources = [],
         private readonly array $groupLocks = [],
         private readonly ?MemberLink $memberLink = null,
@@ -370,7 +376,8 @@ final class AccessFacade
     }
 
     /**
-     * The caller of this request: its user, if any, and its permissions.
+     * The caller of this request: its user, if any, its permissions, and
+     * how many requests its app may run at once (ADR 051).
      */
     #[Unprotected]
     #[\NoDiscard]
@@ -378,12 +385,12 @@ final class AccessFacade
     {
         $principal = $this->security->principal();
         if (null === $principal->user) {
-            return new CurrentSession(null, $principal->permissionNames);
+            return self::visitorSession($principal);
         }
         $user = $this->assembly()->principals()->activeUser($principal->user->value);
         if ($user instanceof ActiveUserFailure) {
             return match ($user) {
-                ActiveUserFailure::NotFound, ActiveUserFailure::Blocked => new CurrentSession(null, $principal->permissionNames),
+                ActiveUserFailure::NotFound, ActiveUserFailure::Blocked => self::visitorSession($principal),
                 ActiveUserFailure::DatabaseFailed => CurrentSessionFailure::DatabaseFailed,
             };
         }
@@ -979,9 +986,14 @@ final class AccessFacade
         };
     }
 
+    private static function visitorSession(Principal $principal): CurrentSession
+    {
+        return new CurrentSession(null, $principal->permissionNames, self::VISITOR_PARALLEL_REQUESTS);
+    }
+
     private function session(User $user, Principal $principal): CurrentSession
     {
-        return new CurrentSession(new SessionUser($user->displayName, $user->email), $principal->permissionNames);
+        return new CurrentSession(new SessionUser($user->displayName, $user->email), $principal->permissionNames, $this->parallelRequestLimit->parallelRequests());
     }
 
     private function assembly(): AccessAssembly

@@ -14,6 +14,7 @@ use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
 use Kcms\Features\Access\Domain\PublicApi\CreateDeviceFailure;
 use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
+use Kcms\Features\Access\Domain\PublicApi\CurrentSession;
 use Kcms\Features\Access\Domain\PublicApi\DevicePrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\DevicesFailure;
 use Kcms\Features\Access\Domain\PublicApi\DisplayNamesFailure;
@@ -32,6 +33,7 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -72,6 +74,15 @@ final class AccessFacadeTest extends TestCase
     public function testDisplayNamesFailWithoutTheDatabase(): void
     {
         self::assertSame(DisplayNamesFailure::DatabaseFailed, self::facade()->displayNames(['u-1']));
+    }
+
+    public function testAVisitorDoesNotLearnTheLimitOfTheHost(): void
+    {
+        $session = self::facade(Principal::anonymous(), new FixedParallelRequestLimit(5))->currentSession();
+
+        self::assertInstanceOf(CurrentSession::class, $session);
+        self::assertNull($session->user);
+        self::assertSame(2, $session->parallelRequests);
     }
 
     public function testDevicesNeedALogin(): void
@@ -132,13 +143,13 @@ final class AccessFacadeTest extends TestCase
      * A facade whose caller holds no permission, by default a user, on a
      * database that cannot be reached.
      */
-    private static function facade(?Principal $caller = null): AccessFacade
+    private static function facade(?Principal $caller = null, FixedParallelRequestLimit $limit = new FixedParallelRequestLimit()): AccessFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate($caller ?? Principal::user(TestUserReference::of('u-2'), []));
         $paths = ConfigurationFixtures::paths('/code', sys_get_temp_dir().'/kcms-access-facade', 'test');
         $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()));
 
-        return new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], []);
+        return new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], [], $limit);
     }
 }

@@ -40,6 +40,7 @@ use Kcms\App\Workflows\PhotosPersonNames;
 use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
+use Kcms\App\Workflows\WorkerParallelRequestLimit;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
@@ -750,6 +751,8 @@ final class Kernel implements Entry
                 $mailer,
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
+                // Lazy: building System needs the scheduler, whose jobs need this facade.
+                new WorkerParallelRequestLimit($this->lazySystem()),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],
                 [new ArchivedPositionLock($semesters)],
                 new MembersMemberLink($members),
@@ -1305,6 +1308,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
             fn (): AccessFacade => $this->access() ?? throw new Unrecoverable('the Access facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The System facade, created on first use: building it needs the
+     * scheduler with the jobs of Files, which needs Access.
+     */
+    private function lazySystem(): SystemFacade
+    {
+        return new \ReflectionClass(SystemFacade::class)->newLazyProxy(
+            fn (): SystemFacade => $this->system() ?? throw new Unrecoverable('the System facade exists whenever the Access facade does: both need only the database'),
         );
     }
 

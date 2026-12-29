@@ -22,6 +22,7 @@ use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Psr\Log\NullLogger;
 
 /**
@@ -435,7 +436,7 @@ final class ContactsSyncTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user($reference, $permissions));
 
-        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), []);
+        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), [], new FixedParallelRequestLimit());
     }
 
     private function kernel(): Kernel

@@ -23,6 +23,7 @@ use Kcms\Features\Access\Domain\PublicApi\RevokeDeviceFailure;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Psr\Log\NullLogger;
 
@@ -372,7 +373,7 @@ final class DevicesTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user($reference, $permissions));
 
-        return new AccessFacade($this->persistence, $clock ?? $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), []);
+        return new AccessFacade($this->persistence, $clock ?? $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), [], new FixedParallelRequestLimit());
     }
 
     private function kernel(): Kernel

@@ -15,6 +15,7 @@ use Kcms\Features\Activity\Domain\Extensions\UserNamesFailure;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -50,6 +51,6 @@ final class AccessActivityUserNamesTest extends TestCase
         $paths = ConfigurationFixtures::paths('/code', sys_get_temp_dir().'/kcms-activity-names', 'test');
         $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()));
 
-        return new AccessActivityUserNames(new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], []));
+        return new AccessActivityUserNames(new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], [], new FixedParallelRequestLimit()));
     }
 }
