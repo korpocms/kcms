@@ -515,6 +515,8 @@ export interface components {
       readonly permissions: readonly string[];
       /** @description The IANA time zone of the instance, such as Europe/Berlin. The app turns dates and relative date words into days in this zone (ADR 042). */
       readonly timeZone: string;
+      /** @description How many requests the app may run at once in a browser tab (ADR 051). Always 2 without a valid session. */
+      readonly parallelRequests: number;
     };
     /** @description An account. */
     readonly UserAccount: {

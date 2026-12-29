@@ -22,6 +22,7 @@ use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -126,6 +127,7 @@ final class AccessRegistrationInvitationsTest extends TestCase
             MailFixtures::mailer($this->paths, new RecordingTransport()),
             [],
             [],
+            new FixedParallelRequestLimit(),
         );
 
         return new AccessRegistrationInvitations($access, $security, $this->log);

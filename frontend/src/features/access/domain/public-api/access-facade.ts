@@ -351,6 +351,7 @@ function externalSession(session: Session): AccessSession {
           },
     permissions: session.permissions,
     timeZone: session.timeZone,
+    parallelRequests: session.parallelRequests,
   };
 }
 

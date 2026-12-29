@@ -18,6 +18,7 @@ final readonly class Session implements \JsonSerializable
         public ?SessionUser $user,
         public array $permissions,
         public string $timeZone,
+        public int $parallelRequests,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -26,6 +27,7 @@ final readonly class Session implements \JsonSerializable
         $data->user = $this->user;
         $data->permissions = $this->permissions;
         $data->timeZone = $this->timeZone;
+        $data->parallelRequests = $this->parallelRequests;
 
         return $data;
     }

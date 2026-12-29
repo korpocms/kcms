@@ -31,6 +31,7 @@ use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Psr\Log\NullLogger;
 
 /**
@@ -193,7 +194,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
         $mailer = $kernel->mailer();
         self::assertNotNull($mailer);
-        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, [AccessPermission::ManageUsers], []);
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, [AccessPermission::ManageUsers], [], new FixedParallelRequestLimit());
         $refusingMembers = new class implements Memberships {
             public function members(): array
             {

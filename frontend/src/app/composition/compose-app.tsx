@@ -92,6 +92,7 @@ export function composeApp(): ReactElement {
     setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () => {
       const session = await currentSession(queryClient, accessFacade);
+      network.setParallelRequests(session.parallelRequests);
       return session.user === null
         ? null
         : {

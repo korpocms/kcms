@@ -709,10 +709,18 @@ components:
             The IANA time zone of the instance, such as Europe/Berlin. The
             app turns dates and relative date words into days in this zone
             (ADR 042).
+        parallelRequests:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: >-
+            How many requests the app may run at once in a browser tab
+            (ADR 051). Always 2 without a valid session.
       required:
         - user
         - permissions
         - timeZone
+        - parallelRequests
       additionalProperties: false
     UserList:
       type: object

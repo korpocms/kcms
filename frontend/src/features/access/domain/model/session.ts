@@ -16,6 +16,8 @@ export type Session = {
   readonly user: User | null;
   readonly permissions: readonly string[];
   readonly timeZone: string;
+  /** How many requests the app may run at once (ADR 051). */
+  readonly parallelRequests: number;
 };
 
 /**
