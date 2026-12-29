@@ -1,5 +1,5 @@
-import type { LegacyFileClient } from "../../../../../core/network/public-api/legacy-clients";
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { FileClient } from "../../../../../core/network/public-api/file-client";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createActivityApiGateway } from "../../../data-access/activity-api-gateway";
 import type { ActivityGateway } from "../../ports/activity-gateway";
 
@@ -14,8 +14,8 @@ export type ActivityAssembly = {
  * Builds the internal objects of the Activity feature once.
  */
 export function createActivityAssembly(
-  rpc: LegacyRpcClient,
-  files: LegacyFileClient,
+  rpc: RpcClient,
+  files: FileClient,
 ): ActivityAssembly {
   let gateway: ActivityGateway | null = null;
   return {

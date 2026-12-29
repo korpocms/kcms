@@ -1,8 +1,5 @@
 import type { ReactElement } from "react";
-import {
-  createLegacyFileClient,
-  createLegacyRpcClient,
-} from "../../core/network/public-api/legacy-clients";
+import { createLegacyRpcClient } from "../../core/network/public-api/legacy-clients";
 import { createNetwork } from "../../core/network/public-api/network";
 import { createReadCache } from "../../core/query/public-api/read-cache";
 import { localPreference } from "../../core/storage/public-api/local-preference";
@@ -65,7 +62,6 @@ import { createAppRouter } from "../presentation/router";
 export function composeApp(): ReactElement {
   const network = createNetwork();
   const rpc = createLegacyRpcClient(network.rpc);
-  const files = createLegacyFileClient(network.files);
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
@@ -80,7 +76,7 @@ export function composeApp(): ReactElement {
   const photosFacade = createPhotosFacade(rpc);
   const systemFacade = createSystemFacade(network.rpc);
   const associationFacade = createAssociationFacade(rpc);
-  const activityFacade = createActivityFacade(rpc, files);
+  const activityFacade = createActivityFacade(network.rpc, network.files);
   const circularsFacade = createCircularsFacade(network.rpc);
   const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));

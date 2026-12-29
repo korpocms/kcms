@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { LogExportRecord, LogFilter, LogPageRecord } from "../model/log";
 
 /**
@@ -5,7 +6,11 @@ import type { LogExportRecord, LogFilter, LogPageRecord } from "../model/log";
  * the data access layer implements.
  */
 export type ActivityGateway = {
-  log(filter: LogFilter, before: number | null): Promise<LogPageRecord>;
-  channels(): Promise<readonly string[]>;
-  export(filter: LogFilter): Promise<LogExportRecord>;
+  log(
+    filter: LogFilter,
+    before: number | null,
+    signal: AbortSignal,
+  ): Promise<RequestResult<LogPageRecord>>;
+  channels(signal: AbortSignal): Promise<RequestResult<readonly string[]>>;
+  export(filter: LogFilter): Promise<RequestResult<LogExportRecord>>;
 };
