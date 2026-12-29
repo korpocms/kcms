@@ -135,8 +135,15 @@ function controlOf(field: Field, value: FieldValue): EditorField["control"] {
     case "richText":
       return {
         kind: field.kind,
-        text: value.text,
+        text: value.kind === "text" ? value.text : "",
         maxLength: field.maxLength,
+      };
+    case "number":
+      return {
+        kind: "number",
+        number: value.kind === "number" ? value.number : null,
+        minimum: field.minimum,
+        maximum: field.maximum,
       };
   }
 }

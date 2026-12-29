@@ -213,6 +213,16 @@ function fieldOf(field: Schemas["WebsiteField"]): Field {
     case "text":
     case "richText":
       return { kind, name, label, isRequired, maxLength: field.maxLength };
+    case "number":
+      return {
+        kind,
+        name,
+        label,
+        isRequired,
+        minimum: field.minimum,
+        maximum: field.maximum,
+        default: field.default,
+      };
   }
 }
 
@@ -220,15 +230,21 @@ function fieldOf(field: Schemas["WebsiteField"]): Field {
 function receivedValue(
   value: Schemas["WebsiteFieldValue"],
 ): readonly NamedValue[] {
-  return value.text === undefined
+  const { name, text, number } = value;
+  if (text !== undefined) {
+    return [{ name, value: { kind: "text", text } }];
+  }
+  return number === undefined
     ? []
-    : [{ name: value.name, value: { kind: "text", text: value.text } }];
+    : [{ name, value: { kind: "number", number } }];
 }
 
 function sentValue({ name, value }: NamedValue): Schemas["WebsiteFieldValue"] {
   switch (value.kind) {
     case "text":
       return { name, text: value.text };
+    case "number":
+      return value.number === null ? { name } : { name, number: value.number };
   }
 }
 

@@ -24,6 +24,15 @@ const text: Field = {
   isRequired: true,
   maxLength: null,
 };
+const count: Field = {
+  kind: "number",
+  name: "count",
+  label: "Anzahl",
+  isRequired: true,
+  minimum: 1,
+  maximum: 20,
+  default: 5,
+};
 const type = { type: "core/text/v1", label: "Text", fields: [title, text] };
 
 describe("pageStatus", () => {
@@ -72,6 +81,20 @@ describe("values", () => {
     expect(fieldIssue(title, value("123456"))).toBe("too-long");
     expect(fieldIssue(text, value(" \n"))).toBe("required");
     expect(titleIssue(" ")).toBe("required");
+  });
+
+  it("of a number stay within its bounds", () => {
+    const issue = (number: number | null) =>
+      fieldIssue(count, { kind: "number", number });
+    expect([1, 20].map(issue)).toEqual(["none", "none"]);
+    expect([0, 21].map(issue)).toEqual(["out-of-range", "out-of-range"]);
+    expect(issue(null)).toBe("required");
+  });
+
+  it("start with the default of a number", () => {
+    expect(newBlock("b1", { ...type, fields: [count] }).values).toEqual([
+      { name: "count", value: { kind: "number", number: 5 } },
+    ]);
   });
 
   it("exist for every field in the order of the type", () => {

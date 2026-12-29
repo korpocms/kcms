@@ -45,10 +45,11 @@ final class WebsiteApiTest extends WebsiteTestCase
         $page = self::string($this->call('website.pages.create', ['title' => ' Unser Haus ', 'slug' => $slug]), 'pageId');
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
+        $noBounds = ['minimum' => null, 'maximum' => null, 'default' => null];
         self::assertEquals([
             ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
-                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200],
-                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000],
+                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200] + $noBounds,
+                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000] + $noBounds,
             ]],
         ], $created['blockTypes']);
 

@@ -482,7 +482,7 @@ components:
     WebsiteFieldValue:
       type: object
       description: >-
-        The value of one field. It has the one property that fits the kind of the field: text for text and richText.
+        The value of one field. It has the one property that fits the kind of the field: text for text and richText, number for number.
       properties:
         name:
           type: string
@@ -490,6 +490,8 @@ components:
           maxLength: 1000
         text:
           type: string
+        number:
+          type: integer
       required:
         - name
       additionalProperties: false
@@ -527,6 +529,7 @@ components:
           enum:
             - text
             - richText
+            - number
         isRequired:
           type: boolean
         maxLength:
@@ -534,10 +537,28 @@ components:
             - integer
             - "null"
           description: The most characters of a text.
+        minimum:
+          type:
+            - integer
+            - "null"
+          description: The lowest number.
+        maximum:
+          type:
+            - integer
+            - "null"
+          description: The highest number.
+        default:
+          type:
+            - integer
+            - "null"
+          description: The number a new block starts with.
       required:
         - name
         - label
         - kind
         - isRequired
         - maxLength
+        - minimum
+        - maximum
+        - default
       additionalProperties: false

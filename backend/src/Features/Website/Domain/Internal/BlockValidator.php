@@ -6,6 +6,7 @@ namespace Kcms\Features\Website\Domain\Internal;
 
 use Kcms\Features\Website\Domain\Model\Block;
 use Kcms\Features\Website\Domain\Model\Field;
+use Kcms\Features\Website\Domain\Model\NumberField;
 use Kcms\Features\Website\Domain\Model\RichTextField;
 use Kcms\Features\Website\Domain\Model\TextField;
 
@@ -47,6 +48,7 @@ final readonly class BlockValidator
             $field instanceof TextField => self::textProblem($value, $field->isRequired, $field->maxLength)
                 ?? (is_string($value) && 1 === preg_match('/[\x00-\x1F\x7F]/', $value) ? BlockProblemKind::ValueNotOneLine : null),
             $field instanceof RichTextField => self::textProblem($value, $field->isRequired, $field->maxLength),
+            $field instanceof NumberField => self::numberProblem($value, $field),
         };
     }
 
@@ -77,6 +79,16 @@ final readonly class BlockValidator
         }
 
         return $problems;
+    }
+
+    private static function numberProblem(mixed $value, NumberField $field): ?BlockProblemKind
+    {
+        return match (true) {
+            null === $value => BlockProblemKind::ValueMissing,
+            !is_int($value) => BlockProblemKind::ValueOfWrongType,
+            $value < $field->minimum || $value > $field->maximum => BlockProblemKind::ValueOutOfRange,
+            default => null,
+        };
     }
 
     private static function textProblem(mixed $value, bool $isRequired, int $maxLength): ?BlockProblemKind

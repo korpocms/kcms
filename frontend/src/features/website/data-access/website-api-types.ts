@@ -189,16 +189,23 @@ export interface components {
        * @description Which control the editor shows and which value it sends.
        * @enum {string}
        */
-      readonly kind: "text" | "richText";
+      readonly kind: "text" | "richText" | "number";
       readonly isRequired: boolean;
       /** @description The most characters of a text. */
       readonly maxLength: number | null;
+      /** @description The lowest number. */
+      readonly minimum: number | null;
+      /** @description The highest number. */
+      readonly maximum: number | null;
+      /** @description The number a new block starts with. */
+      readonly default: number | null;
     };
-    /** @description The value of one field. It has the one property that fits the kind of the field: text for text and richText. */
+    /** @description The value of one field. It has the one property that fits the kind of the field: text for text and richText, number for number. */
     readonly WebsiteFieldValue: {
       /** @description The name of the field. */
       readonly name: string;
       readonly text?: string;
+      readonly number?: number;
     };
     /** @description A page with the content of its latest revision. */
     readonly WebsitePage: {

@@ -18,4 +18,5 @@ enum BlockProblemKind
     case ValueOfWrongType;
     case ValueTooLong;
     case ValueNotOneLine;
+    case ValueOutOfRange;
 }
