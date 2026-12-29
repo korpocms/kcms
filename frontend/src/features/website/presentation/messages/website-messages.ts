@@ -199,8 +199,17 @@ export const websiteMessages = defineCatalog({
         "Die Seite konnte nicht gelöscht werden. Versuch es noch einmal.",
       loadCurrent: "Neuen Stand laden",
     },
+    sections: {
+      page: "Titel und Adresse",
+      pageDescription: "Wie die Seite heißt und wo Besucher sie finden.",
+      blocksDescription:
+        "Der Inhalt der Seite von oben nach unten. Zieh einen Baustein an eine andere Stelle, um die Reihenfolge zu ändern.",
+      seo: "Suche und Teilen",
+      seoDescription:
+        "Was Suchmaschinen und geteilte Links von der Seite zeigen.",
+    },
     danger: {
-      title: "Zurückziehen und löschen",
+      title: "Gefahrenbereich",
       unpublish: "Seite zurückziehen",
       unpublishDescription:
         "Besucher sehen die Seite nicht mehr. Der Inhalt bleibt als Entwurf erhalten.",

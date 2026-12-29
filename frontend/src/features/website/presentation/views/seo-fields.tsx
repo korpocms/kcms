@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { siteMessages } from "../messages/site-messages";
@@ -73,7 +72,6 @@ export function SeoFields(props: {
   };
   return (
     <>
-      <AtomText text={messages.title} font="title" element="h2" />
       {field("searchTitle", messages.searchTitleHint)}
       {field("description")}
       {field("socialTitle", messages.socialHint)}

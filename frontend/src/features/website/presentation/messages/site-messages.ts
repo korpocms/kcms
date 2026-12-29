@@ -64,7 +64,6 @@ export const siteMessages = defineCatalog({
     },
     address: {
       section: "Adresse",
-      path: "Pfad",
       change: "Ändern",
       title: "Adresse ändern",
       published: (address: string): string =>
@@ -76,7 +75,6 @@ export const siteMessages = defineCatalog({
       cancel: "Abbrechen",
     },
     seo: {
-      title: "Suche und Teilen",
       searchTitle: "Titel in Suchmaschinen",
       searchTitleHint: "Ohne Angabe der Titel der Seite.",
       description: "Beschreibung in Suchmaschinen",

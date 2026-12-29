@@ -3,6 +3,8 @@ import { expect, fn } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { MolSwitchField } from "../../molecules/switch-field/mol-switch-field.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
+import { MolNotice } from "../../molecules/notice/mol-notice.tsx";
+import { OrgDangerZone } from "../../organisms/danger-zone/org-danger-zone.tsx";
 import { TemplateSettings } from "./template-settings.tsx";
 
 const meta = {
@@ -80,5 +82,25 @@ export const WithSections: Story = {
     })) {
       await expect(toggle).toBeChecked();
     }
+  },
+};
+
+/** A page that could not be saved and that can be deleted. */
+export const WithNoticeAndDangerZone: Story = {
+  args: {
+    isHeaderSticky: true,
+    notice: <MolNotice tone="danger" text="Das Speichern ist gescheitert." />,
+    end: (
+      <OrgDangerZone
+        title="Gefahrenbereich"
+        rows={[
+          {
+            title: "Seite löschen",
+            description: "Das lässt sich nicht rückgängig machen.",
+            action: { label: "Löschen", onPress: fn() },
+          },
+        ]}
+      />
+    ),
   },
 };

@@ -3,8 +3,8 @@ import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
-import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { siteMessages } from "../messages/site-messages";
 import { websiteMessages } from "../messages/website-messages";
 import { type SlugError, slugErrorText } from "./slug-error";
@@ -46,9 +46,10 @@ export function AddressSection(
   const { address, change } = props.state;
   return (
     <>
-      <OrgDataSection
-        title={messages.section}
-        rows={[{ label: messages.path, value: address }]}
+      <OrgItemList
+        label={messages.section}
+        emptyText={messages.section}
+        items={[{ id: address, label: messages.section, detail: address }]}
         action={((): { label: string; onPress: () => void } | undefined => {
           switch (change) {
             case "hidden":

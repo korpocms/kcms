@@ -20,6 +20,7 @@ import {
   OrgSortableList,
   type SortableListRow,
 } from "../../../../design-system/organisms/sortable-list/org-sortable-list.tsx";
+import { TemplateSettings } from "../../../../design-system/templates/settings/template-settings.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { websiteMessages } from "../messages/website-messages";
 import {
@@ -210,7 +211,7 @@ export function PageEditorView(
     case "loaded": {
       const { form } = content;
       return (
-        <TemplateFeed
+        <TemplateSettings
           isHeaderSticky
           header={{
             title: form.pageTitle,
@@ -223,6 +224,7 @@ export function PageEditorView(
                 accessibleLabel={messages.editor.previewHint}
                 href={form.previewHref}
                 opensInNewTab
+                appearance="button"
               />
             ),
             secondaryActions: [
@@ -235,26 +237,50 @@ export function PageEditorView(
               state: form.saveState,
             },
           }}
-          content={
+          notice={
             <>
               <EditorNoticeBox notice={form.notice} />
               <Unsaved changes={form.changes} />
-              <MolTextField
-                label={messages.editor.title}
-                value={form.title}
-                error={titleErrorText(form.titleError, messages)}
-                isRequired
-                onChange={props.onTitleChange}
-              />
-              <Blocks {...props} form={form} />
-              <SeoFields
-                form={form.seo}
-                onTextChange={props.onSeoTextChange}
-                onIndexingChange={props.onIndexingChange}
-                onPickImage={props.onPickImage}
-                onImageChange={props.onSocialImageChange}
-              />
-              <AddressSection {...props} state={props.state.address} />
+            </>
+          }
+          sections={[
+            {
+              title: messages.sections.page,
+              description: messages.sections.pageDescription,
+              fields: (
+                <>
+                  <MolTextField
+                    label={messages.editor.title}
+                    value={form.title}
+                    error={titleErrorText(form.titleError, messages)}
+                    isRequired
+                    onChange={props.onTitleChange}
+                  />
+                  <AddressSection {...props} state={props.state.address} />
+                </>
+              ),
+            },
+            {
+              title: messages.editor.blocks,
+              description: messages.sections.blocksDescription,
+              fields: <Blocks {...props} form={form} />,
+            },
+            {
+              title: messages.sections.seo,
+              description: messages.sections.seoDescription,
+              fields: (
+                <SeoFields
+                  form={form.seo}
+                  onTextChange={props.onSeoTextChange}
+                  onIndexingChange={props.onIndexingChange}
+                  onPickImage={props.onPickImage}
+                  onImageChange={props.onSocialImageChange}
+                />
+              ),
+            },
+          ]}
+          end={
+            <>
               <OrgDangerZone
                 title={messages.danger.title}
                 rows={dangerRows(form, props.onAsk, messages)}
@@ -361,7 +387,6 @@ function Blocks(props: EditorActions & { form: EditorForm }): ReactElement {
   const messages = useMessages(websiteMessages);
   return (
     <>
-      <AtomText text={messages.editor.blocks} font="title" element="h2" />
       <BlockList {...props} />
       <AtomMenu
         label={messages.editor.addBlock}

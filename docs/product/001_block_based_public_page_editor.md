@@ -128,6 +128,9 @@ The first version lets administrators build simple pages:
   question. The fields of one block open beside the list, or over it in a
   narrow window; what is typed there is saved with the page. All of this
   works by pointer, touch, and keyboard.
+  The page is laid out like the settings: title and address, blocks, and
+  search and sharing each form a section, and withdrawing or deleting the
+  page sits in a "Gefahrenbereich" at the end.
 - **Blocks:** a text with an optional heading; an opener ("Aufmacher")
   with heading, text, up to two buttons, and an image in one of three
   layouts; an image with text beside it; a gallery whose layout follows
