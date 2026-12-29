@@ -22,12 +22,12 @@ import { ObligationsScreen } from "../../features/events/presentation/entry/obli
 import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
-import {
-  type CopyOutcome,
-  StatusesScreen,
-} from "../../features/members/presentation/entry/statuses-screen";
+import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
-import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
+import {
+  type CopyPermissions,
+  PositionsScreen,
+} from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
@@ -128,27 +128,22 @@ function useCopyPermissions():
 }
 
 /**
- * useCopyPermissions() for the statuses, with a failure as its outcome.
- * Goes away once the access feature returns its failures; the type of
- * copy makes that a type error here, so no failure gets lost.
+ * The copying with its end as a value, for the statuses
+ * and positions. Goes away once
+ * useCopyPermissions() returns one, with the results of the Access facade.
  */
-function useCopyStatusPermissions():
-  | ((fromGroup: string, toGroup: string) => Promise<CopyOutcome>)
-  | undefined {
-  const copy: ((from: string, to: string) => Promise<void>) | undefined =
-    useCopyPermissions();
+function reported(
+  copy: ReturnType<typeof useCopyPermissions>,
+): CopyPermissions | undefined {
   switch (typeof copy) {
     case "undefined":
       return undefined;
     case "function":
-      return async (fromGroup, toGroup) => {
-        try {
-          await copy(fromGroup, toGroup);
-          return { kind: "done" };
-        } catch {
-          return { kind: "failed" };
-        }
-      };
+      return (fromGroup, toGroup) =>
+        copy(fromGroup, toGroup).then(
+          () => ({ kind: "done" }),
+          () => ({ kind: "failed" }),
+        );
   }
 }
 
@@ -157,7 +152,7 @@ export function ManageStatusesRoute(): ReactElement {
   return (
     <StatusesScreen
       permissionsSection={usePermissionsSection()}
-      copyPermissions={useCopyStatusPermissions()}
+      copyPermissions={reported(useCopyPermissions())}
     />
   );
 }
@@ -195,7 +190,7 @@ export function ManagePositionsRoute(): ReactElement {
   return (
     <PositionsScreen
       permissionsSection={usePermissionsSection()}
-      copyPermissions={useCopyPermissions()}
+      copyPermissions={reported(useCopyPermissions())}
     />
   );
 }

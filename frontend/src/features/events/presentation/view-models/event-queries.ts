@@ -1,58 +1,53 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { defineRead } from "../../../../core/query/public-api/read";
 import type {
   DayRangeEntry,
   EventsFacade,
 } from "../../domain/public-api/events-facade";
 
 /**
- * Every query of events and Verbindlichkeiten starts with this key, so a
+ * Every read of events and Verbindlichkeiten starts with this key, so a
  * change can invalidate them all at once.
  */
-export const EVENTS_QUERY_KEY = ["events"] as const;
+export const EVENTS_KEY = ["events"] as const;
 
-export function eventsQuery(
+export const eventsRead = (
   facade: EventsFacade,
   range: DayRangeEntry,
   search: string,
-) {
-  return queryOptions({
-    queryKey: [...EVENTS_QUERY_KEY, "list", range.from, range.to, search],
-    queryFn: () => facade.events(range, search),
+) =>
+  defineRead({
+    key: [...EVENTS_KEY, "list", range.from, range.to, search],
+    run: (signal) => facade.events(range, search, signal),
     // Keeps the list while the next search loads.
-    placeholderData: keepPreviousData,
+    keepsPrevious: true,
   });
-}
 
-export function occurrencesQuery(facade: EventsFacade, range: DayRangeEntry) {
-  return queryOptions({
-    queryKey: [...EVENTS_QUERY_KEY, "occurrences", range.from, range.to],
-    queryFn: () => facade.occurrences(range),
+export const occurrencesRead = (facade: EventsFacade, range: DayRangeEntry) =>
+  defineRead({
+    key: [...EVENTS_KEY, "occurrences", range.from, range.to],
+    run: (signal) => facade.occurrences(range, signal),
   });
-}
 
-export function eventPageQuery(facade: EventsFacade, slug: string) {
-  return queryOptions({
-    queryKey: [...EVENTS_QUERY_KEY, "page", slug],
-    queryFn: () => facade.page(slug),
+export const eventPageRead = (facade: EventsFacade, slug: string) =>
+  defineRead({
+    key: [...EVENTS_KEY, "page", slug],
+    run: (signal) => facade.page(slug, signal),
   });
-}
 
-export function obligationsQuery(facade: EventsFacade) {
-  return queryOptions({
-    queryKey: [...EVENTS_QUERY_KEY, "obligations"],
-    queryFn: () => facade.obligations(),
+export const obligationsRead = (facade: EventsFacade) =>
+  defineRead({
+    key: [...EVENTS_KEY, "obligations"],
+    run: (signal) => facade.obligations(signal),
   });
-}
 
 /**
- * The feeds, outside EVENTS_QUERY_KEY and never loaded again on their
- * own: the personal URL comes only with the answer that created it.
+ * The feeds, outside EVENTS_KEY and never loaded again on their own: the
+ * personal URL comes only with the answer that created it.
  */
-export function feedsQuery(facade: EventsFacade) {
-  return queryOptions({
-    queryKey: ["events-feeds"],
-    queryFn: () => facade.feeds(),
+export const feedsRead = (facade: EventsFacade) =>
+  defineRead({
+    key: ["events-feeds"],
+    run: (signal) => facade.feeds(signal),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   });
-}

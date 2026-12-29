@@ -1,8 +1,8 @@
 import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from "@tanstack/react-query";
+  latestData,
+  type PagedReadState,
+} from "../../../../core/query/public-api/read";
+import { usePagedRead } from "../../../../core/query/public-api/use-read";
 import {
   type QuerySuggestion,
   useQuerySearch,
@@ -19,7 +19,6 @@ import type {
   ChargenSuggestion,
   ChargenTableState,
 } from "../views/chargen-view";
-import type { MoreEntries } from "../views/semesters-view";
 import {
   type AssignmentCriteria,
   assignmentCriteriaOf,
@@ -30,7 +29,7 @@ import {
   withAssignmentSort,
   withoutFilters,
 } from "./assignment-search";
-import { assignmentSearchQuery } from "./semester-queries";
+import { assignmentSearchRead, moreOf } from "./semester-queries";
 import { guessesOf } from "./semester-search";
 import type { QueryChange } from "./use-semesters-view-model";
 
@@ -97,10 +96,11 @@ export function useChargenViewModel(
   });
   const isInvalid = query.settled.problems.length > 0;
   const criteria = assignmentCriteriaOf(query.settled);
-  const pages = useInfiniteQuery({
-    ...assignmentSearchQuery(facade, criteria ?? NOTHING),
-    enabled: !isInvalid && criteria !== null,
-  });
+  const pages = usePagedRead(
+    isInvalid || criteria === null
+      ? null
+      : assignmentSearchRead(facade, criteria),
+  );
   const typed = query.parsed;
   const sort = assignmentSortOf(typed);
 
@@ -118,10 +118,10 @@ export function useChargenViewModel(
       column: sort.field,
       direction: sort.direction === "asc" ? "ascending" : "descending",
     },
-    table: tableState(isInvalid, criteria, pages),
+    table: tableState(isInvalid, criteria, pages.state),
   };
   const onOpenMember = address.onOpenMember;
-  const assignments = (pages.data?.pages ?? []).flatMap(
+  const assignments = (latestData(pages.state) ?? []).flatMap(
     (page) => page.assignments,
   );
 
@@ -154,30 +154,9 @@ export function useChargenViewModel(
               onOpenMember(assignment.memberId);
             }
           },
-    onLoadMore: () => {
-      void pages.fetchNextPage();
-    },
+    onLoadMore: pages.loadMore,
   };
 }
-
-/** Criteria for the disabled search when no assignment can match. */
-const NOTHING: AssignmentCriteria = {
-  words: [],
-  phrases: [],
-  excluded: [],
-  members: [],
-  semesters: [],
-  positions: [],
-  kinds: [],
-  discharged: [],
-  starts: [],
-  sort: { field: "semester", direction: "desc" },
-};
-
-type AssignmentPages = UseInfiniteQueryResult<
-  InfiniteData<AssignmentPage, number>,
-  Error
->;
 
 function isAnswer(id: string): id is ChargenAnswer {
   return id === "yes" || id === "no" || id === "open";
@@ -202,7 +181,7 @@ function suggestionOf(suggestion: QuerySuggestion<never>): ChargenSuggestion {
 function tableState(
   isInvalid: boolean,
   criteria: AssignmentCriteria | null,
-  pages: AssignmentPages,
+  pages: PagedReadState<AssignmentPage>,
 ): ChargenTableState {
   if (isInvalid) {
     return { kind: "invalid" };
@@ -210,34 +189,22 @@ function tableState(
   if (criteria === null) {
     return { kind: "nothing-found" };
   }
-  if (pages.isPending) {
-    return { kind: "loading" };
+  const loaded = latestData(pages);
+  if (loaded === undefined) {
+    return { kind: pages.kind === "failed" ? "failed" : "loading" };
   }
-  if (pages.isError && pages.data === undefined) {
-    return { kind: "failed" };
-  }
-  const loaded = pages.data?.pages ?? [];
   const assignments = loaded.flatMap((page) => page.assignments);
   if (assignments.length === 0) {
     return narrowsAssignments(criteria)
       ? { kind: "nothing-found" }
       : { kind: "empty" };
   }
+  const total = loaded.at(-1)?.total ?? assignments.length;
   return {
     kind: "loaded",
     rows: assignments.map(chargenRowOf),
     guesses: guessesOf(assignments),
-    total: loaded.at(-1)?.total ?? assignments.length,
-    more: moreOf(pages),
+    total,
+    more: moreOf(pages, assignments.length, total),
   };
-}
-
-function moreOf(pages: AssignmentPages): MoreEntries {
-  if (pages.isFetchNextPageError) {
-    return "failed";
-  }
-  if (pages.isFetchingNextPage) {
-    return "loading";
-  }
-  return pages.hasNextPage ? "available" : "none";
 }

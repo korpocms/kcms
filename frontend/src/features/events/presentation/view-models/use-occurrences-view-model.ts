@@ -1,9 +1,14 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useRead, useReads } from "../../../../core/query/public-api/use-read";
 import type {
   EventPageEntry,
   EventsFacade,
   OccurrenceEntry,
+  OccurrenceListEntry,
 } from "../../domain/public-api/events-facade";
 import { dayOf } from "../views/event-time";
 import type {
@@ -13,10 +18,12 @@ import type {
   OccurrencesState,
 } from "../views/occurrences-view";
 import type { EventPageState } from "../views/event-page-view";
-import { eventPageQuery, occurrencesQuery } from "./event-queries";
+import { eventPageRead, occurrencesRead } from "./event-queries";
 import { managedEvent, useEventEditor } from "./use-event-editor";
 import { eventPageItem } from "./use-event-page-view-model";
 import {
+  chunksToLoad,
+  type MonthChunk,
   monthKey,
   monthOfDay,
   useMonthRange,
@@ -39,19 +46,16 @@ export function useOccurrencesViewModel(
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
   // The event shown in the side panel, by its slug.
   const [openSlug, setOpenSlug] = useState<string>();
-  const page = useQuery({
-    ...eventPageQuery(facade, openSlug ?? ""),
-    enabled: openSlug !== undefined,
-  });
+  const page = useRead(
+    openSlug === undefined ? null : eventPageRead(facade, openSlug),
+  );
+  const openPage = latestData(page) ?? null;
   const range = useMonthRange();
   // The month at the top of the view, which the month picker shows.
   const [shownMonth, setShownMonth] = useState<number>();
-  const chunks = useQueries({
-    queries: range.chunks.map((chunk) => occurrencesQuery(facade, chunk)),
-  });
-  const loaded = chunks.flatMap((chunk) =>
-    chunk.data === undefined ? [] : [chunk.data],
-  );
+  const shown = shownMonth ?? range.currentMonth;
+  const chunks = useChunks(facade, range.chunks, range.chunkOf(shown));
+  const loaded = chunks.flatMap((chunk) => latestData(chunk) ?? []);
   const timeZone = loaded[0]?.timeZone ?? "UTC";
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
   const canManage = loaded[0]?.canManage ?? false;
@@ -61,8 +65,8 @@ export function useOccurrencesViewModel(
   });
   // Actions on the event in the side panel wait until its page is loaded.
   const withPage = (action: (page: EventPageEntry) => void) => (): void => {
-    if (page.data !== undefined && page.data !== null) {
-      action(page.data);
+    if (openPage !== null) {
+      action(openPage);
     }
   };
   const now = new Date().toISOString();
@@ -93,7 +97,6 @@ export function useOccurrencesViewModel(
     bounds === undefined
       ? month
       : Math.min(Math.max(month, bounds.first), bounds.last);
-  const shown = shownMonth ?? range.currentMonth;
   const current = yearMonth(shown);
   // A month belongs to the semester its middle falls in.
   const middle = `${monthKey(shown)}-15`;
@@ -108,31 +111,38 @@ export function useOccurrencesViewModel(
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];
     const base = { key: monthKey(month), ...yearMonth(month) };
-    if (chunk === undefined || chunk.isPending) {
-      return { ...base, content: { kind: "loading" } };
+    switch (chunk?.kind) {
+      case undefined:
+      case "idle":
+      case "loading":
+        return { ...base, content: { kind: "loading" } };
+      case "failed":
+        return { ...base, content: { kind: "failed" } };
+      case "loaded":
+        return { ...base, content: loadedMonth(month, chunk.data) };
     }
-    if (chunk.isError) {
-      return { ...base, content: { kind: "failed" } };
-    }
-    const entries = chunk.data.occurrences.filter(
+  };
+  const loadedMonth = (
+    month: number,
+    list: OccurrenceListEntry,
+  ): OccurrenceMonth["content"] => {
+    const entries = list.occurrences.filter(
       (occurrence) => monthOfDay(occurrence.date) === month,
     );
     const upcoming = entries.findIndex((entry) => entry.date >= today);
     return {
-      ...base,
-      content: {
-        kind: "loaded",
-        days: byDay(entries, chunk.data.timeZone, now, setOpenSlug),
-        marker:
-          monthOfDay(today) === month
-            ? {
-                kind: "today",
-                index: upcoming === -1 ? entries.length : upcoming,
-              }
-            : { kind: "none" },
-      },
+      kind: "loaded",
+      days: byDay(entries, list.timeZone, now, setOpenSlug),
+      marker:
+        monthOfDay(today) === month
+          ? {
+              kind: "today",
+              index: upcoming === -1 ? entries.length : upcoming,
+            }
+          : { kind: "none" },
     };
   };
+  const shownChunk = chunks[range.chunkOf(shown)] ?? NOT_ASKED;
 
   const state: OccurrencesState = {
     view,
@@ -147,7 +157,7 @@ export function useOccurrencesViewModel(
     firstMonth: bounds === undefined ? undefined : yearMonth(bounds.first),
     lastMonth: bounds === undefined ? undefined : yearMonth(bounds.last),
     semester:
-      chunks[range.chunkOf(shown)]?.data === undefined
+      latestData(shownChunk) === undefined
         ? { kind: "loading" }
         : semester === undefined
           ? { kind: "none" }
@@ -161,8 +171,8 @@ export function useOccurrencesViewModel(
             href: `${EVENT_PAGES}${openSlug}`,
             page: pageState(page),
             management:
-              canManage && page.data !== undefined && page.data !== null
-                ? { kind: "manage", event: managedEvent(page.data) }
+              canManage && openPage !== null
+                ? { kind: "manage", event: managedEvent(openPage) }
                 : { kind: "none" },
           },
   };
@@ -202,19 +212,51 @@ export function useOccurrencesViewModel(
   };
 }
 
+const NOT_ASKED = { kind: "idle" } as const;
+
+/**
+ * The dates of each chunk. Only the chunks around the one at centre load,
+ * so a jump to another month cancels those it skips; they are idle until
+ * they come close. A chunk that has loaded stays.
+ */
+function useChunks(
+  facade: EventsFacade,
+  chunks: readonly MonthChunk[],
+  centre: number,
+): readonly ReadState<OccurrenceListEntry>[] {
+  // The chunks that have loaded, by their first day.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const asked = chunksToLoad(chunks, centre, kept);
+  const states = useReads(asked.map((chunk) => occurrencesRead(facade, chunk)));
+  const byFirstDay = new Map(
+    states.map((state, index) => [asked[index]?.from, state]),
+  );
+  const added = asked.filter(
+    ({ from }) =>
+      !kept.has(from) &&
+      latestData(byFirstDay.get(from) ?? NOT_ASKED) !== undefined,
+  );
+  if (added.length > 0) {
+    setKept(new Set([...kept, ...added.map(({ from }) => from)]));
+  }
+  return chunks.map(({ from }) => byFirstDay.get(from) ?? NOT_ASKED);
+}
+
 /** An event the list shows can only be missing if it was just deleted. */
-export function pageState(page: {
-  isPending: boolean;
-  isError: boolean;
-  data: EventPageEntry | null | undefined;
-}): EventPageState {
-  if (page.isPending) {
-    return { kind: "loading" };
+export function pageState(
+  page: ReadState<EventPageEntry | null>,
+): EventPageState {
+  switch (page.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return page.data === null
+        ? { kind: "failed" }
+        : { kind: "loaded", event: eventPageItem(page.data) };
   }
-  if (page.isError || page.data === null || page.data === undefined) {
-    return { kind: "failed" };
-  }
-  return { kind: "loaded", event: eventPageItem(page.data) };
 }
 
 function item(

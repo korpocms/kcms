@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   BirthdayKind,
   BirthdayView,
 } from "../../domain/public-api/birthdays-facade";
-import { birthdaysQuery } from "../view-models/birthday-queries";
+import { birthdaysRead } from "../view-models/birthday-queries";
 import { useBirthdaysFacade } from "./birthdays-facade-context";
 
 /**
@@ -17,5 +18,7 @@ export function useBirthdays(
   to: string,
   kind: BirthdayKind = "milestones",
 ): readonly BirthdayView[] | undefined {
-  return useQuery(birthdaysQuery(useBirthdaysFacade(), from, to, kind)).data;
+  return latestData(
+    useRead(birthdaysRead(useBirthdaysFacade(), from, to, kind)),
+  );
 }

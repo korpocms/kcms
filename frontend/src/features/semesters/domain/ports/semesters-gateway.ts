@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   AssignmentPage,
   AssignmentSearch,
@@ -20,17 +21,26 @@ import type {
  * implements.
  */
 export type SemestersGateway = {
-  semesters(): Promise<readonly Semester[]>;
-  semester(id: string): Promise<SemesterWithAssignments>;
-  searchSemesters(search: SemesterSearch): Promise<SemesterPage>;
-  searchAssignments(search: AssignmentSearch): Promise<AssignmentPage>;
+  semesters(signal: AbortSignal): Promise<RequestResult<readonly Semester[]>>;
+  semester(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<SemesterWithAssignments>>;
+  searchSemesters(
+    search: SemesterSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<SemesterPage>>;
+  searchAssignments(
+    search: AssignmentSearch,
+    signal: AbortSignal,
+  ): Promise<RequestResult<AssignmentPage>>;
   saveSemester(semester: {
     readonly id: string | null;
     readonly displayName: string;
     readonly startsOn: string;
   }): Promise<ChangeOutcome>;
   deleteSemester(id: string): Promise<ChangeOutcome>;
-  positions(): Promise<readonly Position[]>;
+  positions(signal: AbortSignal): Promise<RequestResult<readonly Position[]>>;
   savePosition(position: {
     readonly id: string | null;
     readonly displayName: string;
@@ -43,7 +53,10 @@ export type SemestersGateway = {
     readonly isArchived: boolean;
   }): Promise<ChangeOutcome>;
   deletePosition(id: string): Promise<ChangeOutcome>;
-  positionsOfMember(memberId: string): Promise<readonly MemberPosition[]>;
+  positionsOfMember(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly MemberPosition[]>>;
   addAssignment(assignment: {
     readonly semesterId: string;
     readonly positionId: string;
@@ -60,8 +73,10 @@ export type SemestersGateway = {
     readonly memberId: string;
     readonly isDischarged: boolean | null;
   }): Promise<ChangeOutcome>;
-  members(): Promise<readonly MemberChoice[]>;
-  jubilees(): Promise<readonly SemesterJubilees[]>;
-  settings(): Promise<SemestersSettings>;
+  members(signal: AbortSignal): Promise<RequestResult<readonly MemberChoice[]>>;
+  jubilees(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly SemesterJubilees[]>>;
+  settings(signal: AbortSignal): Promise<RequestResult<SemestersSettings>>;
   saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };

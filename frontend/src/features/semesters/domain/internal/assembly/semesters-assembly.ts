@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createSemestersApiGateway } from "../../../data-access/semesters-api-gateway";
 import type { SemestersGateway } from "../../ports/semesters-gateway";
 
@@ -12,9 +12,7 @@ export type SemestersAssembly = {
 /**
  * Builds the internal objects of the Semesters feature once.
  */
-export function createSemestersAssembly(
-  rpc: LegacyRpcClient,
-): SemestersAssembly {
+export function createSemestersAssembly(rpc: RpcClient): SemestersAssembly {
   let gateway: SemestersGateway | null = null;
   return {
     gateway() {

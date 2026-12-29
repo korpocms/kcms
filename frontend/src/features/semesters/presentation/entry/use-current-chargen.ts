@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
-  positionsQuery,
-  semesterQuery,
-  semestersQuery,
+  positionsRead,
+  semesterRead,
+  semestersRead,
 } from "../view-models/semester-queries";
 import { useSemestersFacade } from "./semesters-facade-context";
 
@@ -15,19 +16,16 @@ import { useSemestersFacade } from "./semesters-facade-context";
 export function useCurrentChargen(): ReadonlyMap<string, readonly string[]> {
   const facade = useSemestersFacade();
   const today = localDay(new Date());
-  const semesters =
-    useQuery({ ...semestersQuery(facade), retry: false }).data ?? [];
+  const semesters = latestData(useRead(semestersRead(facade))) ?? [];
   const current = semesters.find(
     (semester) =>
       semester.startsOn <= today &&
       (semester.endsOn === null || today <= semester.endsOn),
   );
-  const details = useQuery({
-    ...semesterQuery(facade, current?.id ?? ""),
-    enabled: current !== undefined,
-    retry: false,
-  }).data;
-  const positions = useQuery({ ...positionsQuery(facade), retry: false }).data;
+  const details = latestData(
+    useRead(current === undefined ? null : semesterRead(facade, current.id)),
+  );
+  const positions = latestData(useRead(positionsRead(facade)));
   const chargen = new Map<string, string[]>();
   if (
     current === undefined ||

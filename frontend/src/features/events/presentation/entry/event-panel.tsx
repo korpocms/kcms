@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { eventPageQuery } from "../view-models/event-queries";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { eventPageRead } from "../view-models/event-queries";
 import {
   EVENT_PAGES,
   pageState,
@@ -19,10 +19,8 @@ export function EventPanel(props: {
   onOpenPage: (slug: string) => void;
 }): ReactNode {
   const slug = props.slug;
-  const page = useQuery({
-    ...eventPageQuery(useEventsFacade(), slug ?? ""),
-    enabled: slug !== undefined,
-  });
+  const facade = useEventsFacade();
+  const page = useRead(slug === undefined ? null : eventPageRead(facade, slug));
   if (slug === undefined) {
     return null;
   }

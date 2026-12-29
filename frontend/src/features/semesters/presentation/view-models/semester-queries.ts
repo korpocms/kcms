@@ -1,17 +1,18 @@
 import {
-  infiniteQueryOptions,
-  keepPreviousData,
-  queryOptions,
-} from "@tanstack/react-query";
+  definePagedRead,
+  defineRead,
+  type PagedReadState,
+} from "../../../../core/query/public-api/read";
 import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
 import type { AssignmentCriteria } from "./assignment-search";
 import type { SemesterCriteria } from "./semester-search";
+import type { MoreEntries } from "../views/semesters-view";
 
 /**
- * Every query of the feature starts with this key, so a change can
+ * Every read of the feature starts with this key, so a change can
  * invalidate them all at once.
  */
-export const SEMESTERS_QUERY_KEY = ["semesters"] as const;
+export const SEMESTERS_KEY = ["semesters"] as const;
 
 /** How many entries one page of a searched list holds, the API's limit. */
 export const SEARCH_PAGE_SIZE = 100;
@@ -29,102 +30,126 @@ function nextOffset(
 }
 
 /**
+ * What is after the pages of a search. After a failed refresh they stay,
+ * so the number of entries loaded says whether there are more.
+ */
+export function moreOf(
+  pages: PagedReadState<unknown>,
+  loaded: number,
+  total: number,
+): MoreEntries {
+  switch (pages.kind) {
+    case "idle":
+    case "loading":
+      return "none";
+    case "failed":
+      return loaded < total ? "available" : "none";
+    case "loaded":
+      return pages.more;
+  }
+}
+
+/**
  * The semesters a search of the semester list finds, page by page. While
  * a changed search loads, the list keeps the semesters of the previous one.
  */
-export function semesterSearchQuery(
+export const semesterSearchRead = (
   facade: SemestersFacade,
   criteria: SemesterCriteria,
-) {
-  return infiniteQueryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "search", criteria],
-    queryFn: ({ pageParam }) =>
-      facade.searchSemesters({
-        ...criteria,
-        offset: pageParam,
-        limit: SEARCH_PAGE_SIZE,
-      }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
+) =>
+  definePagedRead({
+    key: [...SEMESTERS_KEY, "search", criteria],
+    run: (offset, signal) =>
+      facade.searchSemesters(
+        {
+          ...criteria,
+          offset,
+          limit: SEARCH_PAGE_SIZE,
+        },
+        signal,
+      ),
+    first: 0,
+    next: (last, pages) =>
       nextOffset(
         last,
         last.semesters.length,
         pages.reduce((sum, page) => sum + page.semesters.length, 0),
       ),
-    placeholderData: keepPreviousData,
+    keepsPrevious: true,
   });
-}
 
 /**
  * The Chargen und Ämter a search of their table finds, page by page.
  * While a changed search loads, the table keeps the rows of the previous
  * one.
  */
-export function assignmentSearchQuery(
+export const assignmentSearchRead = (
   facade: SemestersFacade,
   criteria: AssignmentCriteria,
-) {
-  return infiniteQueryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "assignments", criteria],
-    queryFn: ({ pageParam }) =>
-      facade.searchAssignments({
-        ...criteria,
-        offset: pageParam,
-        limit: SEARCH_PAGE_SIZE,
-      }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
+) =>
+  definePagedRead({
+    key: [...SEMESTERS_KEY, "assignments", criteria],
+    run: (offset, signal) =>
+      facade.searchAssignments(
+        {
+          ...criteria,
+          offset,
+          limit: SEARCH_PAGE_SIZE,
+        },
+        signal,
+      ),
+    first: 0,
+    next: (last, pages) =>
       nextOffset(
         last,
         last.assignments.length,
         pages.reduce((sum, page) => sum + page.assignments.length, 0),
       ),
-    placeholderData: keepPreviousData,
+    keepsPrevious: true,
   });
-}
 
-export function semestersQuery(facade: SemestersFacade) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "list"],
-    queryFn: () => facade.semesters(),
+export const semestersRead = (facade: SemestersFacade) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "list"],
+    run: (signal) => facade.semesters(signal),
   });
-}
 
 /** The Semesterjubiläen of the current and the next semester. */
-export function jubileesQuery(facade: SemestersFacade) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "jubilees"],
-    queryFn: () => facade.jubilees(),
+export const jubileesRead = (facade: SemestersFacade) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "jubilees"],
+    run: (signal) => facade.jubilees(signal),
   });
-}
 
-export function semesterQuery(facade: SemestersFacade, id: string) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "semester", id],
-    queryFn: () => facade.semester(id),
+export const semesterRead = (facade: SemestersFacade, id: string) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "semester", id],
+    run: (signal) => facade.semester(id, signal),
   });
-}
 
-export function positionsQuery(facade: SemestersFacade) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "positions"],
-    queryFn: () => facade.positions(),
+export const positionsRead = (facade: SemestersFacade) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "positions"],
+    run: (signal) => facade.positions(signal),
   });
-}
 
-export function memberPositionsQuery(
+export const memberPositionsRead = (
   facade: SemestersFacade,
   memberId: string,
-) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "memberPositions", memberId],
-    queryFn: () => facade.positionsOfMember(memberId),
+) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "memberPositions", memberId],
+    run: (signal) => facade.positionsOfMember(memberId, signal),
   });
-}
 
-export function memberChoicesQuery(facade: SemestersFacade) {
-  return queryOptions({
-    queryKey: [...SEMESTERS_QUERY_KEY, "members"],
-    queryFn: () => facade.members(),
+export const memberChoicesRead = (facade: SemestersFacade) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "members"],
+    run: (signal) => facade.members(signal),
   });
-}
+
+export const settingsRead = (facade: SemestersFacade) =>
+  defineRead({
+    key: [...SEMESTERS_KEY, "settings"],
+    run: (signal) => facade.settings(signal),
+  });

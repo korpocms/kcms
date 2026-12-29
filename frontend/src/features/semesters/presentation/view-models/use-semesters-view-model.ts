@@ -1,9 +1,9 @@
-import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  latestData,
+  type PagedReadState,
+} from "../../../../core/query/public-api/read";
+import { usePagedRead } from "../../../../core/query/public-api/use-read";
 import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import {
   useQuerySearch,
@@ -15,12 +15,11 @@ import type {
   SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
-  MoreEntries,
   SemesterForm,
   SemesterListState,
   SemestersState,
 } from "../views/semesters-view";
-import { semesterSearchQuery } from "./semester-queries";
+import { moreOf, semesterSearchRead } from "./semester-queries";
 import {
   narrowsSemesters,
   type SemesterCriteria,
@@ -96,10 +95,9 @@ export function useSemestersViewModel(
   const { today } = useSearchQuery();
   const isInvalid = query.settled.problems.length > 0;
   const criteria = semesterCriteriaOf(query.settled);
-  const pages = useInfiniteQuery({
-    ...semesterSearchQuery(facade, criteria),
-    enabled: !isInvalid,
-  });
+  const pages = usePagedRead(
+    isInvalid ? null : semesterSearchRead(facade, criteria),
+  );
   const open = (next: Dialog): void => {
     setDialog(next);
     change.clearNotice();
@@ -115,7 +113,7 @@ export function useSemestersViewModel(
       problems: query.search.problems,
       completions: query.search.completions,
     },
-    list: listState(isInvalid, criteria, pages, today),
+    list: listState(isInvalid, criteria, pages.state, today),
     filter: {
       periodSections: query.sections,
       dateSections: query.dateSections,
@@ -133,9 +131,7 @@ export function useSemestersViewModel(
     onQueryChange: query.search.onQueryChange,
     onFilterReset: () =>
       query.write(withoutDates(withoutFilters(typed.text), ["date", "end"])),
-    onLoadMore: () => {
-      void pages.fetchNextPage();
-    },
+    onLoadMore: pages.loadMore,
     onSelect: (id: string) => {
       setSelectedId(id);
       change.clearNotice();
@@ -164,11 +160,6 @@ export function useSemestersViewModel(
   };
 }
 
-type SemesterPages = UseInfiniteQueryResult<
-  InfiniteData<SemesterPage, number>,
-  Error
->;
-
 /**
  * The list for the settled query: invalid while it has problems, empty
  * when there are no semesters at all, nothing found when the query
@@ -177,19 +168,17 @@ type SemesterPages = UseInfiniteQueryResult<
 function listState(
   isInvalid: boolean,
   criteria: SemesterCriteria,
-  pages: SemesterPages,
+  pages: PagedReadState<SemesterPage>,
   today: string,
 ): SemesterListState {
   if (isInvalid) {
     return { kind: "invalid" };
   }
-  if (pages.isPending) {
-    return { kind: "loading" };
+  const loaded = latestData(pages);
+  if (loaded === undefined) {
+    return { kind: pages.kind === "failed" ? "failed" : "loading" };
   }
-  if (pages.isError && pages.data === undefined) {
-    return { kind: "failed" };
-  }
-  const semesters = (pages.data?.pages ?? []).flatMap((page) => page.semesters);
+  const semesters = loaded.flatMap((page) => page.semesters);
   if (semesters.length === 0) {
     return narrowsSemesters(criteria)
       ? { kind: "nothing-found" }
@@ -202,16 +191,6 @@ function listState(
       ...semesterMatchOf(entry),
     })),
     guesses: guessesOf(semesters),
-    more: moreOf(pages),
+    more: moreOf(pages, semesters.length, loaded.at(-1)?.total ?? 0),
   };
-}
-
-function moreOf(pages: SemesterPages): MoreEntries {
-  if (pages.isFetchNextPageError) {
-    return "failed";
-  }
-  if (pages.isFetchingNextPage) {
-    return "loading";
-  }
-  return pages.hasNextPage ? "available" : "none";
 }

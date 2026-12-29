@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { MemberPositionEntry } from "../../domain/public-api/semesters-facade";
-import { memberPositionsQuery } from "../view-models/semester-queries";
+import { memberPositionsRead } from "../view-models/semester-queries";
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
@@ -11,8 +12,10 @@ import { useSemestersFacade } from "./semesters-facade-context";
 export function useMemberPositions(
   memberId: string | undefined,
 ): readonly MemberPositionEntry[] | undefined {
-  return useQuery({
-    ...memberPositionsQuery(useSemestersFacade(), memberId ?? ""),
-    enabled: memberId !== undefined,
-  }).data;
+  const facade = useSemestersFacade();
+  return latestData(
+    useRead(
+      memberId === undefined ? null : memberPositionsRead(facade, memberId),
+    ),
+  );
 }
