@@ -202,6 +202,8 @@ is stored.
 
 -   Upload is a JSON-free multipart request with the parts `meta` and
     `file` (ADR 032).
+-   The core module `Images` decodes, scales, and re-encodes with GD
+    (ADR 026); the sizes, the quality, and the files stay in `Photos`.
 -   Storage path: `<storage>/core/photos`, passed in by `App/Composition`.
 -   `v1/photos.albums.list` takes a range of first days, `from` and
     `to`, each nullable. The app asks for one semester at a time while
@@ -232,6 +234,9 @@ is stored.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Move the image          Project stakeholders
+                          processing into the
+                          Images core module
   2026-12-27              Load the album list     Project stakeholders
                           by semester; list
                           events without photos

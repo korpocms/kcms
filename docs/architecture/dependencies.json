@@ -61,6 +61,7 @@
         },
         "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
+        "Images": { "layer": "data-access", "uses": ["Result"] },
         "Mail": {
           "layer": "data-access",
           "uses": ["Configuration", "Logging", "Clock", "Database", "Rendering", "Result"]
