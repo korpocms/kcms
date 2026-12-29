@@ -1,4 +1,5 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { defineRead } from "../../../../core/query/public-api/read";
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   OmnisearchAnswer,
   OmnisearchFacade,
@@ -7,10 +8,12 @@ import type {
 
 /**
  * The answer of the global search to a query, with the query's text, so
- * links to all results of a kind carry the query the results belong to.
+ * links to all results of a kind carry the query the results belong to,
+ * and its request, which tells them from those of a query still loading.
  */
 export type SearchedAnswer = {
   readonly text: string;
+  readonly request: OmnisearchRequest;
   readonly answer: OmnisearchAnswer;
 };
 
@@ -18,17 +21,19 @@ export type SearchedAnswer = {
  * The global search for a query. While a changed query loads, the
  * omnibox keeps the results of the previous one.
  */
-export function omnisearchQuery(
+export function omnisearchRead(
   facade: OmnisearchFacade,
   text: string,
   request: OmnisearchRequest,
 ) {
-  return queryOptions({
-    queryKey: ["omnisearch", request],
-    queryFn: async (): Promise<SearchedAnswer> => ({
-      text,
-      answer: await facade.query(request),
-    }),
-    placeholderData: keepPreviousData,
+  return defineRead({
+    key: ["omnisearch", request],
+    run: async (signal): Promise<RequestResult<SearchedAnswer>> => {
+      const result = await facade.query(request, signal);
+      return result.kind === "success"
+        ? { kind: "success", data: { text, request, answer: result.data } }
+        : result;
+    },
+    keepsPrevious: true,
   });
 }

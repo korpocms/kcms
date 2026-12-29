@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type { OmnisearchAnswer, OmnisearchRequest } from "../model/omnisearch";
 
 /**
@@ -5,5 +6,8 @@ import type { OmnisearchAnswer, OmnisearchRequest } from "../model/omnisearch";
  * implements.
  */
 export type OmnisearchGateway = {
-  query(request: OmnisearchRequest): Promise<OmnisearchAnswer>;
+  query(
+    request: OmnisearchRequest,
+    signal: AbortSignal,
+  ): Promise<RequestResult<OmnisearchAnswer>>;
 };

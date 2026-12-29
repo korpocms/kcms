@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import type { ReadState } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   GLOBAL_SCOPE,
   keywordsFor,
@@ -19,16 +20,13 @@ import {
   type RequestProgress,
   withInserted,
 } from "./omnibox-search";
-import { omnisearchQuery } from "./omnisearch-queries";
+import { omnisearchRead, type SearchedAnswer } from "./omnisearch-queries";
 
 /**
  * How long the global search waits after a keystroke before it asks the
  * server (PRD 011, ADR 043).
  */
 export const OMNIBOX_DELAY_MS = 250;
-
-/** A request that is never sent, for the disabled query. */
-const NOTHING: OmnisearchRequest = { kinds: [] };
 
 /**
  * What the global search takes from the app: whether it is open and the
@@ -46,8 +44,10 @@ export type OmniboxAddress = {
  * The state and actions of the global search (PRD 011). The query is
  * read in the instance's time zone as typed, for its marks; once typing
  * has paused for OMNIBOX_DELAY_MS, the server searches every kind the
- * query searches, while the omnibox keeps the previous results. A query
- * with problems is not sent; the omnibox explains its first problem.
+ * query searches, while the omnibox keeps the previous results. Asking
+ * for another query, or closing the omnibox, cancels the request before.
+ * A query with problems is not sent; the omnibox explains its first
+ * problem.
  */
 export function useOmniboxViewModel(
   facade: OmnisearchFacade,
@@ -59,20 +59,11 @@ export function useOmniboxViewModel(
   const typed = parseQuery(address.query, context);
   const settled = parseQuery(settledText, context);
   const request = omnisearchRequestOf(settled);
-  const search = useQuery({
-    ...omnisearchQuery(facade, settled.text, request ?? NOTHING),
-    enabled: address.isOpen && request !== null,
-  });
-  const progress: RequestProgress = search.isError
-    ? { kind: "failed" }
-    : search.data === undefined
-      ? { kind: "waiting" }
-      : {
-          kind: "answered",
-          text: search.data.text,
-          answer: search.data.answer,
-          isStale: search.isPlaceholderData,
-        };
+  const search = useRead(
+    address.isOpen && request !== null
+      ? omnisearchRead(facade, settled.text, request)
+      : null,
+  );
   // The filters show as tags, the field holds the rest (PRD 011).
   const { split, tags } = globalTags(typed);
   const state: OmniboxViewState = {
@@ -93,7 +84,7 @@ export function useOmniboxViewModel(
     content: omniboxContentOf(
       typed,
       settled,
-      progress,
+      progressOf(search, request),
       keywordsFor(GLOBAL_SCOPE),
       address.links,
     ),
@@ -106,6 +97,31 @@ export function useOmniboxViewModel(
     onInsert: (piece: string) =>
       address.onQueryChange(withInserted(address.query, piece)),
   };
+}
+
+/**
+ * How far the search for request is. The answer is stale only while it
+ * is that of another request, not while the same one loads again.
+ */
+function progressOf(
+  search: ReadState<SearchedAnswer>,
+  request: OmnisearchRequest | null,
+): RequestProgress {
+  switch (search.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "waiting" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return {
+        kind: "answered",
+        text: search.data.text,
+        answer: search.data.answer,
+        isStale:
+          JSON.stringify(search.data.request) !== JSON.stringify(request),
+      };
+  }
 }
 
 /**

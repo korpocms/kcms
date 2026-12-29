@@ -1,5 +1,5 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { RequestResult } from "../../../core/result/public-api/request-result";
 import type {
   OmnisearchAnswer,
   OmnisearchResult,
@@ -18,38 +18,37 @@ const UNKNOWN_FILTER = 1;
 
 /**
  * The OmnisearchGateway on the Omnisearch operation of the API. An
- * unknown filter becomes its answer; every other error is thrown.
+ * unknown filter becomes its answer; every other failure is passed on.
  */
-export function createOmnisearchApiGateway(
-  rpc: LegacyRpcClient,
-): OmnisearchGateway {
+export function createOmnisearchApiGateway(rpc: RpcClient): OmnisearchGateway {
   return {
-    async query(request): Promise<OmnisearchAnswer> {
+    async query(request, signal): Promise<RequestResult<OmnisearchAnswer>> {
       const body: Body<"v1/omnisearch.query"> = request;
-      try {
-        const answer = await rpc.call<Schemas["OmnisearchAnswer"]>(
-          "v1/omnisearch.query",
-          body,
-        );
+      const result = await rpc.call<Schemas["OmnisearchAnswer"]>(
+        "v1/omnisearch.query",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        const answer = result.data;
         return {
-          kind: "found",
-          best: answer.best === null ? null : resultOf(answer.best),
-          kinds: answer.kinds.map((kind) => ({
-            ...kind,
-            results: kind.results.map(resultOf),
-          })),
-          related: answer.related.map(resultOf),
+          kind: "success",
+          data: {
+            kind: "found",
+            best: answer.best === null ? null : resultOf(answer.best),
+            kinds: answer.kinds.map((kind) => ({
+              ...kind,
+              results: kind.results.map(resultOf),
+            })),
+            related: answer.related.map(resultOf),
+          },
         };
-      } catch (error) {
-        if (
-          error instanceof ApiProblem &&
-          error.status === UNPROCESSABLE &&
-          error.code === UNKNOWN_FILTER
-        ) {
-          return { kind: "unknown-filter" };
-        }
-        throw error;
       }
+      return result.kind === "serverError" &&
+        result.status === UNPROCESSABLE &&
+        result.code === UNKNOWN_FILTER
+        ? { kind: "success", data: { kind: "unknown-filter" } }
+        : result;
     },
   };
 }
