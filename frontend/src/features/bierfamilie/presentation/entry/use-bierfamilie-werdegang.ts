@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { profileQuery } from "../view-models/bierfamilie-queries";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import { profileRead } from "../view-models/bierfamilie-queries";
 import { useWerdegangTitles } from "../views/werdegang-titles";
 import { useBierfamilieFacade } from "./bierfamilie-facade-context";
 
@@ -18,17 +19,17 @@ export type BierfamilieWerdegangEntry = {
  * The member's Bierfamilie as entries of the Werdegang: becoming the
  * Leibfux of the Leibbursch, and the Leibbursch of each Leibfux.
  * Undefined while loading, after a failure, or if the caller may not see
- * the Bierfamilie, or while the member is not known yet. It shares its query with the section, so the profile
+ * the Bierfamilie, or while the member is not known yet. It shares its read with the section, so the profile
  * loads it once.
  */
 export function useBierfamilieWerdegang(
   memberId: string | undefined,
 ): readonly BierfamilieWerdegangEntry[] | undefined {
   const titles = useWerdegangTitles();
-  const data = useQuery({
-    ...profileQuery(useBierfamilieFacade(), memberId ?? ""),
-    enabled: memberId !== undefined,
-  }).data;
+  const facade = useBierfamilieFacade();
+  const data = latestData(
+    useRead(memberId === undefined ? null : profileRead(facade, memberId)),
+  );
   if (data?.kind !== "visible") {
     return undefined;
   }

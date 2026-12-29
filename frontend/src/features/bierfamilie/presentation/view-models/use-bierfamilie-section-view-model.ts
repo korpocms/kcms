@@ -1,7 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   BierfamilieFacade,
+  BierfamilieProfileResult,
   LeibburschSaveResult,
 } from "../../domain/public-api/bierfamilie-facade";
 import type {
@@ -10,8 +17,8 @@ import type {
 } from "../views/bierfamilie-section-view";
 import {
   BIERFAMILIE_QUERY_KEY,
-  choicesQuery,
-  profileQuery,
+  choicesRead,
+  profileRead,
 } from "./bierfamilie-queries";
 
 type Dialog =
@@ -34,74 +41,47 @@ export function useBierfamilieSectionViewModel(
   facade: BierfamilieFacade,
   memberId: string,
 ) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [dialog, setDialog] = useState<Dialog>(CLOSED);
   const [toast, setToast] = useState<BierfamilieSectionState["toast"]>({
     kind: "none",
   });
-  const profile = useQuery(profileQuery(facade, memberId));
-  const choices = useQuery({
-    ...choicesQuery(facade),
-    enabled: dialog.kind === "open",
-  });
+  const profile = useRead(profileRead(facade, memberId));
+  const choices = useRead(dialog.kind === "open" ? choicesRead(facade) : null);
 
-  const save = useMutation({
-    mutationFn: (open: {
-      leibburschId: string;
-      since: string;
-    }): Promise<LeibburschSaveResult> =>
+  const save = useChange({
+    run: (open: { leibburschId: string; since: string }) =>
       open.leibburschId === ""
         ? facade.setLeibbursch(memberId, null, null)
         : facade.setLeibbursch(memberId, open.leibburschId, open.since),
-    onSuccess: (result, open) => {
-      switch (result.kind) {
-        case "unknown-member":
-        case "self-as-leibbursch":
-        case "missing-since":
-          setDialog({ kind: "open", ...open, problem: result.kind });
-          return;
-        case "saved":
-          // The section of the old and the new Leibbursch changed too.
-          void queryClient.invalidateQueries({
-            queryKey: BIERFAMILIE_QUERY_KEY,
-          });
-          queryClient.setQueryData(profileQuery(facade, memberId).queryKey, {
-            kind: "visible",
-            profile: result.profile,
-          });
-          setToast((last) => ({
-            kind: "saved",
-            key: last.kind === "saved" ? last.key + 1 : 1,
-          }));
-          setDialog(CLOSED);
+    onOutcome: (outcome, open) => {
+      if (outcome.kind !== "saved") {
+        setDialog({ kind: "open", ...open, problem: problemOf(outcome) });
+        return;
       }
+      // The section of the old and the new Leibbursch changed too.
+      void cache.invalidate(BIERFAMILIE_QUERY_KEY);
+      cache.set(profileRead(facade, memberId), {
+        kind: "visible",
+        profile: outcome.profile,
+      });
+      setToast((last) => ({
+        kind: "saved",
+        key: last.kind === "saved" ? last.key + 1 : 1,
+      }));
+      setDialog(CLOSED);
     },
-    onError: (_error, open) =>
-      setDialog({ kind: "open", ...open, problem: "failed" }),
   });
 
   const section = ((): BierfamilieSectionState["section"] => {
-    if (profile.isPending) {
-      return { kind: "loading" };
-    }
-    if (profile.isError) {
-      return { kind: "failed" };
-    }
-    switch (profile.data.kind) {
-      case "hidden":
-        return { kind: "hidden" };
-      case "visible": {
-        const data = profile.data.profile;
-        return {
-          kind: "loaded",
-          leibbursch:
-            data.leibbursch === null
-              ? { kind: "none" }
-              : { kind: "set", relative: data.leibbursch },
-          leibfuechse: data.leibfuechse,
-          isEditable: data.canEditLeibbursch,
-        };
-      }
+    switch (profile.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return loadedSection(profile.data);
     }
   })();
 
@@ -109,16 +89,20 @@ export function useBierfamilieSectionViewModel(
     BierfamilieSectionState["dialog"],
     { kind: "open" }
   >["choices"] => {
-    if (choices.isPending) {
-      return { kind: "loading" };
+    switch (choices.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return {
+          kind: "loaded",
+          members: choices.data.filter(
+            (member) => member.memberId !== memberId,
+          ),
+        };
     }
-    if (choices.isError) {
-      return { kind: "failed" };
-    }
-    return {
-      kind: "loaded",
-      members: choices.data.filter((member) => member.memberId !== memberId),
-    };
   })();
 
   const state: BierfamilieSectionState = {
@@ -132,7 +116,7 @@ export function useBierfamilieSectionViewModel(
             since: dialog.since,
             choices: choicesState,
             problem: dialog.problem,
-            submitState: save.isPending ? "pending" : "enabled",
+            submitState: save.isRunning ? "pending" : "enabled",
           },
     toast,
   };
@@ -140,10 +124,8 @@ export function useBierfamilieSectionViewModel(
   return {
     state,
     onEdit: () => {
-      const current =
-        profile.data?.kind === "visible"
-          ? profile.data.profile.leibbursch
-          : null;
+      const data = latestData(profile);
+      const current = data?.kind === "visible" ? data.profile.leibbursch : null;
       setDialog({
         kind: "open",
         leibburschId: current?.memberId ?? "",
@@ -169,8 +151,45 @@ export function useBierfamilieSectionViewModel(
         setDialog({ ...dialog, problem: "missing-since" });
         return;
       }
-      save.mutate({ leibburschId: dialog.leibburschId, since: dialog.since });
+      save.start({ leibburschId: dialog.leibburschId, since: dialog.since });
     },
     onClose: () => setDialog(CLOSED),
   };
+}
+
+function loadedSection(
+  result: BierfamilieProfileResult,
+): BierfamilieSectionState["section"] {
+  switch (result.kind) {
+    case "hidden":
+      return { kind: "hidden" };
+    case "visible": {
+      const { leibbursch, leibfuechse, canEditLeibbursch } = result.profile;
+      return {
+        kind: "loaded",
+        leibbursch:
+          leibbursch === null
+            ? { kind: "none" }
+            : { kind: "set", relative: leibbursch },
+        leibfuechse,
+        isEditable: canEditLeibbursch,
+      };
+    }
+  }
+}
+
+function problemOf(
+  outcome: Exclude<ReportedOutcome<LeibburschSaveResult>, { kind: "saved" }>,
+): LeibburschProblem {
+  switch (outcome.kind) {
+    case "unknown-member":
+    case "self-as-leibbursch":
+    case "missing-since":
+      return outcome.kind;
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return "failed";
+  }
 }

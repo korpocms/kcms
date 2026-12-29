@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createBierfamilieApiGateway } from "../../../data-access/bierfamilie-api-gateway";
 import type { BierfamilieGateway } from "../../ports/bierfamilie-gateway";
 
@@ -12,9 +12,7 @@ export type BierfamilieAssembly = {
 /**
  * Builds the internal objects of the Bierfamilie feature once.
  */
-export function createBierfamilieAssembly(
-  rpc: LegacyRpcClient,
-): BierfamilieAssembly {
+export function createBierfamilieAssembly(rpc: RpcClient): BierfamilieAssembly {
   let gateway: BierfamilieGateway | null = null;
   return {
     gateway() {

@@ -1,4 +1,8 @@
-import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../../core/result/public-api/request-result";
 import { createBierfamilieAssembly } from "../internal/assembly/bierfamilie-assembly";
 
 /**
@@ -30,14 +34,15 @@ export type BierfamilieProfileResult =
   | { readonly kind: "hidden" };
 
 /**
- * How saving a Leibbursch ended: saved, or refused because the Leibbursch
- * is not a member, is the member, or the day is missing.
+ * How saving a Leibbursch ended: saved, refused because the Leibbursch is
+ * not a member, is the member, or the day is missing, or a failed request.
  */
 export type LeibburschSaveResult =
   | { readonly kind: "saved"; readonly profile: BierfamilieProfileView }
   | { readonly kind: "unknown-member" }
   | { readonly kind: "self-as-leibbursch" }
-  | { readonly kind: "missing-since" };
+  | { readonly kind: "missing-since" }
+  | RequestFailure;
 
 /**
  * A member that can be chosen as Leibbursch.
@@ -69,39 +74,48 @@ export type BierfamilieTaskView = { readonly kind: "leibbursch-missing" };
  * The Bierfamilie feature for the rest of the frontend: the section and
  * the Werdegang entries of the profile page (ADR 036). A plain object;
  * app/composition creates it and passes it on through
- * BierfamilieFacadeProvider.
+ * BierfamilieFacadeProvider. signal cancels what is read.
  */
 export type BierfamilieFacade = {
-  profile(memberId: string): Promise<BierfamilieProfileResult>;
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<BierfamilieProfileResult>>;
   /** Links the member to the Leibbursch since the day; null removes the link. */
   setLeibbursch(
     memberId: string,
     leibburschId: string | null,
     since: string | null,
   ): Promise<LeibburschSaveResult>;
-  choices(): Promise<readonly LeibburschChoiceView[]>;
+  choices(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly LeibburschChoiceView[]>>;
   /**
    * The links that began from from to before to, each YYYY-MM-DD,
    * oldest first; none if the caller may not see Bierfamilien.
    */
-  links(from: string, to: string): Promise<readonly LeibLinkView[]>;
+  links(
+    from: string,
+    to: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly LeibLinkView[]>>;
   /** The open tasks of the caller's own Bierfamilie. */
-  tasks(): Promise<readonly BierfamilieTaskView[]>;
+  tasks(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly BierfamilieTaskView[]>>;
 };
 
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createBierfamilieFacade(
-  rpc: LegacyRpcClient,
-): BierfamilieFacade {
+export function createBierfamilieFacade(rpc: RpcClient): BierfamilieFacade {
   const assembly = createBierfamilieAssembly(rpc);
   return {
-    profile: (memberId) => assembly.gateway().profile(memberId),
+    profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
     setLeibbursch: (memberId, leibburschId, since) =>
       assembly.gateway().setLeibbursch(memberId, leibburschId, since),
-    choices: () => assembly.gateway().choices(),
-    links: (from, to) => assembly.gateway().links(from, to),
-    tasks: () => assembly.gateway().tasks(),
+    choices: (signal) => assembly.gateway().choices(signal),
+    links: (from, to, signal) => assembly.gateway().links(from, to, signal),
+    tasks: (signal) => assembly.gateway().tasks(signal),
   };
 }
