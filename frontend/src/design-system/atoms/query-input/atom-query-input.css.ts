@@ -5,6 +5,7 @@ import {
   styleVariants,
 } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { touchFieldText } from "../../tokens/field-text.ts";
 import type { QueryInputAppearanceRole } from "./roles/query-input-appearance-role.ts";
 import type { QueryMarkRole } from "./roles/query-mark-role.ts";
 
@@ -99,6 +100,8 @@ const text: Record<QueryInputAppearanceRole, StyleRule> = {
     paddingBlock: vars.space.stack.tight,
     fontSize: vars.font.size.body,
     lineHeight: vars.font.lineHeight.body,
+    // The input and the marks above it must stay the same size.
+    "@media": touchFieldText,
   },
   plain: {
     paddingBlock: vars.space.stack.regular,

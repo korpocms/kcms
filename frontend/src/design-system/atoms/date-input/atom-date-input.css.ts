@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { touchFieldText } from "../../tokens/field-text.ts";
 
 export const group = style({
   display: "flex",
@@ -40,6 +41,7 @@ export const input = style({
   fontWeight: vars.font.weight.body,
   lineHeight: vars.font.lineHeight.body,
   fontVariantNumeric: "tabular-nums",
+  "@media": touchFieldText,
 });
 
 export const segment = style({

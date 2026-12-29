@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { touchFieldText } from "../../tokens/field-text.ts";
 
 export const input = style({
   width: "100%",
@@ -33,6 +34,7 @@ export const input = style({
     },
   },
   "@media": {
+    ...touchFieldText,
     "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
 });

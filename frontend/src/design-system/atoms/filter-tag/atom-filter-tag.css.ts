@@ -1,5 +1,6 @@
 import { keyframes, style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { touchFieldText } from "../../tokens/field-text.ts";
 
 // Tinted like a selection, since it narrows down what is shown; the same
 // as a removable chip, so a fixed filter and an editable one look alike.
@@ -118,6 +119,7 @@ export const valueInput = style({
   font: "inherit",
   fontWeight: vars.font.weight.label,
   outline: "none",
+  "@media": touchFieldText,
 });
 
 export const removeButton = style({
