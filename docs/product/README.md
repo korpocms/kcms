@@ -54,4 +54,4 @@ technical choices and their consequences.
 - [011 — Suche](011_search.md)
 - [012 — Standardrechte](012_default_permissions.md)
 - [013 — Fotos](013_photos.md)
-- [012 — Verteiler](012_distribution_lists.md)
+- [014 — Verteiler](014_distribution_lists.md)

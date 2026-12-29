@@ -12,7 +12,7 @@ whoever writes depends on someone who has the list.
 
 The previous version of the product had a "Rundbrief" page for this.
 Its recipient selection did not fit the association's needs well;
-recipients are now chosen from Verteiler (PRD 012).
+recipients are now chosen from Verteiler (PRD 014).
 
 ## Success
 
@@ -27,7 +27,7 @@ halfway, the writer knows who did not get it and can send to them.
 
 A top-level page "Rundbrief" lets whoever holds the permission
 "Rundbriefe senden" write a subject, a plain text message, and up to
-10 attachments, and choose Verteiler as recipients (PRD 012). A
+10 attachments, and choose Verteiler as recipients (PRD 014). A
 confirmation names the number of people. KCMS sends the Rundbrief
 through the association's mail server in BCC batches, from the
 association's address under the writer's name, with replies going to
@@ -74,7 +74,7 @@ no draft on the server; closing the page loses what was written.
 ### Recipients are chosen by Verteiler
 
 A member receives the Rundbrief when they are on at least one of the
-chosen Verteiler on the day of sending (PRD 012). Every status is a
+chosen Verteiler on the day of sending (PRD 014). Every status is a
 Verteiler, so a Rundbrief to "Bursch aktiv" reaches every current
 Bursch, whatever lists he left. A status change entered for a later
 date does not count yet. Members who have left or died never receive
@@ -225,7 +225,7 @@ recipients.
     Verteiler, attachments up to 10 MB, the confirmation, BCC batches
     with the configurable batch size, and sending the rest after a
     failed batch.
--   Defined in PRD 012: Verteiler, their rules, and how members join
+-   Defined in PRD 014: Verteiler, their rules, and how members join
     and leave them.
 -   Deferred:
     -   Markdown in the message, and HTML mail
