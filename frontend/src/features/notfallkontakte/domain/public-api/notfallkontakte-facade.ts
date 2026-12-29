@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createNotfallkontakteAssembly } from "../internal/assembly/notfallkontakte-assembly";
 
 /**
@@ -75,7 +75,7 @@ export type NotfallkontakteFacade = {
  * Creates the facade on the API client of the installation.
  */
 export function createNotfallkontakteFacade(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): NotfallkontakteFacade {
   const assembly = createNotfallkontakteAssembly(rpc);
   const optional = (value: string): string | null =>

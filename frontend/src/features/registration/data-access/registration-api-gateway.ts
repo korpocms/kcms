@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   CreationOutcome,
   DecisionOutcome,
@@ -24,17 +24,26 @@ const MEMBER_HAS_ACCOUNT = 5;
 const FORBIDDEN = 403;
 const UNPROCESSABLE = 422;
 
+/** Sent once: a repetition could file the request twice. */
+const ONCE = { retries: 0 };
+/** Sent once, and the answer waits for the mail server. */
+const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
 /**
  * The RegistrationGateway on the Registration operations of the API.
  */
 export function createRegistrationApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): RegistrationGateway {
   return {
     async submit(draft) {
       const body: Body<"v1/registration.submit"> = draft;
       try {
-        await rpc.call<Record<string, never>>("v1/registration.submit", body);
+        await rpc.call<Record<string, never>>(
+          "v1/registration.submit",
+          body,
+          ONCE,
+        );
         return "received";
       } catch (error) {
         if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
@@ -82,7 +91,7 @@ export function createRegistrationApiGateway(
       try {
         const { invitation } = await rpc.call<
           components["schemas"]["RequestCreated"]
-        >("v1/registration.requests.create", body);
+        >("v1/registration.requests.create", body, ONE_MAIL);
         return { kind: "created", invitation: invitationOf(invitation) };
       } catch (error) {
         return { kind: refusal(error) };
@@ -100,7 +109,7 @@ export function createRegistrationApiGateway(
 }
 
 async function decision<Operation extends keyof operations>(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
   operation: Operation,
   body: Body<Operation>,
 ): Promise<DecisionOutcome> {

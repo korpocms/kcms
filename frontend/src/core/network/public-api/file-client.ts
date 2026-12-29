@@ -1,7 +1,13 @@
-import { type FileResponse, getFile } from "../internal/get-file";
-import { problemDetails } from "../internal/problem-details";
-import { ApiProblem, ApiUnreachable } from "./api-problem";
-import { defaultMaintenanceRetry, type MaintenanceRetry } from "./rpc-client";
+import type { RequestResult } from "../../result/public-api/request-result";
+import { failedAttempt } from "../internal/failed-attempt";
+import type { FileResponse, getFile } from "../internal/get-file";
+import { parseJson } from "../internal/parse-json";
+import type { PerformRequest } from "../internal/perform-request";
+import {
+  DEFAULT_RETRIES,
+  RequestPriority,
+  type TransferOptions,
+} from "./request-options";
 
 /**
  * A file the installation delivered: its bytes, the name the server
@@ -16,87 +22,73 @@ export type DownloadedFile = {
 
 /**
  * Downloads files that the installation delivers below /content/
- * (ADR 041), such as exports.
+ * (ADR 041), such as exports. Never rejects, like the RPC client.
  */
 export type FileClient = {
   /**
    * Sends GET to path, such as "/content/activity/kcms-log-x.jsonl?…",
-   * with the session cookie, and returns the file. Rejects with
-   * ApiProblem for an error response and with ApiUnreachable when the
-   * installation cannot be reached. While the installation is paused for
-   * an update (503), it waits for Retry-After and tries again a few times
-   * (ADR 018), like the RPC client.
+   * with the session cookie, and returns the file. Shares its slots with
+   * the RPC client and repeats requests like it (ADR 051).
    */
-  download(path: string): Promise<DownloadedFile>;
+  download(
+    path: string,
+    options?: TransferOptions,
+  ): Promise<RequestResult<DownloadedFile>>;
 };
-
-const SERVICE_UNAVAILABLE = 503;
 
 /**
  * The client for files of this installation on the same origin. It
  * sends the session cookie, which only the browser can read.
  */
 export function createFileClient(
-  retry: MaintenanceRetry = defaultMaintenanceRetry,
-  get: (url: string) => Promise<FileResponse> = getFile,
+  perform: PerformRequest,
+  get: typeof getFile,
 ): FileClient {
   return {
-    async download(path: string): Promise<DownloadedFile> {
-      for (let attempt = 0; ; attempt++) {
-        const response = await getOrFail(get, path);
-        if (response.status >= 200 && response.status < 300) {
+    download(
+      path: string,
+      options: TransferOptions = {},
+    ): Promise<RequestResult<DownloadedFile>> {
+      return perform(
+        {
+          priority: RequestPriority.Transfer,
+          isTransfer: true,
+          retries: options.retries ?? DEFAULT_RETRIES,
+          timeoutSeconds: options.timeoutSeconds,
+          onStart: options.onStart,
+        },
+        async (signal) => {
+          const response = await get(path, signal);
+          if (response.status < 200 || response.status >= 300) {
+            return failedAttempt(
+              {
+                status: response.status,
+                statusText: response.statusText,
+                header: (name) => response.headers.get(name),
+              },
+              await problemBody(response),
+            );
+          }
           return {
-            blob: response.body,
-            fileName: fileNameOf(response.headers, path),
-            headers: response.headers,
+            result: {
+              kind: "success",
+              data: {
+                blob: response.body,
+                fileName: fileNameOf(response.headers, path),
+                headers: response.headers,
+              },
+            },
+            isMarkedRetryable: false,
           };
-        }
-        const problem = new ApiProblem({
-          status: response.status,
-          ...problemDetails(
-            response.statusText,
-            response.headers.get("Retry-After"),
-            await problemBody(response),
-          ),
-        });
-        if (
-          problem.status !== SERVICE_UNAVAILABLE ||
-          attempt >= retry.attempts
-        ) {
-          throw problem;
-        }
-        // GET changes nothing, so asking again is safe (ADR 041).
-        await retry.sleep(
-          Math.min(
-            problem.retryAfterSeconds ?? retry.defaultDelaySeconds,
-            retry.maximumDelaySeconds,
-          ),
-        );
-      }
+        },
+      );
     },
   };
 }
 
-async function getOrFail(
-  get: (url: string) => Promise<FileResponse>,
-  path: string,
-): Promise<FileResponse> {
-  try {
-    return await get(path);
-  } catch (error) {
-    throw new ApiUnreachable(`${path} could not be fetched`, {
-      cause: error,
-    });
-  }
-}
-
 /** The JSON of an error response, or null if it is no JSON. */
 async function problemBody(response: FileResponse): Promise<unknown> {
-  try {
-    return JSON.parse(await response.body.text());
-  } catch {
-    return null;
-  }
+  return parseJson(await response.body.text());
 }
 
 /**

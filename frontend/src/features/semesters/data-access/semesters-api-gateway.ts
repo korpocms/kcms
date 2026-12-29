@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   AssignmentPage,
   ChangeOutcome,
@@ -29,12 +29,17 @@ const START_DATE_TAKEN = 4;
 /** SemestersErrorCode OwnCharge of the Semesters API spec. */
 const OWN_CHARGE = 7;
 
+/** Sent once: a repetition could create the position twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The SemestersGateway on the Semesters operations of the API (PRD 005).
  * Business errors become a refused outcome, and a refused handover period
  * a rejected one; every other error is thrown.
  */
-export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
+export function createSemestersApiGateway(
+  rpc: LegacyRpcClient,
+): SemestersGateway {
   const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
       switch (error.code) {
@@ -137,6 +142,7 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
         const saved = await rpc.call<Schemas["Position"]>(
           "v1/semesters.positions.save",
           body,
+          ONCE,
         );
         return { outcome: "done", id: saved.id };
       } catch (error) {

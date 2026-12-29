@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
 import {
   handoverDaysOf,
@@ -199,7 +199,7 @@ export type SemestersFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
+export function createSemestersFacade(rpc: LegacyRpcClient): SemestersFacade {
   const assembly = createSemestersAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {

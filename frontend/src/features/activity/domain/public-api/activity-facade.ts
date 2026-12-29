@@ -1,5 +1,5 @@
-import type { FileClient } from "../../../../core/network/public-api/file-client";
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyFileClient } from "../../../../core/network/public-api/legacy-clients";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createActivityAssembly } from "../internal/assembly/activity-assembly";
 import type {
   LogExportRecord,
@@ -66,8 +66,8 @@ export type ActivityFacade = {
  * Creates the facade on the API and file clients of the installation.
  */
 export function createActivityFacade(
-  rpc: RpcClient,
-  files: FileClient,
+  rpc: LegacyRpcClient,
+  files: LegacyFileClient,
 ): ActivityFacade {
   const assembly = createActivityAssembly(rpc, files);
   return {

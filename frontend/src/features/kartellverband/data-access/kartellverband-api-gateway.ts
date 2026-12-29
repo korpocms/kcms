@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   KvProfileOutcome,
   KvSaveOutcome,
@@ -21,7 +21,7 @@ const TAKEN = 2;
  * becomes its outcome; every other error is thrown.
  */
 export function createKartellverbandApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): KartellverbandGateway {
   return {
     async profile(memberId): Promise<KvProfileOutcome> {

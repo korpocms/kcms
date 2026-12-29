@@ -1,11 +1,4 @@
-/**
- * A request field the API rejected, with the JSON pointer to it in the
- * request body (ADR 032).
- */
-export type InvalidField = {
-  readonly pointer: string;
-  readonly detail: string;
-};
+import type { InvalidField } from "../../result/public-api/request-result";
 
 /**
  * An error response of the API in the problem details format of RFC 9457

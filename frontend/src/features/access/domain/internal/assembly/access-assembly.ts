@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
 import { createAccessApiGateway } from "../../../data-access/access-api-gateway";
 import { AccessService } from "../access-service";
 
@@ -13,7 +13,7 @@ export type AccessAssembly = {
  * Builds the internal objects of the Access feature from the core
  * abstractions the facade receives. Shared objects are created once.
  */
-export function createAccessAssembly(rpc: RpcClient): AccessAssembly {
+export function createAccessAssembly(rpc: LegacyRpcClient): AccessAssembly {
   let accessService: AccessService | null = null;
   return {
     accessService() {

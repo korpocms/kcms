@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
 import { createNotfallkontakteApiGateway } from "../../../data-access/notfallkontakte-api-gateway";
 import type { NotfallkontakteGateway } from "../../ports/notfallkontakte-gateway";
 
@@ -13,7 +13,7 @@ export type NotfallkontakteAssembly = {
  * Builds the internal objects of the Notfallkontakte feature once.
  */
 export function createNotfallkontakteAssembly(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): NotfallkontakteAssembly {
   let gateway: NotfallkontakteGateway | null = null;
   return {

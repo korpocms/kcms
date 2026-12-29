@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createInstallationAssembly } from "../internal/assembly/installation-assembly";
 import type { SetupStatus } from "../model/setup";
 import type {
@@ -35,7 +35,9 @@ export type InstallationFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createInstallationFacade(rpc: RpcClient): InstallationFacade {
+export function createInstallationFacade(
+  rpc: LegacyRpcClient,
+): InstallationFacade {
   const assembly = createInstallationAssembly(rpc);
   const service = () => assembly.installationService();
   return {

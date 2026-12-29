@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type { AccessGateway } from "../domain/ports/access-gateway";
 import type {
   AccountChangeOutcome,
@@ -62,10 +62,15 @@ const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
 const FALLBACK_RETRY_AFTER_SECONDS = 60;
 
+/** Sent once: a repetition could act twice or fail after a lost success. */
+const ONCE = { retries: 0 };
+/** Sent once, and the answer waits for the mail server. */
+const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
 /**
  * The AccessGateway on the Access operations of the API (ADR 030).
  */
-export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
+export function createAccessApiGateway(rpc: LegacyRpcClient): AccessGateway {
   return {
     async session(): Promise<Session> {
       const body: Body<"v1/access.session.get"> = {};
@@ -77,7 +82,11 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
     async login(email: string, password: string): Promise<LoginOutcome> {
       const body: Body<"v1/access.login"> = { email, password };
       try {
-        const session = await rpc.call<ApiSession>("v1/access.login", body);
+        const session = await rpc.call<ApiSession>(
+          "v1/access.login",
+          body,
+          ONCE,
+        );
         return { kind: "signed-in", session: sessionOf(session) };
       } catch (error) {
         if (!(error instanceof ApiProblem)) {
@@ -130,7 +139,7 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
       try {
         const link = await rpc.call<
           components["schemas"]["IssuedPasswordLink"]
-        >("v1/access.passwordLinks.issue", body);
+        >("v1/access.passwordLinks.issue", body, ONE_MAIL);
         const expiresAt = new Date(link.expiresAt);
         switch (link.outcome) {
           case "mailed":
@@ -166,7 +175,7 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
       try {
         const { invitation } = await rpc.call<
           components["schemas"]["InvitationResult"]
-        >("v1/access.users.sendInvitation", body);
+        >("v1/access.users.sendInvitation", body, ONE_MAIL);
         switch (invitation.status) {
           case "sent":
             return {
@@ -208,6 +217,7 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         await rpc.call<Record<string, never>>(
           "v1/access.passwordReset.request",
           body,
+          ONE_MAIL,
         );
         return { kind: "requested" };
       } catch (error) {
@@ -251,6 +261,7 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         const session = await rpc.call<ApiSession>(
           "v1/access.passwordLink.use",
           body,
+          ONCE,
         );
         return { kind: "signed-in", session: sessionOf(session) };
       } catch (error) {
@@ -279,6 +290,7 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         const created = await rpc.call<components["schemas"]["CreatedDevice"]>(
           "v1/access.devices.create",
           body,
+          ONCE,
         );
         return {
           kind: "created",
@@ -417,7 +429,7 @@ function sessionOf(session: ApiSession): Session {
 }
 
 async function accountChange<Operation extends keyof operations>(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
   operation: Operation,
   body: Body<Operation>,
 ): Promise<AccountChangeOutcome> {

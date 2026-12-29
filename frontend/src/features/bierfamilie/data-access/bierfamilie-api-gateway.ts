@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   BierfamilieProfileOutcome,
   BierfamilieTask,
@@ -25,7 +25,7 @@ const MISSING_SINCE = 3;
  * outcome; every other error is thrown.
  */
 export function createBierfamilieApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): BierfamilieGateway {
   return {
     async profile(memberId): Promise<BierfamilieProfileOutcome> {

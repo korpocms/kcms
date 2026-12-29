@@ -1,7 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { createFileClient } from "../../core/network/public-api/file-client";
-import { createRpcClient } from "../../core/network/public-api/rpc-client";
+import {
+  createLegacyFileClient,
+  createLegacyRpcClient,
+} from "../../core/network/public-api/legacy-clients";
+import { createNetwork } from "../../core/network/public-api/network";
 import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
@@ -60,8 +63,9 @@ import { createAppRouter } from "../presentation/router";
  * and the router, wired by hand (ADR 026).
  */
 export function composeApp(): ReactElement {
-  const rpc = createRpcClient();
-  const files = createFileClient();
+  const network = createNetwork();
+  const rpc = createLegacyRpcClient(network.rpc);
+  const files = createLegacyFileClient(network.files);
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
@@ -82,8 +86,8 @@ export function composeApp(): ReactElement {
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
-      // The API client already retries while an update pauses the
-      // installation (ADR 018); other errors are shown, not repeated.
+      // The network client already repeats requests where that is safe
+      // (ADR 051); errors it passes on are shown, not repeated.
       queries: { retry: false },
     },
   });

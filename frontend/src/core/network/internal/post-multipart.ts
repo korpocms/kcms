@@ -1,15 +1,18 @@
+import { parseJson } from "./parse-json";
 import type { JsonResponse } from "./post-json";
 
 /**
  * Sends form as multipart/form-data to url with POST and reads the JSON
  * answer, reporting the bytes sent so far. Uses XMLHttpRequest because
- * fetch reports no upload progress. Next to postJson, this is the only
- * place of the frontend that sends HTTP requests (ARCH-12). Rejects only
- * when no response arrives, such as when the network is down.
+ * fetch reports no upload progress. Next to postJson and getFile, this is
+ * the only place of the frontend that sends HTTP requests (ARCH-12).
+ * Rejects only when no complete response arrives, such as when the
+ * network is down or the signal aborts.
  */
 export function postMultipart(
   url: string,
   form: FormData,
+  signal: AbortSignal,
   onProgress?: (sent: number, total: number) => void,
 ): Promise<JsonResponse> {
   return new Promise((resolve, reject) => {
@@ -33,7 +36,7 @@ export function postMultipart(
       resolve({
         status: request.status,
         statusText: request.statusText,
-        retryAfter: request.getResponseHeader("Retry-After"),
+        header: (name) => request.getResponseHeader(name),
         body: parseJson(request.responseText),
       });
     });
@@ -42,15 +45,12 @@ export function postMultipart(
     };
     request.addEventListener("error", fail("failed"));
     request.addEventListener("abort", fail("was aborted"));
-    request.addEventListener("timeout", fail("timed out"));
+    const abort = () => request.abort();
+    signal.addEventListener("abort", abort);
+    // After load, error, and abort alike.
+    request.addEventListener("loadend", () => {
+      signal.removeEventListener("abort", abort);
+    });
     request.send(form);
   });
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
 }

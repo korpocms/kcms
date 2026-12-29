@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   HealthReport,
   WorkerLimitSaveOutcome,
@@ -32,12 +32,15 @@ const FIELDS = [
   "batchSize",
 ] as const;
 
+/** Sent once, and the answer waits for the mail server. */
+const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
 /**
  * The SystemGateway on the System operations of the API (ADR 031). A
  * refused value of the settings becomes a problem at its field; every
  * other error is thrown.
  */
-export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
+export function createSystemApiGateway(rpc: LegacyRpcClient): SystemGateway {
   return {
     mailSettings(): Promise<MailSettings> {
       const body: Body<"v1/system.mail.get"> = {};
@@ -78,6 +81,7 @@ export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
         const sent = await rpc.call<Schemas["TestMailSent"]>(
           "v1/system.mail.test",
           body,
+          ONE_MAIL,
         );
         return { kind: "sent", recipient: sent.recipient };
       } catch (error) {

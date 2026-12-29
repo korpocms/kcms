@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
 import { createEventsApiGateway } from "../../../data-access/events-api-gateway";
 import type { EventsGateway } from "../../ports/events-gateway";
 
@@ -12,7 +12,7 @@ export type EventsAssembly = {
 /**
  * Builds the internal objects of the Events feature once.
  */
-export function createEventsAssembly(rpc: RpcClient): EventsAssembly {
+export function createEventsAssembly(rpc: LegacyRpcClient): EventsAssembly {
   let gateway: EventsGateway | null = null;
   return {
     gateway() {

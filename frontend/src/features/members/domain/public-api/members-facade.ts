@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createMembersAssembly } from "../internal/assembly/members-assembly";
 
 /**
@@ -435,7 +435,7 @@ export type MembersFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createMembersFacade(rpc: RpcClient): MembersFacade {
+export function createMembersFacade(rpc: LegacyRpcClient): MembersFacade {
   const assembly = createMembersAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {

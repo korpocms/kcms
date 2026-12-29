@@ -1,5 +1,6 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import { RequestPriority } from "../../../core/network/public-api/request-options";
 import type {
   CalendarEvent,
   ChangeOutcome,
@@ -29,11 +30,14 @@ const REFUSALS: ReadonlyMap<number, Exclude<ChangeOutcome, "done">> = new Map([
   [8, "in-use"],
 ]);
 
+/** Sent once: a repetition could create the event or duty twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The EventsGateway on the Events operations of the API (PRD 007).
  * Business errors become a refused outcome; every other error is thrown.
  */
-export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
+export function createEventsApiGateway(rpc: LegacyRpcClient): EventsGateway {
   const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
       return REFUSALS.get(error.code ?? 0) ?? "refused";
@@ -56,7 +60,11 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
     body: Body<Operation>,
   ): Promise<SaveOutcome> => {
     try {
-      const saved = await rpc.call<{ readonly id: string }>(operation, body);
+      const saved = await rpc.call<{ readonly id: string }>(
+        operation,
+        body,
+        ONCE,
+      );
       return { outcome: "done", id: saved.id };
     } catch (error) {
       return { outcome: refusal(error) };
@@ -73,6 +81,7 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
       const list = await rpc.call<Schemas["OccurrenceList"]>(
         "v1/events.occurrences",
         body,
+        { priority: RequestPriority.Background },
       );
       return {
         ...list,

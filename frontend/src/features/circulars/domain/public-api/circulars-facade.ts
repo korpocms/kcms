@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { checkAttachments } from "../internal/attachment-rules";
 import { createCircularsAssembly } from "../internal/assembly/circulars-assembly";
 import type {
@@ -48,7 +48,7 @@ export type CircularsFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createCircularsFacade(rpc: RpcClient): CircularsFacade {
+export function createCircularsFacade(rpc: LegacyRpcClient): CircularsFacade {
   const assembly = createCircularsAssembly(rpc);
   return {
     compose: () => assembly.gateway().compose(),

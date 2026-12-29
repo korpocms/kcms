@@ -1,5 +1,5 @@
-import type { FileClient } from "../../../core/network/public-api/file-client";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyFileClient } from "../../../core/network/public-api/legacy-clients";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   LogExportRecord,
   LogFilter,
@@ -16,8 +16,8 @@ type Body<Operation extends keyof operations> =
  * export below /content/activity/ (ADR 035).
  */
 export function createActivityApiGateway(
-  rpc: RpcClient,
-  files: FileClient,
+  rpc: LegacyRpcClient,
+  files: LegacyFileClient,
 ): ActivityGateway {
   return {
     async log(filter, before): Promise<LogPageRecord> {

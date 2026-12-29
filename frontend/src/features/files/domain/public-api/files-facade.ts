@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createFilesAssembly } from "../internal/assembly/files-assembly";
 import type {
   ActivityEntry,
@@ -228,7 +228,7 @@ export type FilesFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createFilesFacade(rpc: RpcClient): FilesFacade {
+export function createFilesFacade(rpc: LegacyRpcClient): FilesFacade {
   const assembly = createFilesAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {

@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   AlbumList,
   AlbumOutcome,
@@ -28,12 +28,15 @@ const PROCESSING_UNAVAILABLE = 5;
 /** The address below which the photos are delivered (ADR 048). */
 const CONTENT_PATH = "/content/photos";
 
+/** Sent once: a repetition could store the photo twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The PhotosGateway on the Photos operations of the API. Business errors
  * and an image too large for the host become a refused outcome; every
  * other error is thrown.
  */
-export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
+export function createPhotosApiGateway(rpc: LegacyRpcClient): PhotosGateway {
   return {
     async albums(range): Promise<AlbumList> {
       const body: Body<"v1/photos.albums.list"> = range;
@@ -83,7 +86,11 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
             "v1/photos.upload",
             meta,
             prepared.file,
-            (sent, total) => onProgress(total === 0 ? 1 : sent / total),
+            {
+              ...ONCE,
+              onProgress: (sent, total) =>
+                onProgress(total === 0 ? 1 : sent / total),
+            },
           ),
         };
       } catch (error) {

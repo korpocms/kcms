@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createPhotosAssembly } from "../internal/assembly/photos-assembly";
 import type {
   Album,
@@ -75,7 +75,7 @@ export const MAX_ARCHIVE = 150;
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createPhotosFacade(rpc: RpcClient): PhotosFacade {
+export function createPhotosFacade(rpc: LegacyRpcClient): PhotosFacade {
   const assembly = createPhotosAssembly(rpc);
   return {
     albums: (range) => assembly.gateway().albums(range),

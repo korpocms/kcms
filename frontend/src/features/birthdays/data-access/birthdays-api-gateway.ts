@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type { Birthday } from "../domain/model/birthdays";
 import type { BirthdaysGateway } from "../domain/ports/birthdays-gateway";
 import type { components, operations } from "./birthdays-api-types";
@@ -11,7 +11,9 @@ type Schemas = components["schemas"];
  * The BirthdaysGateway on the Birthdays operations of the API. Every
  * error is thrown.
  */
-export function createBirthdaysApiGateway(rpc: RpcClient): BirthdaysGateway {
+export function createBirthdaysApiGateway(
+  rpc: LegacyRpcClient,
+): BirthdaysGateway {
   return {
     async birthdays(from, to, kind): Promise<readonly Birthday[]> {
       const body: Body<"v1/birthdays.list"> = { from, to, kind };

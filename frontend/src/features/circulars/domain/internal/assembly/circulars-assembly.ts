@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
 import { createCircularsApiGateway } from "../../../data-access/circulars-api-gateway";
 import type { CircularsGateway } from "../../ports/circulars-gateway";
 
@@ -12,7 +12,9 @@ export type CircularsAssembly = {
 /**
  * Builds the internal objects of the Circulars feature once.
  */
-export function createCircularsAssembly(rpc: RpcClient): CircularsAssembly {
+export function createCircularsAssembly(
+  rpc: LegacyRpcClient,
+): CircularsAssembly {
   let gateway: CircularsGateway | null = null;
   return {
     gateway() {

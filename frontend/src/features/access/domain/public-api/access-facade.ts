@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createAccessAssembly } from "../internal/assembly/access-assembly";
 import type { LinkUseOutcome } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
@@ -282,7 +282,7 @@ export type DeviceRevocationResult =
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createAccessFacade(rpc: RpcClient): AccessFacade {
+export function createAccessFacade(rpc: LegacyRpcClient): AccessFacade {
   const assembly = createAccessAssembly(rpc);
   return {
     async session() {

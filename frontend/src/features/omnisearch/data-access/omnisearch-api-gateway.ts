@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   OmnisearchAnswer,
   OmnisearchResult,
@@ -20,7 +20,9 @@ const UNKNOWN_FILTER = 1;
  * The OmnisearchGateway on the Omnisearch operation of the API. An
  * unknown filter becomes its answer; every other error is thrown.
  */
-export function createOmnisearchApiGateway(rpc: RpcClient): OmnisearchGateway {
+export function createOmnisearchApiGateway(
+  rpc: LegacyRpcClient,
+): OmnisearchGateway {
   return {
     async query(request): Promise<OmnisearchAnswer> {
       const body: Body<"v1/omnisearch.query"> = request;

@@ -1,5 +1,9 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import {
+  type CallOptions,
+  RequestPriority,
+} from "../../../core/network/public-api/request-options";
 import type {
   AccountChoice,
   ChangeOutcome,
@@ -46,11 +50,14 @@ const NO_PHOTO = 16;
 const UNSUPPORTED_IMAGE = 17;
 const PHOTO_TOO_LARGE = 18;
 
+/** Sent once: a repetition could create the member or status twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The MembersGateway on the Members operations of the API (PRD 005).
  * Business errors become a refused outcome; every other error is thrown.
  */
-export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
+export function createMembersApiGateway(rpc: LegacyRpcClient): MembersGateway {
   const refusal = (error: unknown): "refused" => {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
       return "refused";
@@ -60,9 +67,10 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
   const change = async <Operation extends keyof operations>(
     operation: Operation,
     body: Body<Operation>,
+    options?: CallOptions,
   ): Promise<ChangeOutcome> => {
     try {
-      await rpc.call<unknown>(operation, body);
+      await rpc.call<unknown>(operation, body, options);
       return "done";
     } catch (error) {
       if (
@@ -146,7 +154,9 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
           : "v1/members.photo.get";
       const body: Body<typeof operation> = { id: memberId };
       try {
-        const photo = await rpc.call<Schemas["Photo"]>(operation, body);
+        const photo = await rpc.call<Schemas["Photo"]>(operation, body, {
+          priority: RequestPriority.Background,
+        });
         return `data:${photo.mediaType};base64,${photo.data}`;
       } catch (error) {
         if (error instanceof ApiProblem && error.code === NO_PHOTO) {
@@ -229,7 +239,11 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
       }
     },
     saveMember(id, firstName, lastName, status) {
-      return change("v1/members.save", { id, firstName, lastName, status });
+      return change(
+        "v1/members.save",
+        { id, firstName, lastName, status },
+        ONCE,
+      );
     },
     deleteMember(id) {
       return change("v1/members.delete", { id });
@@ -264,6 +278,7 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
         const saved = await rpc.call<Schemas["Status"]>(
           "v1/members.statuses.save",
           body,
+          ONCE,
         );
         return { outcome: "done", id: saved.id };
       } catch (error) {

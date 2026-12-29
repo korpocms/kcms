@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createAssociationAssembly } from "../internal/assembly/association-assembly";
 import {
   type AddressIssue,
@@ -54,7 +54,9 @@ export type AssociationFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createAssociationFacade(rpc: RpcClient): AssociationFacade {
+export function createAssociationFacade(
+  rpc: LegacyRpcClient,
+): AssociationFacade {
   const assembly = createAssociationAssembly(rpc);
   return {
     name: () => assembly.gateway().name(),

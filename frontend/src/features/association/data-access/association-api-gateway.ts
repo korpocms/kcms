@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   AssociationSaveOutcome,
   AssociationSettings,
@@ -22,7 +22,7 @@ const ADDRESS_POINTER = /^\/addresses\/(\d+)$/;
  * other error is thrown.
  */
 export function createAssociationApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): AssociationGateway {
   return {
     async name(): Promise<string | null> {

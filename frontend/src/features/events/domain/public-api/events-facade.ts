@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createEventsAssembly } from "../internal/assembly/events-assembly";
 import type {
   CalendarEvent,
@@ -86,7 +86,7 @@ export type EventsFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createEventsFacade(rpc: RpcClient): EventsFacade {
+export function createEventsFacade(rpc: LegacyRpcClient): EventsFacade {
   const assembly = createEventsAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {

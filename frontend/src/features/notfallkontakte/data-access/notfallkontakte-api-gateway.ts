@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   ContactsProfileOutcome,
   ContactsSaveOutcome,
@@ -28,7 +28,7 @@ const REFUSALS = {
  * their outcome; every other error is thrown.
  */
 export function createNotfallkontakteApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): NotfallkontakteGateway {
   return {
     async profile(memberId): Promise<ContactsProfileOutcome> {

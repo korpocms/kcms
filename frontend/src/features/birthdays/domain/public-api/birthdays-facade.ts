@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createBirthdaysAssembly } from "../internal/assembly/birthdays-assembly";
 import type { BirthdayKind } from "../model/birthdays";
 
@@ -35,7 +35,7 @@ export type BirthdaysFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createBirthdaysFacade(rpc: RpcClient): BirthdaysFacade {
+export function createBirthdaysFacade(rpc: LegacyRpcClient): BirthdaysFacade {
   const assembly = createBirthdaysAssembly(rpc);
   return {
     birthdays: (from, to, kind = "milestones") =>

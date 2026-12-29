@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
 import { createKartellverbandApiGateway } from "../../../data-access/kartellverband-api-gateway";
 import type { KartellverbandGateway } from "../../ports/kartellverband-gateway";
 
@@ -13,7 +13,7 @@ export type KartellverbandAssembly = {
  * Builds the internal objects of the Kartellverband feature once.
  */
 export function createKartellverbandAssembly(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): KartellverbandAssembly {
   let gateway: KartellverbandGateway | null = null;
   return {

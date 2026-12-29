@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createSystemAssembly } from "../internal/assembly/system-assembly";
 import {
   MAX_MAIL_HEADERS,
@@ -84,7 +84,7 @@ export type SystemFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createSystemFacade(rpc: RpcClient): SystemFacade {
+export function createSystemFacade(rpc: LegacyRpcClient): SystemFacade {
   const assembly = createSystemAssembly(rpc);
   return {
     mailSettings: () => assembly.gateway().mailSettings(),

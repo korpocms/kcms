@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createBierfamilieAssembly } from "../internal/assembly/bierfamilie-assembly";
 
 /**
@@ -92,7 +92,9 @@ export type BierfamilieFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createBierfamilieFacade(rpc: RpcClient): BierfamilieFacade {
+export function createBierfamilieFacade(
+  rpc: LegacyRpcClient,
+): BierfamilieFacade {
   const assembly = createBierfamilieAssembly(rpc);
   return {
     profile: (memberId) => assembly.gateway().profile(memberId),

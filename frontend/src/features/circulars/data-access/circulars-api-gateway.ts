@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   CircularComposition,
   CircularRefusal,
@@ -14,6 +14,9 @@ type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
 const TOO_LARGE = 413;
+
+/** Sending waits for the mail server once per batch of recipients. */
+const SEND_TIMEOUT_SECONDS = 120;
 
 /** The refusals by CircularsErrorCode (ADR 032). */
 const REFUSALS: Readonly<Partial<Record<number, CircularRefusal>>> = {
@@ -30,7 +33,9 @@ const REFUSALS: Readonly<Partial<Record<number, CircularRefusal>>> = {
  * The CircularsGateway on the Circulars operations of the API. A refusal
  * of sending becomes its reason; every other error is thrown.
  */
-export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
+export function createCircularsApiGateway(
+  rpc: LegacyRpcClient,
+): CircularsGateway {
   return {
     compose(): Promise<CircularComposition> {
       const body: Body<"v1/circulars.compose"> = {};
@@ -55,6 +60,8 @@ export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
           "v1/circulars.send",
           meta,
           draft.files,
+          // Sent once: a repetition could mail everyone twice.
+          { retries: 0, timeoutSeconds: SEND_TIMEOUT_SECONDS },
         );
         return { kind: "sent", ...result };
       } catch (error) {

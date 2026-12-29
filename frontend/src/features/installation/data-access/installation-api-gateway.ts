@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type { SetupInterruption, SetupStatus } from "../domain/model/setup";
 import type { InstallationGateway } from "../domain/ports/installation-gateway";
 import type { components, operations } from "./installation-api-types";
@@ -20,12 +20,17 @@ const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
 const FALLBACK_RETRY_AFTER_SECONDS = 60;
 
+/** Sent once: a repetition would fail after a lost success. */
+const ONCE = { retries: 0 };
+/** Connecting to a slow database server and migrating take long. */
+const SLOW_STEP = { timeoutSeconds: 60 };
+
 /**
  * The InstallationGateway on the Installation operations of the API
  * (ADR 025). Business errors become outcomes; other errors reject.
  */
 export function createInstallationApiGateway(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): InstallationGateway {
   return {
     async status() {
@@ -38,7 +43,11 @@ export function createInstallationApiGateway(
     async claim(code) {
       const body: Body<"v1/installation.claim"> = { code };
       try {
-        const status = await rpc.call<ApiStatus>("v1/installation.claim", body);
+        const status = await rpc.call<ApiStatus>(
+          "v1/installation.claim",
+          body,
+          ONCE,
+        );
         return { kind: "claimed", status: statusOf(status) };
       } catch (error) {
         if (error instanceof ApiProblem && error.status === TOO_MANY_REQUESTS) {
@@ -71,6 +80,7 @@ export function createInstallationApiGateway(
         const status = await rpc.call<ApiStatus>(
           "v1/installation.database.configure",
           body,
+          SLOW_STEP,
         );
         return { kind: "configured", status: statusOf(status) };
       } catch (error) {
@@ -91,6 +101,7 @@ export function createInstallationApiGateway(
         const status = await rpc.call<ApiStatus>(
           "v1/installation.migrate",
           body,
+          SLOW_STEP,
         );
         return { kind: "migrated", status: statusOf(status) };
       } catch (error) {
@@ -108,6 +119,7 @@ export function createInstallationApiGateway(
         const status = await rpc.call<ApiStatus>(
           "v1/installation.administrator.create",
           body,
+          ONCE,
         );
         return { kind: "created", status: statusOf(status) };
       } catch (error) {

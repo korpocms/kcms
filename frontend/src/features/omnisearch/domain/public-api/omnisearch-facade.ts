@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createOmnisearchAssembly } from "../internal/assembly/omnisearch-assembly";
 import type {
   KindResults,
@@ -37,7 +37,7 @@ export type OmnisearchFacade = {
 /**
  * Creates the facade on the API client of the installation.
  */
-export function createOmnisearchFacade(rpc: RpcClient): OmnisearchFacade {
+export function createOmnisearchFacade(rpc: LegacyRpcClient): OmnisearchFacade {
   const assembly = createOmnisearchAssembly(rpc);
   return {
     query: (request) => assembly.gateway().query(request),

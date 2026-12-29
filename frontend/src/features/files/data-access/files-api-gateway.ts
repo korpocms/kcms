@@ -1,5 +1,5 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
 import type {
   ActivityPage,
   ChangeRefusalReason,
@@ -61,12 +61,15 @@ const MOVE_INTO_OWN_SUBTREE = 7;
 /** The address below which the files' content is delivered. */
 const CONTENT_PATH = "/content/files";
 
+/** Sent once: a repetition could store the file twice. */
+const ONCE = { retries: 0 };
+
 /**
  * The FilesGateway on the Files operations of the API. Business errors,
  * a file too large for the host, and a pause for an update that outlasts
  * the retries become a refused outcome; every other error is thrown.
  */
-export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
+export function createFilesApiGateway(rpc: LegacyRpcClient): FilesGateway {
   return {
     async list(directoryId): Promise<Listing | null> {
       const body: Body<"v1/files.list"> = { directoryId };
@@ -127,7 +130,7 @@ export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
           "v1/files.upload",
           meta,
           file,
-          onProgress,
+          { ...ONCE, onProgress },
         );
         return { kind: "uploaded", entry } satisfies UploadOutcome;
       } catch (error) {

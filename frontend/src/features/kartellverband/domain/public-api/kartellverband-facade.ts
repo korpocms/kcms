@@ -1,4 +1,4 @@
-import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import type { LegacyRpcClient } from "../../../../core/network/public-api/legacy-clients";
 import { createKartellverbandAssembly } from "../internal/assembly/kartellverband-assembly";
 
 /**
@@ -42,7 +42,7 @@ export type KartellverbandFacade = {
  * Creates the facade on the API client of the installation.
  */
 export function createKartellverbandFacade(
-  rpc: RpcClient,
+  rpc: LegacyRpcClient,
 ): KartellverbandFacade {
   const assembly = createKartellverbandAssembly(rpc);
   return {
