@@ -13,6 +13,7 @@ use Kcms\Features\Website\Domain\PublicApi\FieldKind;
 use Kcms\Features\Website\Domain\PublicApi\FieldView;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageDraftView;
+use Kcms\Features\Website\Domain\PublicApi\PageSeo;
 use Kcms\Features\Website\Domain\PublicApi\PageSummaryView;
 use Kcms\Features\Website\Domain\PublicApi\RevisionProblem;
 use Kcms\Features\Website\Domain\PublicApi\RevisionProblemKind;
@@ -24,6 +25,7 @@ use Kcms\Features\Website\Presentation\Api\Models\WebsiteFieldValue;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePage;
 use Kcms\Features\Website\Presentation\Api\Models\WebsitePageListEntry;
 use Kcms\Features\Website\Presentation\Api\Models\WebsiteRevisionInput;
+use Kcms\Features\Website\Presentation\Api\Models\WebsiteSeo;
 
 /**
  * Maps the views and refusals of the Website feature to its API. A new kind
@@ -69,7 +71,16 @@ final class WebsiteModel
                 array_map(self::field(...), $type->fields),
             ), $page->blockTypes),
             $page->canPublish,
+            new WebsiteSeo($page->seo->searchTitle, $page->seo->description, $page->seo->socialTitle, $page->seo->socialDescription, $page->seo->isIndexed),
         );
+    }
+
+    /**
+     * @return null|PageSeo null keeps the attributes of the latest revision
+     */
+    public static function seoInput(?WebsiteSeo $seo): ?PageSeo
+    {
+        return null === $seo ? null : new PageSeo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed);
     }
 
     public static function blockInput(WebsiteBlock $block): BlockInput
@@ -101,7 +112,7 @@ final class WebsiteModel
             RevisionProblemKind::ValueOutOfRange => 'The number is outside the bounds of the field.',
         };
         if (null === $problem->blockIndex) {
-            return new RequestViolation('/title', $detail);
+            return new RequestViolation('/'.implode('/', $problem->path), $detail);
         }
         $pointer = "/blocks/{$problem->blockIndex}";
         $values = ($input->blocks[$problem->blockIndex] ?? null)->values ?? [];
@@ -119,6 +130,11 @@ final class WebsiteModel
     public static function slugTaken(): Problem
     {
         return Problem::businessError(WebsiteErrorCode::SlugTaken->value, 'Another page has this slug.');
+    }
+
+    public static function slugMalformed(): Problem
+    {
+        return Problem::fromViolations([new RequestViolation('/slug', 'The slug has 1 to 100 lower-case letters, digits, and inner hyphens.')]);
     }
 
     public static function slugReserved(): Problem
@@ -139,6 +155,11 @@ final class WebsiteModel
     public static function isHomepage(): Problem
     {
         return Problem::businessError(WebsiteErrorCode::IsHomepage->value, 'The homepage stays published and is never deleted.');
+    }
+
+    public static function notPublished(): Problem
+    {
+        return Problem::businessError(WebsiteErrorCode::NotPublished->value, 'Only a published page can be the homepage.');
     }
 
     public static function unknownRevision(): Problem

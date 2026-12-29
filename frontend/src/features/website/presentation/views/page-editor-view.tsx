@@ -20,6 +20,11 @@ import { OrgSortableGroups } from "../../../../design-system/organisms/sortable-
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { websiteMessages } from "../messages/website-messages";
 import {
+  type AddressActions,
+  AddressSection,
+  type AddressState,
+} from "./address-section";
+import {
   BlockField,
   type EditorField,
   type EditorValue,
@@ -27,6 +32,7 @@ import {
 } from "./block-field";
 import { type PageStatus, pageBadges } from "./page-badges";
 import { titleErrorText } from "./pages-view";
+import { SeoFields, type SeoForm, type SeoTextName } from "./seo-fields";
 
 /** A block in the editor; one of an unknown type can only be removed. */
 export type EditorBlock =
@@ -63,7 +69,12 @@ export type EditorDialog =
 export type EditorToast =
   | { readonly kind: "none" }
   | {
-      readonly kind: "saved" | "published" | "unpublished" | "added";
+      readonly kind:
+        | "saved"
+        | "published"
+        | "unpublished"
+        | "added"
+        | "moved-page";
       readonly key: string;
     }
   | {
@@ -88,6 +99,7 @@ export type EditorForm = {
     readonly type: string;
     readonly label: string;
   }[];
+  readonly seo: SeoForm;
   readonly changes: "none" | "unsaved";
   readonly notice: EditorNotice;
   readonly saveState: ButtonState;
@@ -105,6 +117,7 @@ export type PageEditorState = {
     | { readonly kind: "failed" }
     | { readonly kind: "missing" }
     | { readonly kind: "loaded"; readonly form: EditorForm };
+  readonly address: AddressState;
   readonly dialog: EditorDialog;
   readonly dialogState: "enabled" | "pending";
   readonly toast: EditorToast;
@@ -112,7 +125,9 @@ export type PageEditorState = {
 
 type Messages = (typeof websiteMessages)["de-DE"];
 
-type EditorActions = {
+type EditorActions = AddressActions & {
+  onSeoTextChange: (name: SeoTextName, text: string) => void;
+  onIndexingChange: (indexing: SeoForm["indexing"]) => void;
   onTitleChange: (title: string) => void;
   onValueChange: (blockId: string, field: string, value: EditorValue) => void;
   onAddBlock: (type: string) => void;
@@ -211,6 +226,12 @@ export function PageEditorView(
                 onChange={props.onTitleChange}
               />
               <Blocks {...props} form={form} />
+              <SeoFields
+                form={form.seo}
+                onTextChange={props.onSeoTextChange}
+                onIndexingChange={props.onIndexingChange}
+              />
+              <AddressSection {...props} state={props.state.address} />
               <OrgDangerZone
                 title={messages.danger.title}
                 rows={dangerRows(form, props.onAsk, messages)}
@@ -528,6 +549,7 @@ function toastState(toast: EditorToast, messages: Messages): ToastState {
     case "published":
     case "unpublished":
     case "added":
+    case "moved-page":
       return {
         status: "shown",
         key: toast.key,

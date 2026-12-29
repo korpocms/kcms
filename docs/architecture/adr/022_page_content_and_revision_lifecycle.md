@@ -187,8 +187,9 @@ remain queryable and attributable in the database.
 
 ## Implementation Notes
 
--   The tables are `website_page`, `website_revision`, and `website_settings`,
-    which holds the selected homepage. The foreign key of the published
+-   The tables are `website_page`, `website_revision`, `website_navigation`,
+    and `website_settings`, which holds the selected homepage and the
+    recipient of the contact form. The foreign key of the published
     revision covers the page ID too, so it is always a revision of the
     same page. Revisions are numbered per page, and the unique number
     lets only one of two simultaneous saves succeed. `website_settings`
@@ -208,14 +209,30 @@ remain queryable and attributable in the database.
     -   **Deleting:** only an unpublished page can be deleted, with all
         its revisions and without an archive. The homepage can be neither
         unpublished nor deleted.
+    -   **Changing a slug:** the old address answers `404` at once, and
+        the editor says so before a published page moves. Redirect
+        aliases are deferred.
+    -   **Homepage:** any published page can be selected. Until the first
+        one is, there is none; afterwards it can only be replaced.
+    -   **Navigation:** a flat list of at most 50 entries, each leading to
+        a page or an external `https` address. It is replaced as a whole
+        and takes effect immediately; the last save wins. The entry of an
+        unpublished page is kept but not shown to visitors, and an entry
+        is removed with its page.
+    -   **SEO attributes:** the `seo` column of a revision holds the search
+        title, description, social title, social description, and
+        indexing choice (ADR 021). A save that names none keeps those of
+        the latest revision.
     -   **Permissions:** `website.edit` covers creating, editing,
-        previewing, and deleting, and `website.publish`, which includes it,
-        publishing and unpublishing. A new installation grants neither to
+        previewing, deleting, and changing the slug of an unpublished
+        page, and `website.publish`, which includes it, publishing,
+        unpublishing, the slug of a published page, the navigation, and
+        the settings. A new installation grants neither to
         a group (ADR 047).
     -   **Not there yet:** the revision history with authors, summaries,
         comments, comparison, and restoring; deleting single revisions;
-        edit leases; changing a slug with redirect aliases; choosing the
-        homepage; navigation; SEO attributes; and access policies.
+        edit leases; redirect aliases; nested navigation entries; the
+        social image; an audit history; and access policies.
 -   Keep the published revision reference on the page identity record;
     do not put a `published` flag on every revision.
 -   Use a database foreign-key constraint to prevent a page from
@@ -239,10 +256,10 @@ aliases and prevent path traversal or external redirect targets.
 
 ## Open Questions
 
--   [ ] Should navigation configuration have its own revision and
+-   [x] Should navigation configuration have its own revision and
     publishing history, or take effect immediately with an audit event?
-    Postponed until work on the public site starts; the first
-    development versions focus on the internal application.
+    It takes effect immediately, without a history of its own. The
+    change is written to the log until there is an audit history.
 -   [ ] What happens to redirect aliases when their target page is
     permanently deleted: remove them, retain them as inactive records,
     or include an admin reassignment step?
@@ -265,6 +282,7 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Record site settings Project stakeholders
   2026-12-29  Add contact tables  Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Record first editor Project stakeholders

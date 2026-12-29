@@ -25,6 +25,7 @@ final readonly class WebsitePage implements \JsonSerializable
         public array $blocks,
         public array $blockTypes,
         public bool $canPublish,
+        public WebsiteSeo $seo,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -39,6 +40,7 @@ final readonly class WebsitePage implements \JsonSerializable
         $data->blocks = $this->blocks;
         $data->blockTypes = $this->blockTypes;
         $data->canPublish = $this->canPublish;
+        $data->seo = $this->seo;
 
         return $data;
     }

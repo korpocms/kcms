@@ -5,6 +5,8 @@ import type {
   FieldValue,
   Page,
   PageSummary,
+  Seo,
+  SeoTextField,
 } from "../model/pages";
 
 /** The most characters of the title of a page, as the backend allows. */
@@ -35,6 +37,21 @@ export type TitleIssue = "none" | "required" | "too-long";
 
 export function titleIssue(title: string): TitleIssue {
   return textIssue(title.trim(), true, MAX_TITLE_LENGTH);
+}
+
+/** The most characters of each text for search engines, as the backend allows. */
+export const MAX_SEO_LENGTHS: Readonly<Record<SeoTextField, number>> = {
+  searchTitle: 200,
+  description: 500,
+  socialTitle: 200,
+  socialDescription: 500,
+};
+
+/** What is wrong with a text for search engines or social networks. */
+export function seoIssue(seo: Seo, field: SeoTextField): "none" | "too-long" {
+  return textIssue(seo[field].trim(), false, MAX_SEO_LENGTHS[field]) === "none"
+    ? "none"
+    : "too-long";
 }
 
 /** The slug of a title (ADR 021), empty when no letter or digit is left. */

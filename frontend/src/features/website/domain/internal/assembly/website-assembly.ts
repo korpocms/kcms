@@ -1,5 +1,7 @@
 import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createWebsiteApiGateway } from "../../../data-access/website-api-gateway";
+import { createSiteApiGateway } from "../../../data-access/site-api-gateway";
+import type { SiteGateway } from "../../ports/site-gateway";
 import type { WebsiteGateway } from "../../ports/website-gateway";
 
 /**
@@ -7,6 +9,7 @@ import type { WebsiteGateway } from "../../ports/website-gateway";
  */
 export type WebsiteAssembly = {
   gateway(): WebsiteGateway;
+  siteGateway(): SiteGateway;
 };
 
 /**
@@ -14,10 +17,15 @@ export type WebsiteAssembly = {
  */
 export function createWebsiteAssembly(rpc: RpcClient): WebsiteAssembly {
   let gateway: WebsiteGateway | null = null;
+  let siteGateway: SiteGateway | null = null;
   return {
     gateway() {
       gateway ??= createWebsiteApiGateway(rpc);
       return gateway;
+    },
+    siteGateway() {
+      siteGateway ??= createSiteApiGateway(rpc);
+      return siteGateway;
     },
   };
 }

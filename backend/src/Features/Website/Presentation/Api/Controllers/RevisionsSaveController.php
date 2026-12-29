@@ -40,7 +40,7 @@ final readonly class RevisionsSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $saved = $this->pages->saveRevision($input->pageId, $input->baseRevision, $input->title, array_map(WebsiteModel::blockInput(...), $input->blocks));
+        $saved = $this->pages->saveRevision($input->pageId, $input->baseRevision, $input->title, array_map(WebsiteModel::blockInput(...), $input->blocks), WebsiteModel::seoInput($input->seo));
         if ($saved instanceof SaveRevisionFailure) {
             $problem = match (true) {
                 $saved instanceof SaveRevisionDenied => Problem::permissionDenied($saved->principalIsAnonymous),

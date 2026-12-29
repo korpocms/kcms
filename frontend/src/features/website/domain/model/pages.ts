@@ -26,7 +26,23 @@ export type Page = {
   /** The block types the editor offers. */
   readonly blockTypes: readonly BlockType[];
   readonly canPublish: boolean;
+  readonly seo: Seo;
 };
+
+/**
+ * What a revision tells search engines and social networks. An empty
+ * text is not set.
+ */
+export type Seo = {
+  readonly searchTitle: string;
+  readonly description: string;
+  readonly socialTitle: string;
+  readonly socialDescription: string;
+  /** Whether search engines may list the page. */
+  readonly isIndexed: boolean;
+};
+
+export type SeoTextField = Exclude<keyof Seo, "isIndexed">;
 
 /** What the API declares about a type of block (ADR 023). */
 export type BlockType = {
@@ -90,11 +106,13 @@ export type RevisionDraft = {
   readonly baseRevision: number;
   readonly title: string;
   readonly blocks: readonly Block[];
+  readonly seo: Seo;
 };
 
 /** A value or block the server refused. */
 export type RevisionProblem =
   | { readonly kind: "title" }
+  | { readonly kind: "seo"; readonly field: SeoTextField }
   | { readonly kind: "block"; readonly blockId: string }
   | {
       readonly kind: "field";

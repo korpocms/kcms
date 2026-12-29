@@ -1230,6 +1230,7 @@ final class Kernel implements Entry
             new MarkdownRenderer(),
             $this->log()->channel('website'),
             $this->publicTitleName(),
+            $this->mainAddress(),
             new OriginCheck($this->instanceOrigins),
         )->respond($request);
     }
@@ -1244,6 +1245,16 @@ final class Kernel implements Entry
         $name = $this->association()?->name();
 
         return null === $name || $name instanceof NameFailure ? null : $name->name;
+    }
+
+    /**
+     * The main address of the installation (ADR 030), such as
+     * "https://verein.example", or null while none is set. The addresses
+     * were checked when the kernel was built.
+     */
+    private function mainAddress(): ?string
+    {
+        return isset($this->instanceOrigins[0]) ? rtrim($this->instanceOrigins[0], '/') : null;
     }
 
     /**
@@ -1538,9 +1549,8 @@ final class Kernel implements Entry
     private function contactsResponse(Request $request): Response
     {
         $members = $this->members();
-        // The origins were checked when the kernel was built; without one, cards link to no profile.
-        $origins = $this->configuration()->instanceOrigins();
-        $origin = is_array($origins) && [] !== $origins ? rtrim($origins[0], '/') : null;
+        // Without a main address, cards link to no profile.
+        $origin = $this->mainAddress();
 
         return null === $members
             ? $this->requestFailed(ContactsUnavailable::DatabaseFailed)

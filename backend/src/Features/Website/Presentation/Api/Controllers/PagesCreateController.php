@@ -42,7 +42,7 @@ final readonly class PagesCreateController implements OperationHandler
                 $created instanceof CreateDenied => Problem::permissionDenied($created->principalIsAnonymous),
                 $created instanceof CreateRefused => match ($created) {
                     CreateRefused::TitleInvalid => Problem::fromViolations([new RequestViolation('/title', 'The title is one line of 1 to 200 characters.')]),
-                    CreateRefused::SlugMalformed => Problem::fromViolations([new RequestViolation('/slug', 'The slug has 1 to 100 lower-case letters, digits, and inner hyphens.')]),
+                    CreateRefused::SlugMalformed => WebsiteModel::slugMalformed(),
                     CreateRefused::SlugReserved => WebsiteModel::slugReserved(),
                     CreateRefused::SlugTaken => WebsiteModel::slugTaken(),
                     CreateRefused::RandomnessFailed, CreateRefused::DatabaseFailed => Problem::internalError(),

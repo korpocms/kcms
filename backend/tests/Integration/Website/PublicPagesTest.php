@@ -48,12 +48,11 @@ final class PublicPagesTest extends WebsiteTestCase
         self::assertSame([302, '/'], [$redirect->status, $redirect->header('Location')]);
     }
 
-    public function testThePlaceholderStaysUntilAHomepageIsPublished(): void
+    public function testThePlaceholderStaysUntilAHomepageIsChosen(): void
     {
-        self::assertStringContainsString('<h1>Public site</h1>', $this->get('/')->body);
-
         $page = $this->storePage('start', [], isPublished: false);
-        self::assertNull($this->store->selectHomepage($page));
+        self::assertSame(SelectHomepageFailure::NotPublished, $this->store->selectHomepage($page));
+        $this->storePage('haus', []);
 
         $response = $this->get('/');
         self::assertSame(200, $response->status);
@@ -168,5 +167,7 @@ final class PublicPagesTest extends WebsiteTestCase
         self::assertSame(PublishRevisionFailure::UnknownRevision, $this->store->publish($second, 2));
         self::assertNull($this->store->publish($second, 1), 'Publishing the published revision changes nothing.');
         self::assertSame(SelectHomepageFailure::UnknownPage, $this->store->selectHomepage(self::uuid()));
+        self::assertNull($this->store->selectHomepage($second));
+        self::assertNull($this->store->selectHomepage($second), 'Selecting the homepage again changes nothing.');
     }
 }

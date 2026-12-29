@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Website\Domain\Ports;
+namespace Kcms\Features\Website\Domain\PublicApi;
 
 use Kcms\Core\Result\PublicApi\Failure;
 
-enum SaveEmailFailure implements Failure
+enum SitemapFailure implements Failure
 {
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;

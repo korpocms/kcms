@@ -10,8 +10,8 @@ use Kcms\Features\Website\Domain\Model\ContactMessage;
 use Kcms\Features\Website\Domain\Model\ParseContactMessageFailure;
 use Kcms\Features\Website\Domain\Ports\AddSubmissionFailure;
 use Kcms\Features\Website\Domain\Ports\ContactMailer;
+use Kcms\Features\Website\Domain\Ports\ContactSettingsFailure;
 use Kcms\Features\Website\Domain\Ports\ContactStore;
-use Kcms\Features\Website\Domain\Ports\SettingsFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -48,7 +48,7 @@ final readonly class ContactForm
     public function open(): OpenFailure|string
     {
         $settings = $this->contact->settings();
-        if ($settings instanceof SettingsFailure) {
+        if ($settings instanceof ContactSettingsFailure) {
             return OpenFailure::SettingsUnreadable;
         }
         if (null === $settings->email) {
@@ -85,7 +85,7 @@ final readonly class ContactForm
             return new SubmitInvalid($parsed->problems);
         }
         $settings = $this->contact->settings();
-        if ($settings instanceof SettingsFailure) {
+        if ($settings instanceof ContactSettingsFailure) {
             return SubmitRefused::DatabaseFailed;
         }
         $now = $this->clock->now();

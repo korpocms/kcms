@@ -137,6 +137,23 @@ The first version lets administrators build simple pages:
   and keeps their text on screen, instead of a lock on the page.
 - **Permissions:** one for editing, which includes previewing and
   deleting, and one for publishing. All published pages are public.
+  Whatever visitors see at once needs the permission to publish: the
+  navigation, the settings of the site, and the address of a published
+  page.
+- **Navigation:** a flat, ordered list in the header of every public page.
+  An entry has a text and leads to a page or to an external https address.
+  Changes show as soon as they are saved. Visitors do not see entries to
+  pages that are not published.
+- **Settings of the site:** the homepage, chosen among the published pages,
+  and the address that gets the messages of the contact form. Once a
+  homepage is chosen there always is one; until then `/` shows a
+  placeholder.
+- **Address of a page:** it can change at any time. The old address then
+  leads nowhere, and the editor says so before a published page moves.
+- **Search and sharing:** search title, description, social title, social
+  description, and whether search engines may list the page. They belong to
+  the revision, so they show once it is published. The site offers a
+  sitemap of its published, indexable pages.
 - **Contact form:** visitors write to the association with their name,
   e-mail address, message, and, if they like, phone number. The message
   arrives as an e-mail at the contact address of the website, and a reply
@@ -149,9 +166,9 @@ The first version lets administrators build simple pages:
   preview says why.
 
 Later versions add nested layouts, further blocks, pages of single
-events, changing the address of a page, choosing the homepage, the
-navigation, SEO settings, the revision history, locks, page access, and
-plugin blocks.
+events, redirects from old addresses, nested navigation entries, the
+social image, the revision history, locks, page access, and plugin
+blocks.
 
 ## Deferred to TDD
 
@@ -166,6 +183,5 @@ Technical design still needs to settle the block manifest and registry
 interfaces, the initial core block set, the editor's detailed
 interaction design, renderer and asset integration, change-summary
 generation, and per-page deletion archive format. The ADRs also record
-open questions about restricted-page HTTP behavior, navigation
-publication/history, and redirect aliases when a page is permanently
+open questions about redirect aliases when a page is permanently
 deleted.

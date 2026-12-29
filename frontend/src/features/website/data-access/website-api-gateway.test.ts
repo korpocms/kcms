@@ -31,7 +31,16 @@ function gatewayWith(result: RequestResult<unknown>) {
 
 const signal = new AbortController().signal;
 
+const seo = {
+  searchTitle: "Unser Haus",
+  description: "",
+  socialTitle: "",
+  socialDescription: "",
+  isIndexed: true,
+};
+
 const draft: RevisionDraft = {
+  seo,
   pageId: "p-1",
   baseRevision: 3,
   title: "Haus",
@@ -86,6 +95,7 @@ describe("saving", () => {
           values: [{ name: "count", number: 3 }, { name: "empty" }],
         },
       ],
+      seo,
     });
   });
 
@@ -93,6 +103,7 @@ describe("saving", () => {
     const { gateway } = gatewayWith(
       refused(400, null, [
         "/title",
+        "/seo/description",
         "/blocks/0",
         "/blocks/1/values/1",
         "/blocks/1/values/1/items/0",
@@ -104,6 +115,7 @@ describe("saving", () => {
       kind: "rejected",
       problems: [
         { kind: "title" },
+        { kind: "seo", field: "description" },
         { kind: "block", blockId: "b1" },
         { kind: "field", blockId: "b2", field: "text" },
         { kind: "field", blockId: "b2", field: "text" },

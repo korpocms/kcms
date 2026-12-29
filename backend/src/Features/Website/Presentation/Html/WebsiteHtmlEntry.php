@@ -12,11 +12,13 @@ use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Website\Domain\PublicApi\ContactInput;
+use Kcms\Features\Website\Domain\PublicApi\NavigationLinksFailure;
 use Kcms\Features\Website\Domain\PublicApi\OpenContactFormFailure;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
 use Kcms\Features\Website\Domain\PublicApi\PreviewFailure;
 use Kcms\Features\Website\Domain\PublicApi\PublishedFailure;
+use Kcms\Features\Website\Domain\PublicApi\SitemapFailure;
 use Kcms\Features\Website\Domain\PublicApi\SubmitContactFailure;
 use Kcms\Features\Website\Domain\PublicApi\SubmitContactInvalid;
 use Kcms\Features\Website\Domain\PublicApi\SubmitContactRefused;
@@ -29,6 +31,7 @@ use Kcms\Features\Website\Presentation\Html\ViewModels\ContactReply;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPageFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderPreviewFailure;
+use Kcms\Features\Website\Presentation\Html\ViewModels\SearchEngineFiles;
 use Kcms\Features\Website\Presentation\Html\ViewModels\SiteViews;
 use Psr\Log\LoggerInterface;
 
@@ -36,7 +39,8 @@ use Psr\Log\LoggerInterface;
  * Answers every address of the public site (ADR 021): the homepage at "/"
  * and each other page at "/<slug>". With ?view=preview, a page shows its
  * latest revision to those who may edit it. A page with a contact form
- * takes its messages by POST.
+ * takes its messages by POST. /robots.txt and /sitemap.xml lead search
+ * engines to the pages.
  */
 final readonly class WebsiteHtmlEntry
 {
@@ -50,23 +54,23 @@ final readonly class WebsiteHtmlEntry
 
     private const string NOT_SENT = 'Deine Nachricht konnte gerade nicht gesendet werden. Versuche es später noch einmal.';
 
-    private SiteViews $views;
-
     /**
-     * @param Security    $security holds the principal of the request, already authenticated
-     * @param null|string $siteName the name of the association, null while none is set
+     * @param Security    $security    holds the principal of the request, already authenticated
+     * @param null|string $siteName    the name of the association, null while none is set
+     * @param null|string $mainAddress the first address of the association settings, such as
+     *                                 "https://verein.example", null while none is set; never taken
+     *                                 from the request, whose Host header anyone can choose
      */
     public function __construct(
         private WebsiteFacade $pages,
         private Security $security,
-        HtmlRenderer $renderer,
-        MarkdownRenderer $markdown,
-        LoggerInterface $logger,
-        ?string $siteName,
+        private HtmlRenderer $renderer,
+        private MarkdownRenderer $markdown,
+        private LoggerInterface $logger,
+        private ?string $siteName,
+        private ?string $mainAddress,
         private OriginCheck $originCheck,
-    ) {
-        $this->views = new SiteViews($renderer, new BlockViews($renderer, $markdown, $pages), $logger, $siteName);
-    }
+    ) {}
 
     /**
      * @return null|Response null for "/" while no homepage is published
@@ -79,6 +83,12 @@ final readonly class WebsiteHtmlEntry
         }
         if (!in_array($request->method, ['GET', 'HEAD'], true)) {
             return self::methodNotAllowed();
+        }
+        if (SearchEngineFiles::ROBOTS === $request->path) {
+            return new Response(200, [['Content-Type', 'text/plain; charset=utf-8'], ['Cache-Control', 'no-cache']], SearchEngineFiles::robots($this->mainAddress));
+        }
+        if (SearchEngineFiles::SITEMAP === $request->path) {
+            return $this->sitemap($request);
         }
         if (null !== $slug && self::PREVIEW === $request->query) {
             return $this->preview($slug, $request);
@@ -96,7 +106,7 @@ final readonly class WebsiteHtmlEntry
             return new Response(302, [['Location', '/'], ['Cache-Control', 'no-store']]);
         }
         $sent = str_starts_with($request->query, self::SENT) ? substr($request->query, strlen(self::SENT)) : null;
-        $html = $this->views->renderPage($page, $this->contactForm($page, sentBlockId: $sent));
+        $html = $this->views()->renderPage($page, $this->contactForm($page, sentBlockId: $sent));
         if ($html instanceof RenderPageFailure) {
             return Problem::internalError()->toResponse();
         }
@@ -172,7 +182,7 @@ final readonly class WebsiteHtmlEntry
         if (405 === $status) {
             return self::methodNotAllowed();
         }
-        $html = $this->views->renderPage($page, $this->contactForm($page, reply: new ContactReply($blockId, $input, $problems, $notice)));
+        $html = $this->views()->renderPage($page, $this->contactForm($page, reply: new ContactReply($blockId, $input, $problems, $notice)));
         if ($html instanceof RenderPageFailure) {
             return Problem::internalError()->toResponse();
         }
@@ -217,6 +227,36 @@ final readonly class WebsiteHtmlEntry
         return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
     }
 
+    private function sitemap(Request $request): Response
+    {
+        if (null === $this->mainAddress) {
+            return $this->notFound($request);
+        }
+        $pages = $this->pages->sitemap();
+
+        return $pages instanceof SitemapFailure
+            ? Problem::internalError()->toResponse()
+            : new Response(200, [['Content-Type', 'application/xml; charset=utf-8'], ['Cache-Control', 'no-cache']], SearchEngineFiles::sitemap($this->mainAddress, $pages));
+    }
+
+    /**
+     * The documents with the current navigation. Without it, which the
+     * feature has logged, visitors still get the page.
+     */
+    private function views(): SiteViews
+    {
+        $navigation = $this->pages->navigationLinks();
+
+        return new SiteViews(
+            $this->renderer,
+            new BlockViews($this->renderer, $this->markdown, $this->pages),
+            $this->logger,
+            $this->siteName,
+            $this->mainAddress,
+            $navigation instanceof NavigationLinksFailure ? [] : $navigation,
+        );
+    }
+
     /**
      * The latest revision of the page. Who may not see drafts gets the
      * answer of a missing page, also for a published one.
@@ -230,7 +270,7 @@ final readonly class WebsiteHtmlEntry
                 PreviewFailure::ContentUnreadable, PreviewFailure::DatabaseFailed => Problem::internalError()->toResponse(),
             };
         }
-        $html = $this->views->renderPreview($page, $this->contactForm($page, isPreview: true));
+        $html = $this->views()->renderPreview($page, $this->contactForm($page, isPreview: true));
 
         return $html instanceof RenderPreviewFailure
             ? Problem::internalError()->toResponse()
@@ -243,7 +283,7 @@ final readonly class WebsiteHtmlEntry
     private function notFound(Request $request): Response
     {
         $isLoggedIn = null !== $this->security->principal()->user;
-        $html = $this->views->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path.(self::PREVIEW === $request->query ? '?'.self::PREVIEW : '')));
+        $html = $this->views()->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path.(self::PREVIEW === $request->query ? '?'.self::PREVIEW : '')));
 
         return $html instanceof RenderNotFoundFailure
             ? Problem::internalError()->toResponse()

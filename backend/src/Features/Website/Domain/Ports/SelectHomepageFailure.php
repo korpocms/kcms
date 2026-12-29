@@ -10,6 +10,9 @@ enum SelectHomepageFailure implements Failure
 {
     case UnknownPage;
 
+    /** Visitors do not see the page, so it cannot be the homepage. */
+    case NotPublished;
+
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
 }

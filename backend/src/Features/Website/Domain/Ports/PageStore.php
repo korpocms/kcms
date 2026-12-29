@@ -71,7 +71,15 @@ interface PageStore
     public function deletePage(string $pageId): ?DeletePageFailure;
 
     /**
-     * Makes the page the homepage. Visitors see it once it is published.
+     * Moves the page to another address. Its old one is free again.
+     *
+     * @param bool $alsoPublished whether to move a page that visitors see
+     */
+    #[\NoDiscard]
+    public function changeSlug(string $pageId, Slug $slug, bool $alsoPublished): ?ChangeSlugFailure;
+
+    /**
+     * Makes the published page the homepage.
      */
     #[\NoDiscard]
     public function selectHomepage(string $pageId): ?SelectHomepageFailure;

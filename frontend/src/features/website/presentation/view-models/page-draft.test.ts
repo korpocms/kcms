@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BlockType, Page } from "../../domain/public-api/website-facade";
-import { draftOf, editorBlocks, isValid, moved, withValue } from "./page-draft";
+import {
+  draftOf,
+  editorBlocks,
+  isValid,
+  moved,
+  seoForm,
+  withValue,
+} from "./page-draft";
 
 const type: BlockType = {
   type: "core/text/v1",
@@ -30,6 +37,13 @@ const page: Page = {
   blocks: [text("a", "eins"), text("b", "zwei"), text("c", "drei")],
   blockTypes: [type],
   canPublish: true,
+  seo: {
+    searchTitle: "",
+    description: "",
+    socialTitle: "",
+    socialDescription: "",
+    isIndexed: true,
+  },
 };
 const draft = draftOf(page);
 const order = (moving: typeof draft) => moving.blocks.map((block) => block.id);
@@ -69,4 +83,15 @@ describe("a draft", () => {
       id: "a",
     });
   });
+});
+
+it("shows which texts for search engines are too long", () => {
+  const long = { ...draft.seo, description: "x".repeat(501) };
+  const errors = (checked: boolean) =>
+    Object.values(
+      seoForm(long, checked, [{ kind: "seo", field: "searchTitle" }]).texts,
+    ).map((text) => text.error);
+  expect(errors(false)).toEqual(["refused", "none", "none", "none"]);
+  expect(errors(true)).toEqual(["refused", "too-long", "none", "none"]);
+  expect(isValid({ ...draft, seo: long }, [type])).toBe(false);
 });

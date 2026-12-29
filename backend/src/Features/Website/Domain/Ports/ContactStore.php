@@ -14,13 +14,7 @@ use Kcms\Features\Website\Domain\Model\SubmissionCount;
 interface ContactStore
 {
     #[\NoDiscard]
-    public function settings(): ContactSettings|SettingsFailure;
-
-    /**
-     * Sets who gets the messages; null takes the form off every page.
-     */
-    #[\NoDiscard]
-    public function saveEmail(?string $email): ?SaveEmailFailure;
+    public function settings(): ContactSettings|ContactSettingsFailure;
 
     /**
      * Counts a message until it expires. It is added before counting, so

@@ -9,5 +9,5 @@ Edit:
 Publish:
   name: website.publish
   label: Öffentliche Seiten veröffentlichen
-  description: Festlegen, welcher Stand einer Seite öffentlich ist, und Seiten zurückziehen.
+  description: Festlegen, welcher Stand einer Seite öffentlich ist, Seiten zurückziehen, Adressen veröffentlichter Seiten ändern, und Navigation, Startseite und Kontaktadresse festlegen.
   implies: [Edit]

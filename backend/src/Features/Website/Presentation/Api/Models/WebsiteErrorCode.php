@@ -18,4 +18,5 @@ enum WebsiteErrorCode: int
     case StillPublished = 5;
     case IsHomepage = 6;
     case UnknownRevision = 7;
+    case NotPublished = 8;
 }

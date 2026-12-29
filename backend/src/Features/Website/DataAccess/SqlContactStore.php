@@ -11,10 +11,9 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Website\Domain\Model\ContactSettings;
 use Kcms\Features\Website\Domain\Model\SubmissionCount;
 use Kcms\Features\Website\Domain\Ports\AddSubmissionFailure;
+use Kcms\Features\Website\Domain\Ports\ContactSettingsFailure;
 use Kcms\Features\Website\Domain\Ports\ContactStore;
 use Kcms\Features\Website\Domain\Ports\RemoveSubmissionFailure;
-use Kcms\Features\Website\Domain\Ports\SaveEmailFailure;
-use Kcms\Features\Website\Domain\Ports\SettingsFailure;
 use Psr\Log\LoggerInterface;
 use Random\RandomException;
 
@@ -32,17 +31,17 @@ final readonly class SqlContactStore implements ContactStore
     ) {}
 
     #[\NoDiscard]
-    public function settings(): ContactSettings|SettingsFailure
+    public function settings(): ContactSettings|ContactSettingsFailure
     {
         $settings = $this->read();
-        if ($settings instanceof SettingsFailure || '' !== $settings->formKey) {
+        if ($settings instanceof ContactSettingsFailure || '' !== $settings->formKey) {
             return $settings;
         }
 
         try {
             $key = bin2hex(random_bytes(32));
         } catch (RandomException) {
-            return SettingsFailure::RandomnessFailed;
+            return ContactSettingsFailure::RandomnessFailed;
         }
         // Of two first requests at the same time, one stores its key and
         // both read that one.
@@ -50,30 +49,17 @@ final readonly class SqlContactStore implements ContactStore
         if ($saved instanceof ExecuteStatementFailure) {
             $this->logger->error('Form key not saved', ['failure' => $saved]);
 
-            return SettingsFailure::DatabaseFailed;
+            return ContactSettingsFailure::DatabaseFailed;
         }
 
         $settings = $this->read();
         if ($settings instanceof ContactSettings && '' === $settings->formKey) {
             $this->logger->error('Settings row of the website missing');
 
-            return SettingsFailure::DatabaseFailed;
+            return ContactSettingsFailure::DatabaseFailed;
         }
 
         return $settings;
-    }
-
-    #[\NoDiscard]
-    public function saveEmail(?string $email): ?SaveEmailFailure
-    {
-        $saved = $this->persistence->executeStatement('UPDATE website_settings SET contact_email = ? WHERE id = 1', [$email]);
-        if ($saved instanceof ExecuteStatementFailure) {
-            $this->logger->error('Contact address not saved', ['failure' => $saved]);
-
-            return SaveEmailFailure::DatabaseFailed;
-        }
-
-        return null;
     }
 
     #[\NoDiscard]
@@ -122,13 +108,13 @@ final readonly class SqlContactStore implements ContactStore
      * The settings, with an empty form key while there is none.
      */
     #[\NoDiscard]
-    private function read(): ContactSettings|SettingsFailure
+    private function read(): ContactSettings|ContactSettingsFailure
     {
         $rows = $this->persistence->fetchAll('SELECT contact_email, form_key FROM website_settings WHERE id = 1');
         if ($rows instanceof FetchAllFailure) {
             $this->logger->error('Contact settings not read', ['failure' => $rows]);
 
-            return SettingsFailure::DatabaseFailed;
+            return ContactSettingsFailure::DatabaseFailed;
         }
         $email = $rows[0]['contact_email'] ?? null;
         $key = $rows[0]['form_key'] ?? null;

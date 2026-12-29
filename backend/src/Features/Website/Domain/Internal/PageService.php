@@ -13,8 +13,10 @@ use Kcms\Features\Website\Domain\Model\PageSummary;
 use Kcms\Features\Website\Domain\Model\ParseSlugFailure;
 use Kcms\Features\Website\Domain\Model\PublishedRevision;
 use Kcms\Features\Website\Domain\Model\Revision;
+use Kcms\Features\Website\Domain\Model\Seo;
 use Kcms\Features\Website\Domain\Model\Slug;
 use Kcms\Features\Website\Domain\Model\TextField;
+use Kcms\Features\Website\Domain\Ports\ChangeSlugFailure;
 use Kcms\Features\Website\Domain\Ports\DeletePageFailure;
 use Kcms\Features\Website\Domain\Ports\DraftRevisionFailure;
 use Kcms\Features\Website\Domain\Ports\InsertPageFailure;
@@ -31,6 +33,9 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class PageService
 {
+    /** The most characters of a description for search results or a shared link. */
+    private const int MAX_DESCRIPTION_LENGTH = 500;
+
     public function __construct(
         private PageStore $pages,
         private BlockCatalog $catalog,
@@ -166,16 +171,18 @@ final readonly class PageService
      *
      * @param int         $baseNumber the number of the revision the changes are based on, which must be the latest
      * @param list<Block> $blocks
+     * @param null|Seo    $seo        null keeps the attributes of the latest revision
      *
      * @return int|SaveDraftFailure the number of the saved revision
      */
     #[\NoDiscard]
-    public function save(string $pageId, int $baseNumber, string $title, array $blocks, string $authorId): int|SaveDraftFailure
+    public function save(string $pageId, int $baseNumber, string $title, array $blocks, string $authorId, ?Seo $seo = null): int|SaveDraftFailure
     {
         $titleProblem = self::titleProblem($title);
         $invalid = $this->validator->validate($blocks);
-        if (null !== $titleProblem || null !== $invalid) {
-            return new DraftInvalid($titleProblem, $invalid->problems ?? []);
+        $seoProblems = null === $seo ? [] : self::seoProblems($seo);
+        if (null !== $titleProblem || null !== $invalid || [] !== $seoProblems) {
+            return new DraftInvalid($titleProblem, $invalid->problems ?? [], $seoProblems);
         }
         $draft = $this->pages->draft($pageId);
         if ($draft instanceof DraftRevisionFailure) {
@@ -193,7 +200,16 @@ final readonly class PageService
             return SaveDraftRefused::RandomnessFailed;
         }
         $number = $baseNumber + 1;
-        $inserted = $this->pages->insertRevision(new Revision($id, $pageId, $number, $authorId, $this->clock->now(), trim($title), $blocks));
+        $inserted = $this->pages->insertRevision(new Revision(
+            $id,
+            $pageId,
+            $number,
+            $authorId,
+            $this->clock->now(),
+            trim($title),
+            $blocks,
+            null === $seo ? $draft->revision->seo : self::trimmed($seo),
+        ));
         if (null !== $inserted) {
             return match ($inserted) {
                 // Someone else saved since the draft was read above.
@@ -252,6 +268,53 @@ final readonly class PageService
         $this->logger->info('Page deleted', ['page' => $pageId]);
 
         return null;
+    }
+
+    /**
+     * Moves a page to another address; the old one answers 404 from then on.
+     *
+     * @param bool $alsoPublished whether the caller may move a page that visitors see
+     */
+    #[\NoDiscard]
+    public function changeSlug(string $pageId, string $slug, bool $alsoPublished): ?ChangeAddressFailure
+    {
+        $parsed = Slug::parse($slug);
+        if ($parsed instanceof ParseSlugFailure) {
+            return match ($parsed) {
+                ParseSlugFailure::Malformed, ParseSlugFailure::TooLong => ChangeAddressFailure::SlugMalformed,
+                ParseSlugFailure::Reserved => ChangeAddressFailure::SlugReserved,
+            };
+        }
+        $failure = $this->pages->changeSlug($pageId, $parsed, $alsoPublished);
+        if (null !== $failure) {
+            return match ($failure) {
+                ChangeSlugFailure::UnknownPage => ChangeAddressFailure::UnknownPage,
+                ChangeSlugFailure::SlugTaken => ChangeAddressFailure::SlugTaken,
+                ChangeSlugFailure::IsPublished => ChangeAddressFailure::IsPublished,
+                ChangeSlugFailure::DatabaseFailed => ChangeAddressFailure::DatabaseFailed,
+            };
+        }
+        $this->logger->info('Address of a page changed', ['page' => $pageId, 'slug' => $parsed->value]);
+
+        return null;
+    }
+
+    /**
+     * @return array<string, BlockProblemKind> by the name of the attribute
+     */
+    private static function seoProblems(Seo $seo): array
+    {
+        return array_filter([
+            'searchTitle' => BlockValidator::problemOf(new TextField('searchTitle', 'Suchtitel'), $seo->searchTitle),
+            'description' => BlockValidator::problemOf(new TextField('description', 'Beschreibung', maxLength: self::MAX_DESCRIPTION_LENGTH), $seo->description),
+            'socialTitle' => BlockValidator::problemOf(new TextField('socialTitle', 'Titel beim Teilen'), $seo->socialTitle),
+            'socialDescription' => BlockValidator::problemOf(new TextField('socialDescription', 'Beschreibung beim Teilen', maxLength: self::MAX_DESCRIPTION_LENGTH), $seo->socialDescription),
+        ], static fn (?BlockProblemKind $problem): bool => null !== $problem);
+    }
+
+    private static function trimmed(Seo $seo): Seo
+    {
+        return new Seo(trim($seo->searchTitle), trim($seo->description), trim($seo->socialTitle), trim($seo->socialDescription), $seo->isIndexed);
     }
 
     private static function titleProblem(string $title): ?BlockProblemKind

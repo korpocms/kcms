@@ -14,31 +14,46 @@ use Kcms\Features\Website\Domain\Extensions\UpcomingEvent;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEvents;
 use Kcms\Features\Website\Domain\Extensions\UpcomingEventsFailure as SourceFailure;
 use Kcms\Features\Website\Domain\Internal\Assembly\WebsiteAssembly;
+use Kcms\Features\Website\Domain\Internal\ChangeAddressFailure;
 use Kcms\Features\Website\Domain\Internal\CreatePageFailure;
 use Kcms\Features\Website\Domain\Internal\DraftInvalid;
 use Kcms\Features\Website\Domain\Internal\ListPagesFailure;
+use Kcms\Features\Website\Domain\Internal\NavigationInvalid;
+use Kcms\Features\Website\Domain\Internal\NavigationProblem;
+use Kcms\Features\Website\Domain\Internal\NavigationProblemKind;
 use Kcms\Features\Website\Domain\Internal\OpenFailure;
 use Kcms\Features\Website\Domain\Internal\PublishDraftFailure;
 use Kcms\Features\Website\Domain\Internal\PublishedFailure as InternalPublishedFailure;
 use Kcms\Features\Website\Domain\Internal\ReadDraftFailure;
+use Kcms\Features\Website\Domain\Internal\ReadLinksFailure;
+use Kcms\Features\Website\Domain\Internal\ReadNavigationFailure;
 use Kcms\Features\Website\Domain\Internal\ReadPreviewFailure;
+use Kcms\Features\Website\Domain\Internal\ReadSettingsFailure;
+use Kcms\Features\Website\Domain\Internal\ReadSitemapFailure;
 use Kcms\Features\Website\Domain\Internal\RemovePageFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftFailure;
 use Kcms\Features\Website\Domain\Internal\SaveDraftRefused;
+use Kcms\Features\Website\Domain\Internal\StoreNavigationRefused;
+use Kcms\Features\Website\Domain\Internal\StoreSettingsFailure;
 use Kcms\Features\Website\Domain\Internal\SubmitFailure;
 use Kcms\Features\Website\Domain\Internal\SubmitInvalid;
 use Kcms\Features\Website\Domain\Internal\SubmitRefused;
 use Kcms\Features\Website\Domain\Internal\SubmitThrottled;
 use Kcms\Features\Website\Domain\Internal\WithdrawPageFailure;
 use Kcms\Features\Website\Domain\Model\Block;
+use Kcms\Features\Website\Domain\Model\ListedPage;
+use Kcms\Features\Website\Domain\Model\NavigationEntry;
 use Kcms\Features\Website\Domain\Model\PageSummary;
 use Kcms\Features\Website\Domain\Model\Revision;
+use Kcms\Features\Website\Domain\Model\Seo;
+use Kcms\Features\Website\Domain\Model\VisibleEntry;
 use Psr\Log\LoggerInterface;
 
 /**
  * The public pages of the association (PRD 001, ADR 022). Every published
  * page is public. Editing, previewing, and deleting pages need
- * website.edit, publishing and unpublishing website.publish.
+ * website.edit; publishing and unpublishing, the address of a published
+ * page, the navigation, and the settings of the site website.publish.
  */
 final class WebsiteFacade
 {
@@ -73,7 +88,7 @@ final class WebsiteFacade
             };
         }
 
-        return new PageContent($published->slug->value, $published->isHomepage, $published->revision->title, self::blocks($published->revision));
+        return new PageContent($published->slug->value, $published->isHomepage, $published->revision->title, self::blocks($published->revision), PageSeo::of($published->revision->seo));
     }
 
     /**
@@ -95,7 +110,7 @@ final class WebsiteFacade
             };
         }
 
-        return new PageContent($draft->slug->value, $draft->isHomepage, $draft->revision->title, self::blocks($draft->revision));
+        return new PageContent($draft->slug->value, $draft->isHomepage, $draft->revision->title, self::blocks($draft->revision), PageSeo::of($draft->revision->seo));
     }
 
     /**
@@ -186,6 +201,7 @@ final class WebsiteFacade
             self::blocks($draft->revision),
             array_map(BlockTypeView::of(...), $service->blockTypes()),
             $this->security->principal()->holds(WebsitePermission::Publish),
+            PageSeo::of($draft->revision->seo),
         );
     }
 
@@ -227,11 +243,12 @@ final class WebsiteFacade
      * @param int              $baseRevision the number of the revision the changes are based on; a save based on
      *                                       another one than the latest is refused
      * @param list<BlockInput> $blocks
+     * @param null|PageSeo     $seo          null keeps what the latest revision tells search engines
      *
      * @return int|SaveRevisionFailure the number of the saved revision
      */
     #[\NoDiscard]
-    public function saveRevision(string $pageId, int $baseRevision, string $title, array $blocks): int|SaveRevisionFailure
+    public function saveRevision(string $pageId, int $baseRevision, string $title, array $blocks, ?PageSeo $seo = null): int|SaveRevisionFailure
     {
         $denied = $this->security->require(WebsitePermission::Edit);
         if (null !== $denied) {
@@ -247,6 +264,7 @@ final class WebsiteFacade
             $title,
             array_map(static fn (BlockInput $block): Block => new Block($block->id, $block->type, $block->values), $blocks),
             $user->value,
+            null === $seo ? null : new Seo($seo->searchTitle, $seo->description, $seo->socialTitle, $seo->socialDescription, $seo->isIndexed),
         );
         if ($saved instanceof SaveDraftFailure) {
             return match (true) {
@@ -374,6 +392,30 @@ final class WebsiteFacade
     }
 
     /**
+     * Moves a page to another address below the root. Its old address
+     * answers 404. A page that visitors see needs website.publish.
+     */
+    #[\NoDiscard]
+    public function changeSlug(string $pageId, string $slug): ?ChangeSlugFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Edit);
+        if (null !== $denied) {
+            return new ChangeSlugDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->pages()->changeSlug($pageId, $slug, $this->security->principal()->holds(WebsitePermission::Publish));
+
+        return match ($failure) {
+            null => null,
+            ChangeAddressFailure::UnknownPage => ChangeSlugRefused::UnknownPage,
+            ChangeAddressFailure::SlugMalformed => ChangeSlugRefused::SlugMalformed,
+            ChangeAddressFailure::SlugReserved => ChangeSlugRefused::SlugReserved,
+            ChangeAddressFailure::SlugTaken => ChangeSlugRefused::SlugTaken,
+            ChangeAddressFailure::IsPublished => new ChangeSlugDenied(false),
+            ChangeAddressFailure::DatabaseFailed => ChangeSlugRefused::DatabaseFailed,
+        };
+    }
+
+    /**
      * The tables whose rows expire (ADR 033): the counted messages of the
      * contact form.
      *
@@ -383,6 +425,147 @@ final class WebsiteFacade
     public static function expiringTables(): array
     {
         return [new ExpiringTable(self::SUBMISSION_TABLE)];
+    }
+
+    /**
+     * The navigation as visitors see it, without entries to unpublished
+     * pages. It is public: every public page shows it.
+     *
+     * @return list<NavigationLink>|NavigationLinksFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function navigationLinks(): array|NavigationLinksFailure
+    {
+        $entries = $this->assembly()->site()->links();
+        if ($entries instanceof ReadLinksFailure) {
+            return match ($entries) {
+                ReadLinksFailure::DatabaseFailed => NavigationLinksFailure::DatabaseFailed,
+            };
+        }
+
+        return array_map(static fn (VisibleEntry $entry): NavigationLink => new NavigationLink(
+            $entry->label,
+            $entry->url ?? ($entry->isHomepage ? '/' : '/'.$entry->slug),
+        ), $entries);
+    }
+
+    /**
+     * Every entry of the navigation, for its editor.
+     *
+     * @return list<NavigationEntryView>|NavigationFailure
+     */
+    #[\NoDiscard]
+    public function navigation(): array|NavigationFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Publish);
+        if (null !== $denied) {
+            return new NavigationDenied($denied->principalIsAnonymous);
+        }
+        $entries = $this->assembly()->site()->navigation();
+        if ($entries instanceof ReadNavigationFailure) {
+            return match ($entries) {
+                ReadNavigationFailure::DatabaseFailed => NavigationRefused::DatabaseFailed,
+            };
+        }
+
+        return array_map(static fn (NavigationEntry $entry): NavigationEntryView => new NavigationEntryView($entry->label, $entry->pageId, $entry->url), $entries);
+    }
+
+    /**
+     * Replaces the navigation. Visitors see it at once.
+     *
+     * @param list<NavigationEntryView> $entries in their order
+     */
+    #[\NoDiscard]
+    public function saveNavigation(array $entries): ?SaveNavigationFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Publish);
+        if (null !== $denied) {
+            return new SaveNavigationDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->site()->saveNavigation(array_map(
+            static fn (NavigationEntryView $entry): NavigationEntry => new NavigationEntry($entry->label, $entry->pageId, $entry->url),
+            $entries,
+        ));
+        if (null === $failure) {
+            return null;
+        }
+
+        return match (true) {
+            $failure instanceof NavigationInvalid => new SaveNavigationInvalid(array_map(
+                static fn (NavigationProblem $problem): NavigationEntryProblem => new NavigationEntryProblem($problem->index, match ($problem->kind) {
+                    NavigationProblemKind::LabelInvalid => NavigationEntryProblemKind::LabelInvalid,
+                    NavigationProblemKind::TargetAmbiguous => NavigationEntryProblemKind::TargetAmbiguous,
+                    NavigationProblemKind::UrlInvalid => NavigationEntryProblemKind::UrlInvalid,
+                }),
+                $failure->problems,
+            )),
+            $failure instanceof StoreNavigationRefused => match ($failure) {
+                StoreNavigationRefused::UnknownPage => SaveNavigationRefused::UnknownPage,
+                StoreNavigationRefused::DatabaseFailed => SaveNavigationRefused::DatabaseFailed,
+            },
+        };
+    }
+
+    #[\NoDiscard]
+    public function settings(): SettingsFailure|SiteSettingsView
+    {
+        $denied = $this->security->require(WebsitePermission::Publish);
+        if (null !== $denied) {
+            return new SettingsDenied($denied->principalIsAnonymous);
+        }
+        $settings = $this->assembly()->site()->settings();
+        if ($settings instanceof ReadSettingsFailure) {
+            return match ($settings) {
+                ReadSettingsFailure::DatabaseFailed => SettingsRefused::DatabaseFailed,
+            };
+        }
+
+        return new SiteSettingsView($settings->homepageId, $settings->contactEmail);
+    }
+
+    /**
+     * Stores the settings, which take effect at once. The homepage is a
+     * published page; it is null only until one is chosen.
+     */
+    #[\NoDiscard]
+    public function saveSettings(SiteSettingsView $settings): ?SaveSettingsFailure
+    {
+        $denied = $this->security->require(WebsitePermission::Publish);
+        if (null !== $denied) {
+            return new SaveSettingsDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->site()->saveSettings($settings->homepageId, $settings->contactEmail);
+
+        return match ($failure) {
+            null => null,
+            StoreSettingsFailure::ContactEmailInvalid => SaveSettingsRefused::ContactEmailInvalid,
+            StoreSettingsFailure::HomepageRequired => SaveSettingsRefused::HomepageRequired,
+            StoreSettingsFailure::UnknownPage => SaveSettingsRefused::UnknownPage,
+            StoreSettingsFailure::NotPublished => SaveSettingsRefused::NotPublished,
+            StoreSettingsFailure::DatabaseFailed => SaveSettingsRefused::DatabaseFailed,
+        };
+    }
+
+    /**
+     * The published pages that search engines may list. It is public: a
+     * visitor can open each of them.
+     *
+     * @return list<SitemapPage>|SitemapFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function sitemap(): array|SitemapFailure
+    {
+        $pages = $this->assembly()->site()->sitemap();
+        if ($pages instanceof ReadSitemapFailure) {
+            return match ($pages) {
+                ReadSitemapFailure::DatabaseFailed => SitemapFailure::DatabaseFailed,
+            };
+        }
+
+        return array_map(static fn (ListedPage $page): SitemapPage => new SitemapPage($page->isHomepage ? '/' : '/'.$page->slug, $page->savedAt), $pages);
     }
 
     /**
@@ -396,7 +579,10 @@ final class WebsiteFacade
     #[\NoDiscard]
     private static function invalid(DraftInvalid $invalid): SaveRevisionInvalid
     {
-        $problems = null === $invalid->title ? [] : [new RevisionProblem(null, [], RevisionProblemKind::of($invalid->title))];
+        $problems = null === $invalid->title ? [] : [new RevisionProblem(null, ['title'], RevisionProblemKind::of($invalid->title))];
+        foreach ($invalid->seo as $name => $kind) {
+            $problems[] = new RevisionProblem(null, ['seo', $name], RevisionProblemKind::of($kind));
+        }
         foreach ($invalid->blocks as $problem) {
             $problems[] = new RevisionProblem($problem->blockIndex, $problem->path, RevisionProblemKind::of($problem->kind));
         }

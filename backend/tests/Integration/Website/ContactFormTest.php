@@ -7,6 +7,7 @@ namespace Kcms\Tests\Integration\Website;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Mail\PublicApi\MailEncryption;
@@ -48,13 +49,13 @@ final class ContactFormTest extends WebsiteTestCase
         $this->savedEmail = is_string($email) ? $email : null;
         $this->persistence->connection()->executeStatement('DELETE FROM website_form_submission');
         $this->recipient = 'kontakt-'.bin2hex(random_bytes(6)).'@verein.example';
-        self::assertNull($this->contact->saveEmail($this->recipient));
+        $this->saveContactEmail($this->recipient);
         $this->configureMail(1025);
     }
 
     protected function tearDown(): void
     {
-        self::assertNull($this->contact->saveEmail($this->savedEmail));
+        $this->saveContactEmail($this->savedEmail);
         $this->persistence->connection()->executeStatement('DELETE FROM website_form_submission');
         $this->persistence->connection()->executeStatement('DELETE FROM core_mail_send_log WHERE recipients LIKE ?', ['%'.$this->recipient.'%']);
         parent::tearDown();
@@ -246,14 +247,14 @@ final class ContactFormTest extends WebsiteTestCase
         $cookie = ['cookie' => $this->logInAdministrator()];
         self::assertStringContainsString('<form', $this->get(self::PATH, $cookie, 'view=preview')->body);
 
-        self::assertNull($this->contact->saveEmail(null));
+        $this->saveContactEmail(null);
         self::assertStringNotContainsString('Kontakt', $this->get(self::PATH)->body);
         self::assertStringContainsString('keine Kontaktadresse', $this->get(self::PATH, $cookie, 'view=preview')->body);
         $late = $this->post();
         self::assertSame(503, $late->status, 'Who still has the form open keeps the text.');
         self::assertStringContainsString('>Hallo</textarea>', $late->body);
 
-        self::assertNull($this->contact->saveEmail($this->recipient));
+        $this->saveContactEmail($this->recipient);
         self::assertTrue(unlink($this->data->path.'/config/mail.php'));
         self::assertStringNotContainsString('Kontakt', $this->get(self::PATH)->body);
         self::assertStringContainsString('E-Mail-Versand', $this->get(self::PATH, $cookie, 'view=preview')->body);
@@ -399,5 +400,10 @@ final class ContactFormTest extends WebsiteTestCase
         self::assertIsArray($json);
 
         return $json;
+    }
+
+    private function saveContactEmail(?string $email): void
+    {
+        self::assertNotInstanceOf(ExecuteStatementFailure::class, $this->persistence->executeStatement('UPDATE website_settings SET contact_email = ? WHERE id = 1', [$email]));
     }
 }

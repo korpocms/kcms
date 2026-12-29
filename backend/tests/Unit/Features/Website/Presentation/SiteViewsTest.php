@@ -11,6 +11,7 @@ use Kcms\Features\Website\Domain\Internal\BlockCatalog;
 use Kcms\Features\Website\Domain\PublicApi\BlockValues;
 use Kcms\Features\Website\Domain\PublicApi\PageBlock;
 use Kcms\Features\Website\Domain\PublicApi\PageContent;
+use Kcms\Features\Website\Domain\PublicApi\PageSeo;
 use Kcms\Features\Website\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderBlockFailure;
 use Kcms\Features\Website\Presentation\Html\ViewModels\RenderNotFoundFailure;
@@ -89,6 +90,38 @@ final class SiteViewsTest extends TestCase
 
         self::assertStringContainsString('<title>Über &lt;uns&gt;</title>', $html);
         self::assertStringContainsString('<a href="/">Startseite</a>', $html);
+        self::assertStringNotContainsString('og:site_name', $html);
+    }
+
+    public function testSharedLinksFallBackToTheTextsOfTheSearch(): void
+    {
+        $views = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), 'Rhenania', 'https://verein.example');
+        $head = static function (PageSeo $seo, bool $isHomepage = false) use ($views): string {
+            $html = $views->renderPage(new PageContent('haus', $isHomepage, 'Haus', [], $seo));
+            self::assertNotInstanceOf(RenderPageFailure::class, $html);
+
+            return (string) $html;
+        };
+
+        $plain = $head(new PageSeo(), isHomepage: true);
+        self::assertStringContainsString('<title>Haus – Rhenania</title>', $plain);
+        self::assertStringContainsString('<meta property="og:title" content="Haus">', $plain);
+        self::assertStringContainsString('<link rel="canonical" href="https://verein.example/">', $plain);
+        self::assertStringContainsString('<meta property="og:site_name" content="Rhenania">', $plain);
+        self::assertStringNotContainsString('description', $plain);
+
+        $search = $head(new PageSeo('Suchtitel', 'Suchtext'));
+        self::assertStringContainsString('<title>Suchtitel</title>', $search);
+        self::assertStringContainsString('<h1>Haus</h1>', $search);
+        self::assertStringContainsString('<meta property="og:title" content="Suchtitel">', $search);
+        self::assertStringContainsString('<meta property="og:description" content="Suchtext">', $search);
+
+        $social = $head(new PageSeo('Suchtitel', 'Suchtext', 'Teilen', 'Komm "vorbei"', isIndexed: false));
+        self::assertStringContainsString('<meta name="description" content="Suchtext">', $social);
+        self::assertStringContainsString('<meta property="og:title" content="Teilen">', $social);
+        self::assertStringContainsString('<meta property="og:description" content="Komm &quot;vorbei&quot;">', $social);
+        self::assertStringContainsString('<meta property="og:url" content="https://verein.example/haus">', $social);
+        self::assertStringContainsString('<meta name="robots" content="noindex">', $social);
     }
 
     public function testABlockOfAnUnknownTypeIsLeftOut(): void
