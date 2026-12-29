@@ -187,6 +187,14 @@ remain queryable and attributable in the database.
 
 ## Implementation Notes
 
+-   The tables are `pages_page`, `pages_revision`, and `pages_settings`,
+    which holds the selected homepage. The foreign key of the published
+    revision covers the page ID too, so it is always a revision of the
+    same page. Revisions are numbered per page, and the unique number
+    lets only one of two simultaneous saves succeed.
+-   The block tree is a JSON list of
+    `{"id", "type", "attributes", "children"}`. `children` is always
+    empty until blocks can be nested.
 -   Keep the published revision reference on the page identity record;
     do not put a `published` flag on every revision.
 -   Use a database foreign-key constraint to prevent a page from
@@ -236,6 +244,7 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Record the tables   Project stakeholders
   2026-12-21  Postpone the rest   Project stakeholders
   2026-12-20  Ask about content   Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
