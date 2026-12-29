@@ -1109,7 +1109,13 @@ final class Kernel implements Entry
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->website ??= new WebsiteFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('website'));
+        return null === $persistence ? null : $this->website ??= new WebsiteFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('website'),
+            $this->paths->storageDirectory().'/core/website',
+        );
     }
 
     /**
@@ -1489,7 +1495,7 @@ final class Kernel implements Entry
      * The content entries of the features (ADR 041), each created with its
      * facade: the log export of the Activity feature, the files of the
      * Dateiablage, the photos, the association's favicon, and the style
-     * sheet of the public pages. The router is built after the installed check.
+     * sheet and images of the public pages. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
@@ -1512,7 +1518,7 @@ final class Kernel implements Entry
         if (null !== $association) {
             $entries[] = new AssociationContentEntry($association);
         }
-        $entries[] = new WebsiteContentEntry();
+        $entries[] = new WebsiteContentEntry($this->website());
 
         return $entries;
     }

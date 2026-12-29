@@ -12,10 +12,11 @@ use Kcms\Core\Rendering\PublicApi\Html;
 final readonly class PageState
 {
     /**
+     * @param null|string     $title  null if the first block has the heading of the page
      * @param list<null|Html> $blocks null for a block that a preview reports as failed
      */
     public function __construct(
-        public string $title,
+        public ?string $title,
         public array $blocks,
     ) {}
 }

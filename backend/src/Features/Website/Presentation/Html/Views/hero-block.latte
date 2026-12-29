@@ -1,0 +1,19 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\HeroBlockState}
+<section class="block block-wide hero hero-{$layout}">
+  <div class="hero-content">
+    {if $isPageHeading}
+    <h1>{$title}</h1>
+    {else}
+    <h2>{$title}</h2>
+    {/if}
+    <div n:if="$text !== null" class="rich-text lead">{$text}</div>
+    <p n:if="$links !== []" class="hero-links">
+      {foreach $links as $link}
+      <a n:class="button, $iterator->first ? null : button-secondary" href="{$link->href}">{$link->label}</a>
+      {/foreach}
+    </p>
+  </div>
+  {if $picture !== null}
+  {include 'picture.latte', picture: $picture}
+  {/if}
+</section>

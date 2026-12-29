@@ -75,8 +75,10 @@ final readonly class SiteViews
     private function page(PageContent $page, bool $isPreview): Html|RenderHtmlFailure
     {
         $blocks = [];
-        foreach ($page->blocks as $block) {
-            $html = $this->blocks->render($block);
+        // Every page has one h1: the title of a hero at its start, else its own.
+        $hasHeading = false;
+        foreach ($page->blocks as $index => $block) {
+            $html = $this->blocks->render($block, new BlockContext(0 === $index, $page->images, $page->pagePaths));
             if ($html instanceof RenderBlockFailure) {
                 $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
                 if ($isPreview) {
@@ -86,9 +88,10 @@ final readonly class SiteViews
                 continue;
             }
             $blocks[] = $html;
+            $hasHeading = $hasHeading || (0 === $index && HeroBlock::TYPE === $block->type);
         }
 
-        return $this->document('page.latte', new PageState($page->title, $blocks), $page->title, isIndexed: !$isPreview, isPreview: $isPreview);
+        return $this->document('page.latte', new PageState($hasHeading ? null : $page->title, $blocks), $page->title, isIndexed: !$isPreview, isPreview: $isPreview);
     }
 
     #[\NoDiscard]

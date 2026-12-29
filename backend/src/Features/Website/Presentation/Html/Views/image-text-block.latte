@@ -1,0 +1,10 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\ImageTextBlockState}
+<section n:class="block, image-text, $isImageRight ? image-text-right">
+  {if $picture !== null}
+  {include 'picture.latte', picture: $picture}
+  {/if}
+  <div>
+    <h2 n:if="$title !== null">{$title}</h2>
+    <div class="rich-text">{$text}</div>
+  </div>
+</section>
