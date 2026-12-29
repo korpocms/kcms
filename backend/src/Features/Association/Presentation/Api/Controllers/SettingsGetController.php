@@ -17,8 +17,8 @@ use Kcms\Features\Association\Presentation\Api\Models\HydrateSettingsGetRequestF
 use Kcms\Features\Association\Presentation\Api\Models\SettingsGetRequestHydrator;
 
 /**
- * v1/association.settings.get: reports the name, the
- * addresses, and the version of the favicon.
+ * v1/association.settings.get: reports the name, the addresses, the
+ * version of the favicon, and the colour theme.
  */
 final readonly class SettingsGetController implements OperationHandler
 {

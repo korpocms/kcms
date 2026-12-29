@@ -52,7 +52,7 @@ enum AssociationPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::ManageSettings => 'Den Namen der Verbindung und die Adressen ändern, unter denen KCMS erreichbar ist.',
+            self::ManageSettings => 'Den Namen der Verbindung, die Farbe von KCMS und die Adressen ändern, unter denen es erreichbar ist.',
         };
     }
 

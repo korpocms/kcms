@@ -17,12 +17,15 @@ type ContrastPair = {
 
 type Contrast = {
   readonly pairs: readonly ContrastPair[];
+  readonly brands: readonly string[];
+  readonly resolve: (color: string, brand: string) => string;
   readonly ratio: (foreground: string, background: string) => number;
 };
 
 /**
  * ARCH-27 for the design tokens: every pair of colour tokens listed in
- * the tokens' contrast.ts meets its minimum contrast ratio in every theme.
+ * the tokens' contrast.ts meets its minimum contrast ratio in every theme
+ * with every brand.
  * The theme values and the pairs are plain modules without vanilla-extract,
  * so the rule imports them from the tokens layer of the design system directly.
  */
@@ -30,10 +33,10 @@ const rule: ArchitectureRule = {
   name: "TokenPairsMeetContrast",
   matrixId: "ARCH-27",
   message: {
-    rule: "Every colour pair in frontend/src/design-system/tokens/contrast.ts meets its minimum contrast ratio in the light and the dark theme: 4.5:1 for text, 3:1 for outlines, focus indicators, and other non-text items (WCAG 2.2 AA, 1.4.3 and 1.4.11).",
+    rule: "Every colour pair in frontend/src/design-system/tokens/contrast.ts meets its minimum contrast ratio in the light and the dark theme, with the primary colour and the grey of every brand of primitives/brand.ts: 4.5:1 for text, 3:1 for outlines, focus indicators, and other non-text items (WCAG 2.2 AA, 1.4.3 and 1.4.11).",
     why: "Components take every colour from tokens, so a token pair that is readable in both themes keeps every text and control built from it readable. A failing pair would put unreadable text or invisible focus rings into every screen that uses it, in a theme a reviewer may never look at.",
     howToFix:
-      "Choose another primitive for the failing token in the theme that fails, in tokens/light.ts or tokens/dark.ts, usually a darker step of the ramp in light and a lighter one in dark. Never lower the minimum of the pair or remove it from contrastPairs.",
+      "Choose another primitive for the failing token in the theme that fails, in tokens/light.ts or tokens/dark.ts, usually a darker step of the ramp in light and a lighter one in dark. If it fails with one brand only, correct its ramp or tint in primitives/brand.ts. Never lower the minimum of the pair or remove it from contrastPairs.",
     bad: `// tokens/dark.ts
 onSurfaceMuted: neutral[600], // 2.6:1 on background`,
     good: `// tokens/dark.ts
@@ -64,12 +67,23 @@ onSurfaceMuted: neutral[300], // 10.5:1 on background`,
           });
           continue;
         }
-        const ratio = contrast.ratio(foreground, background);
-        if (ratio < pair.minimum) {
-          violations.push({
-            file: relative(file),
-            detail: `${pair.foreground} (${foreground}) on ${pair.background} (${background}) has a contrast ratio of ${ratio.toFixed(2)}:1, below ${pair.minimum}:1`,
-          });
+        const results = new Map<string, string>();
+        for (const brand of contrast.brands) {
+          const front = contrast.resolve(foreground, brand);
+          const back = contrast.resolve(background, brand);
+          const ratio = contrast.ratio(front, back);
+          if (ratio < pair.minimum) {
+            const usesBrand = front !== foreground || back !== background;
+            // A pair without a brand colour fails alike with every brand,
+            // so it is reported once.
+            results.set(
+              usesBrand ? brand : "",
+              `${pair.foreground} (${front}) on ${pair.background} (${back}) has a contrast ratio of ${ratio.toFixed(2)}:1${usesBrand ? ` with the brand "${brand}"` : ""}, below ${pair.minimum}:1`,
+            );
+          }
+        }
+        for (const detail of results.values()) {
+          violations.push({ file: relative(file), detail });
         }
       }
     }
@@ -95,10 +109,15 @@ async function loadContrast(directory: string): Promise<Contrast> {
   const module: Record<string, unknown> = await import(
     path.join(directory, "contrast.ts")
   );
-  const { contrastPairs, contrastRatio } = module;
-  if (!Array.isArray(contrastPairs) || typeof contrastRatio !== "function") {
+  const { contrastPairs, contrastBrands, resolveColor, contrastRatio } = module;
+  if (
+    !Array.isArray(contrastPairs) ||
+    !Array.isArray(contrastBrands) ||
+    typeof resolveColor !== "function" ||
+    typeof contrastRatio !== "function"
+  ) {
     throw new Error(
-      `${directory}/contrast.ts must export contrastPairs and contrastRatio.`,
+      `${directory}/contrast.ts must export contrastPairs, contrastBrands, resolveColor, and contrastRatio.`,
     );
   }
   const pairs = contrastPairs.map((entry: unknown): ContrastPair => {
@@ -120,6 +139,8 @@ async function loadContrast(directory: string): Promise<Contrast> {
   });
   return {
     pairs,
+    brands: contrastBrands.map(String),
+    resolve: (color, brand) => String(resolveColor(color, brand)),
     ratio: (foreground, background) =>
       Number(contrastRatio(foreground, background)),
   };

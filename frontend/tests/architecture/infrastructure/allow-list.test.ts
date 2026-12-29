@@ -146,6 +146,7 @@ describe("allowedTargets", () => {
       "core:public-api (logging)",
       "core:public-api (query)",
       "core:public-api (search-query)",
+      "core:public-api (theme)",
       "core:public-api (result)",
     ]);
   });

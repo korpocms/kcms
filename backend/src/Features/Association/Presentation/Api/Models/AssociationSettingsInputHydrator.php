@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class AssociationSettingsInputHydrator
 {
-    private const array PROPERTIES = ['name', 'addresses'];
+    private const array PROPERTIES = ['name', 'addresses', 'theme'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -103,6 +103,23 @@ final class AssociationSettingsInputHydrator
             $valid = false;
         }
 
+        $themeValue = null;
+        if (array_key_exists('theme', $input)) {
+            if (is_string($input['theme'])) {
+                $themeValue = $input['theme'];
+                if (!in_array($themeValue, ['violet', 'darkred', 'pink', 'lightgreen', 'green', 'blue', 'lightblue', 'graphite'], true)) {
+                    $violations[] = new RequestViolation($pointer.'/theme', 'must be one of: violet, darkred, pink, lightgreen, green, blue, lightblue, graphite');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/theme', 'must be a string');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/theme', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -110,6 +127,7 @@ final class AssociationSettingsInputHydrator
         return new AssociationSettingsInput(
             name: $nameValue,
             addresses: $addressesValue,
+            theme: $themeValue,
         );
     }
 }

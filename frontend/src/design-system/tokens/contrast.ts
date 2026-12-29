@@ -1,3 +1,5 @@
+import { type BrandName, brandRamps } from "../primitives/brand.ts";
+import { brandVariables } from "../primitives/brand-variables.ts";
 import type { ThemeValues } from "./theme-values.ts";
 
 /**
@@ -28,11 +30,12 @@ const surfaces = [
 
 /**
  * Every pair of colour tokens that is drawn on top of each other. Every
- * theme must meet the minimum of each pair; the architecture rule
- * TokenPairsMeetContrast (ARCH-27) checks it. Add a pair here whenever a
+ * theme must meet the minimum of each pair with every brand; the
+ * architecture rule TokenPairsMeetContrast (ARCH-27) checks it. Add a pair here whenever a
  * component draws a colour on a background that is not listed yet.
  * outlineSubtle and scrim are deliberately not listed: they only decorate,
  * and every control they surround has an edge, text, or icon of its own.
+ * A swatch is the primary colour of its brand, which is listed.
  * overlay is translucent, so no ratio of its own exists: onScrim on it
  * over a white photo, its brightest ground, is about 7:1.
  */
@@ -84,6 +87,32 @@ export const contrastPairs: readonly ContrastPair[] = [
   // onDisabled on disabled is deliberately not listed: WCAG 1.4.3 and
   // 1.4.11 exempt inactive user interface components from the minimum.
 ];
+
+/**
+ * The brands whose ramps every theme is checked with.
+ */
+export const contrastBrands = Object.keys(brandRamps) as BrandName[];
+
+const variablesByBrand = new Map(
+  contrastBrands.map((name) => [name, brandVariables(name)]),
+);
+
+/**
+ * The colour a token has when the document chooses a brand: a reference
+ * to one of its variables becomes the value of that variable, and any
+ * other colour stays as it is.
+ */
+export function resolveColor(color: string, brandName: BrandName): string {
+  const variable = /^var\((--kcms-[a-z]+-\d+),/.exec(color)?.[1];
+  if (variable === undefined) {
+    return color;
+  }
+  const resolved = variablesByBrand.get(brandName)?.[variable];
+  if (resolved === undefined) {
+    throw new Error(`The brand "${brandName}" does not set ${variable}.`);
+  }
+  return resolved;
+}
 
 /**
  * The contrast ratio of two colours in the form #RRGGBB, from 1 to 21, as

@@ -21,8 +21,10 @@ const serverError = (
   ...more,
 });
 
-function gatewayWith(result: RequestResult<unknown>) {
-  const call = vi.fn(async () => result);
+function gatewayWith(
+  result: RequestResult<unknown>,
+  call = vi.fn(async (..._request: unknown[]) => result),
+) {
   return createAssociationApiGateway({ call } as unknown as RpcClient);
 }
 
@@ -30,7 +32,22 @@ const signal = new AbortController().signal;
 
 describe("saving the settings", () => {
   const save = (result: RequestResult<unknown>) =>
-    gatewayWith(result).saveSettings({ name: "Verein", addresses: [] });
+    gatewayWith(result).saveSettings({
+      name: "Verein",
+      addresses: [],
+      theme: "green",
+    });
+
+  it("sends every value", async () => {
+    const settings = { name: "Verein", addresses: [], theme: "green" } as const;
+    const success = { kind: "success", data: settings } as const;
+    const call = vi.fn(async (..._request: unknown[]) => success);
+
+    await expect(
+      gatewayWith(success, call).saveSettings(settings),
+    ).resolves.toEqual({ kind: "saved", settings });
+    expect(call).toHaveBeenCalledWith("v1/association.settings.save", settings);
+  });
 
   it("names the refused values", async () => {
     const errors = ["/name", "/addresses/1", "/addresses", "/other"].map(

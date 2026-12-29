@@ -1,4 +1,4 @@
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 export const radio = style({
@@ -78,6 +78,19 @@ export const dot = style({
     [`${radio}[data-selected] &`]: { visibility: "visible" },
   },
 });
+
+const swatch = style({
+  width: vars.size.icon.m,
+  height: vars.size.icon.m,
+  borderRadius: vars.radius.s,
+  // The colour is the content, so forced colours modes keep it.
+  forcedColorAdjust: "none",
+});
+
+export const swatches = styleVariants(vars.swatch, (color) => [
+  swatch,
+  { backgroundColor: color },
+]);
 
 export const label = style({
   display: "flex",

@@ -42,6 +42,14 @@ const ADMINISTRATOR = {
   password: "ein langes Passwort",
 };
 
+/** Step 700 of the brands in src/design-system/primitives/brand.ts. */
+const VIOLET_700 = "#452C96";
+const GREEN_700 = "#005A36";
+/** Step 300 of green, the primary colour of the dark theme. */
+const GREEN_300 = "#72BA91";
+/** Step 50 of the grey in the hue of green, the ground of a page. */
+const GREEN_NEUTRAL_50 = "#F4F9F7";
+
 /**
  * Mailpit catches the mail of the end-to-end environment (ADR 031); its
  * API is reachable inside the compose network.
@@ -67,6 +75,20 @@ test("the public page links to the application", async ({ page }) => {
   ).toBeVisible();
   await expect(page).toHaveScreenshot("setup-code.png", { fullPage: true });
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the public page meets WCAG AA in the ${colorScheme} theme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+
+    await expect(
+      page.getByRole("heading", { name: "Public site" }),
+    ).toBeVisible();
+    await expectAccessible(page);
+  });
+}
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`the setup meets WCAG AA in the ${colorScheme} theme`, async ({
@@ -163,6 +185,49 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expectAccessible(page);
   });
 }
+
+test("the administrator chooses the colour of the installation", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/app/login");
+  expect(await brandColor(page)).toBe(VIOLET_700);
+  await logIn(page);
+  await expect(
+    page.getByRole("button", { name: /Profil und Einstellungen/ }),
+  ).toBeVisible();
+  await page.goto("/app/configuration/general");
+
+  await page.getByText("Grün", { exact: true }).click();
+  await page.getByRole("button", { name: "Speichern" }).first().click();
+  // The open page takes the colour without being loaded again.
+  await expect.poll(() => brandColor(page)).toBe(GREEN_700);
+  await expect(page.locator("link#kcms-theme")).toHaveCount(1);
+
+  // A browser that has never been here has it before the app starts.
+  const visitor = await browser.newContext({ javaScriptEnabled: false });
+  const visitorPage = await visitor.newPage();
+  await visitorPage.goto(new URL("/app/login", page.url()).href);
+  await expect(visitorPage.locator("html")).toHaveCSS(
+    "--kcms-brand-700",
+    GREEN_700,
+  );
+  // The public pages rendered by PHP have it too, light or dark.
+  await visitorPage.goto(new URL("/", page.url()).href);
+  const publicLink = visitorPage.getByRole("link", { name: "/app/" });
+  await expect(publicLink).toHaveCSS("color", rgb(GREEN_700));
+  await expect(visitorPage.locator("body")).toHaveCSS(
+    "background-color",
+    rgb(GREEN_NEUTRAL_50),
+  );
+  await visitorPage.emulateMedia({ colorScheme: "dark" });
+  await expect(publicLink).toHaveCSS("color", rgb(GREEN_300));
+  await visitor.close();
+
+  await page.getByText("Violett", { exact: true }).click();
+  await page.getByRole("button", { name: "Speichern" }).first().click();
+  await expect.poll(() => brandColor(page)).toBe(VIOLET_700);
+});
 
 test("the health API reports the connected database", async ({ request }) => {
   const response = await request.get("/api/health");
@@ -359,6 +424,28 @@ test("the global search opens a member, explaining a mistyped query", async ({
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/app\/$/);
 });
+
+/**
+ * The primary colour the page has taken from the style sheet of the
+ * installation (ADR 034).
+ */
+function brandColor(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--kcms-brand-700")
+      .trim(),
+  );
+}
+
+/**
+ * A colour in the form #RRGGBB as the browser reports computed colours.
+ */
+function rgb(color: string): string {
+  const [red, green, blue] = [1, 3, 5].map((start) =>
+    Number.parseInt(color.slice(start, start + 2), 16),
+  );
+  return `rgb(${red}, ${green}, ${blue})`;
+}
 
 /**
  * The code of the setup code file, which the first status request of the

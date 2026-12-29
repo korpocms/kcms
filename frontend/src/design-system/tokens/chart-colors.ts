@@ -1,15 +1,15 @@
+import { brandRamps } from "../primitives/brand.ts";
 import {
   amber,
   blue,
   green,
   leaf,
-  neutral,
   orange,
   pink,
-  purple,
   red,
   teal,
 } from "../primitives/color.ts";
+import { neutral } from "../primitives/neutral.ts";
 
 /**
  * The colours of the marks of a chart, per theme: lines, areas, and
@@ -52,9 +52,11 @@ export type ChartColorValues = {
 };
 
 // The categorical slots follow the reference palette of the data
-// visualisation guide, with purple, amber, and red taken from the design
-// system's own ramps. Validated with its validate_palette.js on
-// 2026-12-23: light on #FFFFFF passes every check, four slots lie below
+// visualisation guide, with violet, amber, and red taken from the design
+// system's own ramps. The violet is fixed and does not follow the brand,
+// which could look like another series.
+//
+// Validated with the guide's validate_palette.js on 2026-12-23: light on #FFFFFF passes every check, four slots lie below
 // 3:1 against the surface, so every chart offers its values as a table;
 // dark on #15171B and #0F1114 passes every check.
 //
@@ -74,7 +76,7 @@ export const chartColorsLight: ChartColorValues = {
   series4: amber[400],
   series5: pink[300],
   series6: leaf[600],
-  series7: purple[500],
+  series7: brandRamps.violet[500],
   series8: red[500],
   other: neutral[400],
   muted: neutral[300],
@@ -98,7 +100,7 @@ export const chartColorsDark: ChartColorValues = {
   series4: amber[500],
   series5: pink[500],
   series6: leaf[500],
-  series7: purple[400],
+  series7: brandRamps.violet[400],
   series8: red[400],
   other: neutral[500],
   muted: neutral[700],

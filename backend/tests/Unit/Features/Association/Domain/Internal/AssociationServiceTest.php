@@ -13,6 +13,7 @@ use Kcms\Features\Association\Domain\Internal\SettingsRejected;
 use Kcms\Features\Association\Domain\Model\Association;
 use Kcms\Features\Association\Domain\Model\AssociationName;
 use Kcms\Features\Association\Domain\Model\SettingsProblem;
+use Kcms\Features\Association\Domain\Model\Theme;
 use Kcms\Features\Association\Domain\Ports\DeleteFaviconFailure;
 use Kcms\Features\Association\Domain\Ports\WriteFaviconFailure;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
@@ -20,12 +21,13 @@ use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryAssociation;
 use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryFavicon;
 use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryInstanceAddresses;
+use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryTheme;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The rules for the name and the addresses of the association, and its
- * favicon among the settings.
+ * The rules for the name, the addresses, and the colour theme of the
+ * association, and its favicon among the settings.
  *
  * @internal
  *
@@ -41,6 +43,8 @@ final class AssociationServiceTest extends TestCase
 
     private InMemoryFavicon $favicon;
 
+    private InMemoryTheme $theme;
+
     private RecordingLogger $logger;
 
     private AssociationService $service;
@@ -50,8 +54,9 @@ final class AssociationServiceTest extends TestCase
         $this->association = new InMemoryAssociation();
         $this->addresses = new InMemoryInstanceAddresses();
         $this->favicon = new InMemoryFavicon();
+        $this->theme = new InMemoryTheme();
         $this->logger = new RecordingLogger();
-        $this->service = new AssociationService($this->association, $this->addresses, $this->favicon, new FrozenClock(), $this->logger);
+        $this->service = new AssociationService($this->association, $this->addresses, $this->favicon, $this->theme, new FrozenClock(), $this->logger);
     }
 
     public function testWithoutAnythingStoredThereIsNoNameAndNoAddress(): void
@@ -62,13 +67,14 @@ final class AssociationServiceTest extends TestCase
         self::assertNull($settings->name);
         self::assertSame([], $settings->addresses);
         self::assertNull($settings->faviconVersion);
+        self::assertSame(Theme::Violet, $settings->theme);
     }
 
     public function testTheSettingsNameTheFavicon(): void
     {
         $this->favicon->stored = 'v1';
 
-        self::assertEquals(new Association(null, [], 'v1'), $this->service->settings());
+        self::assertEquals(new Association(null, [], 'v1', Theme::Violet), $this->service->settings());
         self::assertSame('v1', $this->save('Corps Beispiel', [], self::ORIGIN)->faviconVersion);
     }
 
@@ -78,7 +84,7 @@ final class AssociationServiceTest extends TestCase
         $this->addresses->stored = [self::ORIGIN];
         $this->favicon->stored = 'v1';
 
-        self::assertEquals(new Association('Corps Beispiel', [self::ORIGIN], 'v2'), $this->service->saveFavicon('v2'));
+        self::assertEquals(new Association('Corps Beispiel', [self::ORIGIN], 'v2', Theme::Violet), $this->service->saveFavicon('v2'));
         self::assertSame('v2', $this->favicon->stored);
     }
 
@@ -122,7 +128,7 @@ final class AssociationServiceTest extends TestCase
         $this->association->storedName = 'Corps Beispiel';
         $this->addresses->stored = [self::ORIGIN];
         $this->favicon->stored = 'v1';
-        $without = new Association('Corps Beispiel', [self::ORIGIN], null);
+        $without = new Association('Corps Beispiel', [self::ORIGIN], null, Theme::Violet);
 
         self::assertEquals($without, $this->service->removeFavicon());
         self::assertNull($this->favicon->stored);
@@ -154,8 +160,29 @@ final class AssociationServiceTest extends TestCase
         $this->favicon->storageFails = true;
 
         self::assertSame(SettingsFailure::StorageFailed, $this->service->settings());
-        self::assertSame(SaveRefused::StorageFailed, $this->service->save('Corps Beispiel', [], self::ORIGIN));
+        self::assertSame(SaveRefused::StorageFailed, $this->service->save('Corps Beispiel', [], Theme::Violet, self::ORIGIN));
         self::assertSame(0, $this->association->saves);
+    }
+
+    public function testTheThemeIsStoredWhenItChanges(): void
+    {
+        self::assertSame(Theme::Green, $this->save(null, [], self::ORIGIN, Theme::Green)->theme);
+        self::assertSame(Theme::Green, $this->save(null, [], self::ORIGIN, Theme::Green)->theme);
+
+        self::assertSame(Theme::Green, $this->service->theme());
+        self::assertSame(1, $this->theme->replacements);
+        self::assertSame(['Colour theme changed'], $this->logger->messages());
+        self::assertSame(['theme' => 'green'], $this->logger->records[0]['context']);
+    }
+
+    public function testAThemeThatCannotBeReadIsVioletForPagesAndAFailureForTheSettings(): void
+    {
+        $this->theme->stored = Theme::Green;
+        $this->theme->configurationFails = true;
+
+        self::assertSame(Theme::Violet, $this->service->theme());
+        self::assertSame(SettingsFailure::ConfigurationFailed, $this->service->settings());
+        self::assertSame(SaveRefused::ConfigurationFailed, $this->service->save(null, [], Theme::Green, self::ORIGIN));
     }
 
     public function testTheNameIsTrimmed(): void
@@ -229,7 +256,7 @@ final class AssociationServiceTest extends TestCase
     {
         $this->addresses->stored = [self::ORIGIN];
 
-        self::assertEquals($expected, $this->service->save(null, $addresses, self::ORIGIN));
+        self::assertEquals($expected, $this->service->save(null, $addresses, Theme::Violet, self::ORIGIN));
         self::assertSame([self::ORIGIN], $this->addresses->stored);
     }
 
@@ -304,7 +331,7 @@ final class AssociationServiceTest extends TestCase
         $this->association->databaseFails = true;
 
         self::assertSame(SettingsFailure::DatabaseFailed, $this->service->settings());
-        self::assertSame(SaveRefused::DatabaseFailed, $this->service->save('Corps Beispiel', [], self::ORIGIN));
+        self::assertSame(SaveRefused::DatabaseFailed, $this->service->save('Corps Beispiel', [], Theme::Violet, self::ORIGIN));
     }
 
     public function testAnUnusableConfigurationIsAFailure(): void
@@ -312,16 +339,16 @@ final class AssociationServiceTest extends TestCase
         $this->addresses->configurationFails = true;
 
         self::assertSame(SettingsFailure::ConfigurationFailed, $this->service->settings());
-        self::assertSame(SaveRefused::ConfigurationFailed, $this->service->save('Corps Beispiel', [self::ORIGIN], self::ORIGIN));
+        self::assertSame(SaveRefused::ConfigurationFailed, $this->service->save('Corps Beispiel', [self::ORIGIN], Theme::Violet, self::ORIGIN));
         self::assertNull($this->association->storedName);
     }
 
     /**
      * @param list<string> $addresses
      */
-    private function save(?string $name, array $addresses, string $requestOrigin): Association
+    private function save(?string $name, array $addresses, string $requestOrigin, Theme $theme = Theme::Violet): Association
     {
-        $saved = $this->service->save($name, $addresses, $requestOrigin);
+        $saved = $this->service->save($name, $addresses, $theme, $requestOrigin);
         self::assertInstanceOf(Association::class, $saved);
 
         return $saved;
@@ -332,7 +359,7 @@ final class AssociationServiceTest extends TestCase
      */
     private function assertRejected(SettingsProblem $problem, ?string $name, array $addresses, string $requestOrigin = self::ORIGIN): void
     {
-        $rejected = $this->service->save($name, $addresses, $requestOrigin);
+        $rejected = $this->service->save($name, $addresses, Theme::Violet, $requestOrigin);
 
         self::assertInstanceOf(SettingsRejected::class, $rejected);
         self::assertSame($problem, $rejected->problem);

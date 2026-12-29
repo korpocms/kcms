@@ -10,9 +10,11 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationSettingsProblem;
 use Kcms\Features\Association\Domain\PublicApi\AssociationSettingsRejected;
+use Kcms\Features\Association\Domain\PublicApi\AssociationTheme;
 use Kcms\Features\Association\Domain\PublicApi\SaveSettingsDenied;
 use Kcms\Features\Association\Domain\PublicApi\SaveSettingsFailure;
 use Kcms\Features\Association\Domain\PublicApi\SaveSettingsRefused;
@@ -20,7 +22,8 @@ use Kcms\Features\Association\Presentation\Api\Models\AssociationSettingsInputHy
 use Kcms\Features\Association\Presentation\Api\Models\HydrateAssociationSettingsInputFailure;
 
 /**
- * v1/association.settings.save: replaces the name and the addresses. The
+ * v1/association.settings.save: replaces the name, the addresses, and
+ * the colour theme. The
  * request's own Origin header, which the origin check has accepted
  * (ADR 030), must stay among the addresses. A refused value is answered
  * like an invalid field, with its JSON pointer (ADR 032).
@@ -40,7 +43,12 @@ final readonly class SettingsSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $settings = $this->association->saveSettings($input->name, $input->addresses, $request->header('origin') ?? '');
+        $settings = $this->association->saveSettings(
+            $input->name,
+            $input->addresses,
+            AssociationTheme::tryFrom($input->theme) ?? throw new Unrecoverable('the hydrator accepts only the themes of the spec'),
+            $request->header('origin') ?? '',
+        );
         if ($settings instanceof SaveSettingsFailure) {
             $problem = match (true) {
                 $settings instanceof SaveSettingsDenied => Problem::permissionDenied($settings->principalIsAnonymous),

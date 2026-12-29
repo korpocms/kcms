@@ -81,3 +81,25 @@ export const Disabled: Story = {
     }
   },
 };
+
+export const WithSwatches: Story = {
+  args: {
+    label: "Farbe",
+    value: "violet",
+    options: [
+      { value: "violet", label: "Violett", swatch: "violet" },
+      { value: "darkred", label: "Dunkelrot", swatch: "darkred" },
+      { value: "pink", label: "Pink", swatch: "pink" },
+      { value: "lightgreen", label: "Hellgrün", swatch: "lightgreen" },
+      { value: "green", label: "Grün", swatch: "green" },
+      { value: "blue", label: "Blau", swatch: "blue" },
+      { value: "lightblue", label: "Hellblau", swatch: "lightblue" },
+      { value: "graphite", label: "Graphit", swatch: "graphite" },
+    ],
+  },
+  play: async ({ args, canvas }) => {
+    const [option] = canvas.getAllByRole("radio", { name: "Hellblau" });
+    await userEvent.click(option);
+    await expect(args.onChange).toHaveBeenCalledWith("lightblue");
+  },
+};

@@ -67,12 +67,12 @@ export default defineConfig({
         },
       },
       {
-        // Unit tests of plain TypeScript, such as the search query parser,
-        // next to the code they test.
+        // Unit tests of plain TypeScript, such as the search query parser
+        // and the generated theme files, next to the code they test.
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
         },
       },
       {

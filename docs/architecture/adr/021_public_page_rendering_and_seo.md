@@ -95,7 +95,9 @@ always retain a selected homepage.
 All authored public pages are created and owned by the CMS. Plugins may
 provide blocks that admins place on those pages; plugins do not register
 public pages or public page routes. Pages use a shared instance template
-for global site chrome such as header, navigation, and footer.
+for global site chrome such as header, navigation, and footer. They
+share the design tokens and the colour theme of the installation with
+the React application through two linked style sheets (ADR 034).
 
 SEO metadata uses defined page attributes stored with a page revision.
 The initial field set includes a search title, description, social title,
@@ -232,7 +234,9 @@ leaves the public site without explanation.
 -   Images have `width`, `height`, `srcset`, and `sizes`, and load lazily
     except in the first block. Their addresses are described in ADR 041.
 -   Public pages load no JavaScript. Their style sheet is
-    `/content/website/public.css` (ADR 041).
+    `/content/website/public.css` (ADR 041). It holds the layout of the
+    blocks and no colours of its own: they come from the design tokens of
+    `/app/public-site.css`, which it is loaded after.
 -   `/<slug>?view=preview` renders the latest saved revision for holders
     of `website.edit`, also of a page that was never published. It is sent
     with `Cache-Control: private, no-store` and `noindex`, carries a note
@@ -278,6 +282,9 @@ leaves the public site without explanation.
     without it.
 -   Filter sitemap entries by publication state, access policy, and
     indexing choice.
+-   Link `/content/appearance/theme.css` and `/app/public-site.css` in
+    every page PHP renders, including the update notice (ADR 018). Both
+    are served without a login or the database.
 -   Keep instance-level site identity and shared template metadata
     separate from page-revision metadata.
 
@@ -308,6 +315,8 @@ content.
 -   005_shared_hosting_deployment_architecture.md
 -   022_page_content_and_revision_lifecycle.md
 -   023_block_type_and_plugin_extension_contract.md
+-   034_design_system.md
+-   041_content_delivery_entry.md
 -   [Google sitemap overview](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview)
 -   [Google supported meta tags](https://developers.google.com/search/docs/crawling-indexing/special-tags)
 
@@ -315,6 +324,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Share the theme     Project stakeholders
   2026-12-29  Settle the headings Project stakeholders
   2026-12-29  Record SEO, sitemap Project stakeholders
   2026-12-29  Defer subpaths      Project stakeholders

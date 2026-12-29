@@ -10,6 +10,17 @@ const filled: GeneralForm = {
   name: "Corps Beispiel",
   nameState: "set",
   nameError: "none",
+  theme: "violet",
+  themes: [
+    "violet",
+    "darkred",
+    "pink",
+    "lightgreen",
+    "green",
+    "blue",
+    "lightblue",
+    "graphite",
+  ],
   mainAddress: "https://corps-beispiel.example",
   mainAddressState: "set",
   mainAddressError: "none",
@@ -40,6 +51,7 @@ const meta = preview.meta({
   args: {
     state: loaded({}),
     onNameChange: fn(),
+    onThemeChange: fn(),
     onMainAddressChange: fn(),
     onAddressChange: fn(),
     onAddAddress: fn(),
@@ -60,6 +72,12 @@ export const Filled = meta.story({
     });
     await userEvent.click(remove as HTMLElement);
     await expect(args.onRemoveAddress).toHaveBeenCalledWith(0);
+    for (const violet of canvas.getAllByRole("radio", { name: "Violett" })) {
+      await expect(violet).toBeChecked();
+    }
+    const [green] = canvas.getAllByRole("radio", { name: "Grün" });
+    await userEvent.click(green as HTMLElement);
+    await expect(args.onThemeChange).toHaveBeenCalledWith("green");
     const [save] = canvas.getAllByRole("button", { name: "Speichern" });
     await userEvent.click(save as HTMLElement);
     await expect(args.onSave).toHaveBeenCalledTimes(1);

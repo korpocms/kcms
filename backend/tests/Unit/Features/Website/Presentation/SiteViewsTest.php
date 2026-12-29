@@ -96,6 +96,17 @@ final class SiteViewsTest extends TestCase
         self::assertStringNotContainsString('og:site_name', $html);
     }
 
+    public function testEveryDocumentShowsTheColoursOfTheInstallation(): void
+    {
+        $notFound = $this->views(null)->renderNotFound(null);
+        self::assertNotInstanceOf(RenderNotFoundFailure::class, $notFound);
+
+        foreach ([$this->page(null, []), (string) $notFound] as $html) {
+            // The tokens read the theme, and the page the tokens.
+            self::assertSame(1, preg_match('~/content/appearance/theme\.css.*/app/public-site\.css.*/content/website/public\.css~s', $html));
+        }
+    }
+
     public function testSharedLinksFallBackToTheTextsOfTheSearch(): void
     {
         $views = new SiteViews($this->renderer(), $this->blocks(), new NullLogger(), 'Rhenania', 'https://verein.example');

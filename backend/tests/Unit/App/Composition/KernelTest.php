@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\App\Composition;
 
+use Kcms\App\Composition\FailedBoot;
 use Kcms\App\Composition\Kernel;
 use Kcms\App\Composition\OpenKernelFailure;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
@@ -13,11 +14,13 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Performance\PublicApi\RequestStart;
 use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Features\Association\Domain\PublicApi\AssociationTheme;
 use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -134,6 +137,120 @@ final class KernelTest extends TestCase
         self::assertSame(503, $response->status);
         self::assertSame('5', $response->header('Retry-After'));
         self::assertSame([], $entry->rests);
+    }
+
+    #[DataProvider('themes')]
+    public function testEveryThemeHasItsStyleSheet(AssociationTheme $theme): void
+    {
+        $this->writeInstance(['theme' => $theme->value]);
+
+        self::assertTheme($theme->value, $this->kernel()->respondToContent(self::themeRequest()));
+    }
+
+    /**
+     * @return iterable<string, array{AssociationTheme}>
+     */
+    public static function themes(): iterable
+    {
+        foreach (AssociationTheme::cases() as $theme) {
+            yield $theme->value => [$theme];
+        }
+    }
+
+    public function testTheThemeIsServedBeforeTheSetup(): void
+    {
+        self::assertTheme('violet', $this->kernel()->respondToContent(self::themeRequest()));
+    }
+
+    public function testTheThemeIsServedDuringTheUpdatePause(): void
+    {
+        $this->markInstalled();
+        $this->writeInstance(['theme' => 'green']);
+        $kernel = $this->kernel();
+        self::assertNull($kernel->configuration()->writeUpdatePause(5));
+
+        self::assertTheme('green', $kernel->respondToContent(self::themeRequest()));
+    }
+
+    public function testTheThemeIsServedWhileTheDatabaseIsUnreachable(): void
+    {
+        $this->markInstalled();
+        $this->writeInstance(['theme' => 'green']);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('database', ['host' => 'db.invalid', 'port' => 3306, 'name' => 'kcms', 'user' => 'kcms', 'password' => '']));
+
+        self::assertTheme('green', $this->kernel()->respondToContent(self::themeRequest()));
+    }
+
+    /**
+     * @param array<string, mixed> $instance
+     */
+    #[DataProvider('unusableThemes')]
+    public function testAnUnusableStoredThemeIsViolet(array $instance): void
+    {
+        $this->writeInstance($instance);
+
+        self::assertTheme('violet', $this->kernel()->respondToContent(self::themeRequest()));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unusableThemes(): iterable
+    {
+        yield 'unknown to this release' => [['theme' => 'plaid']];
+
+        yield 'a path' => [['theme' => '../Theme/green']];
+
+        yield 'no string' => [['theme' => 7]];
+    }
+
+    public function testTheThemeIsVioletWhenTheConfigurationCannotBeRead(): void
+    {
+        file_put_contents($this->data->path.'/config/instance.php', 'not a configuration file');
+        self::assertInstanceOf(OpenKernelFailure::class, Kernel::open($this->paths(), documentRoot: $this->data->path));
+
+        $boot = new FailedBoot($this->paths());
+
+        self::assertTheme('violet', $boot->respondToContent(self::themeRequest()));
+        self::assertSame(500, $boot->respondToContent(new Request('GET', '/content/files/f-1/Protokoll.pdf'))->status);
+        self::assertSame(500, $boot->respondToContent(new Request('POST', '/content/appearance/theme.css'))->status);
+        self::assertSame(500, new FailedBoot()->respondToContent(self::themeRequest())->status, 'Without paths nothing can be read.');
+    }
+
+    public function testTheThemeStaysWhenOnlyTheDatabaseConfigurationIsBroken(): void
+    {
+        $this->writeInstance(['theme' => 'green']);
+        file_put_contents($this->data->path.'/config/database.php', 'not a configuration file');
+        self::assertInstanceOf(OpenKernelFailure::class, Kernel::open($this->paths(), documentRoot: $this->data->path));
+
+        self::assertTheme('green', new FailedBoot($this->paths())->respondToContent(self::themeRequest()));
+    }
+
+    public function testAnUnchangedThemeIsNotSentAgain(): void
+    {
+        $etag = $this->kernel()->respondToContent(self::themeRequest())->header('ETag') ?? '';
+
+        $unchanged = $this->kernel()->respondToContent(self::themeRequest(['if-none-match' => $etag]));
+        self::assertSame(304, $unchanged->status);
+        self::assertSame('no-cache', $unchanged->header('Cache-Control'));
+        self::assertNull($unchanged->file);
+
+        $this->writeInstance(['theme' => 'green']);
+        self::assertTheme('green', $this->kernel()->respondToContent(self::themeRequest(['if-none-match' => $etag])));
+    }
+
+    public function testOnlyTheStyleSheetOfTheThemeExists(): void
+    {
+        self::assertSame(404, $this->kernel()->respondToContent(new Request('GET', '/content/appearance/green.css'))->status);
+        self::assertSame(405, $this->kernel()->respondToContent(new Request('POST', '/content/appearance/theme.css'))->status);
+        self::assertNull($this->kernel()->respondToContent(new Request('HEAD', '/content/appearance/theme.css'))->file);
+    }
+
+    public function testTheRequestLogNamesTheTheme(): void
+    {
+        $this->kernel()->serveContent(self::themeRequest(), static function (): void {});
+
+        self::assertSame([['info', 'request', ['method' => 'GET', 'operation' => 'content:appearance', 'status' => 200]]], $this->requestEntries());
     }
 
     public function testContactsSyncIsOnlyServedOverHttps(): void
@@ -346,6 +463,41 @@ final class KernelTest extends TestCase
         self::assertSame([null, null], array_slice($headers, 0, 2));
         self::assertIsString($headers[2], 'Readers of the Health page see the same figures there (ADR 045).');
         self::assertMatchesRegularExpression('/^app;dur=\d+, db;dur=0;desc="0 queries"$/', $headers[2]);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private static function themeRequest(array $headers = []): Request
+    {
+        return new Request('GET', '/content/appearance/theme.css', $headers);
+    }
+
+    private static function assertTheme(string $theme, Response $response): void
+    {
+        self::assertSame(200, $response->status);
+        self::assertSame('text/css; charset=utf-8', $response->header('Content-Type'));
+        self::assertSame('no-cache', $response->header('Cache-Control'));
+        self::assertStringStartsWith('"'.$theme.'-', $response->header('ETag') ?? '');
+        self::assertNotNull($response->file);
+        $css = '';
+        // The file flushes each chunk, which would pass a plain buffer.
+        ob_start(static function (string $chunk) use (&$css): string {
+            $css .= $chunk;
+
+            return '';
+        });
+        $response->send();
+        ob_end_flush();
+        self::assertStringEqualsFile(dirname(__DIR__, 4).'/src/Features/Association/Presentation/Theme/'.$theme.'.css', $css);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function writeInstance(array $values): void
+    {
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('instance', $values));
     }
 
     private function markInstalled(): void
