@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * The upper bounds of the duration buckets of the health figures in
  * milliseconds, ascending; a last bucket holds every longer request
@@ -117,8 +119,10 @@ export type HealthReport = {
 };
 
 /**
- * How saving the worker limit ended: saved, or refused as out of range.
+ * How saving the worker limit ended: saved, refused as out of
+ * range, or a failed request.
  */
 export type WorkerLimitSaveOutcome =
   | { readonly kind: "saved"; readonly workerLimit: number | null }
-  | { readonly kind: "rejected" };
+  | { readonly kind: "rejected" }
+  | RequestFailure;

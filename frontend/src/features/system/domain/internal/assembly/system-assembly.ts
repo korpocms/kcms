@@ -1,4 +1,4 @@
-import type { LegacyRpcClient } from "../../../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../../../core/network/public-api/rpc-client";
 import { createSystemApiGateway } from "../../../data-access/system-api-gateway";
 import type { SystemGateway } from "../../ports/system-gateway";
 
@@ -12,7 +12,7 @@ export type SystemAssembly = {
 /**
  * Builds the internal objects of the System feature once.
  */
-export function createSystemAssembly(rpc: LegacyRpcClient): SystemAssembly {
+export function createSystemAssembly(rpc: RpcClient): SystemAssembly {
   let gateway: SystemGateway | null = null;
   return {
     gateway() {

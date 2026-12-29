@@ -1,10 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import {
   MAX_MAIL_HEADERS,
   type MailEncryption,
   type MailHeader,
-  type MailSaveOutcome,
   type MailSettings,
   type MailSettingsProblem,
   mailHeaderIssues,
@@ -19,7 +24,11 @@ import type {
   MailTextField,
 } from "../views/mail-settings-view";
 
-const QUERY_KEY = ["system", "mail"] as const;
+const settingsRead = (facade: SystemFacade) =>
+  defineRead({
+    key: ["system", "mail"],
+    run: (signal) => facade.mailSettings(signal),
+  });
 
 const HOST = /^[A-Za-z0-9.:[\]-]+$/;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
@@ -60,7 +69,7 @@ const NOTHING_REFUSED: Refused = {
  * The password is never loaded; an empty field keeps the stored one.
  */
 export function useMailSettingsViewModel(facade: SystemFacade) {
-  const queryClient = useQueryClient();
+  const cache = useReadCache();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checked, setChecked] = useState(false);
   const [refused, setRefused] = useState<Refused>(NOTHING_REFUSED);
@@ -71,13 +80,10 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
   const [toast, setToast] = useState<MailSettingsState["toast"]>({
     kind: "none",
   });
-  const settings = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: () => facade.mailSettings(),
-  });
+  const settings = useRead(settingsRead(facade));
 
-  const save = useMutation({
-    mutationFn: (values: Draft): Promise<MailSaveOutcome> =>
+  const save = useChange({
+    run: (values: Draft) =>
       facade.saveMailSettings({
         host: values.host,
         port: Number(values.port),
@@ -93,10 +99,10 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
         batchSize: Number(values.batchSize),
         headers: values.headers.map(({ name, value }) => ({ name, value })),
       }),
-    onSuccess: (outcome) => {
+    onOutcome: (outcome) => {
       switch (outcome.kind) {
         case "saved":
-          queryClient.setQueryData(QUERY_KEY, outcome.settings);
+          cache.set(settingsRead(facade), outcome.settings);
           setDraft(null);
           setChecked(false);
           setRefused(NOTHING_REFUSED);
@@ -110,26 +116,30 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
         case "rejected":
           setRefused(refusedOf(outcome.problems));
           setNotice("rejected");
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("save-failed");
       }
     },
-    onError: () => setNotice("save-failed"),
   });
 
-  const sendTest = useMutation({
-    mutationFn: (): Promise<TestMailOutcome> => facade.sendTestMail(),
-    onSuccess: (outcome) => setTestResult(outcome),
-    onError: () => setTestResult({ kind: "error" }),
+  const sendTest = useChange({
+    run: () => facade.sendTestMail(),
+    onOutcome: (outcome) => setTestResult(testResultOf(outcome)),
   });
 
-  const loaded = settings.data;
+  const loaded = latestData(settings);
   const values = draft ?? (loaded === undefined ? null : draftOf(loaded));
 
   const content = ((): MailSettingsState["content"] => {
-    if (settings.isPending) {
-      return { kind: "loading" };
-    }
-    if (settings.isError || loaded === undefined || values === null) {
+    if (settings.kind === "failed") {
       return { kind: "failed" };
+    }
+    if (loaded === undefined || values === null) {
+      return { kind: "loading" };
     }
     return {
       kind: "loaded",
@@ -139,8 +149,8 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
         refused,
         notice,
         testResult,
-        saving: save.isPending,
-        testing: sendTest.isPending,
+        saving: save.isRunning,
+        testing: sendTest.isRunning,
       }),
     };
   })();
@@ -188,7 +198,7 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
         headers: current.headers.filter((_, at) => at !== index),
       })),
     onSave: () => {
-      if (values === null || save.isPending) {
+      if (values === null || save.isRunning) {
         return;
       }
       setChecked(true);
@@ -196,15 +206,32 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
         setNotice("rejected");
         return;
       }
-      save.mutate(values);
+      save.start(values);
     },
     onSendTest: () => {
-      if (!sendTest.isPending) {
+      if (!sendTest.isRunning) {
         setTestResult({ kind: "none" });
-        sendTest.mutate();
+        sendTest.start();
       }
     },
   };
+}
+
+/** The result of the test mail; without an answer it counts as failed. */
+function testResultOf(
+  outcome: ReportedOutcome<TestMailOutcome>,
+): MailForm["testResult"] {
+  switch (outcome.kind) {
+    case "sent":
+    case "unavailable":
+    case "failed":
+      return outcome;
+    case "serverError":
+    case "timeout":
+    case "unreachable":
+    case "invalidResponse":
+      return { kind: "error" };
+  }
 }
 
 function draftOf(settings: MailSettings): Draft {

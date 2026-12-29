@@ -78,7 +78,7 @@ export function composeApp(): ReactElement {
   const eventsFacade = createEventsFacade(rpc);
   const filesFacade = createFilesFacade(rpc);
   const photosFacade = createPhotosFacade(rpc);
-  const systemFacade = createSystemFacade(rpc);
+  const systemFacade = createSystemFacade(network.rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
   const circularsFacade = createCircularsFacade(network.rpc);
