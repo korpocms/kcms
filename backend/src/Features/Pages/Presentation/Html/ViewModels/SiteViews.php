@@ -7,7 +7,7 @@ namespace Kcms\Features\Pages\Presentation\Html\ViewModels;
 use Kcms\Core\Rendering\PublicApi\Html;
 use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\RenderHtmlFailure;
-use Kcms\Features\Pages\Domain\PublicApi\PublishedPage;
+use Kcms\Features\Pages\Domain\PublicApi\PageContent;
 use Kcms\Features\Pages\Presentation\Html\Views\LayoutState;
 use Kcms\Features\Pages\Presentation\Html\Views\NotFoundState;
 use Kcms\Features\Pages\Presentation\Html\Views\PageState;
@@ -40,21 +40,24 @@ final readonly class SiteViews
      * costs the visitor the rest of the page (ADR 021).
      */
     #[\NoDiscard]
-    public function renderPage(PublishedPage $page): Html|RenderPageFailure
+    public function renderPage(PageContent $page): Html|RenderPageFailure
     {
-        $blocks = [];
-        foreach ($page->blocks as $block) {
-            $html = $this->blocks->render($block);
-            if ($html instanceof RenderBlockFailure) {
-                $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
-
-                continue;
-            }
-            $blocks[] = $html;
-        }
-        $document = $this->document('page.latte', new PageState($page->title, $blocks), $page->title, isIndexed: true);
+        $document = $this->page($page, isPreview: false);
 
         return $document instanceof RenderHtmlFailure ? RenderPageFailure::RenderingFailed : $document;
+    }
+
+    /**
+     * The page as its editors see it before it is published: marked as a
+     * preview, with a note in the place of a block that cannot be
+     * rendered (ADR 021).
+     */
+    #[\NoDiscard]
+    public function renderPreview(PageContent $page): Html|RenderPreviewFailure
+    {
+        $document = $this->page($page, isPreview: true);
+
+        return $document instanceof RenderHtmlFailure ? RenderPreviewFailure::RenderingFailed : $document;
     }
 
     /**
@@ -69,7 +72,27 @@ final readonly class SiteViews
     }
 
     #[\NoDiscard]
-    private function document(string $template, object $state, string $title, bool $isIndexed): Html|RenderHtmlFailure
+    private function page(PageContent $page, bool $isPreview): Html|RenderHtmlFailure
+    {
+        $blocks = [];
+        foreach ($page->blocks as $block) {
+            $html = $this->blocks->render($block);
+            if ($html instanceof RenderBlockFailure) {
+                $this->logger->error('Block left out of a public page', ['failure' => $html, 'page' => $page->slug, 'block' => $block->id, 'type' => $block->type]);
+                if ($isPreview) {
+                    $blocks[] = null;
+                }
+
+                continue;
+            }
+            $blocks[] = $html;
+        }
+
+        return $this->document('page.latte', new PageState($page->title, $blocks), $page->title, isIndexed: !$isPreview, isPreview: $isPreview);
+    }
+
+    #[\NoDiscard]
+    private function document(string $template, object $state, string $title, bool $isIndexed, bool $isPreview = false): Html|RenderHtmlFailure
     {
         $content = $this->renderer->render(self::TEMPLATES.$template, $state);
         if ($content instanceof RenderHtmlFailure) {
@@ -80,6 +103,7 @@ final readonly class SiteViews
             null === $this->siteName ? $title : $title.' – '.$this->siteName,
             $this->siteName ?? self::UNNAMED_SITE,
             $isIndexed,
+            $isPreview,
             $content,
         ));
     }

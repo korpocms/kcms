@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Pages\Domain\Ports;
 
+use Kcms\Features\Pages\Domain\Model\DraftRevision;
 use Kcms\Features\Pages\Domain\Model\Page;
+use Kcms\Features\Pages\Domain\Model\PageSummary;
 use Kcms\Features\Pages\Domain\Model\PublishedRevision;
 use Kcms\Features\Pages\Domain\Model\Revision;
 use Kcms\Features\Pages\Domain\Model\Slug;
@@ -22,10 +24,24 @@ interface PageStore
     public function published(?Slug $slug): PublishedRevision|PublishedRevisionFailure;
 
     /**
-     * Adds a page that is not published yet, without a revision.
+     * Every page, by title.
+     *
+     * @return list<PageSummary>|SummariesFailure
      */
     #[\NoDiscard]
-    public function insertPage(Page $page): ?InsertPageFailure;
+    public function summaries(): array|SummariesFailure;
+
+    /**
+     * The latest revision of the page with the ID or the slug.
+     */
+    #[\NoDiscard]
+    public function draft(Slug|string $page): DraftRevision|DraftRevisionFailure;
+
+    /**
+     * Adds a page that is not published yet, with its first revision.
+     */
+    #[\NoDiscard]
+    public function insertPage(Page $page, Revision $first): ?InsertPageFailure;
 
     /**
      * Adds a revision. Its number decides between two editors who save at
@@ -35,11 +51,24 @@ interface PageStore
     public function insertRevision(Revision $revision): ?InsertRevisionFailure;
 
     /**
-     * Shows visitors the given revision of the page, or none for null. An
-     * unknown page changes nothing.
+     * Shows visitors the revision of the page with the given number.
      */
     #[\NoDiscard]
-    public function publish(string $pageId, ?string $revisionId): ?PublishRevisionFailure;
+    public function publish(string $pageId, int $number): ?PublishRevisionFailure;
+
+    /**
+     * Shows visitors the page no longer. A page that is not published
+     * stays so.
+     */
+    #[\NoDiscard]
+    public function unpublish(string $pageId): ?UnpublishPageFailure;
+
+    /**
+     * Deletes a page that is neither published nor the homepage, with its
+     * revisions.
+     */
+    #[\NoDiscard]
+    public function deletePage(string $pageId): ?DeletePageFailure;
 
     /**
      * Makes the page the homepage. Visitors see it once it is published.

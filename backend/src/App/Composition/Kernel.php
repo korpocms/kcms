@@ -143,6 +143,8 @@ use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
 use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Pages\Domain\PublicApi\PagesFacade;
+use Kcms\Features\Pages\Domain\PublicApi\PagesPermission;
+use Kcms\Features\Pages\Presentation\Api\PagesApiEntry;
 use Kcms\Features\Pages\Presentation\Content\PagesContentEntry;
 use Kcms\Features\Pages\Presentation\Html\PagesHtmlEntry;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
@@ -1107,7 +1109,7 @@ final class Kernel implements Entry
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->pages ??= new PagesFacade($persistence, $this->log()->channel('pages'));
+        return null === $persistence ? null : $this->pages ??= new PagesFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('pages'));
     }
 
     /**
@@ -1306,7 +1308,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...PagesPermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1640,6 +1642,10 @@ final class Kernel implements Entry
         $photos = $installed ? $this->photos() : null;
         if (null !== $photos) {
             $entries[] = new PhotosApiEntry($photos);
+        }
+        $pages = $installed ? $this->pages() : null;
+        if (null !== $pages) {
+            $entries[] = new PagesApiEntry($pages);
         }
         $omnisearch = $installed ? $this->omnisearch() : null;
         if (null !== $omnisearch) {

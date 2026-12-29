@@ -52,6 +52,14 @@ body {
   overflow-wrap: break-word;
 }
 
+.preview-note {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  background: var(--kcms-color-primary);
+  color: var(--kcms-color-on-primary);
+  font-size: 0.875rem;
+}
+
 .site-header,
 .site-footer {
   padding: 1rem 1.5rem;
@@ -151,6 +159,12 @@ a:focus-visible {
 
 .block + .block {
   margin-top: 2.5rem;
+}
+
+.block-failed {
+  padding: 1rem;
+  border: 1px dashed var(--kcms-color-outline-subtle);
+  color: var(--kcms-color-on-surface-muted);
 }
 
 .rich-text > :last-child {

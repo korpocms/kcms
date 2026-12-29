@@ -4,21 +4,30 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Pages\DataAccess;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DbalException;
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Pages\Domain\Model\Block;
+use Kcms\Features\Pages\Domain\Model\DraftRevision;
 use Kcms\Features\Pages\Domain\Model\Page;
+use Kcms\Features\Pages\Domain\Model\PageSummary;
 use Kcms\Features\Pages\Domain\Model\ParseSlugFailure;
 use Kcms\Features\Pages\Domain\Model\PublishedRevision;
 use Kcms\Features\Pages\Domain\Model\Revision;
 use Kcms\Features\Pages\Domain\Model\Slug;
+use Kcms\Features\Pages\Domain\Ports\DeletePageFailure;
+use Kcms\Features\Pages\Domain\Ports\DraftRevisionFailure;
 use Kcms\Features\Pages\Domain\Ports\InsertPageFailure;
 use Kcms\Features\Pages\Domain\Ports\InsertRevisionFailure;
 use Kcms\Features\Pages\Domain\Ports\PageStore;
 use Kcms\Features\Pages\Domain\Ports\PublishedRevisionFailure;
 use Kcms\Features\Pages\Domain\Ports\PublishRevisionFailure;
 use Kcms\Features\Pages\Domain\Ports\SelectHomepageFailure;
+use Kcms\Features\Pages\Domain\Ports\SummariesFailure;
+use Kcms\Features\Pages\Domain\Ports\UnpublishPageFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -38,6 +47,9 @@ final readonly class SqlPageStore implements PageStore
 
     /** SEO attributes follow with the site settings; until then a revision has none. */
     private const string NO_SEO = '{}';
+
+    /** The number of the latest revision of the row "page". */
+    private const string LATEST = '(SELECT MAX(number) FROM pages_revision WHERE page_id = page.id)';
 
     public function __construct(
         private Persistence $persistence,
@@ -73,55 +85,132 @@ final readonly class SqlPageStore implements PageStore
             return PublishedRevisionFailure::CorruptRecord;
         }
 
-        return new PublishedRevision($storedSlug, '1' === self::string($row, 'is_homepage'), new Revision(
-            self::string($row, 'id'),
-            self::string($row, 'page_id'),
-            (int) self::string($row, 'number'),
-            self::string($row, 'author_id'),
-            self::dateTime($row, 'created_at'),
-            self::string($row, 'title'),
-            $blocks,
-        ));
+        return new PublishedRevision($storedSlug, '1' === self::string($row, 'is_homepage'), self::revision($row, $blocks));
     }
 
     #[\NoDiscard]
-    public function insertPage(Page $page): ?InsertPageFailure
+    public function summaries(): array|SummariesFailure
     {
-        $inserted = $this->persistence->executeStatement(
-            'INSERT INTO pages_page (id, slug, published_revision_id, created_at) VALUES (?, ?, ?, ?)',
-            [$page->id, $page->slug->value, $page->publishedRevisionId, $page->createdAt->format(self::DATE_TIME)],
+        $rows = $this->persistence->fetchAll(
+            'SELECT page.id, page.slug, settings.id IS NOT NULL AS is_homepage, published.number AS published_number,
+                revision.number, revision.title, revision.created_at
+            FROM pages_page page
+            JOIN pages_revision revision ON revision.page_id = page.id AND revision.number = '.self::LATEST.'
+            LEFT JOIN pages_revision published ON published.id = page.published_revision_id
+            LEFT JOIN pages_settings settings ON settings.homepage_page_id = page.id
+            ORDER BY revision.title, page.slug',
         );
-        if ($inserted instanceof ExecuteStatementFailure) {
-            if (self::DUPLICATE_KEY === $inserted->errorCode) {
-                return InsertPageFailure::SlugTaken;
-            }
-            $this->logger->error('Page not saved', ['failure' => $inserted, 'page' => $page->id]);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Pages not read', ['failure' => $rows]);
+
+            return SummariesFailure::DatabaseFailed;
+        }
+
+        return array_map(static fn (array $row): PageSummary => new PageSummary(
+            self::string($row, 'id'),
+            self::string($row, 'slug'),
+            self::string($row, 'title'),
+            '1' === self::string($row, 'is_homepage'),
+            (int) self::string($row, 'number'),
+            self::optionalNumber($row, 'published_number'),
+            self::dateTime($row, 'created_at'),
+        ), $rows);
+    }
+
+    #[\NoDiscard]
+    public function draft(Slug|string $page): DraftRevision|DraftRevisionFailure
+    {
+        $key = $page instanceof Slug ? $page->value : $page;
+        $rows = $this->persistence->fetchAll(
+            'SELECT page.slug, settings.id IS NOT NULL AS is_homepage, published.number AS published_number,
+                revision.id, revision.page_id, revision.number, revision.author_id, revision.created_at, revision.title, revision.blocks
+            FROM pages_page page
+            JOIN pages_revision revision ON revision.page_id = page.id AND revision.number = '.self::LATEST.'
+            LEFT JOIN pages_revision published ON published.id = page.published_revision_id
+            LEFT JOIN pages_settings settings ON settings.homepage_page_id = page.id
+            WHERE '.($page instanceof Slug ? 'page.slug = ?' : 'page.id = ?'),
+            [$key],
+        );
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Draft not read', ['failure' => $rows, 'page' => $key]);
+
+            return DraftRevisionFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            return DraftRevisionFailure::NotFound;
+        }
+        $row = $rows[0];
+        $slug = Slug::parse(self::string($row, 'slug'));
+        $blocks = BlockJson::decode(self::string($row, 'blocks'));
+        if ($slug instanceof ParseSlugFailure || $blocks instanceof DecodeBlocksFailure) {
+            $this->logger->error('Draft is corrupt', ['failure' => $slug instanceof ParseSlugFailure ? $slug : $blocks, 'revision' => self::string($row, 'id')]);
+
+            return DraftRevisionFailure::CorruptRecord;
+        }
+
+        return new DraftRevision(
+            $slug,
+            '1' === self::string($row, 'is_homepage'),
+            self::optionalNumber($row, 'published_number'),
+            self::revision($row, $blocks),
+        );
+    }
+
+    #[\NoDiscard]
+    public function insertPage(Page $page, Revision $first): ?InsertPageFailure
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error('Page not saved', ['exception' => $e, 'page' => $page->id]);
 
             return InsertPageFailure::DatabaseFailed;
         }
+        $isCommitted = false;
 
-        return null;
+        try {
+            $inserted = $this->persistence->executeStatement(
+                'INSERT INTO pages_page (id, slug, created_at) VALUES (?, ?, ?)',
+                [$page->id, $page->slug->value, $page->createdAt->format(self::DATE_TIME)],
+            );
+            if ($inserted instanceof ExecuteStatementFailure && self::DUPLICATE_KEY === $inserted->errorCode) {
+                return InsertPageFailure::SlugTaken;
+            }
+            if (!$inserted instanceof ExecuteStatementFailure) {
+                $inserted = $this->insertRevisionRow($first);
+            }
+            if ($inserted instanceof ExecuteStatementFailure) {
+                $this->logger->error('Page not saved', ['failure' => $inserted, 'page' => $page->id]);
+
+                return InsertPageFailure::DatabaseFailed;
+            }
+            $connection->commit();
+            $isCommitted = true;
+
+            return null;
+        } catch (DbalException $e) {
+            $this->logger->error('Page not saved', ['exception' => $e, 'page' => $page->id]);
+
+            return InsertPageFailure::DatabaseFailed;
+        } finally {
+            if (!$isCommitted) {
+                $this->rollBack($connection);
+            }
+        }
     }
 
     #[\NoDiscard]
     public function insertRevision(Revision $revision): ?InsertRevisionFailure
     {
-        $inserted = $this->persistence->executeStatement(
-            'INSERT INTO pages_revision (id, page_id, number, author_id, created_at, title, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [
-                $revision->id,
-                $revision->pageId,
-                $revision->number,
-                $revision->authorId,
-                $revision->createdAt->format(self::DATE_TIME),
-                $revision->title,
-                self::NO_SEO,
-                BlockJson::encode($revision->blocks),
-            ],
-        );
+        $inserted = $this->insertRevisionRow($revision);
         if ($inserted instanceof ExecuteStatementFailure) {
             if (self::DUPLICATE_KEY === $inserted->errorCode) {
                 return InsertRevisionFailure::NumberTaken;
+            }
+            if (self::MISSING_REFERENCE === $inserted->errorCode) {
+                return InsertRevisionFailure::UnknownPage;
             }
             $this->logger->error('Revision not saved', ['failure' => $inserted, 'page' => $revision->pageId]);
 
@@ -132,21 +221,73 @@ final readonly class SqlPageStore implements PageStore
     }
 
     #[\NoDiscard]
-    public function publish(string $pageId, ?string $revisionId): ?PublishRevisionFailure
+    public function publish(string $pageId, int $number): ?PublishRevisionFailure
     {
-        // The foreign key covers the page too, so the revision of another
-        // page is refused.
-        $published = $this->persistence->executeStatement('UPDATE pages_page SET published_revision_id = ? WHERE id = ?', [$revisionId, $pageId]);
-        if ($published instanceof ExecuteStatementFailure) {
-            if (self::MISSING_REFERENCE === $published->errorCode) {
-                return PublishRevisionFailure::UnknownRevision;
-            }
-            $this->logger->error('Page not published', ['failure' => $published, 'page' => $pageId]);
+        $published = $this->persistence->executeStatement(
+            'UPDATE pages_page page
+            JOIN pages_revision revision ON revision.page_id = page.id AND revision.number = ?
+            SET page.published_revision_id = revision.id
+            WHERE page.id = ?',
+            [$number, $pageId],
+        );
+        // An update that changes nothing counts no rows, also for a
+        // revision that is published already.
+        $revisions = 0 === $published
+            ? $this->persistence->fetchAll('SELECT id FROM pages_revision WHERE page_id = ? AND number = ?', [$pageId, $number])
+            : [[]];
+        if ($published instanceof ExecuteStatementFailure || $revisions instanceof FetchAllFailure) {
+            $this->logger->error('Page not published', ['failure' => $published instanceof ExecuteStatementFailure ? $published : $revisions, 'page' => $pageId]);
 
             return PublishRevisionFailure::DatabaseFailed;
         }
 
-        return null;
+        return [] === $revisions ? PublishRevisionFailure::UnknownRevision : null;
+    }
+
+    #[\NoDiscard]
+    public function unpublish(string $pageId): ?UnpublishPageFailure
+    {
+        $unpublished = $this->persistence->executeStatement(
+            'UPDATE pages_page SET published_revision_id = NULL
+            WHERE id = ? AND NOT EXISTS (SELECT 1 FROM pages_settings WHERE homepage_page_id = pages_page.id)',
+            [$pageId],
+        );
+        $rows = 0 === $unpublished ? $this->pageState($pageId) : [];
+        if ($unpublished instanceof ExecuteStatementFailure || $rows instanceof FetchAllFailure) {
+            $this->logger->error('Page not unpublished', ['failure' => $unpublished instanceof ExecuteStatementFailure ? $unpublished : $rows, 'page' => $pageId]);
+
+            return UnpublishPageFailure::DatabaseFailed;
+        }
+
+        return match (true) {
+            0 !== $unpublished => null,
+            [] === $rows => UnpublishPageFailure::UnknownPage,
+            '1' === self::string($rows[0], 'is_homepage') => UnpublishPageFailure::IsHomepage,
+            default => null,
+        };
+    }
+
+    #[\NoDiscard]
+    public function deletePage(string $pageId): ?DeletePageFailure
+    {
+        $deleted = $this->persistence->executeStatement(
+            'DELETE FROM pages_page
+            WHERE id = ? AND published_revision_id IS NULL AND NOT EXISTS (SELECT 1 FROM pages_settings WHERE homepage_page_id = pages_page.id)',
+            [$pageId],
+        );
+        $rows = 0 === $deleted ? $this->pageState($pageId) : [];
+        if ($deleted instanceof ExecuteStatementFailure || $rows instanceof FetchAllFailure) {
+            $this->logger->error('Page not deleted', ['failure' => $deleted instanceof ExecuteStatementFailure ? $deleted : $rows, 'page' => $pageId]);
+
+            return DeletePageFailure::DatabaseFailed;
+        }
+
+        return match (true) {
+            0 !== $deleted => null,
+            [] === $rows => DeletePageFailure::UnknownPage,
+            '1' === self::string($rows[0], 'is_homepage') => DeletePageFailure::IsHomepage,
+            default => DeletePageFailure::IsPublished,
+        };
     }
 
     #[\NoDiscard]
@@ -163,6 +304,74 @@ final readonly class SqlPageStore implements PageStore
         }
 
         return null;
+    }
+
+    /**
+     * Whether the page is the homepage, or no row for an unknown page.
+     *
+     * @return FetchAllFailure|list<array<string, mixed>>
+     */
+    #[\NoDiscard]
+    private function pageState(string $pageId): array|FetchAllFailure
+    {
+        return $this->persistence->fetchAll(
+            'SELECT settings.id IS NOT NULL AS is_homepage FROM pages_page page LEFT JOIN pages_settings settings ON settings.homepage_page_id = page.id WHERE page.id = ?',
+            [$pageId],
+        );
+    }
+
+    #[\NoDiscard]
+    private function insertRevisionRow(Revision $revision): ExecuteStatementFailure|int
+    {
+        return $this->persistence->executeStatement(
+            'INSERT INTO pages_revision (id, page_id, number, author_id, created_at, title, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $revision->id,
+                $revision->pageId,
+                $revision->number,
+                $revision->authorId,
+                $revision->createdAt->format(self::DATE_TIME),
+                $revision->title,
+                self::NO_SEO,
+                BlockJson::encode($revision->blocks),
+            ],
+        );
+    }
+
+    private function rollBack(Connection $connection): void
+    {
+        try {
+            $connection->rollBack();
+        } catch (DbalException $e) {
+            $this->logger->error('Transaction not rolled back', ['exception' => $e]);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param list<Block>          $blocks
+     */
+    private static function revision(array $row, array $blocks): Revision
+    {
+        return new Revision(
+            self::string($row, 'id'),
+            self::string($row, 'page_id'),
+            (int) self::string($row, 'number'),
+            self::string($row, 'author_id'),
+            self::dateTime($row, 'created_at'),
+            self::string($row, 'title'),
+            $blocks,
+        );
+    }
+
+    /**
+     * A number of a row that a LEFT JOIN may not have found.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function optionalNumber(array $row, string $column): ?int
+    {
+        return null === ($row[$column] ?? null) ? null : (int) self::string($row, $column);
     }
 
     /**

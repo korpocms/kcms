@@ -11,20 +11,26 @@ use Kcms\Core\Rendering\PublicApi\HtmlRenderer;
 use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Pages\Domain\PublicApi\PagesFacade;
+use Kcms\Features\Pages\Domain\PublicApi\PreviewFailure;
 use Kcms\Features\Pages\Domain\PublicApi\PublishedFailure;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\RenderNotFoundFailure;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\RenderPageFailure;
+use Kcms\Features\Pages\Presentation\Html\ViewModels\RenderPreviewFailure;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\SiteViews;
 use Psr\Log\LoggerInterface;
 
 /**
  * Answers every address of the public site (ADR 021): the homepage at "/"
- * and each other page at "/<slug>".
+ * and each other page at "/<slug>". With ?view=preview, a page shows its
+ * latest revision to those who may edit it.
  */
 final readonly class PagesHtmlEntry
 {
     private const string LOGIN = '/app/login?next=';
+
+    /** The query of a preview (ADR 021). */
+    private const string PREVIEW = 'view=preview';
 
     private SiteViews $views;
 
@@ -52,6 +58,9 @@ final readonly class PagesHtmlEntry
             return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
         }
         $slug = '/' === $request->path ? null : substr($request->path, 1);
+        if (null !== $slug && self::PREVIEW === $request->query) {
+            return $this->preview($slug, $request);
+        }
         $page = $this->pages->published($slug);
         if ($page instanceof PublishedFailure) {
             return match ($page) {
@@ -73,15 +82,43 @@ final readonly class PagesHtmlEntry
     }
 
     /**
+     * The latest revision of the page. Who may not see drafts gets the
+     * answer of a missing page, also for a published one.
+     */
+    private function preview(string $slug, Request $request): Response
+    {
+        $page = $this->pages->preview($slug);
+        if ($page instanceof PreviewFailure) {
+            return match ($page) {
+                PreviewFailure::Denied, PreviewFailure::NotFound => $this->notFound($request),
+                PreviewFailure::ContentUnreadable, PreviewFailure::DatabaseFailed => Problem::internalError()->toResponse(),
+            };
+        }
+        $html = $this->views->renderPreview($page);
+
+        return $html instanceof RenderPreviewFailure
+            ? Problem::internalError()->toResponse()
+            : self::unlisted(Response::html((string) $html));
+    }
+
+    /**
      * Never tells whether something exists at the address (ADR 021).
      */
     private function notFound(Request $request): Response
     {
         $isLoggedIn = null !== $this->security->principal()->user;
-        $html = $this->views->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path));
+        $html = $this->views->renderNotFound($isLoggedIn ? null : self::LOGIN.rawurlencode($request->path.(self::PREVIEW === $request->query ? '?'.self::PREVIEW : '')));
 
         return $html instanceof RenderNotFoundFailure
             ? Problem::internalError()->toResponse()
-            : Response::html((string) $html, 404)->withHeader('Cache-Control', 'private, no-store')->withHeader('X-Robots-Tag', 'noindex');
+            : self::unlisted(Response::html((string) $html, 404));
+    }
+
+    /**
+     * Neither kept by caches nor listed by search engines.
+     */
+    private static function unlisted(Response $response): Response
+    {
+        return $response->withHeader('Cache-Control', 'private, no-store')->withHeader('X-Robots-Tag', 'noindex');
     }
 }

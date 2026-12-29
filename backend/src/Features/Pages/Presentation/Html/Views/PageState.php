@@ -12,7 +12,7 @@ use Kcms\Core\Rendering\PublicApi\Html;
 final readonly class PageState
 {
     /**
-     * @param list<Html> $blocks
+     * @param list<null|Html> $blocks null for a block that a preview reports as failed
      */
     public function __construct(
         public string $title,

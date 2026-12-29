@@ -34,7 +34,7 @@ final class BlockValidatorTest extends TestCase
     #[DataProvider('invalidBlocks')]
     public function testAProblemNamesItsField(Block $block, ?string $field, BlockProblemKind $kind): void
     {
-        self::assertEquals(new BlocksInvalid([new BlockProblem(0, $field, $kind)]), self::validate([$block]));
+        self::assertEquals(new BlocksInvalid([new BlockProblem(0, null === $field ? [] : [$field], $kind)]), self::validate([$block]));
     }
 
     /**
@@ -66,8 +66,8 @@ final class BlockValidatorTest extends TestCase
     public function testEveryProblemIsReported(): void
     {
         self::assertEquals(new BlocksInvalid([
-            new BlockProblem(0, 'text', BlockProblemKind::ValueMissing),
-            new BlockProblem(1, null, BlockProblemKind::IdDuplicate),
+            new BlockProblem(0, ['text'], BlockProblemKind::ValueMissing),
+            new BlockProblem(1, [], BlockProblemKind::IdDuplicate),
         ]), self::validate([new Block('a', self::TEXT, []), new Block('a', self::TEXT, ['text' => 'Text'])]));
     }
 

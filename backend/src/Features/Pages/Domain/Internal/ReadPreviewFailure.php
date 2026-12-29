@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Pages\Domain\Internal;
+
+use Kcms\Core\Result\PublicApi\Failure;
+
+enum ReadPreviewFailure implements Failure
+{
+    case NotFound;
+
+    /** The stored content of the page cannot be read; the page is logged. */
+    case ContentUnreadable;
+
+    /** The database could not be used; the error is logged. */
+    case DatabaseFailed;
+}

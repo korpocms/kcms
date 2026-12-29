@@ -9,7 +9,7 @@ use Kcms\Core\Rendering\PublicApi\MarkdownRenderer;
 use Kcms\Features\Pages\Domain\Internal\BlockCatalog;
 use Kcms\Features\Pages\Domain\PublicApi\BlockValues;
 use Kcms\Features\Pages\Domain\PublicApi\PageBlock;
-use Kcms\Features\Pages\Domain\PublicApi\PublishedPage;
+use Kcms\Features\Pages\Domain\PublicApi\PageContent;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\BlockViews;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\RenderBlockFailure;
 use Kcms\Features\Pages\Presentation\Html\ViewModels\RenderNotFoundFailure;
@@ -116,7 +116,7 @@ final class SiteViewsTest extends TestCase
      */
     private function page(?string $siteName, array $blocks): string
     {
-        $html = $this->views($siteName)->renderPage(new PublishedPage('ueber-uns', false, 'Über <uns>', $blocks));
+        $html = $this->views($siteName)->renderPage(new PageContent('ueber-uns', false, 'Über <uns>', $blocks));
         self::assertNotInstanceOf(RenderPageFailure::class, $html);
 
         return (string) $html;

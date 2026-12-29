@@ -15,11 +15,13 @@ final readonly class LayoutState
      * @param string $documentTitle the title of the browser tab
      * @param string $siteName      names the site in the header
      * @param bool   $isIndexed     whether search engines may list the page
+     * @param bool   $isPreview     whether an editor sees the draft of a page
      */
     public function __construct(
         public string $documentTitle,
         public string $siteName,
         public bool $isIndexed,
+        public bool $isPreview,
         public Html $content,
     ) {}
 }

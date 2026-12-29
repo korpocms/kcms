@@ -27,9 +27,9 @@ final readonly class BlockValidator
         $ids = [];
         foreach ($blocks as $index => $block) {
             if (1 !== preg_match('/^[A-Za-z0-9-]{1,64}$/D', $block->id)) {
-                $problems[] = new BlockProblem($index, null, BlockProblemKind::IdMalformed);
+                $problems[] = new BlockProblem($index, [], BlockProblemKind::IdMalformed);
             } elseif (in_array($block->id, $ids, true)) {
-                $problems[] = new BlockProblem($index, null, BlockProblemKind::IdDuplicate);
+                $problems[] = new BlockProblem($index, [], BlockProblemKind::IdDuplicate);
             }
             $ids[] = $block->id;
             $problems = [...$problems, ...$this->problemsOf($index, $block)];
@@ -39,41 +39,44 @@ final readonly class BlockValidator
     }
 
     /**
-     * @return list<BlockProblem>
+     * What is wrong with the value of a field, or null if nothing is.
      */
-    private function problemsOf(int $index, Block $block): array
-    {
-        $definition = $this->catalog->definition($block->type);
-        if (null === $definition) {
-            return [new BlockProblem($index, null, BlockProblemKind::TypeUnknown)];
-        }
-        $problems = [];
-        if ([] !== $block->children) {
-            $problems[] = new BlockProblem($index, null, BlockProblemKind::ChildrenNotAllowed);
-        }
-        $names = array_map(static fn (Field $field): string => $field->name, $definition->fields);
-        foreach (array_keys($block->attributes) as $name) {
-            if (!in_array($name, $names, true)) {
-                $problems[] = new BlockProblem($index, $name, BlockProblemKind::FieldUnknown);
-            }
-        }
-        foreach ($definition->fields as $field) {
-            $kind = self::problemOf($field, $block->attributes[$field->name] ?? null);
-            if (null !== $kind) {
-                $problems[] = new BlockProblem($index, $field->name, $kind);
-            }
-        }
-
-        return $problems;
-    }
-
-    private static function problemOf(Field $field, mixed $value): ?BlockProblemKind
+    public static function problemOf(Field $field, mixed $value): ?BlockProblemKind
     {
         return match (true) {
             $field instanceof TextField => self::textProblem($value, $field->isRequired, $field->maxLength)
                 ?? (is_string($value) && 1 === preg_match('/[\x00-\x1F\x7F]/', $value) ? BlockProblemKind::ValueNotOneLine : null),
             $field instanceof RichTextField => self::textProblem($value, $field->isRequired, $field->maxLength),
         };
+    }
+
+    /**
+     * @return list<BlockProblem>
+     */
+    private function problemsOf(int $index, Block $block): array
+    {
+        $definition = $this->catalog->definition($block->type);
+        if (null === $definition) {
+            return [new BlockProblem($index, [], BlockProblemKind::TypeUnknown)];
+        }
+        $problems = [];
+        if ([] !== $block->children) {
+            $problems[] = new BlockProblem($index, [], BlockProblemKind::ChildrenNotAllowed);
+        }
+        $names = array_map(static fn (Field $field): string => $field->name, $definition->fields);
+        foreach (array_keys($block->attributes) as $name) {
+            if (!in_array($name, $names, true)) {
+                $problems[] = new BlockProblem($index, [$name], BlockProblemKind::FieldUnknown);
+            }
+        }
+        foreach ($definition->fields as $field) {
+            $kind = self::problemOf($field, $block->attributes[$field->name] ?? null);
+            if (null !== $kind) {
+                $problems[] = new BlockProblem($index, [$field->name], $kind);
+            }
+        }
+
+        return $problems;
     }
 
     private static function textProblem(mixed $value, bool $isRequired, int $maxLength): ?BlockProblemKind

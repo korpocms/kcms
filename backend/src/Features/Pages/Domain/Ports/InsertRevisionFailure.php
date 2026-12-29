@@ -8,6 +8,8 @@ use Kcms\Core\Result\PublicApi\Failure;
 
 enum InsertRevisionFailure implements Failure
 {
+    case UnknownPage;
+
     /** The page already has a revision with the number. */
     case NumberTaken;
 

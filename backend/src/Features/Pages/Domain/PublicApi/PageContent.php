@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Kcms\Features\Pages\Domain\PublicApi;
 
 /**
- * A published page as visitors see it.
+ * What a page shows: its published revision for visitors, or its latest
+ * one for a preview.
  */
-final readonly class PublishedPage
+final readonly class PageContent
 {
     /**
-     * @param bool            $isHomepage whether it is shown at "/" instead of its slug
+     * @param bool            $isHomepage whether visitors see it at "/" instead of its slug
      * @param list<PageBlock> $blocks
      */
     public function __construct(
