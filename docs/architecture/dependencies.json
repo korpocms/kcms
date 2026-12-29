@@ -250,26 +250,29 @@
         "i18n": { "layer": "cross-cutting", "restricted": true, "uses": [] },
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
         "search-query": { "layer": "cross-cutting", "uses": [] },
-        "network": { "layer": "data-access", "uses": ["logging"] },
+        "network": { "layer": "data-access", "uses": ["logging", "result"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
         "plugin-loader": {
           "layer": "data-access",
           "restricted": true,
           "uses": ["network", "logging"],
           "packages": ["package:plugin-api"]
-        }
+        },
+        "result": { "layer": "foundation", "uses": [] }
       },
       "allow": {
         "feature:presentation.entry": [
           "feature:presentation.view-models",
           "feature:presentation.views",
           "feature:domain.public-api",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.view-models": [
           "feature:presentation.views",
           "feature:domain.public-api",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.views": [
           "feature:presentation.messages",
@@ -287,7 +290,8 @@
           "feature:domain.extensions",
           "feature:domain.model",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:domain.assembly": [
           "feature:domain.internal",
@@ -296,22 +300,25 @@
           "feature:domain.model",
           "feature:data-access",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:domain.internal": [
           "feature:domain.ports",
           "feature:domain.extensions",
           "feature:domain.model",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
-        "feature:domain.ports": ["feature:domain.model"],
+        "feature:domain.ports": ["feature:domain.model", "core:layer:foundation"],
         "feature:domain.extensions": [],
-        "feature:domain.model": [],
+        "feature:domain.model": ["core:layer:foundation"],
         "feature:data-access": [
           "feature:domain.ports",
           "feature:domain.model",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "app:composition": [
           "app:presentation",
@@ -322,12 +329,14 @@
           "feature:presentation.entry",
           "core:layer:data-access",
           "core:layer:cross-cutting",
+          "core:layer:foundation",
           "package:plugin-api"
         ],
         "app:presentation": [
           "app:workflows",
           "feature:presentation.entry",
           "core:layer:cross-cutting",
+          "core:layer:foundation",
           "core:i18n",
           "design-system:icons",
           "design-system:atoms",
@@ -339,13 +348,15 @@
         "app:workflows": [
           "feature:domain.public-api",
           "feature:domain.extensions",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "app:plugins": [
           "feature:domain.public-api",
           "feature:domain.extensions",
           "core:plugin-loader",
           "core:layer:cross-cutting",
+          "core:layer:foundation",
           "package:plugin-api"
         ],
         "design-system:primitives": [],
