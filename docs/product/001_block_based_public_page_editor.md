@@ -123,8 +123,20 @@ The first version lets administrators build simple pages:
   unpublished changes. Creating a page asks for its title and address;
   the address is suggested from the title.
 - **Editor:** blocks are added, filled in, reordered, and removed, by
-  pointer or keyboard. The first block is a text with an optional
-  heading.
+  pointer or keyboard.
+- **Blocks:** a text with an optional heading; an opener ("Aufmacher")
+  with heading, text, up to two buttons, and an image in one of three
+  layouts; an image with text beside it; a gallery whose layout follows
+  the number of images; and image cards. A page always has exactly one
+  main heading: the heading of an opener at the start replaces the title
+  of the page.
+- **Images:** every image field opens the same picker, which offers the
+  images of the website and uploads new ones. The editor asks for a
+  description of each image unless it is marked as decorative. An image
+  that the latest or the published version of a page shows cannot be
+  deleted; the picker names the pages.
+- **Links:** a button leads to a page of the website or to a web, mail,
+  or phone address. Links to pages that are not published are left out.
 - **Saving and publishing:** saving never changes what visitors see. A
   preview in a new tab shows the last saved state. Pages can be published
   and taken back, and deleted while they are not published.

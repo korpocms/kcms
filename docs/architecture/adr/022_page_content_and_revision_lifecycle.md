@@ -195,6 +195,15 @@ remain queryable and attributable in the database.
 -   The block tree is a JSON list of
     `{"id", "type", "attributes", "children"}`. `children` is always
     empty until blocks can be nested.
+-   Page images are rows of `website_media` and files in the storage
+    (ADR 019) below `core/website/`. An upload is always re-encoded, so
+    it carries no metadata and no foreign content: as PNG if it has
+    transparency, otherwise as JPEG. Three sizes are kept, at most 480,
+    960, and 1920 pixels on the longer side.
+-   Blocks refer to images and pages by ID. Saving checks that they
+    exist. An image used by the latest or the published revision of a
+    page cannot be deleted; an older revision may refer to an image that
+    is gone, which rendering leaves out.
 -   The first version of the editor covers part of this decision:
     -   **Saving:** each save appends a revision and names the revision
         it is based on. If another one was saved since, the save is
@@ -263,6 +272,7 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Record page images  Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Record first editor Project stakeholders
   2026-12-29  Record the tables   Project stakeholders

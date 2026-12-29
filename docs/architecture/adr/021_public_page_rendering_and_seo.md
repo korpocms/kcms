@@ -223,6 +223,11 @@ leaves the public site without explanation.
     once the setup is finished. Before that, and at `/` until a homepage
     is published, a placeholder page stands in. Installation does not
     provision a homepage yet.
+-   Every page has exactly one `h1`: its title, or the heading of a hero
+    that is the first block, which then replaces the title. Blocks head
+    themselves with `h2`, and the cards below such a heading with `h3`.
+-   Images have `width`, `height`, `srcset`, and `sizes`, and load lazily
+    except in the first block. Their addresses are described in ADR 041.
 -   Public pages load no JavaScript. Their style sheet is
     `/content/website/public.css` (ADR 041).
 -   `/<slug>?view=preview` renders the latest saved revision for holders
@@ -283,6 +288,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Settle the headings Project stakeholders
   2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Define login return Project stakeholders
   2026-12-29  Record the preview  Project stakeholders

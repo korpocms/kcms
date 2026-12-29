@@ -222,6 +222,13 @@ uploaded HTML or SVG file from running as part of the app.
 -   `WebsiteContentEntry` delivers the style sheet of the public pages at
     `/content/website/public.css`, revalidated by its `ETag` in the same
     way.
+-   The same entry delivers page images at `/content/website/media/<id>`,
+    and in one of the sizes at `/small`, `/medium`, or `/large` below it;
+    without a size, `/<id>` answers with the large one. They are
+    public to anyone who knows the address, also before a page shows
+    them, which the image picker says. An image never changes under its
+    ID, so it is sent with `Cache-Control: public, max-age=31536000,
+    immutable`.
 
 ## Security Considerations
 
@@ -252,6 +259,8 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the images of    Project stakeholders
+                          the public pages
   2026-12-29              Call the pages feature  Project stakeholders
                           Website (ADR 023)
   2026-12-29              Record the style sheet  Project stakeholders
