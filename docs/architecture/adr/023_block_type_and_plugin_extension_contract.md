@@ -204,6 +204,12 @@ preview using the same implementation.
 
 ## Implementation Notes
 
+-   `BlockCatalog` of the pages feature holds the block definitions, each
+    a type, a label, and a list of typed fields, and `BlockValidator`
+    checks blocks against them. `BlockViews` chooses the view of a type.
+    The first block type is `core/text/v1`.
+-   Formatted text is stored as Markdown and rendered by
+    `MarkdownRenderer` of core `Rendering` (ADR 028).
 -   Validate block types, attributes, and allowed child relationships
     when page revisions are saved.
 -   Keep the data schema separate from editor-control hints, even when
@@ -255,6 +261,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Record the block        Project stakeholders
+                          catalog as built
   2026-12-22              Show internal events to Project stakeholders
                           members with
                           events.view; answer
