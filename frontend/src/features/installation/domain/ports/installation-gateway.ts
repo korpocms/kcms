@@ -1,3 +1,4 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   AdministratorOutcome,
   ClaimOutcome,
@@ -13,7 +14,7 @@ import type {
  * implements.
  */
 export type InstallationGateway = {
-  status(): Promise<SetupStatus>;
+  status(signal: AbortSignal): Promise<RequestResult<SetupStatus>>;
   claim(code: string): Promise<ClaimOutcome>;
   configureDatabase(connection: DatabaseConnection): Promise<DatabaseOutcome>;
   migrate(): Promise<MigrationOutcome>;

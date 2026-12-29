@@ -67,7 +67,7 @@ export function composeApp(): ReactElement {
   const rpc = createLegacyRpcClient(network.rpc);
   const files = createLegacyFileClient(network.files);
   const accessFacade = createAccessFacade(rpc);
-  const installationFacade = createInstallationFacade(rpc);
+  const installationFacade = createInstallationFacade(network.rpc);
   const membersFacade = createMembersFacade(rpc);
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const bierfamilieFacade = createBierfamilieFacade(rpc);
@@ -89,7 +89,7 @@ export function composeApp(): ReactElement {
   const router = createAppRouter({
     colorScheme,
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
-    setupFinished: () => setupFinished(queryClient, installationFacade),
+    setupFinished: () => setupFinished(readCache, installationFacade),
     currentUser: async () => {
       const session = await currentSession(queryClient, accessFacade);
       network.setParallelRequests(session.parallelRequests);

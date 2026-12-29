@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * How far the setup has come, as this browser sees it (ADR 025):
  * nobody holds a claim, someone else holds it, this browser holds it and
@@ -61,13 +63,15 @@ export type SetupInterruption =
   | { readonly kind: "wrong-state" };
 
 /**
- * How entering the setup code ended.
+ * How entering the setup code ended. The outcomes of all steps include
+ * the failures of the request.
  */
 export type ClaimOutcome =
   | { readonly kind: "claimed"; readonly status: SetupStatus }
   | { readonly kind: "wrong-code" }
   | { readonly kind: "throttled"; readonly retryAfterSeconds: number }
-  | { readonly kind: "wrong-state" };
+  | { readonly kind: "wrong-state" }
+  | RequestFailure;
 
 /**
  * How connecting the database ended.
@@ -76,14 +80,16 @@ export type DatabaseOutcome =
   | { readonly kind: "configured"; readonly status: SetupStatus }
   | { readonly kind: "connection-failed" }
   | { readonly kind: "privilege-missing" }
-  | SetupInterruption;
+  | SetupInterruption
+  | RequestFailure;
 
 /**
  * How running the core migrations ended.
  */
 export type MigrationOutcome =
   | { readonly kind: "migrated"; readonly status: SetupStatus }
-  | SetupInterruption;
+  | SetupInterruption
+  | RequestFailure;
 
 /**
  * How creating the first administrator ended. rejected means the server
@@ -92,4 +98,5 @@ export type MigrationOutcome =
 export type AdministratorOutcome =
   | { readonly kind: "created"; readonly status: SetupStatus }
   | { readonly kind: "rejected" }
-  | SetupInterruption;
+  | SetupInterruption
+  | RequestFailure;
