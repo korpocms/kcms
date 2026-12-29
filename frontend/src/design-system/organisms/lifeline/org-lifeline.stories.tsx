@@ -3,6 +3,7 @@ import { expect, fn } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgLifeline } from "./org-lifeline.tsx";
 import { OrgFilterMenu } from "../filter-menu/org-filter-menu.tsx";
+import { OrgSearchFilter } from "../search-filter/org-search-filter.tsx";
 
 const meta = {
   title: "Organisms/Lifeline",
@@ -83,6 +84,37 @@ export const Steps: Story = {
     await expect(
       canvas.getAllByText("15.10.2022 · Bierfamilie")[0],
     ).toBeVisible();
+  },
+};
+
+// A search filter measures its own width, so beside the title it must be
+// given room instead of sticking out past the section.
+export const SearchFilterBesideTitle: Story = {
+  args: {
+    filter: (
+      <OrgSearchFilter
+        filter={{
+          tagLabels: {
+            edit: (title) => `${title} ändern`,
+            remove: (title) => `Filter ${title} entfernen`,
+          },
+          label: "Filter",
+          selectAll: "Alle auswählen",
+          only: "nur",
+          sections: [],
+          reset: { label: "Filter zurücksetzen", onReset: fn() },
+        }}
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    for (const button of canvas.getAllByRole("button", { name: "Filter" })) {
+      const section = button.closest("section");
+      await expect(section).not.toBeNull();
+      await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+        (section?.getBoundingClientRect().right ?? 0) + 1,
+      );
+    }
   },
 };
 

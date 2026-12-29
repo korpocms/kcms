@@ -7,6 +7,15 @@ export const section = sectionWithBlock;
 
 export const header = sectionHeader;
 
+// The filter measures its own width to shrink to its icon, so it has none
+// of its own: it takes the room the title leaves, and at least a button's.
+// A plain filter menu, narrower than that room, sits at its end.
+export const headerFilter = style({
+  flex: "1 1 0",
+  minWidth: vars.size.interaction.regular,
+  textAlign: "end",
+});
+
 export const list = style({
   display: "flex",
   flexDirection: "column",

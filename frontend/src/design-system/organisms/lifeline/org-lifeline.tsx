@@ -11,6 +11,7 @@ import {
   body,
   entry,
   header,
+  headerFilter,
   line,
   list,
   filledMarkers,
@@ -80,7 +81,9 @@ export function OrgLifeline(props: {
             font="label"
             element={`h${level}` as const}
           />
-          {props.filter}
+          {props.filter !== undefined && (
+            <div className={headerFilter}>{props.filter}</div>
+          )}
         </div>
       )}
       {props.entries.length === 0 ? (
