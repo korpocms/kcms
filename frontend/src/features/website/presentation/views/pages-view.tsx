@@ -14,7 +14,8 @@ import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/o
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { websiteMessages } from "../messages/website-messages";
-import { type FieldError, textError } from "./block-field";
+import { textError } from "./block-field";
+import type { FieldError } from "./editor-field";
 import { type PageStatus, pageBadges } from "./page-badges";
 
 /** A page in the list. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Field, Page } from "../model/pages";
+import type { Field, LinkTarget, Page } from "../model/pages";
 import {
   fieldIssue,
   isSlug,
@@ -108,5 +108,65 @@ describe("values", () => {
       },
       page.blocks[1],
     ]);
+  });
+});
+
+const field = (kind: "image" | "link", isRequired: boolean): Field => ({
+  kind,
+  name: "f",
+  label: "Feld",
+  isRequired,
+});
+
+describe("an image", () => {
+  const issue = (imageId: string | null, alt: string, isDecorative: boolean) =>
+    fieldIssue(field("image", true), {
+      kind: "image",
+      imageId,
+      alt,
+      isDecorative,
+    });
+
+  it("needs a description unless it is decorative", () => {
+    expect(issue(null, "", false)).toBe("required");
+    expect(issue("i", " ", false)).toBe("alt-missing");
+    expect(issue("i", "", true)).toBe("none");
+    expect(issue("i", "Haus", false)).toBe("none");
+    expect(issue("i", "x".repeat(301), false)).toBe("too-long");
+  });
+});
+
+describe("a link", () => {
+  const issue = (label: string, target: LinkTarget, isRequired = false) =>
+    fieldIssue(field("link", isRequired), { kind: "link", label, target });
+
+  it("needs a target and a label", () => {
+    expect(issue("", { kind: "none" })).toBe("none");
+    expect(issue("", { kind: "none" }, true)).toBe("required");
+    expect(issue("", { kind: "page", pageId: "p" })).toBe("label-missing");
+    expect(issue("Mehr", { kind: "page", pageId: null })).toBe(
+      "target-missing",
+    );
+    expect(issue("Mehr", { kind: "page", pageId: "p" })).toBe("none");
+  });
+
+  it("leads only to safe addresses", () => {
+    const address = (url: string) => issue("Mehr", { kind: "address", url });
+    for (const url of [
+      " https://verein.example/ü?a=b ",
+      "mailto:info@verein.example",
+      "tel:+49-30-1234",
+    ]) {
+      expect(address(url)).toBe("none");
+    }
+    for (const url of [
+      "javascript:alert(1)",
+      "http://verein.example",
+      "verein.example",
+      "/app/",
+    ]) {
+      expect(address(url)).toBe("address-invalid");
+    }
+    expect(address(" ")).toBe("target-missing");
   });
 });

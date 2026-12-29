@@ -77,6 +77,18 @@ const meta = preview.meta({
   },
   args: {
     state: loaded({}),
+    pages: [{ id: "p-1", name: "Unser Haus (/unser-haus)" }],
+    picker: {
+      state: { kind: "closed" },
+      onSelect: fn(),
+      onUpload: fn(),
+      onChoose: fn(),
+      onClose: fn(),
+      onAskDelete: fn(),
+      onDeleteClose: fn(),
+      onDeleteConfirm: fn(),
+    },
+    onPickImage: fn(),
     onTitleChange: fn(),
     onValueChange: fn(),
     onAddBlock: fn(),

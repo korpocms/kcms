@@ -14,3 +14,10 @@ export const pageRead = (facade: WebsiteFacade, id: string) =>
     key: ["website", "page", id],
     run: (signal) => facade.page(id, signal),
   });
+
+/** The images uploaded for the pages. */
+export const imagesRead = (facade: WebsiteFacade) =>
+  defineRead({
+    key: ["website", "images"],
+    run: (signal) => facade.images(signal),
+  });

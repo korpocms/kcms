@@ -4,11 +4,17 @@ import {
   type Field,
   type FieldValue,
   fieldIssue,
+  imagePreviewUrl,
+  type ListEntry,
+  MAX_ALT_LENGTH,
+  MAX_LINK_LABEL_LENGTH,
+  type NamedValue,
+  newEntry,
   type Page,
   type RevisionProblem,
   titleIssue,
 } from "../../domain/public-api/website-facade";
-import type { EditorField } from "../views/block-field";
+import type { EditorChange, EditorField } from "../views/editor-field";
 import type { EditorBlock } from "../views/page-editor-view";
 
 /**
@@ -32,15 +38,107 @@ export function draftOf(page: Page): PageDraft {
 
 /** The draft with a block at another index. */
 export function moved(draft: PageDraft, id: string, to: number): PageDraft {
-  const block = draft.blocks.find((entry) => entry.id === id);
-  if (block === undefined) {
-    return draft;
+  return { ...draft, blocks: movedTo(draft.blocks, id, to) };
+}
+
+function movedTo<Item extends { readonly id: string }>(
+  items: readonly Item[],
+  id: string,
+  to: number,
+): readonly Item[] {
+  const item = items.find((entry) => entry.id === id);
+  if (item === undefined) {
+    return items;
   }
-  const others = draft.blocks.filter((entry) => entry.id !== id);
-  return {
-    ...draft,
-    blocks: [...others.slice(0, to), block, ...others.slice(to)],
-  };
+  const others = items.filter((entry) => entry.id !== id);
+  return [...others.slice(0, to), item, ...others.slice(to)];
+}
+
+/**
+ * The draft after a change to one field of a block. A change to a list
+ * says what happens to its entries; addedId names one that is added.
+ */
+export function withChange(
+  draft: PageDraft,
+  types: readonly BlockType[],
+  blockId: string,
+  fieldName: string,
+  change: EditorChange,
+  addedId: string,
+): PageDraft {
+  const block = draft.blocks.find((entry) => entry.id === blockId);
+  const field = types
+    .find((entry) => entry.type === block?.type)
+    ?.fields.find((entry) => entry.name === fieldName);
+  const value = block?.values.find((entry) => entry.name === fieldName)?.value;
+  return field === undefined || value === undefined
+    ? draft
+    : withValue(
+        draft,
+        blockId,
+        fieldName,
+        changed(field, value, change, addedId),
+      );
+}
+
+function changed(
+  field: Field,
+  value: FieldValue,
+  change: EditorChange,
+  addedId: string,
+): FieldValue {
+  if (!("entries" in change)) {
+    return change;
+  }
+  return field.kind === "list" && value.kind === "list"
+    ? {
+        ...value,
+        entries: changedEntries(field, value.entries, change.entries, addedId),
+      }
+    : value;
+}
+
+function changedEntries(
+  field: Extract<Field, { kind: "list" }>,
+  entries: readonly ListEntry[],
+  change: Extract<EditorChange, { kind: "list" }>["entries"],
+  addedId: string,
+): readonly ListEntry[] {
+  switch (change.kind) {
+    case "add":
+      return [...entries, newEntry(addedId, field.fields)];
+    case "move":
+      return movedTo(entries, change.id, change.toIndex);
+    case "remove":
+      return entries.filter((entry) => entry.id !== change.id);
+    case "change": {
+      const changedField = field.fields.find(
+        (entry) => entry.name === change.field,
+      );
+      return changedField === undefined
+        ? entries
+        : entries.map((entry) =>
+            entry.id === change.id
+              ? {
+                  ...entry,
+                  values: entry.values.map((named) =>
+                    named.name === change.field
+                      ? {
+                          ...named,
+                          value: changed(
+                            changedField,
+                            named.value,
+                            change.change,
+                            addedId,
+                          ),
+                        }
+                      : named,
+                  ),
+                }
+              : entry,
+          );
+    }
+  }
 }
 
 /** The draft with another value in one field. */
@@ -73,10 +171,16 @@ export function isValid(
   return (
     titleIssue(draft.title) === "none" &&
     editorBlocks(draft, types, true, []).every(
-      (block) =>
-        block.kind === "known" &&
-        block.fields.every((field) => field.error === "none"),
+      (block) => block.kind === "known" && block.fields.every(hasNoError),
     )
+  );
+}
+
+function hasNoError(field: EditorField): boolean {
+  return (
+    field.error === "none" &&
+    (field.control.kind !== "list" ||
+      field.control.entries.every((entry) => entry.fields.every(hasNoError)))
   );
 }
 
@@ -105,38 +209,114 @@ export function editorBlocks(
       refused: problems.some((problem) => problem.kind === "block")
         ? "yes"
         : "no",
-      fields: type.fields.flatMap((field) => {
-        const value = block.values.find((entry) => entry.name === field.name);
-        if (value === undefined) {
-          return [];
-        }
-        const issue = checked ? fieldIssue(field, value.value) : "none";
-        const isRefused = problems.some(
-          (problem) => problem.kind === "field" && problem.field === field.name,
-        );
-        return [
-          {
-            name: field.name,
-            label: field.label,
-            isRequired: field.isRequired,
-            error: issue === "none" && isRefused ? "refused" : issue,
-            control: controlOf(field, value.value),
-          },
-        ];
-      }),
+      fields: editorFields(
+        type.fields,
+        block.values,
+        checked,
+        problems.flatMap((problem) =>
+          problem.kind === "field" ? [problem.path] : [],
+        ),
+      ),
     };
   });
 }
 
-/** The control of a field with its value. */
-function controlOf(field: Field, value: FieldValue): EditorField["control"] {
+/**
+ * The fields of a block or of an entry of a list. The refused paths lead
+ * from here to the values the backend refused.
+ */
+function editorFields(
+  fields: readonly Field[],
+  values: readonly NamedValue[],
+  checked: boolean,
+  refused: readonly (readonly string[])[],
+): readonly EditorField[] {
+  return fields.flatMap((field) => {
+    const value = values.find((entry) => entry.name === field.name)?.value;
+    const paths = refused
+      .filter(([name]) => name === field.name)
+      .map((path) => path.slice(1));
+    const control =
+      value === undefined ? null : controlOf(field, value, checked, paths);
+    if (value === undefined || control === null) {
+      return [];
+    }
+    const issue = checked ? fieldIssue(field, value) : "none";
+    const isRefused = paths.some((path) => path.length === 0);
+    return [
+      {
+        name: field.name,
+        label: field.label,
+        isRequired: field.isRequired,
+        error: issue === "none" && isRefused ? "refused" : issue,
+        control,
+      },
+    ];
+  });
+}
+
+/** The control of a field with its value, or null if they do not match. */
+function controlOf(
+  field: Field,
+  value: FieldValue,
+  checked: boolean,
+  refused: readonly (readonly string[])[],
+): EditorField["control"] | null {
   switch (field.kind) {
     case "text":
     case "richText":
-      return {
-        kind: field.kind,
-        text: value.text,
-        maxLength: field.maxLength,
-      };
+      return value.kind === "text"
+        ? { kind: field.kind, text: value.text, maxLength: field.maxLength }
+        : null;
+    case "choice":
+      return value.kind === "choice"
+        ? { ...value, options: field.options }
+        : null;
+    case "image":
+      return value.kind === "image"
+        ? {
+            ...value,
+            preview:
+              value.imageId === null
+                ? { kind: "none" }
+                : {
+                    kind: value.isDecorative ? "decorative" : "described",
+                    src: imagePreviewUrl(value.imageId),
+                  },
+            maxLength: MAX_ALT_LENGTH,
+          }
+        : null;
+    case "link":
+      return value.kind === "link"
+        ? {
+            ...value,
+            targets: field.isRequired
+              ? ["page", "address"]
+              : ["none", "page", "address"],
+            maxLength: MAX_LINK_LABEL_LENGTH,
+          }
+        : null;
+    case "list":
+      return value.kind === "list"
+        ? {
+            kind: "list",
+            entryLabel: field.entryLabel,
+            minEntries: field.minEntries,
+            maxEntries: field.maxEntries,
+            addState:
+              value.entries.length < field.maxEntries ? "enabled" : "disabled",
+            entries: value.entries.map((entry) => ({
+              id: entry.id,
+              fields: editorFields(
+                field.fields,
+                entry.values,
+                checked,
+                refused
+                  .filter(([id]) => id === entry.id)
+                  .map((path) => path.slice(1)),
+              ),
+            })),
+          }
+        : null;
   }
 }

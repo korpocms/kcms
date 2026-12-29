@@ -19,12 +19,14 @@ import type { PageHeaderAction } from "../../../../design-system/organisms/page-
 import { OrgSortableGroups } from "../../../../design-system/organisms/sortable-groups/org-sortable-groups.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import { websiteMessages } from "../messages/website-messages";
-import {
-  BlockField,
-  type EditorField,
-  type EditorValue,
-  type FieldError,
-} from "./block-field";
+import { BlockField } from "./block-field";
+import type {
+  EditorChange,
+  EditorField,
+  FieldError,
+  FieldResources,
+} from "./editor-field";
+import { ImagePicker, type ImagePickerProps } from "./image-picker";
 import { type PageStatus, pageBadges } from "./page-badges";
 import { titleErrorText } from "./pages-view";
 
@@ -112,9 +114,9 @@ export type PageEditorState = {
 
 type Messages = (typeof websiteMessages)["de-DE"];
 
-type EditorActions = {
+type EditorActions = FieldResources & {
   onTitleChange: (title: string) => void;
-  onValueChange: (blockId: string, field: string, value: EditorValue) => void;
+  onValueChange: (blockId: string, field: string, change: EditorChange) => void;
   onAddBlock: (type: string) => void;
   onMoveBlock: (id: string, toIndex: number) => void;
   onRemoveBlock: (id: string) => void;
@@ -132,7 +134,7 @@ type EditorActions = {
  * forms come from the fields the API declares for each block.
  */
 export function PageEditorView(
-  props: EditorActions & { state: PageEditorState },
+  props: EditorActions & { state: PageEditorState; picker: ImagePickerProps },
 ): ReactElement {
   const messages = useMessages(websiteMessages);
   const { content } = props.state;
@@ -221,6 +223,7 @@ export function PageEditorView(
                 confirmState={props.state.dialogState}
                 title={form.pageTitle}
               />
+              <ImagePicker {...props.picker} />
               <AtomToast state={toastState(props.state.toast, messages)} />
             </>
           }
@@ -348,7 +351,11 @@ function BlockList(
           id: block.id,
           title,
           fields: (
-            <BlockFields block={block} onValueChange={props.onValueChange} />
+            <BlockFields
+              block={block}
+              resources={props}
+              onValueChange={props.onValueChange}
+            />
           ),
           moveUpLabel: messages.editor.moveUp(title),
           moveDownLabel: messages.editor.moveDown(title),
@@ -372,6 +379,7 @@ function blockLabel(block: EditorBlock, messages: Messages): string {
 
 function BlockFields(props: {
   block: EditorBlock;
+  resources: FieldResources;
   onValueChange: EditorActions["onValueChange"];
 }): ReactElement {
   const messages = useMessages(websiteMessages);
@@ -389,8 +397,9 @@ function BlockFields(props: {
             <BlockField
               key={entry.name}
               field={entry}
-              onChange={(value) =>
-                props.onValueChange(block.id, entry.name, value)
+              resources={props.resources}
+              onChange={(change) =>
+                props.onValueChange(block.id, entry.name, change)
               }
             />
           ))}

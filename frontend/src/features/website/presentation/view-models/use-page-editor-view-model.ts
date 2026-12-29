@@ -5,7 +5,6 @@ import { useReadCache } from "../../../../core/query/public-api/read-cache";
 import { useChange } from "../../../../core/query/public-api/use-change";
 import { useRead } from "../../../../core/query/public-api/use-read";
 import {
-  type FieldValue,
   newBlock,
   type Page,
   type WebsiteFacade,
@@ -14,6 +13,7 @@ import {
   type RevisionProblem,
   titleIssue,
 } from "../../domain/public-api/website-facade";
+import type { EditorChange } from "../views/editor-field";
 import type {
   EditorDialog,
   EditorForm,
@@ -27,9 +27,10 @@ import {
   isValid,
   moved,
   type PageDraft,
-  withValue,
+  withChange,
 } from "./page-draft";
-import { pageRead, pagesRead } from "./pages-queries";
+import { imagesRead, pageRead, pagesRead } from "./pages-queries";
+import { useImagePickerViewModel } from "./use-image-picker-view-model";
 
 /**
  * The state and actions of the page editor. Changes stay in the browser
@@ -45,6 +46,8 @@ export function usePageEditorViewModel(
   const read = pageRead(facade, pageId);
   const loading = useRead(read);
   const page = latestData(loading) ?? null;
+  const pages = latestData(useRead(pagesRead(facade))) ?? [];
+  const { picker, open } = useImagePickerViewModel(facade);
   const [draft, setDraft] = useState<PageDraft | null>(null);
   const [checked, setChecked] = useState(false);
   const [refused, setRefused] = useState<readonly RevisionProblem[]>([]);
@@ -81,6 +84,7 @@ export function usePageEditorViewModel(
               ? null
               : { ...current, baseRevision: outcome.latestRevision },
           );
+          void cache.invalidate(imagesRead(facade).key);
           setChecked(false);
           setRefused([]);
           setNotice("none");
@@ -272,14 +276,24 @@ export function usePageEditorViewModel(
       edit((current) => ({ ...current, title }));
       setRefused((all) => all.filter((problem) => problem.kind !== "title"));
     },
-    onValueChange: (blockId: string, field: string, value: FieldValue) => {
-      edit((current) => withValue(current, blockId, field, value));
+    pages: pages.map((entry) => ({
+      id: entry.id,
+      name: `${entry.title} (/${entry.slug})`,
+    })),
+    picker,
+    onPickImage: open,
+    onValueChange: (blockId: string, field: string, change: EditorChange) => {
+      const types = page?.blockTypes ?? [];
+      const addedId = crypto.randomUUID();
+      edit((current) =>
+        withChange(current, types, blockId, field, change, addedId),
+      );
       setRefused((all) =>
         all.filter(
           (problem) =>
             problem.kind !== "field" ||
             problem.blockId !== blockId ||
-            problem.field !== field,
+            problem.path[0] !== field,
         ),
       );
     },
