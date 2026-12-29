@@ -241,6 +241,7 @@ are not listed: their dependencies are the core module tables.
 | `Database` | data-access | | `Configuration`, `Logging`, `Clock`, `Performance`, `Result` |
 | `Network` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
 | `Storage` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
+| `Images` | data-access | | `Result` |
 | `Mail` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering`, `Result` |
 | `Scheduler` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Result` |
 | `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `Result`, `package:plugin-api` |
@@ -326,6 +327,8 @@ ADRs:
 -   `Security`: identities and permission checks (ADR 027).
 -   `Database`: provides the entity manager (ADR 006).
 -   `Scheduler`: scheduled work (ADR 033).
+-   `Images`: decoding, scaling, and re-encoding uploaded images
+    (ADR 048).
 -   `Mail`: outgoing mail (ADR 031).
 -   `Rendering`: server-side HTML rendering (ADR 028).
 -   `Logging`: the log, written through a sink port that `Database`
@@ -567,6 +570,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add the Images core     Project stakeholders
+                          module (ADR 048)
   2026-12-29              Add the TypeScript      Project stakeholders
                           query core module (ADR
                           037)

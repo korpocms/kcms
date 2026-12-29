@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Photos\DataAccess;
 
+use Kcms\Core\Images\PublicApi\DecodeImageFailure;
+use Kcms\Core\Images\PublicApi\Image;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Photos\Domain\Model\ImageSize;
 use Kcms\Features\Photos\Domain\Model\StoredImage;
@@ -39,12 +41,13 @@ final readonly class GdPhotoFiles implements PhotoFiles
     #[\NoDiscard]
     public function store(string $id, string $sourcePath): StoredImage|StorePhotoFailure
     {
-        if (!function_exists('imagecreatetruecolor') || !function_exists('imagejpeg') || !function_exists('imagecreatefromjpeg')) {
-            return StorePhotoFailure::ProcessingUnavailable;
-        }
-        $image = $this->decode($sourcePath);
-        if (!$image instanceof \GdImage) {
-            return $image;
+        $image = Image::decode($sourcePath, self::MAX_SIDE);
+        if ($image instanceof DecodeImageFailure) {
+            return match ($image) {
+                DecodeImageFailure::ProcessingUnavailable => StorePhotoFailure::ProcessingUnavailable,
+                DecodeImageFailure::UnsupportedImage => StorePhotoFailure::UnsupportedImage,
+                DecodeImageFailure::TooLarge => StorePhotoFailure::TooLarge,
+            };
         }
         $shard = dirname($this->path($id, ImageSize::Original));
         if (!is_dir($shard) && !@mkdir($shard, 0o770, true) && !is_dir($shard)) {
@@ -56,12 +59,7 @@ final readonly class GdPhotoFiles implements PhotoFiles
         $size = 0;
         foreach (ImageSize::cases() as $imageSize) {
             $target = $this->path($id, $imageSize);
-            // Written next to the target first and renamed over it, so a
-            // reader sees the whole file or none.
-            $partial = $target.'.part';
-            $scaled = self::scaled($image, $imageSize->longestSide());
-            if (null === $scaled || !@imagejpeg($scaled, $partial, self::QUALITY) || !@rename($partial, $target)) {
-                @unlink($partial);
+            if (null !== $image->writeJpeg($target, $imageSize->longestSide(), self::QUALITY)) {
                 foreach ($written as $path) {
                     @unlink($path);
                 }
@@ -73,7 +71,7 @@ final readonly class GdPhotoFiles implements PhotoFiles
             clearstatcache(true, $target);
             $size += (int) @filesize($target);
         }
-        [$width, $height] = self::scaledSize($image, ImageSize::Original->longestSide());
+        [$width, $height] = $image->scaledSize(ImageSize::Original->longestSide());
 
         return new StoredImage($width, $height, $size);
     }
@@ -147,71 +145,5 @@ final readonly class GdPhotoFiles implements PhotoFiles
         }
 
         return $path;
-    }
-
-    /**
-     * The decoded image, if it is a JPEG, PNG, or WebP of an accepted
-     * size; the type comes from the content, never from the name.
-     */
-    #[\NoDiscard]
-    private function decode(string $sourcePath): \GdImage|StorePhotoFailure
-    {
-        $type = new \finfo(FILEINFO_MIME_TYPE)->file($sourcePath);
-        $dimensions = @getimagesize($sourcePath);
-        if (false === $dimensions || $dimensions[0] < 1 || $dimensions[1] < 1) {
-            return StorePhotoFailure::UnsupportedImage;
-        }
-        if (max($dimensions[0], $dimensions[1]) > self::MAX_SIDE) {
-            return StorePhotoFailure::TooLarge;
-        }
-        $image = match ($type) {
-            'image/jpeg' => @imagecreatefromjpeg($sourcePath),
-            'image/png' => function_exists('imagecreatefrompng') ? @imagecreatefrompng($sourcePath) : false,
-            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($sourcePath) : false,
-            default => false,
-        };
-
-        return false === $image ? StorePhotoFailure::UnsupportedImage : $image;
-    }
-
-    /**
-     * The image on white, at most so many pixels on its longer side, or
-     * null if GD could not create it.
-     *
-     * @param positive-int $longestSide
-     */
-    private static function scaled(\GdImage $image, int $longestSide): ?\GdImage
-    {
-        [$width, $height] = self::scaledSize($image, $longestSide);
-        $scaled = imagecreatetruecolor($width, $height);
-        if (false === $scaled) {
-            return null;
-        }
-        // Transparent parts of a PNG or WebP turn white, as JPEG has no alpha.
-        $white = imagecolorallocate($scaled, 255, 255, 255);
-        if (false === $white) {
-            return null;
-        }
-        imagefill($scaled, 0, 0, $white);
-        imagecopyresampled($scaled, $image, 0, 0, 0, 0, $width, $height, imagesx($image), imagesy($image));
-
-        return $scaled;
-    }
-
-    /**
-     * The width and height of the image scaled to at most so many pixels
-     * on its longer side; smaller images keep their size.
-     *
-     * @param positive-int $longestSide
-     *
-     * @return array{positive-int, positive-int}
-     */
-    private static function scaledSize(\GdImage $image, int $longestSide): array
-    {
-        $width = imagesx($image);
-        $height = imagesy($image);
-        $ratio = min(1.0, $longestSide / max($width, $height, 1));
-
-        return [max(1, (int) round($width * $ratio)), max(1, (int) round($height * $ratio))];
     }
 }
