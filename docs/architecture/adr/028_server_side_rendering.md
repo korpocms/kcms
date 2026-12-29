@@ -15,7 +15,7 @@
 ## Context
 
 PHP renders all public pages (ADR 021). A page consists of the page
-chrome and blocks. The pages feature owns all first-party blocks;
+chrome and blocks. The website feature owns all first-party blocks;
 plugins can add more (ADR 023). Block output must use
 context-aware escaping; a missing escape on a public page is a cross-site
 scripting vulnerability.
@@ -25,7 +25,7 @@ Several questions follow:
 -   How is the data a block needs kept apart from its markup, so that
     markup can be previewed and tested with fixed states, as the frontend
     does with its views (ADR 026)?
--   How do block renderers of plugins reach the pages feature's
+-   How do block renderers of plugins reach the website feature's
     presentation, which `app` code outside `Composition` cannot see?
 -   Which template technology renders the markup?
 
@@ -108,8 +108,8 @@ The `Html` directory of a feature follows the same split as the frontend
 (ADR 026):
 
 ```text
-Features/Pages/Presentation/Html/
-├── PagesHtmlEntry.php           public page route, block renderers
+Features/Website/Presentation/Html/
+├── WebsiteHtmlEntry.php         public page route, block renderers
 ├── ViewModels/
 │   └── EventCalendarBlock.php   attributes + facade → EventCalendarState
 └── Views/
@@ -138,10 +138,10 @@ Features/Pages/Presentation/Html/
 -   **A block renderer interface:** a block type identifier and a method
     that renders validated attributes in a render context into HTML.
 
-The pages feature renders its own blocks directly. The interface exists
+The website feature renders its own blocks directly. The interface exists
 for plugin blocks: `App/Plugins` adapts plugin renderers from the plugin
-contract to it, and `App/Composition` passes them to the pages feature's
-HTML entry. Block definitions belong to the pages feature's domain
+contract to it, and `App/Composition` passes them to the website feature's
+HTML entry. Block definitions belong to the website feature's domain
 (ADR 023).
 
 ### Plugin templates
@@ -223,7 +223,7 @@ remaining gap, expressions inside templates, is smaller than the escaping
 risk of the alternatives and can be closed later.
 
 Placing the block renderer interface in core `Rendering` gives `app` a
-type it may pass to the pages feature's HTML entry: a block renderer is a
+type it may pass to the website feature's HTML entry: a block renderer is a
 technical contract, not business behavior.
 
 ## Consequences
@@ -233,7 +233,7 @@ technical contract, not business behavior.
 -   Output is escaped by context without template authors choosing a
     strategy.
 -   Markup is previewable and testable with fixed states.
--   Plugin block renderers reach the pages feature through one
+-   Plugin block renderers reach the website feature through one
     technical interface.
 -   Latte can be replaced by changing only core `Rendering` and the
     templates.
@@ -324,6 +324,8 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-29              Add HTML and Markdown   Project stakeholders
                           rendering for public
                           pages

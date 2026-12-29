@@ -86,7 +86,7 @@ export type AppUser = {
   readonly managesFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
-  /** Whether they may edit the public pages: pages.edit. */
+  /** Whether they may edit the public pages: website.edit. */
   readonly editsPages: boolean;
   /** Whether they may manage the photos of every album: photos.all.manage. */
   readonly managesPhotos: boolean;
@@ -350,7 +350,7 @@ const photoAlbumRoute = createRoute({
 
 /**
  * The public pages (PRD 001): the list, and the editor of one. The API
- * checks pages.edit; the navigation only hides the entry from users
+ * checks website.edit; the navigation only hides the entry from users
  * without it.
  */
 const pagesRoute = createRoute({

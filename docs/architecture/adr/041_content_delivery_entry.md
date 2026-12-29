@@ -219,8 +219,8 @@ uploaded HTML or SVG file from running as part of the app.
     `Cache-Control: no-cache` and browsers revalidate it by its `ETag`.
     Administrators replace or remove it in Konfiguration › Allgemein, whose preview
     adds the content hash as `?v=` to show a new favicon at once.
--   `PagesContentEntry` delivers the style sheet of the public pages at
-    `/content/pages/public.css`, revalidated by its `ETag` in the same
+-   `WebsiteContentEntry` delivers the style sheet of the public pages at
+    `/content/website/public.css`, revalidated by its `ETag` in the same
     way.
 
 ## Security Considerations
@@ -252,6 +252,8 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-29              Record the style sheet  Project stakeholders
                           of the public pages
   2026-12-29              Record the favicon      Project stakeholders

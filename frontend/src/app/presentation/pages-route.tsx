@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import {
   PageEditorScreen,
   PagesScreen,
-} from "../../features/pages/presentation/entry/pages-screen";
+} from "../../features/website/presentation/entry/pages-screen";
 
 function pageHref(pageId: string): string {
   return `/app/pages/${encodeURIComponent(pageId)}`;

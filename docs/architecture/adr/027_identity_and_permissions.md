@@ -351,7 +351,7 @@ typed as an opaque value that first-party code cannot construct from a
 string literal:
 
 ```ts
-type FirstPartyPermission = MembersPermission | PagesPermission;
+type FirstPartyPermission = MembersPermission | WebsitePermission;
 type PluginPermission = string & { readonly __brand: "PluginPermission" };
 type Permission = FirstPartyPermission | PluginPermission;
 ```
@@ -466,6 +466,8 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-24              Add default permissions Project stakeholders
                           as a group of Access
                           (ADR 047)

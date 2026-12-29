@@ -1,0 +1,9 @@
+{templateType Kcms\Features\Website\Presentation\Html\Views\PageState}
+<h1>{$title}</h1>
+{foreach $blocks as $block}
+{if $block !== null}
+{$block}
+{else}
+<p class="block block-failed">Dieser Baustein kann nicht angezeigt werden. Besucher sehen ihn nicht.</p>
+{/if}
+{/foreach}

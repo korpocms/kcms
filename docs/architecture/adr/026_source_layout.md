@@ -268,7 +268,7 @@ are not listed: their dependencies are the core module tables.
 
 `App/Workflows` also holds adapters that implement one feature's
 extension port with another feature's facade, such as event data for the
-pages feature's calendar block.
+website feature's calendar block.
 
 Nothing depends on `Composition` except the front controllers in
 `public/` and the frontend entry file. `App/Presentation` reaches
@@ -303,7 +303,7 @@ Features/Members/Presentation/
 -   `DavEntry` of Members answers the contacts apps below `/dav/`
     through the feature's facade (ADR 046). `App/Composition` calls it
     directly, because no other feature has such an entry.
--   Only the pages feature routes public URLs (ADR 021) and renders
+-   Only the website feature routes public URLs (ADR 021) and renders
     blocks (ADR 023); its HTML entry registers the public page route and
     receives plugin block renderers as core `Rendering` interfaces.
 -   PHP HTML follows the same split as the frontend (ADR 028): view
@@ -542,10 +542,10 @@ and reviewable. Authorization stays in PHP (ADR 004).
     One entry class directly in each directory; subdirectories are
     private.
 -   [x] Which `app` unit adapts feature block renderers to the block
-    extension port of the pages feature? None: only the pages feature
+    extension port of the website feature? None: only the website feature
     and plugins provide blocks (ADR 023).
 -   [x] Where do block definitions (attribute schema, validation, child
-    rules) live? In the pages feature; plugins add theirs through its
+    rules) live? In the website feature; plugins add theirs through its
     extension port (ADR 023).
 -   [x] Do identity and permissions become a core module or a feature
     whose ports `app` fills? Both: a cross-cutting `Security` core module
@@ -570,6 +570,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Call the pages feature  Project stakeholders
+                          Website (ADR 023)
   2026-12-29              Add the Images core     Project stakeholders
                           module (ADR 048)
   2026-12-29              Add the TypeScript      Project stakeholders

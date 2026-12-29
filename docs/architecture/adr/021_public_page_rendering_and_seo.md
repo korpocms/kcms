@@ -176,7 +176,7 @@ the event calendar block on `/events` answering
 `/events/2027-01-16-weihnachtskneipe` with the event's page.
 The page router first looks for a page with the full path; if there is
 none, it asks the blocks of the nearest page above whether they answer
-the rest. Only blocks of the pages feature do this; plugin blocks never
+the rest. Only blocks of the website feature do this; plugin blocks never
 answer addresses, so plugins still cannot claim public URLs. The sub-page
 uses the template and the access rules of its page, and the block
 supplies its title, content, and metadata.
@@ -219,14 +219,14 @@ leaves the public site without explanation.
 
 ## Implementation Notes
 
--   The Pages feature answers every public path through `PagesHtmlEntry`
+-   The Website feature answers every public path through `WebsiteHtmlEntry`
     once the setup is finished. Before that, and at `/` until a homepage
     is published, a placeholder page stands in. Installation does not
     provision a homepage yet.
 -   Public pages load no JavaScript. Their style sheet is
-    `/content/pages/public.css` (ADR 041).
+    `/content/website/public.css` (ADR 041).
 -   `/<slug>?view=preview` renders the latest saved revision for holders
-    of `pages.edit`, also of a page that was never published. It is sent
+    of `website.edit`, also of a page that was never published. It is sent
     with `Cache-Control: private, no-store` and `noindex`, carries a note
     that it is a preview, and shows a note in the place of a block that
     cannot be rendered. Without the permission it answers exactly like a
@@ -283,6 +283,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-29  Rename to Website   Project stakeholders
   2026-12-29  Define login return Project stakeholders
   2026-12-29  Record the preview  Project stakeholders
   2026-12-29  Record first pages  Project stakeholders

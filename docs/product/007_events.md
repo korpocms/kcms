@@ -161,7 +161,7 @@ tell from the answer whether something exists.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
 -   The page "Veranstaltungen" in the app; on the website once the
-    pages feature exists.
+    website feature exists.
 -   Not included: registrations and regrets, attendance, reminders,
     attachments, images, and colors per Verbindlichkeit.
 
