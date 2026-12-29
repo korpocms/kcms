@@ -27,6 +27,9 @@ for file in docker/dev/sample-photos/*.png; do
     ids="$ids${ids:+, }'$id'"
 done
 docker compose exec -T php sh -c "chown -R www-data:www-data $members"
+# The folders above it too, or the application could not add those of
+# other features.
+docker compose exec -T php chown www-data:www-data /var/www/html/storage/storage /var/www/html/storage/storage/core
 
 # Marks the members as having a picture only now that the files exist,
 # and leaves pictures someone uploaded in the app alone.
