@@ -228,9 +228,9 @@ Proposed overnight, pending review:
     and the updater never replaces it. Without a paths file, the front
     controllers answer `503`.
 -   **Files:** `config/database.php` holds the database connection,
-    `config/instance.php` the instance's origins, debug mode, log
-    retention, and performance retention (ADR 045), `config/cache.php`
-    the cache generation,
+    `config/instance.php` the instance's origins, colour theme
+    (ADR 034), debug mode, log retention, and performance retention
+    (ADR 045), `config/cache.php` the cache generation,
     `config/installation.php` the progress and claim of the setup
     (ADR 025), and `config/network.php`, written only in development,
     the private hosts that outgoing requests may reach (ADR 024). While no
@@ -295,6 +295,8 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Keep the colour theme   Project stakeholders
+                          in `config/instance.php`
   2026-12-29              Except the favicon, a   Project stakeholders
                           single fixed file, from
                           the file names

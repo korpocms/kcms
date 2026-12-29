@@ -1,6 +1,6 @@
 # Operations of the Association feature: the general information about
-# the association, its name, the addresses of the installation, and its
-# favicon.
+# the association, its name, the addresses and the colour theme of the
+# installation, and its favicon.
 paths:
   /v1/association.name.get:
     post:
@@ -34,11 +34,12 @@ paths:
       summary: Read the general settings.
       description: >-
         The name of the association, which mails carry as their sender
-        (ADR 031), and the addresses under which members reach the
-        installation (ADR 030). The first address is the main address,
-        which links in mails use. With them comes the version of the
-        favicon, which is delivered at /content/association/favicon
-        (ADR 041). Needs association.settings.manage.
+        (ADR 031), the addresses under which members reach the
+        installation (ADR 030), and its colour theme (ADR 034). The first
+        address is the main address, which links in mails use. With them
+        comes the version of the favicon, which is delivered at
+        /content/association/favicon (ADR 041). Needs
+        association.settings.manage.
       requestBody:
         required: true
         content:
@@ -64,7 +65,7 @@ paths:
       operationId: v1/association.settings.save
       summary: Save the general settings.
       description: >-
-        Replaces the name and the list of addresses. An empty name removes
+        Replaces the name, the list of addresses, and the colour theme. An empty name removes
         it. An empty list accepts the origin each request is sent to
         again. Once addresses are stored, the installation accepts
         changing requests only from them (ADR 030), so a list that leaves
@@ -263,10 +264,13 @@ components:
             The version of the favicon, a hash of its content, or null
             while none is set. As the parameter v of the favicon's
             address it makes a browser load a new favicon.
+        theme:
+          $ref: "#/components/schemas/AssociationTheme"
       required:
         - name
         - addresses
         - favicon
+        - theme
       additionalProperties: false
     AssociationFaviconUploadMeta:
       type: object
@@ -293,7 +297,24 @@ components:
           items:
             type: string
             maxLength: 300
+        theme:
+          $ref: "#/components/schemas/AssociationTheme"
       required:
         - name
         - addresses
+        - theme
       additionalProperties: false
+    AssociationTheme:
+      type: string
+      description: >-
+        The colour theme of the installation, which every page shows;
+        violet while none is chosen.
+      enum:
+        - violet
+        - darkred
+        - pink
+        - lightgreen
+        - green
+        - blue
+        - lightblue
+        - graphite

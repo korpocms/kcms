@@ -258,6 +258,7 @@ are not listed: their dependencies are the core module tables.
 | `logging` | cross-cutting | | `clock` |
 | `query` | cross-cutting | | `result` |
 | `search-query` | cross-cutting | | nothing |
+| `theme` | cross-cutting | | nothing |
 | `network` | data-access | | `logging`, `result` |
 | `storage` | data-access | | `logging` |
 | `plugin-loader` | data-access | yes | `network`, `logging`, `package:plugin-api` |
@@ -567,6 +568,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Add the TypeScript      Project stakeholders
+                          theme core module (ADR
+                          034)
   2026-12-29              Add the TypeScript      Project stakeholders
                           query core module (ADR
                           037)

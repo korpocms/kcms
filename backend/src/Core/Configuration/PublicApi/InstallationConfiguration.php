@@ -9,7 +9,7 @@ namespace Kcms\Core\Configuration\PublicApi;
  * the data directory's config/ (ADR 019):
  *
  * - database.php: the database connection, written by the setup flow
- * - instance.php: the instance's own origins, debug mode, log and performance retention
+ * - instance.php: the instance's own origins, colour theme, debug mode, log and performance retention
  * - cache.php: the current cache generation
  * - network.php: private hosts that outgoing requests may reach (development only)
  *
@@ -165,6 +165,55 @@ final class InstallationConfiguration
             WriteConfigurationFailure::RandomnessUnavailable => WriteInstanceOriginsFailure::RandomnessUnavailable,
             WriteConfigurationFailure::TemporaryFileNotWritten => WriteInstanceOriginsFailure::TemporaryFileNotWritten,
             WriteConfigurationFailure::FileNotReplaced => WriteInstanceOriginsFailure::FileNotReplaced,
+        };
+    }
+
+    /**
+     * The identifier of the instance's colour theme, empty while none is
+     * stored. The Association feature knows which themes exist.
+     */
+    #[\NoDiscard]
+    public function instanceTheme(): InstanceThemeFailure|string
+    {
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => InstanceThemeFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => InstanceThemeFailure::FileMalformed,
+            };
+        }
+        $theme = $read->values['theme'] ?? '';
+
+        return is_string($theme) ? $theme : InstanceThemeFailure::EntryInvalid;
+    }
+
+    /**
+     * Replaces the instance's colour theme in instance.php and keeps its
+     * other entries.
+     */
+    #[\NoDiscard]
+    public function writeInstanceTheme(string $theme): ?WriteInstanceThemeFailure
+    {
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => WriteInstanceThemeFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => WriteInstanceThemeFailure::FileMalformed,
+            };
+        }
+        $values = ['theme' => $theme] + ($read->values ?? []);
+
+        $failure = $this->store->write(self::INSTANCE, $values);
+        if (null === $failure) {
+            $this->files[self::INSTANCE] = new ConfigurationLookup($values);
+        }
+
+        return match ($failure) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteInstanceThemeFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteInstanceThemeFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteInstanceThemeFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteInstanceThemeFailure::FileNotReplaced,
         };
     }
 

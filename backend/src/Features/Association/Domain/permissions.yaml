@@ -4,5 +4,5 @@
 ManageSettings:
   name: association.settings.manage
   label: Allgemeine Angaben ändern
-  description: Den Namen der Verbindung und die Adressen ändern, unter denen KCMS erreichbar ist.
+  description: Den Namen der Verbindung, die Farbe von KCMS und die Adressen ändern, unter denen es erreichbar ist.
   adminOnly: true

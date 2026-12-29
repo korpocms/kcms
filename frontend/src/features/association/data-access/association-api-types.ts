@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Read the general settings.
-     * @description The name of the association, which mails carry as their sender (ADR 031), and the addresses under which members reach the installation (ADR 030). The first address is the main address, which links in mails use. With them comes the version of the favicon, which is delivered at /content/association/favicon (ADR 041). Needs association.settings.manage.
+     * @description The name of the association, which mails carry as their sender (ADR 031), the addresses under which members reach the installation (ADR 030), and its colour theme (ADR 034). The first address is the main address, which links in mails use. With them comes the version of the favicon, which is delivered at /content/association/favicon (ADR 041). Needs association.settings.manage.
      */
     readonly post: operations["v1/association.settings.get"];
     readonly delete?: never;
@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save the general settings.
-     * @description Replaces the name and the list of addresses. An empty name removes it. An empty list accepts the origin each request is sent to again. Once addresses are stored, the installation accepts changing requests only from them (ADR 030), so a list that leaves out the origin of this request is refused. A refused value is reported like an invalid field: status 400 with the JSON pointer of the field. Needs association.settings.manage.
+     * @description Replaces the name, the list of addresses, and the colour theme. An empty name removes it. An empty list accepts the origin each request is sent to again. Once addresses are stored, the installation accepts changing requests only from them (ADR 030), so a list that leaves out the origin of this request is refused. A refused value is reported like an invalid field: status 400 with the JSON pointer of the field. Needs association.settings.manage.
      */
     readonly post: operations["v1/association.settings.save"];
     readonly delete?: never;
@@ -120,6 +120,7 @@ export interface components {
       readonly addresses: readonly string[];
       /** @description The version of the favicon, a hash of its content, or null while none is set. As the parameter v of the favicon's address it makes a browser load a new favicon. */
       readonly favicon: string | null;
+      readonly theme: components["schemas"]["AssociationTheme"];
     };
     /** @description The general settings to save. */
     readonly AssociationSettingsInput: {
@@ -127,7 +128,21 @@ export interface components {
       readonly name: string | null;
       /** @description The origins of the installation, the main address first; at most 10. */
       readonly addresses: readonly string[];
+      readonly theme: components["schemas"]["AssociationTheme"];
     };
+    /**
+     * @description The colour theme of the installation, which every page shows; violet while none is chosen.
+     * @enum {string}
+     */
+    readonly AssociationTheme:
+      | "violet"
+      | "darkred"
+      | "pink"
+      | "lightgreen"
+      | "green"
+      | "blue"
+      | "lightblue"
+      | "graphite";
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */

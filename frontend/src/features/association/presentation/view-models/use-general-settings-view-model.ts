@@ -3,11 +3,14 @@ import { latestData } from "../../../../core/query/public-api/read";
 import { useReadCache } from "../../../../core/query/public-api/read-cache";
 import { useChange } from "../../../../core/query/public-api/use-change";
 import { useRead } from "../../../../core/query/public-api/use-read";
+import { reloadThemeStylesheet } from "../../../../core/theme/public-api/theme-stylesheet";
 import {
+  ASSOCIATION_THEMES,
   type AddressIssue,
   type AssociationFacade,
   type AssociationSettings,
   type AssociationSettingsProblem,
+  type AssociationTheme,
   addressIssues,
   MAX_ADDRESSES,
   nameIssue,
@@ -26,6 +29,7 @@ import { associationSettingsRead } from "./association-settings-query";
  */
 type Draft = {
   readonly name: string;
+  readonly theme: AssociationTheme;
   readonly mainAddress: string;
   readonly furtherAddresses: readonly DraftAddress[];
 };
@@ -51,7 +55,8 @@ const NOTHING_REFUSED: Refused = {
  * The state and actions of the general settings: the form, and saving
  * with the checks of the backend done first. The address this page was
  * opened with must stay among the addresses, or the backend would refuse
- * the next request.
+ * the next request. After a save that changed the colour theme, the page
+ * loads its colours again.
  */
 export function useGeneralSettingsViewModel(facade: AssociationFacade) {
   const cache = useReadCache();
@@ -67,10 +72,17 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
 
   const save = useChange({
     run: (values: Draft) =>
-      facade.saveSettings({ name: values.name, addresses: listOf(values) }),
+      facade.saveSettings({
+        name: values.name,
+        addresses: listOf(values),
+        theme: values.theme,
+      }),
     onOutcome: (outcome) => {
       switch (outcome.kind) {
         case "saved":
+          if (outcome.settings.theme !== latestData(settings)?.theme) {
+            reloadThemeStylesheet();
+          }
           cache.set(associationSettingsRead(facade), outcome.settings);
           // The menu shows the new name at once.
           cache.set(associationNameRead(facade), outcome.settings.name);
@@ -133,6 +145,12 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
   return {
     state: { content, toast } satisfies GeneralSettingsState,
     onNameChange: (name: string) => edit((draft) => ({ ...draft, name })),
+    onThemeChange: (value: string) => {
+      const theme = ASSOCIATION_THEMES.find((known) => known === value);
+      if (theme !== undefined) {
+        edit((draft) => ({ ...draft, theme }));
+      }
+    },
     onMainAddressChange: (mainAddress: string) =>
       edit((draft) => ({ ...draft, mainAddress })),
     onAddressChange: (index: number, value: string) =>
@@ -178,6 +196,7 @@ function draftOf(settings: AssociationSettings): Draft {
   const [mainAddress = "", ...further] = settings.addresses;
   return {
     name: settings.name ?? "",
+    theme: settings.theme,
     mainAddress,
     furtherAddresses: further.map((value, key) => ({ key, value })),
   };
@@ -231,6 +250,8 @@ function formOf(
       (status.checked && nameIssue(values.name) === "invalid") || refused.name
         ? "invalid"
         : "none",
+    theme: values.theme,
+    themes: ASSOCIATION_THEMES,
     mainAddress: values.mainAddress,
     mainAddressState: values.mainAddress.trim() === "" ? "missing" : "set",
     mainAddressError: error(0),

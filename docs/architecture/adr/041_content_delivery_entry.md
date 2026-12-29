@@ -120,6 +120,15 @@ Adopt option 3.
     030 builds the principal. `GET` and `HEAD` need no `Origin` check.
 -   The entry honors the update pause (ADR 018) with `503` and answers
     `503` until the installation is finished.
+-   **Exception:** the prefix `appearance` is answered before the update
+    pause, the installation check, and authentication. Its only path,
+    `/content/appearance/theme.css`, holds the colours of the
+    installation (ADR 034), which every page links and waits for,
+    including the setup, the login, and the update notice. It is public,
+    reads only `config/instance.php` and a file of the release, and uses
+    neither the session nor the database. Before a theme is chosen, or
+    when the configuration cannot be read, it is violet. No other prefix
+    gets this exception without a change of this ADR.
 -   The owning feature's facade checks permissions, as for its API
     operations (ADR 027). The router checks nothing itself.
 -   Content the caller may not see answers like missing content
@@ -139,7 +148,9 @@ Adopt option 3.
 -   `Cache-Control: private` by default. An owner may send `no-store`,
     for example for exports with personal data. Public content with
     long caching is decided by the feature that delivers it, such as
-    `Media`.
+    `Media`. The colours of the installation are sent with `no-cache`
+    and an `ETag`, so a changed theme shows on the next page and an
+    unchanged one costs a `304`.
 -   The download name comes from the URL's last segment, encoded per
     RFC 6266; the ID in the URL decides what is delivered.
 
@@ -192,6 +203,11 @@ uploaded HTML or SVG file from running as part of the app.
 -   `Entry::handleContent()` and `Kernel::respondToContent()` follow
     the feed entry; the request passes the update pause, the installed
     check, and the session authentication before `ContentRouter`.
+-   `AppearanceContentEntry` of the Association feature is routed before
+    these checks. It is also registered with the other entries, so the
+    request log knows its prefix and no other entry can take it. When
+    the configuration is invalid and the kernel cannot open,
+    `FailedBoot` still serves it and answers everything else with `500`.
 -   `Kernel::respondToContent()` builds `ContentRouter` from
     `Kernel::contentEntries()` after the installed check. A prefix
     registered twice, or one that is not lower-case letters, digits,
@@ -227,6 +243,9 @@ uploaded HTML or SVG file from running as part of the app.
     that check on their own.
 -   Hidden content answers `404` (ADR 039); `401` is only sent where
     any anonymous request would get it.
+-   The style sheet of the theme reveals only the chosen colour. The
+    stored value selects one of the known themes and never becomes a
+    filesystem path.
 -   No state changes on `GET`, so the missing `Origin` check is safe
     (ADR 030).
 -   `nosniff` and the sandbox CSP stop uploaded HTML, SVG, and scripts
@@ -249,6 +268,11 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Serve the colours of    Project stakeholders
+                          the installation in
+                          every state, before the
+                          update pause and the
+                          login (ADR 034)
   2026-12-29              Record the favicon      Project stakeholders
                           entry of Association
   2026-12-22              Add the rule for        Project stakeholders

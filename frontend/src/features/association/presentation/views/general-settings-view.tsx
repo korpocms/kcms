@@ -7,6 +7,7 @@ import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { TemplateEmbedded } from "../../../../design-system/templates/embedded/template-embedded.tsx";
 import { associationMessages } from "../messages/association-messages";
@@ -35,6 +36,11 @@ export type AddressRow = {
 };
 
 /**
+ * A colour theme of the installation.
+ */
+export type ThemeChoice = keyof Messages["themes"];
+
+/**
  * The form of the general settings.
  */
 export type GeneralForm = {
@@ -42,6 +48,9 @@ export type GeneralForm = {
   /** Whether a name is entered; without one, mails name only KCMS. */
   readonly nameState: "set" | "empty";
   readonly nameError: "none" | "invalid";
+  readonly theme: ThemeChoice;
+  /** The colour themes to choose from. */
+  readonly themes: readonly ThemeChoice[];
   readonly mainAddress: string;
   /** Whether a main address is entered; without one, no link mails go out. */
   readonly mainAddressState: "set" | "missing";
@@ -80,6 +89,7 @@ type Messages = (typeof associationMessages)["de-DE"]["general"];
 type Props = {
   state: GeneralSettingsState;
   onNameChange: (name: string) => void;
+  onThemeChange: (theme: string) => void;
   onMainAddressChange: (address: string) => void;
   onAddressChange: (index: number, address: string) => void;
   onAddAddress: () => void;
@@ -101,8 +111,8 @@ export function useGeneralSettingsIntro(): {
 
 /**
  * The fields of the general settings as a section of the host's settings
- * page: the name of the association, the main address, the list editor
- * of further addresses, and saving.
+ * page: the name of the association, the colour theme, the main address,
+ * the list editor of further addresses, and saving.
  */
 export function GeneralSettingsView(props: Props): ReactElement {
   const messages = useMessages(associationMessages).general;
@@ -137,6 +147,17 @@ function form(form: GeneralForm, props: Props, messages: Messages): ReactNode {
         autoComplete="off"
         error={nameError(form.nameError, messages)}
         onChange={props.onNameChange}
+      />
+      <MolRadioGroup
+        label={messages.theme}
+        hint={messages.themeHint}
+        options={form.themes.map((theme) => ({
+          value: theme,
+          label: messages.themes[theme],
+          swatch: theme,
+        }))}
+        value={form.theme}
+        onChange={props.onThemeChange}
       />
       {mainAddressNotice(form.mainAddressState, messages)}
       <MolTextField

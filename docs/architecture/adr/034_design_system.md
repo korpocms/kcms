@@ -22,13 +22,12 @@ approach, themes, and rules that keep it consistent.
 -   Plugins build their screens with the design system as well, which
     they import as `@kcms/ui`, so its public API is a contract (ADR 012).
 -   The app is German only for now, but must allow translations later.
--   Light and dark themes are needed now; a configurable primary colour
-    is expected soon. Until then the primary colour is a cool, deep
-    purple.
+-   Light and dark themes are needed, and every installation chooses its
+    primary colour, so it matches the colours of the association.
 -   Screens must be previewable from fixed states in Storybook (ADR 026)
     and checked by screenshots.
--   The public pages rendered by PHP (ADR 021) need CSS too; sharing the
-    design values with them is useful, but out of scope for now.
+-   The public pages rendered by PHP (ADR 021) need CSS too and should
+    share the design values and the primary colour of the installation.
 
 The structure follows the atomic design system of the
 [woof demo app](https://github.com/perrystreetsoftware/woof-demo), a
@@ -319,8 +318,35 @@ Files are kebab-case, components PascalCase.
 -   There are a light and a dark theme. The app follows the operating
     system (`prefers-color-scheme`) and has no switch for now.
     `KcmsUiRoot` takes `colorScheme: "system" | "light" | "dark"`.
--   The primary colour is a cool, deep purple: purple 700 in the light
-    theme, purple 300 with purple 950 on it in the dark theme.
+-   The primary colour is step 700 of a ramp in the light theme, and step
+    300 with step 950 on it in the dark theme. The default ramp is a
+    cool, deep violet. The themes read the ramp from the CSS variables
+    `--kcms-brand-50` to `--kcms-brand-950`, with violet as the
+    fallback, so a style sheet can replace it.
+-   The grey of backgrounds, surfaces, text, outlines, shadows, and the
+    light backdrop follows the hue of the primary colour. It is
+    calculated: every step keeps its lightness and its faint tint, and
+    only its hue turns with the brand; graphite tints it less. The themes
+    read it from `--kcms-neutral-50` to `--kcms-neutral-950` in the same
+    way.
+-   Colours with a meaning of their own do not follow the brand: danger,
+    success, warning, and the series of charts.
+-   Administrators choose the primary colour for the whole installation
+    in Konfiguration › Allgemein from eight fixed themes: violet, the
+    default, dark red, pink, light green, green, blue, light blue, and
+    graphite. Each is offered by its name with a swatch of its primary
+    colour beside it; the swatch is never the only signal. Light or
+    dark stays with the operating system. The page links the
+    render-blocking style sheet `/content/appearance/theme.css`
+    (ADR 041), which sets the variables, so the first paint already has
+    the right colours.
+-   The public pages rendered by PHP, including the update notice, link
+    the same style sheet and `/app/public-site.css`, a static file of
+    the release. It holds design tokens as CSS variables with stable
+    names, `--kcms-color-primary` for example, and the styles of a
+    simple page. Its primary colour reads the `--kcms-brand-*`
+    variables and its other colours the `--kcms-neutral-*` variables,
+    and it follows `prefers-color-scheme` like the app.
 -   The font is Inter, self-hosted with `@fontsource-variable/inter`.
     It is exchangeable: the font family is a token backed by one
     primitive font stack, and only `root/fonts.ts` imports the font.
@@ -351,7 +377,7 @@ Files are kebab-case, components PascalCase.
     -   a compact type scale for app screens, with a muted tone for
         secondary text;
     -   a dense, regular spacing scale.
--   The purple primary colour stays and is used sparingly: for the one
+-   The primary colour is used sparingly, whichever it is: for the one
     primary action of a view, the selection, and the focus ring.
 
 ### Screen patterns
@@ -560,7 +586,8 @@ Once approved, the screenshot baselines of ARCH-26 hold the result.
 
 ### Out of scope
 
--   A configurable primary colour.
+-   Free choice of the primary colour: only the fixed themes are
+    checked for contrast.
 -   A theme switch in the app.
 -   Sharing the CSS variables with the public PHP pages. They may reuse
     them later.
@@ -593,8 +620,8 @@ third-party design code.
 
 ### Positive Consequences
 
--   One place per visual value; themes and a later colour configuration
-    change only tokens.
+-   One place per visual value; themes and the choice of the primary
+    colour change only tokens.
 -   Contrast and axe checks fail CI before inaccessible UI ships.
 -   Plugins get the same components and theme as the host.
 
@@ -644,7 +671,36 @@ The shadcn/ui counterparts that reviews compare against:
 -   `tokens/contrast.ts` lists every colour pair drawn on top of each
     other with its minimum ratio: 4.5:1 for text, 3:1 for outlines,
     focus indicators, and other non-text items. Add a pair whenever a
-    component draws a colour on a background not listed yet.
+    component draws a colour on a background not listed yet. Every pair
+    is checked with the primary colour and the grey of every brand.
+-   `primitives/brand.ts` holds the ramp of each brand, its hue, and the
+    strength of its tint; `primitives/neutral.ts` calculates the grey
+    from them in OKLCH, starting from the grey of violet.
+-   The style sheet of each theme is generated from
+    `primitives/brand-variables.ts` by `npm run theme:generate` during development
+    and committed to
+    `backend/src/Features/Association/Presentation/Theme/`; an
+    installation never generates it. `scripts/theme-css.test.ts` fails
+    while a file is not current.
+-   The same command and test cover `frontend/public/public-site.css`,
+    generated by `scripts/public-site-css.ts` from `tokens/light.ts` and
+    `tokens/dark.ts`. Vite copies it into the built app unchanged. It
+    holds only the tokens the public pages use: add a token there when a
+    page needs it, never a colour in PHP. It loads no font, so the pages
+    use Inter only where it is installed and the system font otherwise.
+-   The theme is the `theme` of `config/instance.php` (ADR 019).
+    `association.settings.get` and `association.settings.save` read and
+    write it; an unknown value counts as violet. After a save that
+    changed it, `core/theme` loads the style sheet again in the open
+    page. Storybook links no style sheet: its preview sets the same
+    variables from the global `brand`, violet unless the toolbar or a
+    story chooses another. The stories Foundations/BrandColors show the
+    primary button, the selection, the focus ring, surfaces, and text
+    with every brand in both themes.
+-   The `swatch` tokens hold the primary colour of every ramp per theme.
+    They do not follow the chosen ramp.
+-   `index.html` links the style sheet with `vite-ignore`, so Vite
+    neither moves it below `/app/` nor bundles it.
 -   Screenshots use the visual regression of Vitest browser mode
     (`toMatchScreenshot`). The story parameter
     `screenshot: { widths: "natural" | [390, 1280] }` chooses the
@@ -682,8 +738,12 @@ sends no requests to font services.
 -   [x] How do plugins share the host's single runtime instance of
     the design system? Through the import map of the SPA, which
     resolves `@kcms/ui/` to the host's copy (ADR 012).
--   [ ] How do the public PHP pages reuse the CSS variables?
--   [ ] How is the primary colour configured?
+-   [x] How do the public PHP pages reuse the CSS variables? Through the
+    generated style sheet `/app/public-site.css`, whose variables have
+    stable names (see Styling and themes).
+-   [x] How is the primary colour configured? Administrators choose a
+    fixed theme for the installation, delivered as a style sheet (see
+    Styling and themes).
 
 ## References
 
@@ -703,6 +763,26 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Turn the greys with     Project stakeholders
+                          the hue of the primary
+                          colour
+
+  2026-12-29              Share the tokens with   Project stakeholders
+                          the public PHP pages in
+                          a generated style sheet
+
+  2026-12-29              Offer eight themes      Project stakeholders
+                          with swatches; switch
+                          them in Storybook
+
+  2026-12-29              Choose the primary      Project stakeholders
+                          colour per installation
+                          from fixed themes
+
+  2026-12-29              Read the primary colour Project stakeholders
+                          from brand variables,
+                          with violet as fallback
+
   2026-12-29              Give the app shell a    Project stakeholders
                           notice about the app
                           as a whole

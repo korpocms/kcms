@@ -13,12 +13,14 @@ use Kcms\Core\Configuration\PublicApi\DatabaseLookup;
 use Kcms\Core\Configuration\PublicApi\DebugFailure;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
+use Kcms\Core\Configuration\PublicApi\InstanceThemeFailure;
 use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\PerformanceRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
 use Kcms\Core\Configuration\PublicApi\WriteDatabaseFailure;
 use Kcms\Core\Configuration\PublicApi\WriteInstanceOriginsFailure;
+use Kcms\Core\Configuration\PublicApi\WriteInstanceThemeFailure;
 use Kcms\Core\Configuration\PublicApi\WriteUpdatePauseFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -212,6 +214,31 @@ final class InstallationConfigurationTest extends TestCase
 
         self::assertSame(WriteInstanceOriginsFailure::FileMalformed, $this->configuration('1.0.0')->writeInstanceOrigins(['https://verein.example']));
         self::assertSame('<?php return [FOO];', file_get_contents($this->directory.'/data/config/instance.php'));
+    }
+
+    public function testWritingTheThemeKeepsTheOtherInstanceSettings(): void
+    {
+        $this->writeConfig('instance', ['origins' => ['https://verein.example'], 'debug' => true]);
+        $configuration = $this->configuration('1.0.0');
+        self::assertSame('', $configuration->instanceTheme());
+
+        self::assertNull($configuration->writeInstanceTheme('green'));
+
+        self::assertSame('green', $configuration->instanceTheme());
+        $reread = $this->configuration('1.0.0');
+        self::assertSame(['green', ['https://verein.example'], true], [$reread->instanceTheme(), $reread->instanceOrigins(), $reread->debug()]);
+        self::assertNull($reread->writeInstanceOrigins([]));
+        self::assertSame('green', $this->configuration('1.0.0')->instanceTheme());
+    }
+
+    public function testAnUnusableThemeIsReported(): void
+    {
+        $this->writeConfig('instance', ['theme' => 7]);
+        self::assertSame(InstanceThemeFailure::EntryInvalid, $this->configuration('1.0.0')->instanceTheme());
+
+        file_put_contents($this->directory.'/data/config/instance.php', 'not a configuration file');
+        self::assertSame(InstanceThemeFailure::FileMalformed, $this->configuration('1.0.0')->instanceTheme());
+        self::assertSame(WriteInstanceThemeFailure::FileMalformed, $this->configuration('1.0.0')->writeInstanceTheme('green'));
     }
 
     public function testTheCacheDirectoryBelongsToTheCodeGeneration(): void
