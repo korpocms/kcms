@@ -1,6 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
+import { defineRead, latestData } from "../../../../core/query/public-api/read";
+import {
+  type ReportedOutcome,
+  useChange,
+} from "../../../../core/query/public-api/use-change";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   CircularComposition,
   CircularDraft,
@@ -17,7 +22,11 @@ import type {
   SendResult,
 } from "../views/circulars-view";
 
-const COMPOSE_QUERY_KEY = ["circulars", "compose"] as const;
+const compositionRead = (facade: CircularsFacade) =>
+  defineRead({
+    key: ["circulars", "compose"],
+    run: (signal) => facade.compose(signal),
+  });
 
 type Attachment = { readonly key: string; readonly file: File };
 
@@ -61,46 +70,60 @@ export function useCircularsViewModel(facade: CircularsFacade) {
   const [confirming, setConfirming] = useState<Target | null>(null);
   const [result, setResult] = useState<LastResult>({ kind: "none" });
 
-  const composition = useQuery({
-    queryKey: COMPOSE_QUERY_KEY,
-    queryFn: () => facade.compose(),
+  const composition = useRead(compositionRead(facade));
+
+  const send = useChange({
+    run: (input: { target: Target; draft: CircularDraft }) =>
+      facade.send(input.draft),
+    onOutcome: (outcome, { target }) => {
+      setResult(resultOf(outcome, target));
+      if (outcome.kind === "sent" && outcome.failure === null) {
+        setSubject("");
+        setBody("");
+        setChosen([]);
+        setAttachments([]);
+        setAttachmentNotice({ kind: "none" });
+      }
+      setConfirming(null);
+    },
   });
 
-  const send = useMutation({
-    mutationFn: (draft: { target: Target; draft: CircularDraft }) =>
-      facade.send(draft.draft),
-    onSuccess: (outcome, { target }) => settle(outcome, target),
-    onError: () => setResult({ kind: "failed" }),
-    onSettled: () => setConfirming(null),
-  });
-
-  const settle = (outcome: CircularSendOutcome, target: Target): void => {
-    if (outcome.kind === "refused") {
-      setResult({ kind: "refused", reason: outcome.reason });
-      return;
+  const resultOf = (
+    outcome: ReportedOutcome<CircularSendOutcome>,
+    target: Target,
+  ): LastResult => {
+    switch (outcome.kind) {
+      case "sent":
+        return sentResult(outcome, target);
+      case "refused":
+      case "outcomeUnknown":
+        return outcome;
+      case "serverError":
+      case "invalidResponse":
+        return { kind: "failed" };
     }
+  };
+
+  const sentResult = (
+    outcome: Extract<CircularSendOutcome, { kind: "sent" }>,
+    target: Target,
+  ): LastResult => {
     const before =
       target === "rest" && result.kind === "partial" ? result.remaining : null;
     const reachedCount = (before?.reachedCount ?? 0) + outcome.reachedCount;
     const skipped = [...(before?.skipped ?? []), ...outcome.skipped];
     if (outcome.failure === null) {
-      setResult({
+      return {
         kind: "sent",
         reachedCount,
         skipped: skipped.map((member) => member.name),
-      });
-      setSubject("");
-      setBody("");
-      setChosen([]);
-      setAttachments([]);
-      setAttachmentNotice({ kind: "none" });
-      return;
+      };
     }
-    setResult({
+    return {
       kind: "partial",
       failure: outcome.failure,
       remaining: { reachedCount, skipped, members: outcome.notReached },
-    });
+    };
   };
 
   const isDirty = subject !== "" || body !== "" || attachments.length > 0;
@@ -111,11 +134,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
   });
 
   const state: CircularsState = {
-    content: composition.isPending
-      ? { kind: "loading" }
-      : composition.isError
-        ? { kind: "failed" }
-        : { kind: "loaded", form: form(composition.data) },
+    content: content(),
     leave:
       blocker.status === "blocked"
         ? {
@@ -124,6 +143,18 @@ export function useCircularsViewModel(facade: CircularsFacade) {
           }
         : { kind: "none" },
   };
+
+  function content(): CircularsState["content"] {
+    switch (composition.kind) {
+      case "idle":
+      case "loading":
+        return { kind: "loading" };
+      case "failed":
+        return { kind: "failed" };
+      case "loaded":
+        return { kind: "loaded", form: form(composition.data) };
+    }
+  }
 
   function form(composition: CircularComposition): CircularForm {
     const chosenStatuses = composition.statuses.filter((status) =>
@@ -140,7 +171,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
     ];
     const missing: MissingParts =
       parts.length === 0 ? { kind: "none" } : { kind: "some", parts };
-    const isSending = send.isPending;
+    const isSending = send.isRunning;
     const isBlocked =
       !composition.mailConfigured || composition.replyAddress === null;
     const confirmState = isSending ? "pending" : "enabled";
@@ -200,13 +231,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
     };
   }
 
-  const limits =
-    composition.data === undefined
-      ? null
-      : {
-          maxFiles: composition.data.maxFiles,
-          maxTotalBytes: composition.data.maxTotalBytes,
-        };
+  const limits = latestData(composition);
 
   return {
     state,
@@ -214,7 +239,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
     onBodyChange: setBody,
     onStatusesChange: (ids: string[]) => setChosen(ids),
     onFiles: (files: readonly File[]) => {
-      if (limits === null) {
+      if (limits === undefined) {
         return;
       }
       const check = facade.checkAttachments(
@@ -240,7 +265,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
     onSend: () => setConfirming("statuses"),
     onRetry: () => setConfirming("rest"),
     onConfirm: () => {
-      if (send.isPending || confirming === null) {
+      if (send.isRunning || confirming === null) {
         return;
       }
       const recipients: CircularDraft["recipients"] =
@@ -252,7 +277,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
               ),
             }
           : { kind: "statuses", statusIds: chosen };
-      send.mutate({
+      send.start({
         target: confirming,
         draft: {
           subject,
@@ -263,7 +288,7 @@ export function useCircularsViewModel(facade: CircularsFacade) {
       });
     },
     onCancel: () => {
-      if (!send.isPending) {
+      if (!send.isRunning) {
         setConfirming(null);
       }
     },

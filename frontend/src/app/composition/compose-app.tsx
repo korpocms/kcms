@@ -81,7 +81,7 @@ export function composeApp(): ReactElement {
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
-  const circularsFacade = createCircularsFacade(rpc);
+  const circularsFacade = createCircularsFacade(network.rpc);
   const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const readCache = createReadCache();

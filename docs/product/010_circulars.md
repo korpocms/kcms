@@ -179,6 +179,14 @@ The form keeps the subject, message, and attachments, and "An die
 Leaving the page before that warns that the Rundbrief has not reached
 everyone.
 
+### Without an answer, the writer checks before sending again
+
+If the server does not answer in time or the connection breaks, the
+Rundbrief may have been sent all the same. The page says so and asks the
+writer to check before sending it again, such as with a recipient or, if
+they were among the recipients, in their own inbox. It is never sent
+again automatically.
+
 ### Only the send log remembers a Rundbrief
 
 KCMS keeps no copy and no list of sent Rundbriefe. The send log of the

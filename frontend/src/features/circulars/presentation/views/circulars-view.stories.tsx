@@ -220,6 +220,22 @@ export const PartlySent = meta.story({
   },
 });
 
+export const OutcomeUnknown = meta.story({
+  args: {
+    state: loaded({ ...filled, result: { kind: "outcomeUnknown" } }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      first(
+        canvas.getAllByText(
+          /Der Rundbrief kann trotzdem schon gesendet worden sein/,
+        ),
+      ),
+    ).toBeVisible();
+    await expect(first(canvas.getAllByText("Programm.pdf"))).toBeVisible();
+  },
+});
+
 export const Leaving = meta.story({
   args: {
     state: { ...loaded(filled), leave: { kind: "asking", reason: "draft" } },

@@ -1,7 +1,6 @@
-import { ApiProblem } from "../../../core/network/public-api/api-problem";
-import type { LegacyRpcClient } from "../../../core/network/public-api/legacy-clients";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { ServerError } from "../../../core/result/public-api/request-result";
 import type {
-  CircularComposition,
   CircularRefusal,
   CircularSendOutcome,
 } from "../domain/model/circulars";
@@ -31,17 +30,17 @@ const REFUSALS: Readonly<Partial<Record<number, CircularRefusal>>> = {
 
 /**
  * The CircularsGateway on the Circulars operations of the API. A refusal
- * of sending becomes its reason; every other error is thrown.
+ * of sending becomes its reason, and a request without an answer an
+ * unknown outcome, as the server may have sent the circular.
  */
-export function createCircularsApiGateway(
-  rpc: LegacyRpcClient,
-): CircularsGateway {
+export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
   return {
-    compose(): Promise<CircularComposition> {
+    compose(signal) {
       const body: Body<"v1/circulars.compose"> = {};
       return rpc.call<Schemas["CircularComposition"]>(
         "v1/circulars.compose",
         body,
+        { signal },
       );
     },
     async send(draft): Promise<CircularSendOutcome> {
@@ -55,27 +54,38 @@ export function createCircularsApiGateway(
         memberIds:
           draft.recipients.kind === "members" ? draft.recipients.memberIds : [],
       };
-      try {
-        const result = await rpc.uploadFiles<Schemas["CircularSendResult"]>(
-          "v1/circulars.send",
-          meta,
-          draft.files,
-          // Sent once: a repetition could mail everyone twice.
-          { retries: 0, timeoutSeconds: SEND_TIMEOUT_SECONDS },
-        );
-        return { kind: "sent", ...result };
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === TOO_LARGE) {
-          return { kind: "refused", reason: "too-large" };
+      const result = await rpc.uploadFiles<Schemas["CircularSendResult"]>(
+        "v1/circulars.send",
+        meta,
+        draft.files,
+        // Sent once: a repetition could mail everyone twice.
+        { retries: 0, timeoutSeconds: SEND_TIMEOUT_SECONDS },
+      );
+      switch (result.kind) {
+        case "success":
+          return { kind: "sent", ...result.data };
+        case "timeout":
+        case "unreachable":
+          return { kind: "outcomeUnknown" };
+        case "serverError": {
+          const reason = refusalOf(result);
+          return reason === undefined ? result : { kind: "refused", reason };
         }
-        if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-          const reason = REFUSALS[error.code ?? 0];
-          if (reason !== undefined) {
-            return { kind: "refused", reason };
-          }
-        }
-        throw error;
+        case "invalidResponse":
+        case "cancelled":
+          return result;
       }
     },
   };
+}
+
+function refusalOf(error: ServerError): CircularRefusal | undefined {
+  switch (error.status) {
+    case TOO_LARGE:
+      return "too-large";
+    case UNPROCESSABLE:
+      return REFUSALS[error.code ?? 0];
+    default:
+      return undefined;
+  }
 }

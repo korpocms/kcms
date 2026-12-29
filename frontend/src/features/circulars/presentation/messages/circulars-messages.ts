@@ -104,6 +104,8 @@ export const circularsMessages = defineCatalog({
     },
     sendFailed:
       "Der Rundbrief konnte nicht gesendet werden. Bitte versuche es erneut.",
+    outcomeUnknown:
+      "Der Server hat nicht geantwortet. Der Rundbrief kann trotzdem schon gesendet worden sein. Prüfe das, bevor du ihn erneut sendest, zum Beispiel bei einem Empfänger oder in deinem eigenen Postfach, falls du ihn auch bekommen solltest.",
     leave: {
       title: "Seite verlassen?",
       draft:

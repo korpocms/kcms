@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A member status recipients can be chosen by, with the number of its
  * current members, with an address or not.
@@ -80,8 +82,8 @@ export type CircularRefusal =
 
 /**
  * What sending did: who it reached, who was skipped for lack of an
- * address, and, after a failed batch, who did not get it and why; or
- * why nothing was sent.
+ * address, and, after a failed batch, who did not get it and why; why
+ * nothing was sent; or that no answer came, so it may have been sent.
  */
 export type CircularSendOutcome =
   | {
@@ -91,7 +93,12 @@ export type CircularSendOutcome =
       readonly notReached: readonly CircularMember[];
       readonly failure: CircularFailure | null;
     }
-  | { readonly kind: "refused"; readonly reason: CircularRefusal };
+  | { readonly kind: "refused"; readonly reason: CircularRefusal }
+  | { readonly kind: "outcomeUnknown" }
+  | Exclude<
+      RequestFailure,
+      { readonly kind: "timeout" } | { readonly kind: "unreachable" }
+    >;
 
 /**
  * Why a file was not attached: one more would exceed the number or the
