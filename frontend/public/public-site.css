@@ -16,6 +16,8 @@
   --kcms-content-width: 48rem;
   --kcms-color-ground: var(--kcms-neutral-50, #F8F7FC);
   --kcms-color-background: #FFFFFF;
+  --kcms-color-surface-raised: #FFFFFF;
+  --kcms-color-surface-hover: var(--kcms-neutral-150, #E9E9EE);
   --kcms-color-on-surface: var(--kcms-neutral-950, #111014);
   --kcms-color-on-surface-muted: var(--kcms-neutral-600, #605F69);
   --kcms-color-outline: var(--kcms-neutral-500, #7C7B86);
@@ -25,12 +27,15 @@
   --kcms-color-primary-hover: var(--kcms-brand-800, #39257A);
   --kcms-color-on-primary: #FFFFFF;
   --kcms-color-focus-ring: var(--kcms-brand-600, #5438B5);
+  --kcms-shadow-small: 0 1px 2px 0 color-mix(in srgb, var(--kcms-neutral-900, #1C1C22) 5%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --kcms-color-ground: var(--kcms-neutral-950, #111014);
     --kcms-color-background: var(--kcms-neutral-925, #17161B);
+    --kcms-color-surface-raised: var(--kcms-neutral-900, #1C1C22);
+    --kcms-color-surface-hover: var(--kcms-neutral-850, #24242B);
     --kcms-color-on-surface: var(--kcms-neutral-100, #F0F0F5);
     --kcms-color-on-surface-muted: var(--kcms-neutral-400, #A7A7B2);
     --kcms-color-outline: var(--kcms-neutral-500, #7C7B86);
@@ -40,6 +45,7 @@
     --kcms-color-primary-hover: var(--kcms-brand-200, #D3CBF3);
     --kcms-color-on-primary: var(--kcms-brand-950, #1B1240);
     --kcms-color-focus-ring: var(--kcms-brand-300, #B3A5EA);
+    --kcms-shadow-small: 0 1px 2px 0 #00000052;
   }
 }
 
