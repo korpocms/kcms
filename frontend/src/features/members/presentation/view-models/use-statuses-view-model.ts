@@ -1,8 +1,16 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { MembersFacade } from "../../domain/public-api/members-facade";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useReadCache } from "../../../../core/query/public-api/read-cache";
+import { useRead } from "../../../../core/query/public-api/use-read";
+import type {
+  MembersFacade,
+  MembershipStatus,
+} from "../../domain/public-api/members-facade";
 import type { StatusesState, StatusForm } from "../views/statuses-view";
-import { statusesQuery } from "./member-queries";
+import { statusesRead } from "./member-queries";
 import { useChange } from "./use-change";
 
 /**
@@ -24,6 +32,11 @@ const EMPTY_FORM: StatusForm = {
   nameProblem: "none",
 };
 
+/** How copying the permissions of a status ended. */
+export type CopyOutcome =
+  | { readonly kind: "done" }
+  | { readonly kind: "failed" };
+
 /**
  * The state and actions of the status administration. With
  * copyPermissions, a duplicate also gets the permissions of the status it
@@ -31,14 +44,16 @@ const EMPTY_FORM: StatusForm = {
  */
 export function useStatusesViewModel(
   facade: MembersFacade,
-  copyPermissions?: (fromId: string, toId: string) => Promise<void>,
+  copyPermissions?: (fromId: string, toId: string) => Promise<CopyOutcome>,
 ) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
   const change = useChange();
-  const queryClient = useQueryClient();
-  const statuses = useQuery(statusesQuery(facade));
-  const selected = statuses.data?.find((status) => status.id === selectedId);
+  const cache = useReadCache();
+  const statuses = useRead(statusesRead(facade));
+  const selected = latestData(statuses)?.find(
+    (status) => status.id === selectedId,
+  );
 
   const open = (next: Dialog): void => {
     change.clearNotice();
@@ -61,13 +76,13 @@ export function useStatusesViewModel(
     change.run(
       async () => {
         const saved = await facade.saveStatus(null, form.displayName);
-        if (saved.outcome === "done") {
-          copyId = saved.id;
-          if (sourceId !== undefined) {
-            await copyPermissions?.(sourceId, saved.id);
-          }
+        if (saved.kind !== "done") {
+          return saved;
         }
-        return saved.outcome;
+        copyId = saved.id;
+        return sourceId === undefined || copyPermissions === undefined
+          ? saved
+          : copyPermissions(sourceId, saved.id);
       },
       {
         onDone: () => setSelectedId(copyId),
@@ -79,13 +94,7 @@ export function useStatusesViewModel(
   };
 
   const state: StatusesState = {
-    list: statuses.isPending
-      ? { kind: "loading" }
-      : statuses.isError
-        ? { kind: "failed" }
-        : statuses.data.length === 0
-          ? { kind: "empty" }
-          : { kind: "loaded", statuses: statuses.data },
+    list: listState(statuses),
     selectedId,
     detail:
       selected === undefined
@@ -147,13 +156,11 @@ export function useStatusesViewModel(
             return;
           }
           change.run(
-            async () =>
-              (
-                await facade.saveStatus(
-                  dialog.kind === "edit" ? (selectedId ?? null) : null,
-                  form.displayName,
-                )
-              ).outcome,
+            () =>
+              facade.saveStatus(
+                dialog.kind === "edit" ? (selectedId ?? null) : null,
+                form.displayName,
+              ),
             { onDone: close },
           );
           return;
@@ -162,7 +169,7 @@ export function useStatusesViewModel(
     },
     onDialogClose: close,
     onMove: (id: string, toIndex: number) => {
-      const list = statuses.data ?? [];
+      const list = latestData(statuses) ?? [];
       const moved = list.find((status) => status.id === id);
       if (moved === undefined) {
         return;
@@ -170,10 +177,26 @@ export function useStatusesViewModel(
       const order = list.filter((status) => status.id !== id);
       order.splice(toIndex, 0, moved);
       // Shown at once; the reload after the change confirms it.
-      queryClient.setQueryData(statusesQuery(facade).queryKey, order);
+      cache.set(statusesRead(facade), order);
       change.run(() =>
         facade.reorderStatuses(order.map((status) => status.id)),
       );
     },
   };
+}
+
+function listState(
+  statuses: ReadState<readonly MembershipStatus[]>,
+): StatusesState["list"] {
+  switch (statuses.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return statuses.data.length === 0
+        ? { kind: "empty" }
+        : { kind: "loaded", statuses: statuses.data };
+  }
 }

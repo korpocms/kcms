@@ -1,9 +1,9 @@
-import {
-  type UseQueryResult,
-  useQueries,
-  useQuery,
-} from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  latestData,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import { useRead, useReads } from "../../../../core/query/public-api/use-read";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import {
   hasKeyword,
@@ -34,12 +34,12 @@ import {
   isOnOrBefore,
 } from "./directory-matches";
 import {
-  directoryQuery,
-  peopleSearchQuery,
-  photoQuery,
-  profileQuery,
+  directoryRead,
+  peopleSearchRead,
+  photoRead,
+  profileRead,
 } from "./member-queries";
-import { memberCriteriaOf, NO_ONE, narrowsMembers } from "./member-search";
+import { memberCriteriaOf, narrowsMembers } from "./member-search";
 import type { QueryChange } from "./use-members-view-model";
 
 /** Which people the grid shows and how it groups them. */
@@ -83,7 +83,8 @@ export function useDirectoryViewModel(
   address: DirectoryAddress,
 ) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const directory = useQuery(directoryQuery(facade));
+  const directory = useRead(directoryRead(facade));
+  const people = latestData(directory);
   const day = today();
   // A status the menu can show is a tag, not text (ADR 049). The page
   // offers no option for people without a status, so status:keiner stays
@@ -98,9 +99,9 @@ export function useDirectoryViewModel(
       {
         keyword: "status",
         offers: "every",
-        values: (directory.data === undefined
+        values: (people === undefined
           ? []
-          : statusesOf(directory.data, settings.scopes, day)
+          : statusesOf(people, settings.scopes, day)
         ).map((status) => ({
           id: status.id,
           value: status.name,
@@ -117,21 +118,27 @@ export function useDirectoryViewModel(
   };
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
-  const own = useQuery(profileQuery(facade, null));
-  const ownId = own.data?.kind === "found" ? own.data.profile.id : null;
-  const search = useQuery({
-    ...peopleSearchQuery(facade, criteria ?? NO_ONE),
-    enabled: !isInvalid && criteria !== null && narrowsMembers(criteria),
-  });
-  // ponytail: one request per photo; a list endpoint or /media/ when lists grow large.
-  const withPhoto = (directory.data?.people ?? []).filter(
-    (person) => person.hasPhoto,
+  const own = latestData(useRead(profileRead(facade, null)));
+  const ownId = own?.kind === "found" ? own.profile.id : null;
+  const search = useRead(
+    !isInvalid && criteria !== null && narrowsMembers(criteria)
+      ? peopleSearchRead(facade, criteria)
+      : null,
   );
-  const photos = useQueries({
-    queries: withPhoto.map((person) => photoQuery(facade, person.id, "square")),
-  });
+  // ponytail: one request per photo; a list endpoint or /media/ when lists grow large.
+  const withPhoto = (people?.people ?? []).filter((person) => person.hasPhoto);
+  // Leaving the page cancels those that are still waiting.
+  const photos = useReads(
+    withPhoto.map((person) => photoRead(facade, person.id, "square")),
+  );
   const pictures = new Map(
-    withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),
+    withPhoto.map((person, index) => {
+      const photo = photos[index];
+      return [
+        person.id,
+        photo === undefined ? null : (latestData(photo) ?? null),
+      ];
+    }),
   );
   const found = foundHits(isInvalid, criteria, search);
   const state: DirectoryState = {
@@ -142,28 +149,38 @@ export function useDirectoryViewModel(
       completions: query.search.completions,
     },
     suggestions: query.search.suggestions,
-    statusSections: directory.data === undefined ? [] : query.sections,
+    statusSections: people === undefined ? [] : query.sections,
     filter,
     sortSection: query.sortSection(DIRECTORY_SORTS),
     groupSection: query.groupSection,
     described: describedOf(filter.scopes),
-    former: directory.data?.includesFormer === true ? "offered" : "hidden",
-    list:
-      directory.isPending || found.kind === "loading"
-        ? { kind: "loading" }
-        : directory.isError || found.kind === "failed"
-          ? { kind: "failed" }
-          : loadedList(
-              directory.data,
-              filter,
-              found,
-              day,
-              pictures,
-              chargen,
-              ownId,
-              address.globalSearchHref(query.text),
-            ),
+    former: people?.includesFormer === true ? "offered" : "hidden",
+    list: listState(),
   };
+
+  function listState(): DirectoryState["list"] {
+    if (
+      directory.kind === "idle" ||
+      directory.kind === "loading" ||
+      found.kind === "loading"
+    ) {
+      return { kind: "loading" };
+    }
+    if (directory.kind === "failed" || found.kind === "failed") {
+      return { kind: "failed" };
+    }
+    return loadedList(
+      directory.data,
+      filter,
+      found,
+      day,
+      pictures,
+      chargen,
+      ownId,
+      address.globalSearchHref(query.text),
+    );
+  }
+
   return {
     state,
     onQueryChange: query.search.onQueryChange,
@@ -208,7 +225,7 @@ type FoundHits =
 function foundHits(
   isInvalid: boolean,
   criteria: ReturnType<typeof memberCriteriaOf>,
-  search: UseQueryResult<FoundMembers>,
+  search: ReadState<FoundMembers>,
 ): FoundHits {
   if (isInvalid) {
     return { kind: "invalid" };
@@ -219,10 +236,17 @@ function foundHits(
   if (!narrowsMembers(criteria)) {
     return { kind: "all" };
   }
-  if (search.data !== undefined) {
-    return { kind: "hits", hits: search.data.members };
+  switch (search.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return search.previous === undefined
+        ? { kind: "failed" }
+        : { kind: "hits", hits: search.previous.members };
+    case "loaded":
+      return { kind: "hits", hits: search.data.members };
   }
-  return search.isError ? { kind: "failed" } : { kind: "loading" };
 }
 
 function loadedList(

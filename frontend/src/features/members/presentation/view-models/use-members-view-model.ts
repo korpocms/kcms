@@ -1,10 +1,13 @@
-import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-  useQuery,
-} from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  latestData,
+  type PagedReadState,
+  type ReadState,
+} from "../../../../core/query/public-api/read";
+import {
+  usePagedRead,
+  useRead,
+} from "../../../../core/query/public-api/use-read";
 import { hasKeyword } from "../../../../core/search-query/public-api/search-query";
 import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
@@ -30,17 +33,17 @@ import type {
   MoreMembers,
 } from "../views/members-view";
 import {
-  accountChoicesQuery,
-  memberFieldsQuery,
-  memberQuery,
-  memberSearchQuery,
-  statusesQuery,
+  accountChoicesRead,
+  memberFieldsRead,
+  memberRead,
+  memberSearchRead,
+  nextOffset,
+  statusesRead,
 } from "./member-queries";
 import { foundMemberItems, statusLabel } from "./member-list";
 import {
   type MemberCriteria,
   memberCriteriaOf,
-  NO_ONE,
   narrowsMembers,
   NO_STATUS,
   withoutFilters,
@@ -143,8 +146,8 @@ export function useMembersViewModel(
   const { selectedId, onSelect, onDeselect } = address;
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
   const change = useChange();
-  const statuses = useQuery(statusesQuery(facade));
-  const statusList = statuses.data ?? [];
+  const statuses = latestData(useRead(statusesRead(facade)));
+  const statusList = statuses ?? [];
   // A status the menu can show, members without one among them, is a
   // tag, not text (ADR 049); the view names those without one.
   const query = useQuerySearch<never>({
@@ -170,24 +173,23 @@ export function useMembersViewModel(
   });
   const { today } = useSearchQuery();
   const criteria = memberCriteriaOf(query.settled);
-  const pages = useInfiniteQuery({
-    ...memberSearchQuery(facade, criteria ?? NO_ONE),
-    enabled: criteria !== null && query.settled.problems.length === 0,
-  });
-  const member = useQuery({
-    ...memberQuery(facade, selectedId ?? ""),
-    enabled: selectedId !== undefined,
-  });
-  const fields = useQuery({
-    ...memberFieldsQuery(facade, selectedId ?? ""),
-    enabled: selectedId !== undefined,
-  });
-  const accounts = useQuery({
-    ...accountChoicesQuery(facade),
-    enabled: selectedId !== undefined,
-  });
-  const groups = fields.data ?? [];
-  const accountList = accounts.data ?? [];
+  const pages = usePagedRead(
+    criteria !== null && query.settled.problems.length === 0
+      ? memberSearchRead(facade, criteria)
+      : null,
+  );
+  const selected = useRead(
+    selectedId === undefined ? null : memberRead(facade, selectedId),
+  );
+  const member = latestData(selected);
+  const fields = useRead(
+    selectedId === undefined ? null : memberFieldsRead(facade, selectedId),
+  );
+  const accounts = useRead(
+    selectedId === undefined ? null : accountChoicesRead(facade),
+  );
+  const groups = latestData(fields) ?? [];
+  const accountList = latestData(accounts) ?? [];
 
   const open = (next: Dialog): void => {
     change.clearNotice();
@@ -204,7 +206,7 @@ export function useMembersViewModel(
     },
     suggestions: query.search.suggestions,
     statusSections:
-      statuses.data === undefined
+      statuses === undefined
         ? []
         : query.sections.map((section) => ({
             ...section,
@@ -217,14 +219,14 @@ export function useMembersViewModel(
     list: listState(
       query.settled.problems.length > 0,
       criteria,
-      pages,
+      pages.state,
       statusList,
     ),
     sortSection: query.sortSection(MEMBER_SORTS),
     selectedId,
     detail: detailState(
       selectedId,
-      member,
+      selected,
       today,
       fieldGroupsState(fields),
       statusList,
@@ -236,7 +238,7 @@ export function useMembersViewModel(
       groups,
       accountList,
       selectedId,
-      member.data,
+      member,
     ),
     notice: change.notice,
     toast: change.toast,
@@ -258,9 +260,7 @@ export function useMembersViewModel(
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
     onFilterReset: () => query.write(withoutFilters(query.text)),
-    onLoadMore: () => {
-      void pages.fetchNextPage();
-    },
+    onLoadMore: pages.loadMore,
     onCreate: () =>
       open({
         kind: "create",
@@ -273,8 +273,8 @@ export function useMembersViewModel(
     onEditNames: () =>
       open({
         kind: "rename",
-        firstName: member.data?.firstName ?? "",
-        lastName: member.data?.lastName ?? "",
+        firstName: member?.firstName ?? "",
+        lastName: member?.lastName ?? "",
         checked: false,
       }),
     onDelete: () => open({ kind: "delete" }),
@@ -287,7 +287,7 @@ export function useMembersViewModel(
         checked: false,
       }),
     onEditStatusChange: (changeId: string) => {
-      const recorded = member.data?.statusChanges.find(
+      const recorded = member?.statusChanges.find(
         (candidate) => candidate.id === changeId,
       );
       if (recorded !== undefined) {
@@ -321,8 +321,8 @@ export function useMembersViewModel(
     onEditDates: () =>
       open({
         kind: "dates",
-        leftAt: member.data?.leftAt ?? "",
-        diedAt: member.data?.diedAt ?? "",
+        leftAt: member?.leftAt ?? "",
+        diedAt: member?.diedAt ?? "",
         checked: false,
       }),
     onLeftAtChange: (leftAt: string) =>
@@ -336,7 +336,7 @@ export function useMembersViewModel(
     onEditAccount: () =>
       open({
         kind: "account",
-        accountId: member.data?.accountId ?? NO_ACCOUNT,
+        accountId: member?.accountId ?? NO_ACCOUNT,
         checked: false,
       }),
     onAccountChange: (accountId: string) =>
@@ -414,7 +414,7 @@ export function useMembersViewModel(
             groups,
             accountList,
             selectedId,
-            member.data,
+            member,
           ),
         )
       ) {
@@ -523,7 +523,7 @@ function update(
 
 function detailState(
   selectedId: string | undefined,
-  member: ReturnType<typeof useQuery<MemberDetails>>,
+  member: ReadState<MemberDetails>,
   today: string,
   fieldGroups: FieldGroupsState,
   statuses: readonly MembershipStatus[],
@@ -532,28 +532,40 @@ function detailState(
   if (selectedId === undefined) {
     return { kind: "none" };
   }
-  if (member.isPending) {
-    return { kind: "loading" };
+  switch (member.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return existingState(member.data, today, fieldGroups, statuses, accounts);
   }
-  if (member.isError) {
-    return { kind: "failed" };
-  }
+}
+
+function existingState(
+  member: MemberDetails,
+  today: string,
+  fieldGroups: FieldGroupsState,
+  statuses: readonly MembershipStatus[],
+  accounts: readonly MemberAccountChoice[],
+): MemberDetailState {
   return {
     kind: "existing",
-    id: member.data.id,
-    title: `${member.data.firstName} ${member.data.lastName}`,
-    firstName: member.data.firstName,
-    lastName: member.data.lastName,
-    status: statusLabel(currentStatusId(member.data, today), statuses),
-    history: member.data.statusChanges.map((statusChange) => ({
+    id: member.id,
+    title: `${member.firstName} ${member.lastName}`,
+    firstName: member.firstName,
+    lastName: member.lastName,
+    status: statusLabel(currentStatusId(member, today), statuses),
+    history: member.statusChanges.map((statusChange) => ({
       id: statusChange.id,
       status: statusLabel(statusChange.statusId, statuses),
       since: statusChange.since,
     })),
-    canManageStatusChanges: member.data.canManageStatusChanges,
-    leftAt: dateValue(member.data.leftAt),
-    diedAt: dateValue(member.data.diedAt),
-    account: accountLabel(member.data.accountId, accounts),
+    canManageStatusChanges: member.canManageStatusChanges,
+    leftAt: dateValue(member.leftAt),
+    diedAt: dateValue(member.diedAt),
+    account: accountLabel(member.accountId, accounts),
     fieldGroups,
   };
 }
@@ -580,28 +592,33 @@ function accountLabel(
 }
 
 function fieldGroupsState(
-  fields: ReturnType<typeof useQuery<readonly MemberFieldGroupView[]>>,
+  fields: ReadState<readonly MemberFieldGroupView[]>,
 ): FieldGroupsState {
-  if (fields.isPending) {
-    return { kind: "loading" };
+  switch (fields.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded":
+      return { kind: "loaded", groups: fields.data.map(fieldGroupState) };
   }
-  if (fields.isError) {
-    return { kind: "failed" };
-  }
+}
+
+function fieldGroupState(
+  group: MemberFieldGroupView,
+): Extract<FieldGroupsState, { kind: "loaded" }>["groups"][number] {
   return {
-    kind: "loaded",
-    groups: fields.data.map((group) => ({
-      key: group.key,
-      title: group.title,
-      rows: group.fields.map((field) => ({
-        label: field.label,
-        value:
-          field.value === null || field.value === ""
-            ? { kind: "empty" }
-            : { kind: "value", text: field.value },
-      })),
-      links: group.links.map((link) => ({ label: link.label, href: link.url })),
+    key: group.key,
+    title: group.title,
+    rows: group.fields.map((field) => ({
+      label: field.label,
+      value:
+        field.value === null || field.value === ""
+          ? { kind: "empty" }
+          : { kind: "value", text: field.value },
     })),
+    links: group.links.map((link) => ({ label: link.label, href: link.url })),
   };
 }
 
@@ -789,11 +806,6 @@ function statusFormHasProblems(form: MemberStatusForm): boolean {
   return form.sinceProblem !== "none" || form.statusId === "";
 }
 
-type MemberPages = UseInfiniteQueryResult<
-  InfiniteData<FoundMembers, number>,
-  Error
->;
-
 /**
  * The list for the settled query: invalid while it has problems, nothing
  * found when no member can match, empty when the association has no
@@ -803,7 +815,7 @@ type MemberPages = UseInfiniteQueryResult<
 function listState(
   isInvalid: boolean,
   criteria: MemberCriteria | null,
-  pages: MemberPages,
+  pages: PagedReadState<FoundMembers>,
   statuses: readonly MembershipStatus[],
 ): MemberListState {
   if (isInvalid) {
@@ -812,14 +824,32 @@ function listState(
   if (criteria === null) {
     return { kind: "nothing-found" };
   }
-  if (pages.isPending) {
-    return { kind: "loading" };
+  switch (pages.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      // Reloading failed; the members from before stay.
+      return pages.previous === undefined
+        ? { kind: "failed" }
+        : foundState(
+            criteria,
+            pages.previous,
+            nextOffset(pages.previous) === null ? "none" : "available",
+            statuses,
+          );
+    case "loaded":
+      return foundState(criteria, pages.data, pages.more, statuses);
   }
-  if (pages.isError && pages.data === undefined) {
-    return { kind: "failed" };
-  }
-  const loaded = pages.data?.pages ?? [];
-  const members = loaded.flatMap((page) => page.members);
+}
+
+function foundState(
+  criteria: MemberCriteria,
+  pages: readonly FoundMembers[],
+  more: MoreMembers,
+  statuses: readonly MembershipStatus[],
+): MemberListState {
+  const members = pages.flatMap((page) => page.members);
   if (members.length === 0) {
     return narrowsMembers(criteria)
       ? { kind: "nothing-found" }
@@ -828,18 +858,8 @@ function listState(
   return {
     kind: "loaded",
     ...foundMemberItems(members, statuses),
-    more: moreOf(pages),
+    more,
   };
-}
-
-function moreOf(pages: MemberPages): MoreMembers {
-  if (pages.isFetchNextPageError) {
-    return "failed";
-  }
-  if (pages.isFetchingNextPage) {
-    return "loading";
-  }
-  return pages.hasNextPage ? "available" : "none";
 }
 
 /**

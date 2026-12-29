@@ -68,7 +68,7 @@ export function composeApp(): ReactElement {
   const files = createLegacyFileClient(network.files);
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
-  const membersFacade = createMembersFacade(rpc);
+  const membersFacade = createMembersFacade(network.rpc);
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const bierfamilieFacade = createBierfamilieFacade(rpc);
   const notfallkontakteFacade = createNotfallkontakteFacade(rpc);

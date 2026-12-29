@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { latestData } from "../../../../core/query/public-api/read";
+import { useRead } from "../../../../core/query/public-api/use-read";
 import type { StatusChangeEntry } from "../../domain/public-api/members-facade";
-import { statusChangesQuery } from "../view-models/member-queries";
+import { statusChangesRead } from "../view-models/member-queries";
 import { useMembersFacade } from "./members-facade-context";
 
 /**
@@ -12,5 +13,5 @@ export function useStatusChanges(
   from: string,
   to: string,
 ): readonly StatusChangeEntry[] | undefined {
-  return useQuery(statusChangesQuery(useMembersFacade(), from, to)).data;
+  return latestData(useRead(statusChangesRead(useMembersFacade(), from, to)));
 }

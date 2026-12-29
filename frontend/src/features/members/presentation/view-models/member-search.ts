@@ -11,15 +11,6 @@ import type { MemberSearch } from "../../domain/public-api/members-facade";
 /** A member search without its page. */
 export type MemberCriteria = Omit<MemberSearch, "offset" | "limit">;
 
-/** Criteria for a disabled search when no member can match. */
-export const NO_ONE: MemberCriteria = {
-  words: [],
-  phrases: [],
-  excluded: [],
-  statuses: { names: [], none: false, negated: false },
-  sort: { field: "name", direction: "asc" },
-};
-
 /**
  * The canonical value of status:keiner in the criteria, and the ID of
  * members without a status in the status menu.

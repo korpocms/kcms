@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * The frame of a member's profile page: the name, the display name of the
  * status today, and whether it is the caller's own member.
@@ -79,7 +81,8 @@ export type SaveProfileOutcome =
         | "too-many-addresses"
         | "invalid-address"
         | "too-long";
-    };
+    }
+  | RequestFailure;
 
 /** A member's whole photo, or the square cut from it for small pictures. */
 export type PhotoVariant = "original" | "square";
@@ -88,10 +91,11 @@ export type PhotoVariant = "original" | "square";
  * How saving a photo ended.
  */
 export type SavePhotoOutcome =
-  | "done"
-  | "unsupported-image"
-  | "too-large"
-  | "refused";
+  | { readonly kind: "done" }
+  | { readonly kind: "unsupported-image" }
+  | { readonly kind: "too-large" }
+  | { readonly kind: "refused" }
+  | RequestFailure;
 
 /**
  * A profile, or that no member is linked to the caller's account.
@@ -256,7 +260,11 @@ export type MemberStatus = {
  * a status change still uses a status, or because the member's account
  * may not lose its member (PRD 005).
  */
-export type ChangeOutcome = "done" | "refused" | "account-needs-member";
+export type ChangeOutcome =
+  | { readonly kind: "done" }
+  | { readonly kind: "refused" }
+  | { readonly kind: "account-needs-member" }
+  | RequestFailure;
 
 /**
  * One open task of the caller's own profile; addressIndex counts the
@@ -284,8 +292,9 @@ export type ProfileTasks = {
  * How saving ended: done with the ID of the saved one, or refused.
  */
 export type SaveOutcome =
-  | { readonly outcome: "done"; readonly id: string }
-  | { readonly outcome: "refused" };
+  | { readonly kind: "done"; readonly id: string }
+  | { readonly kind: "refused" }
+  | RequestFailure;
 
 /**
  * One field another feature keeps about a member. pattern and maxLength
