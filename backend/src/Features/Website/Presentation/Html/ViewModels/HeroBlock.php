@@ -28,8 +28,8 @@ final readonly class HeroBlock
         };
         $picture = $context->picture($values->image('image'), match ($layout) {
             'centered' => '12rem',
-            'image-below' => '(min-width: 64rem) 61rem, 100vw',
-            'image-right' => '(min-width: 64rem) 30rem, (min-width: 48rem) 50vw, 100vw',
+            'image-below' => '(min-width: 84rem) 81rem, 100vw',
+            'image-right' => '(min-width: 84rem) 39rem, (min-width: 48rem) 50vw, 100vw',
         });
         $text = $values->text('text');
 

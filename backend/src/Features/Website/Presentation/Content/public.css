@@ -6,7 +6,9 @@
  * such as the update notice; body, main, h1, and p take that back here.
  */
 :root {
-  --kcms-wide-width: 61rem;
+  /* Header, blocks, and footer share one width, as in Bootstrap's container. */
+  --kcms-container-width: 81rem;
+  --kcms-container-padding: max(1.5rem, (100% - var(--kcms-container-width)) / 2);
 }
 
 *,
@@ -28,7 +30,7 @@ body {
 
 .preview-note {
   margin: 0;
-  padding: 0.5rem 1.5rem;
+  padding: 0.5rem var(--kcms-container-padding);
   background: var(--kcms-color-primary);
   color: var(--kcms-color-on-primary);
   font-size: 0.875rem;
@@ -36,7 +38,7 @@ body {
 
 .site-header,
 .site-footer {
-  padding: 1rem 1.5rem;
+  padding: 1rem var(--kcms-container-padding);
   background: var(--kcms-color-ground);
 }
 
@@ -96,8 +98,8 @@ body {
 main {
   flex: 1;
   width: 100%;
-  max-width: calc(var(--kcms-content-width) + 3rem);
-  padding: 2.5rem 1.5rem 4rem;
+  max-width: none;
+  padding: 2.5rem var(--kcms-container-padding) 4rem;
   border: 0;
   border-radius: 0;
 }
@@ -223,6 +225,11 @@ p {
   }
 }
 
+/* Lines stay short enough to read, also in the wide container. */
+.rich-text {
+  max-width: var(--kcms-content-width);
+}
+
 .rich-text > :last-child {
   margin-bottom: 0;
 }
@@ -237,22 +244,11 @@ p {
   color: var(--kcms-color-on-surface-muted);
 }
 
-/*
- * Images. Text keeps to the column; heroes, galleries, and cards reach
- * beyond it on both sides where the window has the room.
- */
 main img {
   display: block;
   max-width: 100%;
   height: auto;
   border-radius: 0.75rem;
-}
-
-.block-wide {
-  --width: min(var(--kcms-wide-width), 100vw - 3rem);
-
-  width: var(--width);
-  margin-left: calc(50% - var(--width) / 2);
 }
 
 .button-secondary {
@@ -317,6 +313,13 @@ main img {
 .image-text {
   display: grid;
   gap: 1.5rem;
+}
+
+/* An upright photo does not outgrow the window beside a short text. */
+.image-text img {
+  justify-self: center;
+  width: auto;
+  max-height: 32rem;
 }
 
 .gallery {
@@ -397,7 +400,7 @@ main img {
   }
 
   .card {
-    max-width: calc((var(--kcms-wide-width) - 3rem) / 3);
+    max-width: calc((var(--kcms-container-width) - 3rem) / 3);
   }
 }
 
@@ -459,10 +462,6 @@ main img {
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
-}
-
-.features-text {
-  max-width: var(--kcms-content-width);
 }
 
 .feature {

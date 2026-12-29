@@ -21,7 +21,7 @@ final readonly class GalleryBlock
     {
         $title = $values->text('title');
         $images = $values->entries('images');
-        $sizes = 1 === count($images) ? '(min-width: 64rem) 61rem, 100vw' : '(min-width: 64rem) 40rem, (min-width: 48rem) 66vw, 100vw';
+        $sizes = 1 === count($images) ? '(min-width: 84rem) 81rem, 100vw' : '(min-width: 84rem) 53rem, (min-width: 48rem) 66vw, 100vw';
         $pictures = array_values(array_filter(array_map(
             static fn (BlockValues $entry): ?PictureState => $context->picture($entry->image('image'), $sizes),
             $images,

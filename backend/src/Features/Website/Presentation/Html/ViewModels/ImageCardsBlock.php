@@ -35,7 +35,7 @@ final readonly class ImageCardsBlock
         $text = $card->text('text');
 
         return new ImageCardState(
-            $context->picture($card->image('image'), '(min-width: 64rem) 20rem, (min-width: 40rem) 50vw, 100vw'),
+            $context->picture($card->image('image'), '(min-width: 84rem) 26rem, (min-width: 40rem) 50vw, 100vw'),
             $card->text('title'),
             '' === $text ? null : $this->markdown->render($text),
         );
