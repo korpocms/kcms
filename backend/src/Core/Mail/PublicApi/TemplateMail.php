@@ -21,10 +21,11 @@ final readonly class TemplateMail
     public string $subject;
 
     /**
-     * @param string $template absolute path of the text template, inside backend/src
-     * @param object $state    the template's state; its public properties are the template's variables
-     * @param string $reason   the footer line that tells the recipient why they receive the mail
-     * @param string $feature  the sending feature, for the send log, such as "access"
+     * @param string         $template absolute path of the text template, inside backend/src
+     * @param object         $state    the template's state; its public properties are the template's variables
+     * @param string         $reason   the footer line that tells the recipient why they receive the mail
+     * @param string         $feature  the sending feature, for the send log, such as "access"
+     * @param null|Recipient $replyTo  who gets the answers, or null for the sender's address
      */
     public function __construct(
         public Recipient $recipient,
@@ -33,6 +34,7 @@ final readonly class TemplateMail
         public object $state,
         public string $reason,
         public string $feature,
+        public ?Recipient $replyTo = null,
     ) {
         $this->subject = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $subject) ?? '');
         if ('' === $this->subject) {
