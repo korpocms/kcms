@@ -12,7 +12,8 @@
     [029_spec_first_api.md](./029_spec_first_api.md);
     [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
     [033_scheduled_work.md](./033_scheduled_work.md);
-    [035_logging.md](./035_logging.md)
+    [035_logging.md](./035_logging.md);
+    [051_client_side_request_queue.md](./051_client_side_request_queue.md)
 
 ## Context
 
@@ -31,9 +32,8 @@ This has three effects:
 -   **No exhaustiveness:** nothing checks that a caller handles every
     case, and catch blocks drift from what is actually thrown.
 
-The frontend has the same pattern: the core `network` module's RPC
-client rejects with `ApiProblem` or `ApiUnreachable`, and gateways
-rethrow.
+The frontend has the same pattern: the RPC client of the core `network`
+module rejects on every failure, and gateways rethrow.
 
 The plugin system was removed on 2026-12-21 before this change
 (ADR 009). Plugin code is therefore out of scope here.
@@ -278,8 +278,9 @@ lists them as ARCH-31 to ARCH-37.
         outside tests (ARCH-36);
     -   one failure type per function (ARCH-37).
 -   **Scope:** `backend/src`, `backend/bin`, `backend/bootstrap.php`,
-    `backend/migrations`, and `public/`. `frontend/src` follows once
-    every feature returns failures.
+    `backend/migrations`, and `public/`. In `frontend/src`, the
+    TypeScript rule ARCH-40 keeps TanStack Query inside `core/query`;
+    what else [Frontend](#frontend) asks for is checked in reviews.
 -   **Not covered:** tests, which may throw, catch, and use `(void)`
     freely, and `tools/`.
 
@@ -342,27 +343,46 @@ The same principle applies to TypeScript:
     app's, such as a 502 or 504 of a gateway, leaves the outcome unknown,
     so the API gateway turns them into a kind such as `outcomeUnknown`,
     and the page asks the user to check before trying again.
--   The `network` core module's RPC client returns failures instead of
-    rejecting with `ApiProblem` or `ApiUnreachable`, and gateways
-    return them instead of rethrowing.
+-   **Core `network`:** the RPC client and the file client never reject.
+    They return the data or a failure (ADR 051), and gateways pass the
+    failures on.
 -   **Query adapter:** TanStack Query tells failure from success only by
-    promise rejection; retries, keeping old data on a failed refetch,
-    not caching errors, `onError`, and error boundaries depend on it. A
-    new core module `frontend/src/core/query` is the only importer of
-    `@tanstack/react-query`, enforced like the restricted networking and
-    storage modules. It takes failure-returning functions and rejects
-    internally with the typed failure value, never wrapped in an
-    `Error`, so TanStack's mechanics work. It exposes its own hooks and
-    helpers with its own discriminated state instead of TanStack's
-    flags: idle, loading, failed with the previous data, or loaded, the
-    last two with a refreshing flag. A cancelled request never shows as
-    a state. Throwing and rejecting are allowed inside this
-    adapter, because it adapts to the library's signalling.
+    promise rejection; keeping old data on a failed refetch, not caching
+    errors, and error boundaries depend on it. The core module
+    `frontend/src/core/query` is the only importer of
+    `@tanstack/react-query` (ARCH-40). It takes failure-returning
+    functions and rejects internally with the typed failure value, never
+    wrapped in an `Error`, so TanStack's mechanics work. Throwing and
+    rejecting are allowed inside this adapter, because it adapts to the
+    library's signalling. TanStack's own retries are off: the network
+    client repeats requests where that is safe (ADR 051).
+-   **Reads:** `defineRead()` and `definePagedRead()` describe data once,
+    with its key and the function that loads it. The hooks `useRead()`,
+    `useReads()`, and `usePagedRead()` return a state of their own
+    instead of TanStack's flags, a union with a `kind` field:
+    -   `idle`: nothing was asked for;
+    -   `loading`: the first answer is on its way;
+    -   `failed`: the last request failed, with the failure, the previous
+        data if there is any, and `isRefreshing`;
+    -   `loaded`: the data, with `isRefreshing`. A paged read also says
+        what follows its pages: nothing, another page, one that loads, or
+        one that failed to load.
+-   **Reads are cancelled when nothing needs them any more**, such as
+    after leaving the page or when a search has moved on. Every read gets
+    a signal and passes it on to the network client. A cancelled request
+    never shows as a failure.
+-   **Changes:** `useChange()` runs a function that returns outcomes.
+    `onOutcome` gets every outcome, the success, the refusals, and the
+    request failures alike, and `onSettled` runs after it. Both run even
+    if the user has left the page. A change is never cancelled or
+    repeated by the adapter, and without a connection it fails at once
+    instead of being sent later.
 -   **Loading before a route shows:** a `beforeLoad` or a loader reads
     through `load()` of the cache in `core/query`, which rejects with the
     typed failure. The router then shows the `errorComponent` of the
     route, the page that offers to try again. Routes handle no failures
-    themselves.
+    themselves. `useLoadedRead()` then gives the page the data without a
+    state to handle.
 -   **Bugs in a read or a change** are thrown while rendering, so they
     reach the same error page instead of looking like a failure.
 -   **Router:** TanStack Router is used directly. `throw redirect()` and
@@ -493,5 +513,12 @@ keeps them from crossing modules, and checked exceptions without
                           loading failures reach
                           the error page of the
                           route
+
+  2026-12-29              Describe the            Project stakeholders
+                          TypeScript adapters as
+                          built; check with
+                          ARCH-40 that only
+                          `core/query` uses
+                          TanStack Query
 
   -----------------------------------------------------------------------

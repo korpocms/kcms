@@ -310,7 +310,7 @@ The same principle applies:
 - A read returns `RequestResult<T>` and passes the `signal` it gets on to
   the RPC client. A change returns its own outcomes next to the request
   failures, without a `signal`.
-- Only `core/query` imports `@tanstack/react-query`. It takes
+- Only `core/query` imports `@tanstack/react-query` (ARCH-40). It takes
   failure-returning functions and exposes its own state: idle, loading,
   failed with the previous data, or loaded, the last two with a
   refreshing flag.

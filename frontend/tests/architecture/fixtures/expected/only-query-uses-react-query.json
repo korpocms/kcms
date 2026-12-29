@@ -1,0 +1,30 @@
+[
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 2: imports @tanstack/react-query, which only core/query may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 3: imports @tanstack/react-query, which only core/query may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 4: imports @tanstack/react-query/build/modern/index, which only core/query may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 5: imports @tanstack/react-query, which only core/query may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 7: imports @tanstack/react-query, which only core/query may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-query.ts",
+    "detail": "line 8: imports @tanstack/react-query, which only core/query may use"
+  },
+  {
+    "file": "design-system/atoms/count/atom-count.tsx",
+    "detail": "line 2: imports @tanstack/react-query, which only core/query may use"
+  }
+]
