@@ -177,8 +177,8 @@ a new version of the whole API, and keeps old versions available for
 plugins while the first-party frontend moves on in the same release.
 
 Status codes for technical outcomes keep monitoring, logs, and the
-browser's network view meaningful and let TanStack Query treat failures
-as errors. Business cases need finer distinctions than status codes
+browser's network view meaningful and tell the client which requests are
+worth sending again (ADR 051). Business cases need finer distinctions than status codes
 offer, so they get an integer code defined in the spec. Problem details
 are a standard shape, so no own error envelope is needed.
 
@@ -245,6 +245,8 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Name what the client    Project stakeholders
+                          uses status codes for
   2026-12-29              Mark errors that are    Project stakeholders
                           safe to send again with
                           `X-Is-Retryable` (ADR

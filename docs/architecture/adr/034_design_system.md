@@ -364,7 +364,11 @@ Files are kebab-case, components PascalCase.
         which is a card on the ground of the window, with a slot for a
         record panel beside it. Below that, on a phone, a sticky top
         bar shows the brand and a menu button that opens the navigation
-        and the account over the whole screen.
+        and the account over the whole screen. An optional notice, a
+        short text about the app as a whole, such as that a file transfer
+        keeps other requests waiting (ADR 051), lies over the top of the
+        page while it applies. It moves nothing and takes no focus;
+        assistive technology announces it politely.
     -   `TemplateCenteredContent`: one task on its own, such as login or
         setup.
     -   `TemplateCollection`: a list of records. A header with title,
@@ -699,6 +703,10 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-29              Give the app shell a    Project stakeholders
+                          notice about the app
+                          as a whole
+
   2026-12-27              Overview cards in       Project stakeholders
                           TemplateFeed; record
                           panel fills a phone's
