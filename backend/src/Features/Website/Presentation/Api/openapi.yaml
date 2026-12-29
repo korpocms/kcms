@@ -129,7 +129,7 @@ paths:
       operationId: v1/website.revisions.save
       summary: Save the next revision of a page.
       description: >-
-        Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. Needs website.edit.
+        Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
       requestBody:
         required: true
         content:
@@ -220,6 +220,123 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.media.list:
+    post:
+      operationId: v1/website.media.list
+      summary: List the images of the website.
+      description: >-
+        Every uploaded image, newest first, with the pages that show it in their published or latest revision. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The images.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteImageList"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+  /v1/website.media.upload:
+    post:
+      operationId: v1/website.media.upload
+      summary: Upload an image for the website.
+      description: >-
+        An upload (ADR 032): a multipart/form-data request with the part meta, an empty JSON object, and the part file with the image and its name. JPEG, PNG, and WebP of at most 4000 pixels on the longer side are accepted, detected from the content. The server stores the image without any metadata, at most 1920 pixels on the longer side; transparent parts stay transparent. Anyone who knows its address can load it. Needs website.edit. A file larger than the host accepts answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/WebsiteImageUploadMeta"
+                file:
+                  type: string
+                  description: The bytes of the image; the part's filename is the image's name.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: The stored image.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteImage"
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "413":
+          description: >-
+            The file is larger than the host accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "415":
+          description: The request is not multipart/form-data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "422":
+          description: >-
+            WebsiteErrorCode UnsupportedImage: the file is no JPEG, PNG, or WebP, or cannot be read. ImageTooLarge: a side has more than 4000 pixels. ProcessingUnavailable: the server cannot process images.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/website.media.delete:
+    post:
+      operationId: v1/website.media.delete
+      summary: Delete an image of the website.
+      description: >-
+        Deletes an image that no page shows in its published or latest revision. Needs website.edit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteImageReference"
+      responses:
+        "200":
+          description: The image is deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/WebsiteBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/WebsiteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            WebsiteErrorCode UnknownImage: no image has this ID. ImageInUse: pages show the image; the detail names them, and v1/website.media.list returns them.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     WebsiteBadRequest:
@@ -255,6 +372,11 @@ components:
         - 5
         - 6
         - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
       x-enum-varnames:
         - UnknownPage
         - SlugTaken
@@ -263,6 +385,82 @@ components:
         - StillPublished
         - IsHomepage
         - UnknownRevision
+        - UnknownImage
+        - ImageInUse
+        - UnsupportedImage
+        - ImageTooLarge
+        - ProcessingUnavailable
+    WebsiteImageReference:
+      type: object
+      description: >-
+        Names an image.
+      properties:
+        imageId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - imageId
+      additionalProperties: false
+    WebsiteImageUploadMeta:
+      type: object
+      description: >-
+        The part meta of an uploaded image; it has no properties.
+      additionalProperties: false
+    WebsiteImageList:
+      type: object
+      description: >-
+        Every image of the website.
+      properties:
+        images:
+          type: array
+          description: The images, newest first.
+          items:
+            $ref: "#/components/schemas/WebsiteImage"
+      required:
+        - images
+      additionalProperties: false
+    WebsiteImage:
+      type: object
+      description: >-
+        An uploaded image, delivered at /content/website/media/<id> and, scaled down, at /content/website/media/<id>/small and /medium.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The name of the uploaded file.
+        width:
+          type: integer
+          description: In pixels, as stored.
+        height:
+          type: integer
+        pages:
+          type: array
+          description: The pages that show the image in their published or latest revision.
+          items:
+            $ref: "#/components/schemas/WebsiteImagePage"
+      required:
+        - id
+        - name
+        - width
+        - height
+        - pages
+      additionalProperties: false
+    WebsiteImagePage:
+      type: object
+      description: >-
+        A page that shows an image.
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: The title of the latest revision.
+      required:
+        - id
+        - title
+      additionalProperties: false
     WebsitePageReference:
       type: object
       description: >-
@@ -482,7 +680,7 @@ components:
     WebsiteFieldValue:
       type: object
       description: >-
-        The value of one field. It has the one property that fits the kind of the field: text for text and richText.
+        The value of one field. It has the one property that fits the kind of the field: text for text and richText, and the property named like the kind for every other.
       properties:
         name:
           type: string
@@ -490,8 +688,83 @@ components:
           maxLength: 1000
         text:
           type: string
+        choice:
+          type: string
+          description: The value of one of the options of the field.
+          maxLength: 1000
+        image:
+          $ref: "#/components/schemas/WebsiteImageValue"
+        link:
+          $ref: "#/components/schemas/WebsiteLinkValue"
+        list:
+          type: array
+          description: The entries in their order.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/WebsiteListEntry"
       required:
         - name
+      additionalProperties: false
+    WebsiteImageValue:
+      type: object
+      description: >-
+        An image on a page. It needs an alternative text unless it is decorative.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The ID of the uploaded image, or null while none is chosen.
+          maxLength: 1000
+        alt:
+          type: string
+          description: >-
+            What the image shows, for people who do not see it: one line of at most 300 characters.
+        isDecorative:
+          type: boolean
+          description: Whether the image tells nothing that the page does not say; then alt is not shown.
+      required:
+        - id
+        - alt
+        - isDecorative
+      additionalProperties: false
+    WebsiteLinkValue:
+      type: object
+      description: >-
+        A link with its label, to a page of the website or to another address. At most one of pageId and url is set; without both and without a label, there is no link.
+      properties:
+        label:
+          type: string
+          description: One line of at most 100 characters.
+        pageId:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        url:
+          type:
+            - string
+            - "null"
+          description: >-
+            An address that starts with https://, mailto:, or tel:, of at most 2000 characters.
+      required:
+        - label
+        - pageId
+        - url
+      additionalProperties: false
+    WebsiteListEntry:
+      type: object
+      description: >-
+        One entry of a list field.
+      properties:
+        values:
+          type: array
+          description: The values of the fields of the entry that have one.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/WebsiteFieldValue"
+      required:
+        - values
       additionalProperties: false
     WebsiteBlockType:
       type: object
@@ -527,6 +800,10 @@ components:
           enum:
             - text
             - richText
+            - image
+            - choice
+            - link
+            - list
         isRequired:
           type: boolean
         maxLength:
@@ -534,10 +811,57 @@ components:
             - integer
             - "null"
           description: The most characters of a text.
+        options:
+          type:
+            - array
+            - "null"
+          description: What a choice offers, in its order; the first is the default.
+          items:
+            $ref: "#/components/schemas/WebsiteFieldOption"
+        entryLabel:
+          type:
+            - string
+            - "null"
+          description: The name of one entry of a list.
+        fields:
+          type:
+            - array
+            - "null"
+          description: The fields of each entry of a list; none of them is a list.
+          items:
+            $ref: "#/components/schemas/WebsiteField"
+        minEntries:
+          type:
+            - integer
+            - "null"
+          description: The fewest entries of a list.
+        maxEntries:
+          type:
+            - integer
+            - "null"
+          description: The most entries of a list.
       required:
         - name
         - label
         - kind
         - isRequired
         - maxLength
+        - options
+        - entryLabel
+        - fields
+        - minEntries
+        - maxEntries
+      additionalProperties: false
+    WebsiteFieldOption:
+      type: object
+      description: >-
+        One option of a choice.
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+      required:
+        - value
+        - label
       additionalProperties: false

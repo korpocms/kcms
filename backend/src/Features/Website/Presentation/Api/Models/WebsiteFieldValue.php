@@ -11,9 +11,16 @@ namespace Kcms\Features\Website\Presentation\Api\Models;
  */
 final readonly class WebsiteFieldValue implements \JsonSerializable
 {
+    /**
+     * @param null|list<WebsiteListEntry> $list
+     */
     public function __construct(
         public string $name,
         public ?string $text = null,
+        public ?string $choice = null,
+        public ?WebsiteImageValue $image = null,
+        public ?WebsiteLinkValue $link = null,
+        public ?array $list = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -22,6 +29,18 @@ final readonly class WebsiteFieldValue implements \JsonSerializable
         $data->name = $this->name;
         if (null !== $this->text) {
             $data->text = $this->text;
+        }
+        if (null !== $this->choice) {
+            $data->choice = $this->choice;
+        }
+        if (null !== $this->image) {
+            $data->image = $this->image;
+        }
+        if (null !== $this->link) {
+            $data->link = $this->link;
+        }
+        if (null !== $this->list) {
+            $data->list = $this->list;
         }
 
         return $data;

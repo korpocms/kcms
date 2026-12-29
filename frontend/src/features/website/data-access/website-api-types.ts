@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save the next revision of a page.
-     * @description Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. Needs website.edit.
+     * @description Saves the title and the blocks as a new revision, the draft; visitors keep seeing the published one. Every invalid value answers 400 with its pointer: a value the block has at the value, such as /blocks/0/values/1, and a missing one at the block. A value in an entry of a list is named like /blocks/0/values/1/list/2/values/0. Needs website.edit.
      */
     readonly post: operations["v1/website.revisions.save"];
     readonly delete?: never;
@@ -135,6 +135,66 @@ export interface paths {
      * @description Takes the page away from visitors; its revisions stay. A page that is not published stays so. Needs website.publish.
      */
     readonly post: operations["v1/website.revisions.unpublish"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.media.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the images of the website.
+     * @description Every uploaded image, newest first, with the pages that show it in their published or latest revision. Needs website.edit.
+     */
+    readonly post: operations["v1/website.media.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.media.upload": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Upload an image for the website.
+     * @description An upload (ADR 032): a multipart/form-data request with the part meta, an empty JSON object, and the part file with the image and its name. JPEG, PNG, and WebP of at most 4000 pixels on the longer side are accepted, detected from the content. The server stores the image without any metadata, at most 1920 pixels on the longer side; transparent parts stay transparent. Anyone who knows its address can load it. Needs website.edit. A file larger than the host accepts answers 413.
+     */
+    readonly post: operations["v1/website.media.upload"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/website.media.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Delete an image of the website.
+     * @description Deletes an image that no page shows in its published or latest revision. Needs website.edit.
+     */
+    readonly post: operations["v1/website.media.delete"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -189,16 +249,89 @@ export interface components {
        * @description Which control the editor shows and which value it sends.
        * @enum {string}
        */
-      readonly kind: "text" | "richText";
+      readonly kind: "text" | "richText" | "image" | "choice" | "link" | "list";
       readonly isRequired: boolean;
       /** @description The most characters of a text. */
       readonly maxLength: number | null;
+      /** @description What a choice offers, in its order; the first is the default. */
+      readonly options:
+        | readonly components["schemas"]["WebsiteFieldOption"][]
+        | null;
+      /** @description The name of one entry of a list. */
+      readonly entryLabel: string | null;
+      /** @description The fields of each entry of a list; none of them is a list. */
+      readonly fields: readonly components["schemas"]["WebsiteField"][] | null;
+      /** @description The fewest entries of a list. */
+      readonly minEntries: number | null;
+      /** @description The most entries of a list. */
+      readonly maxEntries: number | null;
     };
-    /** @description The value of one field. It has the one property that fits the kind of the field: text for text and richText. */
+    /** @description One option of a choice. */
+    readonly WebsiteFieldOption: {
+      readonly value: string;
+      readonly label: string;
+    };
+    /** @description The value of one field. It has the one property that fits the kind of the field: text for text and richText, and the property named like the kind for every other. */
     readonly WebsiteFieldValue: {
       /** @description The name of the field. */
       readonly name: string;
       readonly text?: string;
+      /** @description The value of one of the options of the field. */
+      readonly choice?: string;
+      readonly image?: components["schemas"]["WebsiteImageValue"];
+      readonly link?: components["schemas"]["WebsiteLinkValue"];
+      /** @description The entries in their order. */
+      readonly list?: readonly components["schemas"]["WebsiteListEntry"][];
+    };
+    /** @description An uploaded image, delivered at /content/website/media/<id> and, scaled down, at /content/website/media/<id>/small and /medium. */
+    readonly WebsiteImage: {
+      readonly id: string;
+      /** @description The name of the uploaded file. */
+      readonly name: string;
+      /** @description In pixels, as stored. */
+      readonly width: number;
+      readonly height: number;
+      /** @description The pages that show the image in their published or latest revision. */
+      readonly pages: readonly components["schemas"]["WebsiteImagePage"][];
+    };
+    /** @description Every image of the website. */
+    readonly WebsiteImageList: {
+      /** @description The images, newest first. */
+      readonly images: readonly components["schemas"]["WebsiteImage"][];
+    };
+    /** @description A page that shows an image. */
+    readonly WebsiteImagePage: {
+      readonly id: string;
+      /** @description The title of the latest revision. */
+      readonly title: string;
+    };
+    /** @description Names an image. */
+    readonly WebsiteImageReference: {
+      readonly imageId: string;
+    };
+    /** @description The part meta of an uploaded image; it has no properties. */
+    readonly WebsiteImageUploadMeta: Record<string, never>;
+    /** @description An image on a page. It needs an alternative text unless it is decorative. */
+    readonly WebsiteImageValue: {
+      /** @description The ID of the uploaded image, or null while none is chosen. */
+      readonly id: string | null;
+      /** @description What the image shows, for people who do not see it: one line of at most 300 characters. */
+      readonly alt: string;
+      /** @description Whether the image tells nothing that the page does not say; then alt is not shown. */
+      readonly isDecorative: boolean;
+    };
+    /** @description A link with its label, to a page of the website or to another address. At most one of pageId and url is set; without both and without a label, there is no link. */
+    readonly WebsiteLinkValue: {
+      /** @description One line of at most 100 characters. */
+      readonly label: string;
+      readonly pageId: string | null;
+      /** @description An address that starts with https://, mailto:, or tel:, of at most 2000 characters. */
+      readonly url: string | null;
+    };
+    /** @description One entry of a list field. */
+    readonly WebsiteListEntry: {
+      /** @description The values of the fields of the entry that have one. */
+      readonly values: readonly components["schemas"]["WebsiteFieldValue"][];
     };
     /** @description A page with the content of its latest revision. */
     readonly WebsitePage: {
@@ -545,6 +678,127 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
       /** @description WebsiteErrorCode UnknownPage: no page has this ID. IsHomepage: the homepage stays published. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/website.media.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The images. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["WebsiteImageList"];
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/website.media.upload": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "multipart/form-data": {
+          readonly meta: components["schemas"]["WebsiteImageUploadMeta"];
+          /** @description The bytes of the image; the part's filename is the image's name. */
+          readonly file: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description The stored image. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["WebsiteImage"];
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+      /** @description The file is larger than the host accepts. */
+      readonly 413: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description The request is not multipart/form-data. */
+      readonly 415: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description WebsiteErrorCode UnsupportedImage: the file is no JPEG, PNG, or WebP, or cannot be read. ImageTooLarge: a side has more than 4000 pixels. ProcessingUnavailable: the server cannot process images. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/website.media.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["WebsiteImageReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The image is deleted. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["WebsiteBadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["WebsiteForbiddenOrNotPermitted"];
+      /** @description WebsiteErrorCode UnknownImage: no image has this ID. ImageInUse: pages show the image; the detail names them, and v1/website.media.list returns them. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

@@ -45,12 +45,12 @@ final class WebsiteApiTest extends WebsiteTestCase
         $page = self::string($this->call('website.pages.create', ['title' => ' Unser Haus ', 'slug' => $slug]), 'pageId');
         $created = $this->call('website.pages.get', ['pageId' => $page]);
         self::assertSame([$slug, 'Unser Haus', 1, null, [], true], [$created['slug'], $created['title'], $created['latestRevision'], $created['publishedRevision'], $created['blocks'], $created['canPublish']]);
-        self::assertEquals([
-            ['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
-                ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200],
-                ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000],
-            ]],
-        ], $created['blockTypes']);
+        self::assertIsArray($created['blockTypes']);
+        $rest = ['options' => null, 'entryLabel' => null, 'fields' => null, 'minEntries' => null, 'maxEntries' => null];
+        self::assertEquals(['type' => 'core/text/v1', 'label' => 'Text', 'fields' => [
+            ['name' => 'title', 'label' => 'Überschrift', 'kind' => 'text', 'isRequired' => false, 'maxLength' => 200, ...$rest],
+            ['name' => 'text', 'label' => 'Text', 'kind' => 'richText', 'isRequired' => true, 'maxLength' => 20000, ...$rest],
+        ]], $created['blockTypes'][0] ?? null);
 
         $blocks = [self::text('b1', 'Geschichte', 'Erbaut **1901**.'), self::text('b2', '', 'Mehr')];
         self::assertSame(['latestRevision' => 2], $this->call('website.revisions.save', ['pageId' => $page, 'baseRevision' => 1, 'title' => 'Das Haus', 'blocks' => $blocks]));
@@ -175,7 +175,7 @@ final class WebsiteApiTest extends WebsiteTestCase
         $security = new Security(new NullLogger());
         $security->authenticate($principal);
 
-        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger());
+        return new WebsiteFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->data->path);
     }
 
     /**
