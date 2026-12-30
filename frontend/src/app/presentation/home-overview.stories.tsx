@@ -186,11 +186,14 @@ const CARDS: readonly OverviewCard[] = [
       id: "weihnachtskneipe",
       title: "Weihnachtskneipe",
       href: "#weihnachtskneipe",
-      coverUrls: [
-        picture("d6c3a0", "6f8f4f"),
-        picture("a0c4d6", "4f6f8f"),
-        picture("d6a0b7", "8f4f6f"),
-      ],
+      cover: {
+        kind: "pictures",
+        urls: [
+          picture("d6c3a0", "6f8f4f"),
+          picture("a0c4d6", "4f6f8f"),
+          picture("d6a0b7", "8f4f6f"),
+        ],
+      },
       badge: { label: "24 Fotos", glyph: glyphs.images },
       details: ["19. Dezember 2026"],
     },

@@ -306,7 +306,7 @@ function coverCard(
         title: card.title,
         highlights: card.highlights,
         href: card.href,
-        coverUrls: card.coverUrls,
+        cover: { kind: "pictures", urls: card.coverUrls },
         badge: {
           label: messages.albums.count(card.photoCount),
           glyph: glyphs.images,

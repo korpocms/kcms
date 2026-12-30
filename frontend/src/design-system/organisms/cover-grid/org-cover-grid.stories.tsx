@@ -13,11 +13,14 @@ const CARDS: CoverGridCard[] = [
     id: "1",
     title: "Weihnachtskneipe",
     href: "#weihnachtskneipe",
-    coverUrls: [
-      picture("87a9c9", "5d8a5b"),
-      picture("d6c3a0", "8f6f4f"),
-      picture("a0c9d6", "4f8f7f"),
-    ],
+    cover: {
+      kind: "pictures",
+      urls: [
+        picture("87a9c9", "5d8a5b"),
+        picture("d6c3a0", "8f6f4f"),
+        picture("a0c9d6", "4f8f7f"),
+      ],
+    },
     badge: { label: "48 Fotos", glyph: glyphs.images },
     details: ["Sa., 12. Dezember 2026"],
   },
@@ -25,7 +28,10 @@ const CARDS: CoverGridCard[] = [
     id: "2",
     title: "Stiftungsfest mit Festkommers und Ball im großen Saal",
     href: "#stiftungsfest",
-    coverUrls: [picture("c98787", "8a6a5b"), picture("c9c087", "6a8a5b")],
+    cover: {
+      kind: "pictures",
+      urls: [picture("c98787", "8a6a5b"), picture("c9c087", "6a8a5b")],
+    },
     badge: { label: "2 Fotos", glyph: glyphs.images },
     details: ["Fr., 20. November 2026"],
   },
@@ -33,7 +39,7 @@ const CARDS: CoverGridCard[] = [
     id: "3",
     title: "Antrittskneipe",
     href: "#antrittskneipe",
-    coverUrls: [picture("b7a0d6", "4f6f8f")],
+    cover: { kind: "pictures", urls: [picture("b7a0d6", "4f6f8f")] },
     badge: { label: "1 Foto", glyph: glyphs.images },
     details: ["Sa., 24. Oktober 2026"],
   },
@@ -148,6 +154,61 @@ export const Searched: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("link", { name: "Antrittskneipe" }),
+    ).toHaveLength(2);
+  },
+};
+
+/**
+ * Organizations without pictures, each with its colour band: one of three
+ * stripes, and one whose middle colour is not known.
+ */
+export const Bands: Story = {
+  args: {
+    groups: [
+      {
+        id: "bonn",
+        title: "Bonn",
+        cards: [
+          {
+            id: "5",
+            title: "Corps Rhenania",
+            href: "#rhenania",
+            cover: {
+              kind: "band",
+              segments: [
+                { units: 9, colour: "#1f4e8c" },
+                { units: 9, colour: "#ffffff" },
+                { units: 9, colour: "#c8102e" },
+              ],
+              label: "blau-weiß-rot",
+            },
+            details: ["Corps"],
+          },
+          {
+            id: "6",
+            title: "Burschenschaft Alemannia",
+            href: "#alemannia",
+            cover: {
+              kind: "band",
+              segments: [
+                { units: 9, colour: "#000000" },
+                { units: 9, colour: null },
+                { units: 9, colour: "#d4af37" },
+              ],
+              label: "schwarz-unbekannt-gold",
+            },
+            details: ["Burschenschaft"],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("img", { name: "blau-weiß-rot" }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("heading", { name: "Bonn (2)" }),
     ).toHaveLength(2);
   },
 };

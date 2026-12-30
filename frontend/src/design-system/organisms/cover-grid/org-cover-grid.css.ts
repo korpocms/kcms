@@ -1,4 +1,4 @@
-import { style, styleVariants } from "@vanilla-extract/css";
+import { createVar, style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // As many columns as fit cards about as wide as a sidebar; a phone shows
@@ -64,6 +64,45 @@ export const tilePlaces = styleVariants({
   lead: { gridRow: "1 / -1" },
   tall: { gridRow: "1 / -1" },
   small: {},
+});
+
+// A colour band in place of pictures, centred on the light cover.
+export const bandCover = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+});
+
+// Upright, about as wide as a third of the cover and most of its height,
+// its stripes stacked top to bottom.
+export const band = style({
+  display: "flex",
+  flexDirection: "column",
+  width: "36%",
+  height: "72%",
+  overflow: "hidden",
+  borderRadius: vars.radius.s,
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+});
+
+/**
+ * The height of a stripe in units and its colour, set on its element,
+ * as they come from the data and no token holds them.
+ */
+export const stripeUnits = createVar();
+export const stripeColour = createVar();
+
+export const bandStripe = style({
+  flexGrow: stripeUnits,
+  flexBasis: 0,
+  backgroundColor: stripeColour,
+});
+
+// A stripe whose colour is not known: left empty with a dashed outline
+// until the band is drawn by its own atom.
+export const bandStripeMissing = style({
+  border: `${vars.border.width.regular} dashed ${vars.color.outline}`,
+  backgroundColor: "transparent",
 });
 
 // A dark pill, so its text stays legible on any photo.

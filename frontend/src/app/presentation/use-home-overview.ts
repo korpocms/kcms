@@ -337,7 +337,7 @@ export function useHomeOverview(user: OverviewUser): {
         id: album.eventId,
         title: album.title,
         href: photosAlbumHref(album.eventId),
-        coverUrls: album.previewUrls,
+        cover: { kind: "pictures", urls: album.previewUrls },
         badge: {
           label: messages.photoCount(album.photoCount),
           glyph: glyphs.images,

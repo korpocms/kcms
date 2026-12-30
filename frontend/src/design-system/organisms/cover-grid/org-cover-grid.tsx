@@ -15,6 +15,10 @@ import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   addCover,
   badge,
+  band,
+  bandCover,
+  bandStripe,
+  bandStripeMissing,
   card,
   cards,
   cover,
@@ -22,25 +26,44 @@ import {
   group,
   groups,
   mosaic,
+  stripeColour,
+  stripeUnits,
   text,
   tile,
   tilePlaces,
 } from "./org-cover-grid.css.ts";
 
 /**
- * One card of a cover grid: the pictures that stand for a collection, its
+ * One stripe of a colour band, top to bottom: its height in units relative
+ * to the other stripes, and its colour, or null when the colour is not
+ * known and the stripe is drawn hatched.
+ */
+export type CoverBandSegment = {
+  readonly units: number;
+  readonly colour: string | null;
+};
+
+/**
+ * One card of a cover grid: the cover that stands for a collection, its
  * title linking to it from anywhere on the card, and muted details below,
- * such as a date. coverUrls are one to three pictures: the first large,
- * the others small beside it. badge sits on the cover, such as the count
- * "48 Fotos" with a glyph. highlights are the parts of the title that
- * matched a search.
+ * such as a date. The cover is either one to three pictures, the first
+ * large and the others small beside it, or, for what has no pictures, a
+ * colour band whose label names its colours. badge sits on the cover, such
+ * as the count "48 Fotos" with a glyph. highlights are the parts of the
+ * title that matched a search.
  */
 export type CoverGridCard = {
   readonly id: string;
   readonly title: string;
   readonly highlights?: readonly HighlightRange[];
   readonly href: string;
-  readonly coverUrls: readonly string[];
+  readonly cover:
+    | { readonly kind: "pictures"; readonly urls: readonly string[] }
+    | {
+        readonly kind: "band";
+        readonly segments: readonly CoverBandSegment[];
+        readonly label: string;
+      };
   readonly badge?: { readonly label: string; readonly glyph: IconGlyph };
   readonly details: readonly string[];
 };
@@ -161,15 +184,21 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
   const entry = props.entry;
   return (
     <>
-      <div className={`${cover} ${mosaic}`}>
-        {entry.coverUrls.slice(0, 3).map((url, index, shown) => (
-          <div
-            key={url}
-            className={`${tile} ${tilePlaces[placeOf(index, shown.length)]}`}
-          >
-            <AtomImage src={url} alt="" />
-          </div>
-        ))}
+      <div
+        className={`${cover} ${entry.cover.kind === "pictures" ? mosaic : bandCover}`}
+      >
+        {entry.cover.kind === "pictures" ? (
+          entry.cover.urls.slice(0, 3).map((url, index, shown) => (
+            <div
+              key={url}
+              className={`${tile} ${tilePlaces[placeOf(index, shown.length)]}`}
+            >
+              <AtomImage src={url} alt="" />
+            </div>
+          ))
+        ) : (
+          <Band segments={entry.cover.segments} label={entry.cover.label} />
+        )}
         {entry.badge !== undefined && (
           <div className={badge}>
             <AtomIcon glyph={entry.badge.glyph} size="s" color="inherit" />
@@ -196,6 +225,50 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
       </div>
     </>
   );
+}
+
+/**
+ * The stripes of a colour band stacked top to bottom, each as high as its
+ * share of the units. A stand-in until the colour band atom draws it.
+ */
+function Band(props: {
+  segments: readonly CoverBandSegment[];
+  label: string;
+}): ReactElement {
+  return (
+    <div className={band} role="img" aria-label={props.label}>
+      {props.segments.map((segment, index) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: stripes have no identity besides their place.
+          key={index}
+          className={
+            segment.colour === null
+              ? `${bandStripe} ${bandStripeMissing}`
+              : bandStripe
+          }
+          ref={(element) => {
+            element?.style.setProperty(
+              propertyOf(stripeUnits),
+              String(segment.units),
+            );
+            if (segment.colour === null) {
+              element?.style.removeProperty(propertyOf(stripeColour));
+            } else {
+              element?.style.setProperty(
+                propertyOf(stripeColour),
+                segment.colour,
+              );
+            }
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The custom property behind a vanilla-extract variable. */
+function propertyOf(variable: string): string {
+  return variable.replace(/^var\((--[^,)]+).*$/, "$1");
 }
 
 function placeOf(
