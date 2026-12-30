@@ -9,6 +9,7 @@ import {
 } from "../model/colour-text";
 import { foundingDateText } from "../model/founding-date";
 import type {
+  ApplyImportOutcome,
   BandPart,
   ColourChoice,
   ColourInput,
@@ -17,12 +18,17 @@ import type {
   DeleteColourOutcome,
   DeleteOutcome,
   FoundingDate,
+  ImportField,
+  ImportFileReason,
+  ImportPreview,
+  ImportResult,
   Organization,
   OrganizationInput,
   OrganizationLink,
   OrganizationStatus,
   OrganizationSummary,
   PaletteColour,
+  PreviewImportOutcome,
   SaveColourOutcome,
   SaveOutcome,
 } from "../model/organizations";
@@ -78,6 +84,24 @@ export type ColourSaveOutcome = SaveColourOutcome;
 /** How deleting a colour ended: deleted, refused, or failed. */
 export type ColourDeleteOutcome = DeleteColourOutcome;
 
+/** A field of an organization, as an import names what it changes. */
+export type ImportFieldEntry = ImportField;
+
+/** What an import would do: added, changed, taken over, and unchanged. */
+export type ImportPreviewEntry = ImportPreview;
+
+/** What an import did. */
+export type ImportResultEntry = ImportResult;
+
+/** Why the server refused a file to import. */
+export type ImportFileReasonEntry = ImportFileReason;
+
+/** How previewing an import ended: the preview, a refused file, or failed. */
+export type ImportPreviewOutcome = PreviewImportOutcome;
+
+/** How an import ended: what it did, a refused file, or failed. */
+export type ImportApplyOutcome = ApplyImportOutcome;
+
 /**
  * A colour as text in colours, inflected as it is there: "auf weißem
  * Grund" and "mit weißer Perkussion".
@@ -128,6 +152,16 @@ export type OrganizationsFacade = {
   ): Promise<ColourSaveOutcome>;
   /** Deletes the colour of the palette unless an organization uses it. */
   deleteColour(id: string): Promise<ColourDeleteOutcome>;
+  /**
+   * What importing the file in the KCMS format for organizations would
+   * do, without saving anything.
+   */
+  previewImport(file: File): Promise<ImportPreviewOutcome>;
+  /**
+   * Imports the file: adds, changes, and takes over organizations, and
+   * adds the colours the palette does not know. Nothing is deleted.
+   */
+  applyImport(file: File): Promise<ImportApplyOutcome>;
   /** The parts of the band the colours are drawn as, from top to bottom. */
   band(colours: ColoursEntry): readonly BandPartEntry[];
   /** The colours as text, such as "Grün-Schwarz auf weißem Grund". */
@@ -157,6 +191,8 @@ export function createOrganizationsFacade(rpc: RpcClient): OrganizationsFacade {
     colours: (signal) => assembly.gateway().colours(signal),
     saveColour: (id, colour) => assembly.gateway().saveColour(id, colour),
     deleteColour: (id) => assembly.gateway().deleteColour(id),
+    previewImport: (file) => assembly.gateway().previewImport(file),
+    applyImport: (file) => assembly.gateway().applyImport(file),
     band: colourBand,
     colourText,
     colourPhrases: (colour) => ({

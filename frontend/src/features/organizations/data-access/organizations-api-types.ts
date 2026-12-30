@@ -141,6 +141,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/organizations.import.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Preview the import of a file.
+     * @description An upload (ADR 032): a multipart/form-data request with the part meta, an empty JSON object, and the part file with a file in the KCMS format for organizations (version 1). Shows which organizations the import adds, changes, takes over, and leaves unchanged, without saving anything. An entry is matched by its key among the organizations imported earlier from the same source; otherwise it takes over the one organization without a source that has its name and city, ignoring case; otherwise it is added. Needs organizations.manage. A file larger than the host accepts answers 413.
+     */
+    readonly post: operations["v1/organizations.import.preview"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/organizations.import.apply": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Import a file.
+     * @description An upload like v1/organizations.import.preview, which plans the import of the file the same way and saves it in one transaction: first the colours the palette does not know, without a drawing colour, then the organizations, then their mothers and the organizations they merged into. A field the file fills replaces the stored value; a field it leaves empty never clears one, except in an organization it takes over, whose every field it replaces. Nothing is deleted. Importing the same file again changes nothing. Needs organizations.manage. A file larger than the host accepts answers 413.
+     */
+    readonly post: operations["v1/organizations.import.apply"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -195,6 +235,73 @@ export interface components {
       readonly invariable: boolean;
       /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null or empty while none is set. */
       readonly drawing: string | null;
+    };
+    /** @description An entry of the file that changes an organization imported earlier. */
+    readonly ImportChange: {
+      /** @description The entry's key in the file. */
+      readonly key: string;
+      /** @description The type and the name, such as KStV Askania-Burgundia, or the name alone without a type. */
+      readonly title: string;
+      readonly city: string;
+      /** @description The fields whose value changes. */
+      readonly fields: readonly components["schemas"]["ImportField"][];
+    };
+    /**
+     * @description A field of an organization.
+     * @enum {string}
+     */
+    readonly ImportField:
+      | "name"
+      | "abbreviation"
+      | "type"
+      | "umbrella"
+      | "umbrellaNumber"
+      | "city"
+      | "addressExtra"
+      | "street"
+      | "postalCode"
+      | "locality"
+      | "phone"
+      | "email"
+      | "website"
+      | "founded"
+      | "motto"
+      | "colourVerse"
+      | "anthem"
+      | "foxVerse"
+      | "status"
+      | "mother"
+      | "mergedInto"
+      | "colours";
+    /** @description An entry of the file. */
+    readonly ImportItem: {
+      /** @description The entry's key in the file. */
+      readonly key: string;
+      /** @description The type and the name, such as KStV Askania-Burgundia, or the name alone without a type. */
+      readonly title: string;
+      readonly city: string;
+    };
+    /** @description An entry of the file that takes over an organization without a source. */
+    readonly ImportTakeover: {
+      /** @description The entry's key in the file. */
+      readonly key: string;
+      /** @description The type and the name, such as KStV Askania-Burgundia, or the name alone without a type. */
+      readonly title: string;
+      readonly city: string;
+      /** @description The fields that hold a value the file clears, as it leaves them empty. */
+      readonly cleared: readonly components["schemas"]["ImportField"][];
+    };
+    /** @description A key of another entry that the file names but no organization has. */
+    readonly ImportUnresolved: {
+      /** @description The key of the entry that names it. */
+      readonly key: string;
+      /**
+       * @description The field that names it.
+       * @enum {string}
+       */
+      readonly field: "mother" | "mergedInto";
+      /** @description The key that no organization has. */
+      readonly missing: string;
     };
     /** @description An organization with everything its page shows. */
     readonly Organization: {
@@ -477,6 +584,36 @@ export interface components {
     };
     /** @description The operation succeeded. */
     readonly OrganizationsDone: Record<string, never>;
+    /** @description The data that goes with a file to import, in the part meta; there is none. */
+    readonly OrganizationsImportMeta: Record<string, never>;
+    /** @description What an import would do, by the order of the file. */
+    readonly OrganizationsImportPreview: {
+      /** @description The entries added as new organizations, the ambiguous ones too. */
+      readonly added: readonly components["schemas"]["ImportItem"][];
+      /** @description The organizations imported earlier that the file changes. */
+      readonly changed: readonly components["schemas"]["ImportChange"][];
+      /** @description The organizations without a source that the file takes over, replacing every field. */
+      readonly takenOver: readonly components["schemas"]["ImportTakeover"][];
+      /** @description The entries added although more than one organization without a source has their name and city, so none is taken over. */
+      readonly ambiguous: readonly components["schemas"]["ImportItem"][];
+      /** @description How many organizations imported earlier the file leaves as they are. */
+      readonly unchanged: number;
+      /** @description The colours the palette does not know, as the file first spells them; the import adds them without a drawing colour. */
+      readonly unknownColours: readonly string[];
+      /** @description The mothers and organizations merged into that the file names by a key found neither in the file nor among the organizations imported earlier from its source; such a field is left as it is. */
+      readonly unresolved: readonly components["schemas"]["ImportUnresolved"][];
+    };
+    /** @description What the import did. */
+    readonly OrganizationsImportResult: {
+      /** @description How many organizations it added. */
+      readonly added: number;
+      /** @description How many organizations imported earlier it changed. */
+      readonly changed: number;
+      /** @description How many organizations without a source it took over. */
+      readonly takenOver: number;
+      /** @description The colours it added to the palette without a drawing colour. */
+      readonly coloursAdded: readonly string[];
+    };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -489,7 +626,7 @@ export interface components {
       readonly detail: string;
       /** @description The business error code of the feature. Present only for business errors with status 422. */
       readonly code?: number;
-      /** @description The invalid request fields. Present only for status 400. */
+      /** @description The invalid request fields. Present for status 400, and for a business error (422) about the content of an uploaded file, with a pointer below the file's part. */
       readonly errors?: readonly {
         /** @description The JSON pointer to the invalid field in the request body. */
         readonly pointer: string;
@@ -505,6 +642,15 @@ export interface components {
   responses: {
     /** @description The body is not a JSON object matching the request schema. */
     readonly BadRequest: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+      };
+    };
+    /** @description The file is refused. The code names why, and errors holds one entry whose pointer leads to the place in the file, below /file, such as /file/organizations/12/colours/stripes. OrganizationsErrorCode ImportNotJson: the file is not JSON. ImportUnknownFormat: format is not kcms.organizations. ImportUnsupportedVersion: the version is not 1. ImportMissingField: a required field is missing or empty. ImportWrongType: a field has the wrong JSON type. ImportInvalidValue: a value is not allowed, such as a founding date that does not exist, fewer than two or more than four stripes, an unknown status, a text that is too long, or a mother that is the entry itself. ImportDuplicateKey: two entries have the same key, ignoring case. */
+    readonly ImportInvalidFile: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -770,6 +916,70 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+    };
+  };
+  readonly "v1/organizations.import.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "multipart/form-data": {
+          readonly meta: components["schemas"]["OrganizationsImportMeta"];
+          /** @description The file in the KCMS format for organizations, version 1, as JSON; its name is ignored. The JSON Schema organizations-import.v1.schema.json of the feature describes the format. */
+          readonly file: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description What the import would do. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationsImportPreview"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      readonly 422: components["responses"]["ImportInvalidFile"];
+    };
+  };
+  readonly "v1/organizations.import.apply": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "multipart/form-data": {
+          readonly meta: components["schemas"]["OrganizationsImportMeta"];
+          /** @description The file in the KCMS format for organizations, version 1, as JSON; its name is ignored. The JSON Schema organizations-import.v1.schema.json of the feature describes the format. */
+          readonly file: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description What the import did. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationsImportResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      readonly 422: components["responses"]["ImportInvalidFile"];
     };
   };
 }

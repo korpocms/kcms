@@ -496,7 +496,7 @@ export interface components {
       readonly detail: string;
       /** @description The business error code of the feature. Present only for business errors with status 422. */
       readonly code?: number;
-      /** @description The invalid request fields. Present only for status 400. */
+      /** @description The invalid request fields. Present for status 400, and for a business error (422) about the content of an uploaded file, with a pointer below the file's part. */
       readonly errors?: readonly {
         /** @description The JSON pointer to the invalid field in the request body. */
         readonly pointer: string;

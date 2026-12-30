@@ -95,7 +95,7 @@ final readonly class OrganizationRegister
         if ('' === $city) {
             return SaveOrganizationFailure::CityMissing;
         }
-        if (null !== $draft->founded && !$this->isValidFoundingDate($draft->founded)) {
+        if (null !== $draft->founded && !self::isValidFoundingDate($draft->founded, (int) $this->clock->now()->format('Y'))) {
             return SaveOrganizationFailure::InvalidFoundingDate;
         }
         $colours = $this->coloursProblem($draft->colours);
@@ -174,10 +174,13 @@ final readonly class OrganizationRegister
         return $this->store->delete($id) instanceof StoreDeleteFailure ? DeleteOrganizationFailure::DatabaseFailed : null;
     }
 
-    // Only the year is required; a day needs its month, and the date must exist.
-    private function isValidFoundingDate(FoundingDate $founded): bool
+    /**
+     * Whether the register takes the founding date: only the year is
+     * required, between 1000 and the current year; a day needs its month,
+     * and the date must exist.
+     */
+    public static function isValidFoundingDate(FoundingDate $founded, int $currentYear): bool
     {
-        $currentYear = (int) $this->clock->now()->format('Y');
         if ($founded->year < self::FIRST_YEAR || $founded->year > $currentYear) {
             return false;
         }
@@ -192,6 +195,39 @@ final readonly class OrganizationRegister
     }
 
     /**
+     * Whether colours of the number of stripes and with the Perkussion at
+     * the top and the bottom can be drawn: two to four stripes, and the
+     * Perkussion at both ends or at neither.
+     */
+    public static function isValidColourShape(int $stripes, bool $percussionTop, bool $percussionBottom): bool
+    {
+        return $stripes >= 2 && $stripes <= 4 && $percussionTop === $percussionBottom;
+    }
+
+    /**
+     * The text trimmed, or null for a text without content, as the
+     * register saves an optional text.
+     */
+    public static function text(?string $text): ?string
+    {
+        $trimmed = null === $text ? '' : trim($text);
+
+        return '' === $trimmed ? null : $trimmed;
+    }
+
+    /**
+     * The lyrics as the register saves them: they keep the breaks between
+     * their lines, only the blank lines around them go, and null for
+     * lyrics without content.
+     */
+    public static function lyrics(?string $text): ?string
+    {
+        $trimmed = null === $text ? '' : trim(str_replace("\r\n", "\n", $text));
+
+        return '' === $trimmed ? null : $trimmed;
+    }
+
+    /**
      * Null if there are no colours, or two to four stripes, the
      * Perkussion is set at both ends or at neither, and the palette knows
      * every colour.
@@ -202,8 +238,7 @@ final readonly class OrganizationRegister
         if (null === $colours) {
             return null;
         }
-        $stripes = count($colours->stripeIds);
-        if ($stripes < 2 || $stripes > 4 || (null === $colours->percussionTopId) !== (null === $colours->percussionBottomId)) {
+        if (!self::isValidColourShape(count($colours->stripeIds), null !== $colours->percussionTopId, null !== $colours->percussionBottomId)) {
             return SaveOrganizationFailure::InvalidColours;
         }
         $known = $this->store->colourIds();
@@ -261,21 +296,5 @@ final readonly class OrganizationRegister
             }
             $candidate = Slug::numbered($slug, $number);
         }
-    }
-
-    // A text without content is no text.
-    private static function text(?string $text): ?string
-    {
-        $trimmed = null === $text ? '' : trim($text);
-
-        return '' === $trimmed ? null : $trimmed;
-    }
-
-    // Lyrics keep the breaks between their lines, only the blank lines around them go.
-    private static function lyrics(?string $text): ?string
-    {
-        $trimmed = null === $text ? '' : trim(str_replace("\r\n", "\n", $text));
-
-        return '' === $trimmed ? null : $trimmed;
     }
 }

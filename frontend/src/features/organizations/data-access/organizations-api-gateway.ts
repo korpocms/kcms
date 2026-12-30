@@ -1,16 +1,21 @@
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type { RequestResult } from "../../../core/result/public-api/request-result";
 import type {
+  ApplyImportOutcome,
   ColourInput,
   ColourRef,
   Colours,
   DeleteColourOutcome,
   DeleteOutcome,
+  ImportFileReason,
+  ImportPreview,
+  InvalidImportFile,
   Organization,
   OrganizationInput,
   OrganizationLink,
   OrganizationSummary,
   PaletteColour,
+  PreviewImportOutcome,
   SaveColourOutcome,
   SaveColourRefusal,
   SaveOutcome,
@@ -19,7 +24,11 @@ import type {
 import type { OrganizationsGateway } from "../domain/ports/organizations-gateway";
 import type { components, operations } from "./organizations-api-types";
 
-type Body<Operation extends keyof operations> =
+type JsonOperation = Exclude<
+  keyof operations,
+  "v1/organizations.import.preview" | "v1/organizations.import.apply"
+>;
+type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 type WireColours = NonNullable<Schemas["OrganizationSummary"]["colours"]>;
@@ -52,6 +61,20 @@ const SAVE_COLOUR_REFUSALS: ReadonlyMap<number, SaveColourRefusal> = new Map([
   [9, "alias-taken"],
   [10, "invalid-drawing"],
 ]);
+
+/** The OrganizationsErrorCode of a refused file to import, by code. */
+const IMPORT_REFUSALS: ReadonlyMap<number, ImportFileReason> = new Map([
+  [12, "not-json"],
+  [13, "unknown-format"],
+  [14, "unsupported-version"],
+  [15, "missing-field"],
+  [16, "wrong-type"],
+  [17, "invalid-value"],
+  [18, "duplicate-key"],
+]);
+
+/** The pointer of a refused file to import starts with its part. */
+const FILE_POINTER = "/file";
 
 /** Sent once: a repetition could create the organization twice. */
 const ONCE = { retries: 0 };
@@ -168,6 +191,39 @@ export function createOrganizationsApiGateway(
           : undefined;
       return refusal === undefined ? result : { kind: refusal };
     },
+    async previewImport(file): Promise<PreviewImportOutcome> {
+      const meta: Schemas["OrganizationsImportMeta"] = {};
+      const result = await rpc.upload<Schemas["OrganizationsImportPreview"]>(
+        "v1/organizations.import.preview",
+        meta,
+        file,
+      );
+      if (result.kind === "success") {
+        return { kind: "previewed", preview: previewOf(result.data) };
+      }
+      return invalidFileOf(result) ?? result;
+    },
+    async applyImport(file): Promise<ApplyImportOutcome> {
+      const meta: Schemas["OrganizationsImportMeta"] = {};
+      const result = await rpc.upload<Schemas["OrganizationsImportResult"]>(
+        "v1/organizations.import.apply",
+        meta,
+        file,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return {
+          kind: "imported",
+          result: {
+            added: result.data.added,
+            changed: result.data.changed,
+            takenOver: result.data.takenOver,
+            coloursAdded: [...result.data.coloursAdded],
+          },
+        };
+      }
+      return invalidFileOf(result) ?? result;
+    },
     async deleteColour(id): Promise<DeleteColourOutcome> {
       const body: Body<"v1/organizations.colours.delete"> = { id };
       const result = await rpc.call<unknown>(
@@ -190,6 +246,74 @@ export function createOrganizationsApiGateway(
       }
     },
   };
+}
+
+/** The refusal of a file to import, or null for any other failure. */
+function invalidFileOf(
+  result: Exclude<RequestResult<unknown>, { kind: "success" }>,
+): InvalidImportFile | null {
+  if (result.kind !== "serverError" || result.status !== UNPROCESSABLE) {
+    return null;
+  }
+  const reason = IMPORT_REFUSALS.get(result.code ?? 0);
+  return reason === undefined
+    ? null
+    : {
+        kind: "invalidFile",
+        reason,
+        path: importPath(result.errors[0]?.pointer ?? FILE_POINTER),
+      };
+}
+
+/**
+ * The place in the file a pointer below the file's part leads to, as
+ * "organizations[12].colours.stripes", "" for the whole file.
+ */
+function importPath(pointer: string): string {
+  const inFile = pointer.startsWith(FILE_POINTER)
+    ? pointer.slice(FILE_POINTER.length)
+    : pointer;
+  return inFile
+    .split("/")
+    .slice(1)
+    .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .reduce(
+      (path, segment) =>
+        /^\d+$/.test(segment)
+          ? `${path}[${segment}]`
+          : path === ""
+            ? segment
+            : `${path}.${segment}`,
+      "",
+    );
+}
+
+function previewOf(
+  preview: Schemas["OrganizationsImportPreview"],
+): ImportPreview {
+  return {
+    added: preview.added.map(itemOf),
+    changed: preview.changed.map((change) => ({
+      ...itemOf(change),
+      fields: [...change.fields],
+    })),
+    takenOver: preview.takenOver.map((takeover) => ({
+      ...itemOf(takeover),
+      cleared: [...takeover.cleared],
+    })),
+    ambiguous: preview.ambiguous.map(itemOf),
+    unchanged: preview.unchanged,
+    unknownColours: [...preview.unknownColours],
+    unresolved: preview.unresolved.map((reference) => ({
+      key: reference.key,
+      field: reference.field,
+      missing: reference.missing,
+    })),
+  };
+}
+
+function itemOf(item: Schemas["ImportItem"]) {
+  return { key: item.key, title: item.title, city: item.city };
 }
 
 function colourInputOf(colour: ColourInput) {

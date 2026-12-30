@@ -223,8 +223,130 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/organizations.import.preview:
+    post:
+      operationId: v1/organizations.import.preview
+      summary: Preview the import of a file.
+      description: >-
+        An upload (ADR 032): a multipart/form-data request with the part
+        meta, an empty JSON object, and the part file with a file in the
+        KCMS format for organizations (version 1). Shows which
+        organizations the import adds, changes, takes over, and leaves
+        unchanged, without saving anything. An entry is matched by its key
+        among the organizations imported earlier from the same source;
+        otherwise it takes over the one organization without a source
+        that has its name and city, ignoring case; otherwise it is added.
+        Needs organizations.manage. A file larger than the host accepts
+        answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/OrganizationsImportMeta"
+                file:
+                  type: string
+                  description: >-
+                    The file in the KCMS format for organizations, version
+                    1, as JSON; its name is ignored. The JSON Schema
+                    organizations-import.v1.schema.json of the feature
+                    describes the format.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: What the import would do.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationsImportPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          $ref: "#/components/responses/ImportInvalidFile"
+  /v1/organizations.import.apply:
+    post:
+      operationId: v1/organizations.import.apply
+      summary: Import a file.
+      description: >-
+        An upload like v1/organizations.import.preview, which plans the
+        import of the file the same way and saves it in one transaction:
+        first the colours the palette does not know, without a drawing
+        colour, then the organizations, then their mothers and the
+        organizations they merged into. A field the file fills replaces
+        the stored value; a field it leaves empty never clears one, except
+        in an organization it takes over, whose every field it replaces.
+        Nothing is deleted. Importing the same file again changes nothing.
+        Needs organizations.manage. A file larger than the host accepts
+        answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/OrganizationsImportMeta"
+                file:
+                  type: string
+                  description: >-
+                    The file in the KCMS format for organizations, version
+                    1, as JSON; its name is ignored. The JSON Schema
+                    organizations-import.v1.schema.json of the feature
+                    describes the format.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: What the import did.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationsImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          $ref: "#/components/responses/ImportInvalidFile"
 components:
   responses:
+    ImportInvalidFile:
+      description: >-
+        The file is refused. The code names why, and errors holds one
+        entry whose pointer leads to the place in the file, below /file,
+        such as /file/organizations/12/colours/stripes.
+        OrganizationsErrorCode ImportNotJson: the file is not JSON.
+        ImportUnknownFormat: format is not kcms.organizations.
+        ImportUnsupportedVersion: the version is not 1.
+        ImportMissingField: a required field is missing or empty.
+        ImportWrongType: a field has the wrong JSON type.
+        ImportInvalidValue: a value is not allowed, such as a founding date that does not exist, fewer than two or more than four stripes, an unknown status, a text that is too long, or a mother that is the entry itself.
+        ImportDuplicateKey: two entries have the same key, ignoring case.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
     BadRequest:
       description: The body is not a JSON object matching the request schema.
       content:
@@ -1048,6 +1170,13 @@ components:
         - 9
         - 10
         - 11
+        - 12
+        - 13
+        - 14
+        - 15
+        - 16
+        - 17
+        - 18
       x-enum-varnames:
         - UnknownOrganization
         - UnknownColour
@@ -1060,6 +1189,13 @@ components:
         - AliasTaken
         - InvalidDrawing
         - InUse
+        - ImportNotJson
+        - ImportUnknownFormat
+        - ImportUnsupportedVersion
+        - ImportMissingField
+        - ImportWrongType
+        - ImportInvalidValue
+        - ImportDuplicateKey
     ColourRef:
       type: object
       description: A colour of the palette as an organization's colours use it.
@@ -1199,4 +1335,203 @@ components:
           maxLength: 36
       required:
         - id
+      additionalProperties: false
+    OrganizationsImportMeta:
+      type: object
+      description: >-
+        The data that goes with a file to import, in the part meta; there
+        is none.
+      additionalProperties: false
+    OrganizationsImportPreview:
+      type: object
+      description: What an import would do, by the order of the file.
+      properties:
+        added:
+          type: array
+          description: The entries added as new organizations, the ambiguous ones too.
+          items:
+            $ref: "#/components/schemas/ImportItem"
+        changed:
+          type: array
+          description: The organizations imported earlier that the file changes.
+          items:
+            $ref: "#/components/schemas/ImportChange"
+        takenOver:
+          type: array
+          description: >-
+            The organizations without a source that the file takes over,
+            replacing every field.
+          items:
+            $ref: "#/components/schemas/ImportTakeover"
+        ambiguous:
+          type: array
+          description: >-
+            The entries added although more than one organization without
+            a source has their name and city, so none is taken over.
+          items:
+            $ref: "#/components/schemas/ImportItem"
+        unchanged:
+          type: integer
+          minimum: 0
+          description: How many organizations imported earlier the file leaves as they are.
+        unknownColours:
+          type: array
+          description: >-
+            The colours the palette does not know, as the file first spells
+            them; the import adds them without a drawing colour.
+          items:
+            type: string
+        unresolved:
+          type: array
+          description: >-
+            The mothers and organizations merged into that the file names
+            by a key found neither in the file nor among the organizations
+            imported earlier from its source; such a field is left as it is.
+          items:
+            $ref: "#/components/schemas/ImportUnresolved"
+      required:
+        - added
+        - changed
+        - takenOver
+        - ambiguous
+        - unchanged
+        - unknownColours
+        - unresolved
+      additionalProperties: false
+    ImportItem:
+      type: object
+      description: An entry of the file.
+      properties:
+        key:
+          type: string
+          description: The entry's key in the file.
+        title:
+          type: string
+          description: The type and the name, such as KStV Askania-Burgundia, or the name alone without a type.
+        city:
+          type: string
+      required:
+        - key
+        - title
+        - city
+      additionalProperties: false
+    ImportChange:
+      type: object
+      description: An entry of the file that changes an organization imported earlier.
+      properties:
+        key:
+          type: string
+          description: The entry's key in the file.
+        title:
+          type: string
+          description: The type and the name, such as KStV Askania-Burgundia, or the name alone without a type.
+        city:
+          type: string
+        fields:
+          type: array
+          description: The fields whose value changes.
+          items:
+            $ref: "#/components/schemas/ImportField"
+      required:
+        - key
+        - title
+        - city
+        - fields
+      additionalProperties: false
+    ImportTakeover:
+      type: object
+      description: An entry of the file that takes over an organization without a source.
+      properties:
+        key:
+          type: string
+          description: The entry's key in the file.
+        title:
+          type: string
+          description: The type and the name, such as KStV Askania-Burgundia, or the name alone without a type.
+        city:
+          type: string
+        cleared:
+          type: array
+          description: The fields that hold a value the file clears, as it leaves them empty.
+          items:
+            $ref: "#/components/schemas/ImportField"
+      required:
+        - key
+        - title
+        - city
+        - cleared
+      additionalProperties: false
+    ImportUnresolved:
+      type: object
+      description: A key of another entry that the file names but no organization has.
+      properties:
+        key:
+          type: string
+          description: The key of the entry that names it.
+        field:
+          type: string
+          enum:
+            - mother
+            - mergedInto
+          description: The field that names it.
+        missing:
+          type: string
+          description: The key that no organization has.
+      required:
+        - key
+        - field
+        - missing
+      additionalProperties: false
+    ImportField:
+      type: string
+      description: A field of an organization.
+      enum:
+        - name
+        - abbreviation
+        - type
+        - umbrella
+        - umbrellaNumber
+        - city
+        - addressExtra
+        - street
+        - postalCode
+        - locality
+        - phone
+        - email
+        - website
+        - founded
+        - motto
+        - colourVerse
+        - anthem
+        - foxVerse
+        - status
+        - mother
+        - mergedInto
+        - colours
+    OrganizationsImportResult:
+      type: object
+      description: What the import did.
+      properties:
+        added:
+          type: integer
+          minimum: 0
+          description: How many organizations it added.
+        changed:
+          type: integer
+          minimum: 0
+          description: How many organizations imported earlier it changed.
+        takenOver:
+          type: integer
+          minimum: 0
+          description: How many organizations without a source it took over.
+        coloursAdded:
+          type: array
+          description: The colours it added to the palette without a drawing colour.
+          items:
+            type: string
+      required:
+        - added
+        - changed
+        - takenOver
+        - coloursAdded
       additionalProperties: false

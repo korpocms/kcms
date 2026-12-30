@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Organizations\DataAccess\SqlOrganizationStore;
 use Kcms\Features\Organizations\Domain\Internal\ColourPalette;
+use Kcms\Features\Organizations\Domain\Internal\Import\OrganizationImport;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationRegister;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationStore;
 use Psr\Log\LoggerInterface;
@@ -23,6 +24,8 @@ final class OrganizationsAssembly
 
     private ?ColourPalette $palette = null;
 
+    private ?OrganizationImport $import = null;
+
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
@@ -37,6 +40,11 @@ final class OrganizationsAssembly
     public function palette(): ColourPalette
     {
         return $this->palette ??= new ColourPalette($this->store());
+    }
+
+    public function import(): OrganizationImport
+    {
+        return $this->import ??= new OrganizationImport($this->store());
     }
 
     private function store(): OrganizationStore

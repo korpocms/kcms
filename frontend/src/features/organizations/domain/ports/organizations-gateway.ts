@@ -1,5 +1,6 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  ApplyImportOutcome,
   ColourInput,
   DeleteColourOutcome,
   DeleteOutcome,
@@ -7,6 +8,7 @@ import type {
   OrganizationInput,
   OrganizationSummary,
   PaletteColour,
+  PreviewImportOutcome,
   SaveColourOutcome,
   SaveOutcome,
 } from "../model/organizations";
@@ -52,4 +54,8 @@ export type OrganizationsGateway = {
   ): Promise<SaveColourOutcome>;
   /** Deletes the colour unless an organization uses it. */
   deleteColour(id: string): Promise<DeleteColourOutcome>;
+  /** What importing the file would do, without saving anything. */
+  previewImport(file: File): Promise<PreviewImportOutcome>;
+  /** Imports the file. */
+  applyImport(file: File): Promise<ApplyImportOutcome>;
 };

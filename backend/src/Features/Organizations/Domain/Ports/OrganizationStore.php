@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Kcms\Features\Organizations\Domain\Ports;
 
 use Kcms\Features\Organizations\Domain\Model\ColourDraft;
+use Kcms\Features\Organizations\Domain\Model\ImportedOrganization;
 use Kcms\Features\Organizations\Domain\Model\Organization;
 use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
 use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
 use Kcms\Features\Organizations\Domain\Model\PaletteColour;
+use Kcms\Features\Organizations\Domain\Model\StoredOrganization;
 
 /**
  * The stored organizations and the palette of their colours (PRD 015),
@@ -63,6 +65,27 @@ interface OrganizationStore
      */
     #[\NoDiscard]
     public function save(string $id, string $slug, OrganizationDraft $draft): ?SaveOrganizationFailure;
+
+    /**
+     * Every organization with every field and where it was imported from,
+     * by ID.
+     *
+     * @return array<string, StoredOrganization>|StoredOrganizationsFailure
+     */
+    #[\NoDiscard]
+    public function storedOrganizations(): array|StoredOrganizationsFailure;
+
+    /**
+     * Writes an import in one transaction: first the colours, then the
+     * organizations, each with where it was imported from, then their
+     * mothers and the organizations they merged into, so they may refer
+     * to each other.
+     *
+     * @param array<string, ColourDraft> $colours       the new colours of the palette by ID
+     * @param list<ImportedOrganization> $organizations
+     */
+    #[\NoDiscard]
+    public function import(array $colours, array $organizations): ?ImportOrganizationsFailure;
 
     /**
      * Deletes the organization with its stripes.

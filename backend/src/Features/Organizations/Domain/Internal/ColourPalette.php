@@ -128,6 +128,14 @@ final readonly class ColourPalette
     }
 
     /**
+     * The spelling as the database compares names: without case, ß as ss.
+     */
+    public static function fold(string $spelling): string
+    {
+        return str_replace('ß', 'ss', mb_strtolower($spelling));
+    }
+
+    /**
      * The aliases trimmed, without empty ones and without repetitions,
      * which differ only in case.
      *
@@ -146,11 +154,5 @@ final readonly class ColourPalette
         }
 
         return array_values($kept);
-    }
-
-    // Spellings as the database compares them: without case, ß as ss.
-    private static function fold(string $spelling): string
-    {
-        return str_replace('ß', 'ss', mb_strtolower($spelling));
     }
 }

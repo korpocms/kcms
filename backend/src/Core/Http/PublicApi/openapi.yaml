@@ -31,7 +31,9 @@ components:
         errors:
           type: array
           description: >-
-            The invalid request fields. Present only for status 400.
+            The invalid request fields. Present for status 400, and for a
+            business error (422) about the content of an uploaded file,
+            with a pointer below the file's part.
           items:
             type: object
             properties:

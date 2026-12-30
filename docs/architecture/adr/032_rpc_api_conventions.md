@@ -143,7 +143,10 @@ and `detail`. Two extensions are added:
     their codes in their own spec, scoped by plugin like their
     operations.
 -   **`errors`:** for `400`, a list of invalid request fields with their
-    JSON pointers.
+    JSON pointers. A business error (`422`) about the content of an
+    uploaded file may carry it too, with a pointer below the file's part,
+    such as `/file/organizations/12/colours/stripes`, so the client can
+    show where the file is wrong.
 
 Messages in `title` and `detail` are for people and never parsed by
 clients.
@@ -245,6 +248,10 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Let a business error    Project stakeholders
+                          about an uploaded file
+                          point into the file
+                          with `errors`
   2026-12-29              Name what the client    Project stakeholders
                           uses status codes for
   2026-12-29              Mark errors that are    Project stakeholders

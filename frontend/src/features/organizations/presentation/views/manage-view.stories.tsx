@@ -292,6 +292,15 @@ const meta = preview.meta({
     onOpenPalette: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
+    importDialog: {
+      state: { kind: "closed" },
+      onOpen: fn(),
+      onFiles: fn(),
+      onApply: fn(),
+      onOtherFile: fn(),
+      onOpenPalette: fn(),
+      onClose: fn(),
+    },
   },
 });
 
@@ -324,7 +333,10 @@ export const List = meta.story({
   },
 });
 
-/** The menu of the create button leads to the palette. */
+/**
+ * The menu of the create button leads to the palette and opens the
+ * import from a file.
+ */
 export const CreateMenu = meta.story({
   play: async ({ canvas, args }) => {
     const [menu] = canvas.getAllByRole("button", { name: "Weitere Aktionen" });
@@ -333,6 +345,11 @@ export const CreateMenu = meta.story({
       await screen.findByRole("menuitem", { name: "Farbpalette" }),
     );
     await expect(args.onOpenPalette).toHaveBeenCalled();
+    await userEvent.click(menu as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Aus Datei importieren" }),
+    );
+    await expect(args.importDialog.onOpen).toHaveBeenCalled();
   },
 });
 

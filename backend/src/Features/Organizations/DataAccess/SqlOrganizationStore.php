@@ -9,6 +9,7 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Organizations\Domain\Model\ColourChoice;
 use Kcms\Features\Organizations\Domain\Model\ColourDraft;
 use Kcms\Features\Organizations\Domain\Model\ColourRef;
 use Kcms\Features\Organizations\Domain\Model\Colours;
@@ -21,17 +22,20 @@ use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationStatus;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
 use Kcms\Features\Organizations\Domain\Model\PaletteColour;
+use Kcms\Features\Organizations\Domain\Model\StoredOrganization;
 use Kcms\Features\Organizations\Domain\Ports\ColourIdsFailure;
 use Kcms\Features\Organizations\Domain\Ports\ColoursFailure;
 use Kcms\Features\Organizations\Domain\Ports\DeleteColourFailure;
 use Kcms\Features\Organizations\Domain\Ports\DeleteOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Ports\FindOrganizationBySlugFailure;
+use Kcms\Features\Organizations\Domain\Ports\ImportOrganizationsFailure;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationNodesFailure;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationStore;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationSummariesFailure;
 use Kcms\Features\Organizations\Domain\Ports\SaveColourFailure;
 use Kcms\Features\Organizations\Domain\Ports\SaveOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Ports\SlugTakenFailure;
+use Kcms\Features\Organizations\Domain\Ports\StoredOrganizationsFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -197,35 +201,116 @@ final readonly class SqlOrganizationStore implements OrganizationStore
     #[\NoDiscard]
     public function save(string $id, string $slug, OrganizationDraft $draft): ?SaveOrganizationFailure
     {
-        $contact = $draft->contact;
-        $founded = $draft->founded;
-        $colours = $draft->colours;
-        $saved = $this->transactionally('Organization not saved', function () use ($id, $slug, $draft, $contact, $founded, $colours): bool {
-            $written = $this->execute(
-                'INSERT INTO organizations_organization (id, slug, name, abbreviation, type, umbrella, umbrella_number, city,
-                    address_extra, street, postal_code, locality, phone, email, website, founded_year, founded_month, founded_day,
-                    motto, colour_verse, anthem, fox_verse, status, mother_id, merged_into_id, ground_id, percussion_top_id, percussion_bottom_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE name = VALUES(name), abbreviation = VALUES(abbreviation), type = VALUES(type), umbrella = VALUES(umbrella),
-                    umbrella_number = VALUES(umbrella_number), city = VALUES(city), address_extra = VALUES(address_extra), street = VALUES(street),
-                    postal_code = VALUES(postal_code), locality = VALUES(locality), phone = VALUES(phone), email = VALUES(email), website = VALUES(website),
-                    founded_year = VALUES(founded_year), founded_month = VALUES(founded_month), founded_day = VALUES(founded_day), motto = VALUES(motto),
-                    colour_verse = VALUES(colour_verse), anthem = VALUES(anthem), fox_verse = VALUES(fox_verse), status = VALUES(status),
-                    mother_id = VALUES(mother_id), merged_into_id = VALUES(merged_into_id), ground_id = VALUES(ground_id),
-                    percussion_top_id = VALUES(percussion_top_id), percussion_bottom_id = VALUES(percussion_bottom_id)',
-                [
-                    $id, $slug, $draft->name, $draft->abbreviation, $draft->type, $draft->umbrella, $draft->umbrellaNumber, $draft->city,
-                    $contact->addressExtra, $contact->street, $contact->postalCode, $contact->locality, $contact->phone, $contact->email, $draft->website,
-                    $founded?->year, $founded?->month, $founded?->day,
-                    $draft->motto, $draft->colourVerse, $draft->anthem, $draft->foxVerse, $draft->status->value, $draft->motherId, $draft->mergedIntoId,
-                    $colours?->groundId, $colours?->percussionTopId, $colours?->percussionBottomId,
-                ],
-            );
-            if (!$written || !$this->execute('DELETE FROM organizations_stripe WHERE organization_id = ?', [$id])) {
-                return false;
+        $saved = $this->transactionally('Organization not saved', fn (): bool => $this->write($id, $slug, $draft));
+
+        return $saved ? null : SaveOrganizationFailure::DatabaseFailed;
+    }
+
+    /**
+     * Reads every organization with every field, then the stripes of all
+     * of them, in two queries.
+     */
+    #[\NoDiscard]
+    public function storedOrganizations(): array|StoredOrganizationsFailure
+    {
+        $rows = $this->fetchAll(
+            'Organizations not read',
+            'SELECT id, slug, name, abbreviation, type, umbrella, umbrella_number, city, address_extra, street, postal_code, locality, phone, email,
+                website, founded_year, founded_month, founded_day, motto, colour_verse, anthem, fox_verse, status, mother_id, merged_into_id,
+                ground_id, percussion_top_id, percussion_bottom_id, import_source, import_key
+            FROM organizations_organization',
+        );
+        $stripeRows = $this->fetchAll('Stripes not read', 'SELECT organization_id, colour_id FROM organizations_stripe ORDER BY organization_id, position');
+        if (null === $rows || null === $stripeRows) {
+            return StoredOrganizationsFailure::DatabaseFailed;
+        }
+        $stripes = [];
+        foreach ($stripeRows as $row) {
+            $stripes[self::string($row, 'organization_id')][] = self::string($row, 'colour_id');
+        }
+        $organizations = [];
+        foreach ($rows as $row) {
+            $id = self::string($row, 'id');
+            $status = OrganizationStatus::tryFrom(self::string($row, 'status'));
+            if (null === $status) {
+                $this->logger->error('Organization record corrupt', ['organization' => $id]);
+
+                return StoredOrganizationsFailure::DatabaseFailed;
             }
-            foreach ($colours->stripeIds ?? [] as $position => $colourId) {
-                if (!$this->execute('INSERT INTO organizations_stripe (organization_id, position, colour_id) VALUES (?, ?, ?)', [$id, $position, $colourId])) {
+            $stripeIds = $stripes[$id] ?? [];
+            $organizations[$id] = new StoredOrganization($id, self::string($row, 'slug'), self::optional($row, 'import_source'), self::optional($row, 'import_key'), new OrganizationDraft(
+                self::string($row, 'name'),
+                self::optional($row, 'abbreviation'),
+                self::optional($row, 'type'),
+                self::optional($row, 'umbrella'),
+                self::optional($row, 'umbrella_number'),
+                self::string($row, 'city'),
+                new ContactDetails(
+                    self::optional($row, 'address_extra'),
+                    self::optional($row, 'street'),
+                    self::optional($row, 'postal_code'),
+                    self::optional($row, 'locality'),
+                    self::optional($row, 'phone'),
+                    self::optional($row, 'email'),
+                ),
+                self::optional($row, 'website'),
+                self::foundingDateOf($row),
+                self::optional($row, 'motto'),
+                self::optional($row, 'colour_verse'),
+                self::optional($row, 'anthem'),
+                self::optional($row, 'fox_verse'),
+                $status,
+                self::optional($row, 'mother_id'),
+                self::optional($row, 'merged_into_id'),
+                [] === $stripeIds ? null : new ColourChoice($stripeIds, self::optional($row, 'ground_id'), self::optional($row, 'percussion_top_id'), self::optional($row, 'percussion_bottom_id')),
+            ));
+        }
+
+        return $organizations;
+    }
+
+    /**
+     * Writes the colours, then every organization without its mother and
+     * the organization it merged into, then those, all in one
+     * transaction, so an organization may refer to one written after it.
+     */
+    #[\NoDiscard]
+    public function import(array $colours, array $organizations): ?ImportOrganizationsFailure
+    {
+        $imported = $this->transactionally('Import not saved', function () use ($colours, $organizations): bool {
+            foreach ($colours as $id => $colour) {
+                if (!$this->writeColour($id, $colour)) {
+                    return false;
+                }
+            }
+            foreach ($organizations as $organization) {
+                $draft = $organization->draft;
+                $unlinked = new OrganizationDraft(
+                    $draft->name,
+                    $draft->abbreviation,
+                    $draft->type,
+                    $draft->umbrella,
+                    $draft->umbrellaNumber,
+                    $draft->city,
+                    $draft->contact,
+                    $draft->website,
+                    $draft->founded,
+                    $draft->motto,
+                    $draft->colourVerse,
+                    $draft->anthem,
+                    $draft->foxVerse,
+                    $draft->status,
+                    null,
+                    null,
+                    $draft->colours,
+                );
+                if (!$this->write($organization->id, $organization->slug, $unlinked)
+                    || !$this->execute('UPDATE organizations_organization SET import_source = ?, import_key = ? WHERE id = ?', [$organization->importSource, $organization->importKey, $organization->id])) {
+                    return false;
+                }
+            }
+            foreach ($organizations as $organization) {
+                if (!$this->execute('UPDATE organizations_organization SET mother_id = ?, merged_into_id = ? WHERE id = ?', [$organization->draft->motherId, $organization->draft->mergedIntoId, $organization->id])) {
                     return false;
                 }
             }
@@ -233,7 +318,7 @@ final readonly class SqlOrganizationStore implements OrganizationStore
             return true;
         });
 
-        return $saved ? null : SaveOrganizationFailure::DatabaseFailed;
+        return $imported ? null : ImportOrganizationsFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]
@@ -291,23 +376,7 @@ final readonly class SqlOrganizationStore implements OrganizationStore
     #[\NoDiscard]
     public function saveColour(string $id, ColourDraft $draft): ?SaveColourFailure
     {
-        $saved = $this->transactionally('Colour not saved', function () use ($id, $draft): bool {
-            $written = $this->execute(
-                'INSERT INTO organizations_colour (id, name, adjective, invariable, drawing) VALUES (?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE name = VALUES(name), adjective = VALUES(adjective), invariable = VALUES(invariable), drawing = VALUES(drawing)',
-                [$id, $draft->name, $draft->adjective, $draft->invariable ? 1 : 0, $draft->drawing],
-            );
-            if (!$written || !$this->execute('DELETE FROM organizations_colour_alias WHERE colour_id = ?', [$id])) {
-                return false;
-            }
-            foreach ($draft->aliases as $alias) {
-                if (!$this->execute('INSERT INTO organizations_colour_alias (alias, colour_id) VALUES (?, ?)', [$alias, $id])) {
-                    return false;
-                }
-            }
-
-            return true;
-        });
+        $saved = $this->transactionally('Colour not saved', fn (): bool => $this->writeColour($id, $draft));
 
         return $saved ? null : SaveColourFailure::DatabaseFailed;
     }
@@ -322,6 +391,74 @@ final readonly class SqlOrganizationStore implements OrganizationStore
         }
 
         return null;
+    }
+
+    /**
+     * Writes the organization's row, keeping where it was imported from,
+     * then replaces its stripes; the caller runs it in a transaction.
+     *
+     * @return bool false if a statement failed, which is logged
+     */
+    private function write(string $id, string $slug, OrganizationDraft $draft): bool
+    {
+        $contact = $draft->contact;
+        $founded = $draft->founded;
+        $colours = $draft->colours;
+        $written = $this->execute(
+            'INSERT INTO organizations_organization (id, slug, name, abbreviation, type, umbrella, umbrella_number, city,
+                address_extra, street, postal_code, locality, phone, email, website, founded_year, founded_month, founded_day,
+                motto, colour_verse, anthem, fox_verse, status, mother_id, merged_into_id, ground_id, percussion_top_id, percussion_bottom_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE name = VALUES(name), abbreviation = VALUES(abbreviation), type = VALUES(type), umbrella = VALUES(umbrella),
+                umbrella_number = VALUES(umbrella_number), city = VALUES(city), address_extra = VALUES(address_extra), street = VALUES(street),
+                postal_code = VALUES(postal_code), locality = VALUES(locality), phone = VALUES(phone), email = VALUES(email), website = VALUES(website),
+                founded_year = VALUES(founded_year), founded_month = VALUES(founded_month), founded_day = VALUES(founded_day), motto = VALUES(motto),
+                colour_verse = VALUES(colour_verse), anthem = VALUES(anthem), fox_verse = VALUES(fox_verse), status = VALUES(status),
+                mother_id = VALUES(mother_id), merged_into_id = VALUES(merged_into_id), ground_id = VALUES(ground_id),
+                percussion_top_id = VALUES(percussion_top_id), percussion_bottom_id = VALUES(percussion_bottom_id)',
+            [
+                $id, $slug, $draft->name, $draft->abbreviation, $draft->type, $draft->umbrella, $draft->umbrellaNumber, $draft->city,
+                $contact->addressExtra, $contact->street, $contact->postalCode, $contact->locality, $contact->phone, $contact->email, $draft->website,
+                $founded?->year, $founded?->month, $founded?->day,
+                $draft->motto, $draft->colourVerse, $draft->anthem, $draft->foxVerse, $draft->status->value, $draft->motherId, $draft->mergedIntoId,
+                $colours?->groundId, $colours?->percussionTopId, $colours?->percussionBottomId,
+            ],
+        );
+        if (!$written || !$this->execute('DELETE FROM organizations_stripe WHERE organization_id = ?', [$id])) {
+            return false;
+        }
+        foreach ($colours->stripeIds ?? [] as $position => $colourId) {
+            if (!$this->execute('INSERT INTO organizations_stripe (organization_id, position, colour_id) VALUES (?, ?, ?)', [$id, $position, $colourId])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes the colour's row, then replaces its aliases; the caller runs
+     * it in a transaction.
+     *
+     * @return bool false if a statement failed, which is logged
+     */
+    private function writeColour(string $id, ColourDraft $draft): bool
+    {
+        $written = $this->execute(
+            'INSERT INTO organizations_colour (id, name, adjective, invariable, drawing) VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE name = VALUES(name), adjective = VALUES(adjective), invariable = VALUES(invariable), drawing = VALUES(drawing)',
+            [$id, $draft->name, $draft->adjective, $draft->invariable ? 1 : 0, $draft->drawing],
+        );
+        if (!$written || !$this->execute('DELETE FROM organizations_colour_alias WHERE colour_id = ?', [$id])) {
+            return false;
+        }
+        foreach ($draft->aliases as $alias) {
+            if (!$this->execute('INSERT INTO organizations_colour_alias (alias, colour_id) VALUES (?, ?)', [$alias, $id])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

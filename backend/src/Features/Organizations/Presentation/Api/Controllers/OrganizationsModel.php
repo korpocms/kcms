@@ -7,6 +7,7 @@ namespace Kcms\Features\Organizations\Presentation\Api\Controllers;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Organizations\Domain\PublicApi\ColoursView;
 use Kcms\Features\Organizations\Domain\PublicApi\ColourView;
+use Kcms\Features\Organizations\Domain\PublicApi\ImportFileProblem;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationSummaryView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
@@ -90,6 +91,29 @@ final class OrganizationsModel
     public static function colour(PaletteColourView $colour): Colour
     {
         return new Colour($colour->id, $colour->name, $colour->aliases, $colour->adjective, $colour->invariable, $colour->drawing, $colour->usage);
+    }
+
+    /**
+     * A refused file to import: the code names what is wrong, and the one
+     * invalid field points to the place in the file, below the part file
+     * (ADR 032).
+     *
+     * @param list<int|string> $location
+     */
+    public static function invalidImportFile(array $location, ImportFileProblem $problem): Problem
+    {
+        [$code, $detail] = match ($problem) {
+            ImportFileProblem::NotJson => [OrganizationsErrorCode::ImportNotJson, 'The file is not JSON.'],
+            ImportFileProblem::UnknownFormat => [OrganizationsErrorCode::ImportUnknownFormat, 'The file is not in the format kcms.organizations.'],
+            ImportFileProblem::UnsupportedVersion => [OrganizationsErrorCode::ImportUnsupportedVersion, 'The version of the file is not 1.'],
+            ImportFileProblem::MissingField => [OrganizationsErrorCode::ImportMissingField, 'A required field is missing or empty.'],
+            ImportFileProblem::WrongType => [OrganizationsErrorCode::ImportWrongType, 'A field has the wrong type.'],
+            ImportFileProblem::InvalidValue => [OrganizationsErrorCode::ImportInvalidValue, 'A value is not allowed.'],
+            ImportFileProblem::DuplicateKey => [OrganizationsErrorCode::ImportDuplicateKey, 'Another entry has the same key.'],
+        };
+        $pointer = '/file'.implode('', array_map(static fn (int|string $segment): string => '/'.str_replace(['~', '/'], ['~0', '~1'], (string) $segment), $location));
+
+        return new Problem(422, 'Unprocessable Content', $detail, code: $code->value, errors: [['pointer' => $pointer, 'detail' => $detail]]);
     }
 
     public static function unknownOrganization(): Problem

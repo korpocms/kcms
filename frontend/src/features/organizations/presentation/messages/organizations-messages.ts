@@ -1,6 +1,18 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
+/** The items as German prose, as in "Telefon, E-Mail und Wahlspruch". */
+function list(items: readonly string[]): string {
+  return items.length <= 1
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} und ${items[items.length - 1]}`;
+}
+
+/** A number with its noun, as in "1 Eintrag" or "3 Einträge". */
+function count(value: number, one: string, many: string): string {
+  return `${value} ${value === 1 ? one : many}`;
+}
+
 /**
  * The texts of the Organizations feature's screens (PRD 015).
  */
@@ -34,6 +46,7 @@ export const organizationsMessages = defineCatalog({
       create: "Eintrag anlegen",
       moreActions: "Weitere Aktionen",
       palette: "Farbpalette",
+      import: "Aus Datei importieren",
       list: "Korporationen",
       search: "Korporationen durchsuchen",
       searchExample: "Name, Kürzel, Typ oder Ort",
@@ -165,6 +178,95 @@ export const organizationsMessages = defineCatalog({
           "Löschen ging nicht: Sie ist Mutter einer anderen Korporation oder eine andere ist in sie fusioniert. Setze stattdessen ihren Status.",
         failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       },
+    },
+    import: {
+      title: "Aus Datei importieren",
+      pickDescription:
+        "Eine Datei im KCMS-Format für Korporationen (JSON), etwa das Verzeichnis eines Dachverbands. Vor dem Import zeigt eine Vorschau, was sich ändert; bis dahin wird nichts gespeichert.",
+      dropText: "Datei hierher ziehen oder",
+      pick: "auswählen",
+      dropping: "Zum Hinzufügen loslassen",
+      limit: "eine JSON-Datei",
+      reading: (fileName: string) => `${fileName} wird geprüft …`,
+      /** The refused file with the place in it, as "Die Datei ist fehlerhaft bei organizations[3].city: …". */
+      invalid: (path: string, reason: string) =>
+        path === ""
+          ? `Die Datei ist fehlerhaft: ${reason}`
+          : `Die Datei ist fehlerhaft bei ${path}: ${reason}`,
+      reasons: {
+        "not-json": "Sie ist kein gültiges JSON.",
+        "unknown-format":
+          "Sie ist nicht im KCMS-Format für Korporationen (format muss kcms.organizations sein).",
+        "unsupported-version":
+          "Diese Version des Formats kennt KCMS nicht; unterstützt wird Version 1.",
+        "missing-field": "Hier fehlt eine Pflichtangabe oder sie ist leer.",
+        "wrong-type":
+          "Hier steht die falsche Art von Wert, etwa eine Zahl statt eines Textes.",
+        "invalid-value":
+          "Dieser Wert ist nicht erlaubt, etwa ein Datum, das es nicht gibt, zu wenige oder zu viele Streifen oder ein zu langer Text.",
+        "duplicate-key": "Dieser Schlüssel kommt in der Datei zweimal vor.",
+      },
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      previewDescription: (fileName: string) =>
+        `Vorschau für ${fileName}. Noch ist nichts gespeichert.`,
+      figures: "Übersicht",
+      added: "neu",
+      changed: "geändert",
+      takenOver: "übernommen",
+      unchanged: "unverändert",
+      entries: "Einträge",
+      addedList: "Neue Einträge",
+      changedList: "Geänderte Einträge",
+      /** An entry with its city, as in "KStV Askania-Burgundia · Bonn". */
+      entry: (title: string, city: string) => `${title} · ${city}`,
+      nothingChanges:
+        "Die Datei ändert nichts: Alle Einträge sind schon so gespeichert.",
+      takeover: (entry: string, cleared: readonly string[]) =>
+        cleared.length === 0
+          ? `${entry} wurde von Hand angelegt; die Datei ersetzt alle Angaben.`
+          : `${entry} wurde von Hand angelegt; die Datei ersetzt alle Angaben, ${list(cleared)} ${cleared.length === 1 ? "wird" : "werden"} geleert.`,
+      ambiguous: (entries: readonly string[]) =>
+        `Für ${list(entries)} gibt es mehrere von Hand angelegte Einträge mit demselben Namen und Ort. Die Datei übernimmt keinen davon und legt ${entries.length === 1 ? "einen neuen Eintrag" : "jeweils einen neuen Eintrag"} an.`,
+      unknownColours: (colours: readonly string[]) =>
+        `${colours.length === 1 ? "Die Farbe" : "Die Farben"} ${list(colours)} kennt die Farbpalette nicht; ${colours.length === 1 ? "sie wird" : "sie werden"} ohne Zeichenfarbe in die Palette aufgenommen.`,
+      unresolved: (key: string, field: string, missing: string) =>
+        `Bei „${key}“ verweist ${field} auf „${missing}“, das es weder in der Datei noch unter den früher importierten Einträgen gibt; ${field} bleibt, wie es ist.`,
+      fields: {
+        name: "Name",
+        abbreviation: "Kürzel",
+        type: "Typ",
+        umbrella: "Dachverband",
+        umbrellaNumber: "Nummer im Dachverband",
+        city: "Ort",
+        addressExtra: "Zusatz",
+        street: "Straße und Hausnummer",
+        postalCode: "PLZ",
+        locality: "Ort der Anschrift",
+        phone: "Telefon",
+        email: "E-Mail",
+        website: "Website",
+        founded: "Gründung",
+        motto: "Wahlspruch",
+        colourVerse: "Farbenstrophe",
+        anthem: "Bundeslied",
+        foxVerse: "Fuchsenstrophe",
+        status: "Status",
+        mother: "Mutterverbindung",
+        mergedInto: "fusioniert in",
+        colours: "Farben",
+      },
+      /** The fields an import changes, as in "Telefon, E-Mail und Farben". */
+      fieldList: (fields: readonly string[]) => list(fields),
+      apply: "Importieren",
+      otherFile: "Andere Datei",
+      cancel: "Abbrechen",
+      close: "Schließen",
+      doneTitle: "Import abgeschlossen",
+      done: (added: number, changed: number, takenOver: number) =>
+        `${count(added, "Eintrag", "Einträge")} neu, ${count(changed, "Eintrag", "Einträge")} geändert, ${count(takenOver, "Eintrag", "Einträge")} übernommen.`,
+      coloursAdded: (colours: readonly string[]) =>
+        `In die Farbpalette aufgenommen, noch ohne Zeichenfarbe: ${colours.join(", ")}.`,
+      fillDrawings: "Zeichenfarben in der Farbpalette ergänzen",
     },
     palette: {
       back: "Korporationen",

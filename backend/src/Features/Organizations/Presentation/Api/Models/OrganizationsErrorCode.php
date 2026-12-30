@@ -22,4 +22,11 @@ enum OrganizationsErrorCode: int
     case AliasTaken = 9;
     case InvalidDrawing = 10;
     case InUse = 11;
+    case ImportNotJson = 12;
+    case ImportUnknownFormat = 13;
+    case ImportUnsupportedVersion = 14;
+    case ImportMissingField = 15;
+    case ImportWrongType = 16;
+    case ImportInvalidValue = 17;
+    case ImportDuplicateKey = 18;
 }

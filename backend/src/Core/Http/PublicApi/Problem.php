@@ -9,7 +9,9 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 /**
  * An error response in the problem details format of RFC 9457
  * (application/problem+json), with the extensions of ADR 032: "code" for
- * business errors (422) and "errors" for invalid request fields (400).
+ * business errors (422) and "errors" for invalid request fields (400),
+ * which a business error about the content of an uploaded file may carry
+ * too, pointing into the file.
  *
  * Title and detail are for people; clients never parse them. They never
  * contain stack traces, SQL, or internal paths.

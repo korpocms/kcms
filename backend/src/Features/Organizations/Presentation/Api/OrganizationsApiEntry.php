@@ -13,6 +13,8 @@ use Kcms\Features\Organizations\Presentation\Api\Controllers\ColoursListControll
 use Kcms\Features\Organizations\Presentation\Api\Controllers\ColoursSaveController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsDeleteController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsGetController;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsImportApplyController;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsImportPreviewController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsListController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsSaveController;
 
@@ -29,6 +31,8 @@ final readonly class OrganizationsApiEntry implements ApiRoutes
         $operations->register('v1/organizations.get', fn (): OperationHandler => new OrganizationsGetController($this->organizations));
         $operations->register('v1/organizations.save', fn (): OperationHandler => new OrganizationsSaveController($this->organizations));
         $operations->register('v1/organizations.delete', fn (): OperationHandler => new OrganizationsDeleteController($this->organizations));
+        $operations->register('v1/organizations.import.preview', fn (): OperationHandler => new OrganizationsImportPreviewController($this->organizations), upload: true);
+        $operations->register('v1/organizations.import.apply', fn (): OperationHandler => new OrganizationsImportApplyController($this->organizations), upload: true);
         $operations->register('v1/organizations.colours.list', fn (): OperationHandler => new ColoursListController($this->organizations));
         $operations->register('v1/organizations.colours.save', fn (): OperationHandler => new ColoursSaveController($this->organizations));
         $operations->register('v1/organizations.colours.delete', fn (): OperationHandler => new ColoursDeleteController($this->organizations));

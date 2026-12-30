@@ -377,3 +377,119 @@ describe("the palette", () => {
     ).resolves.toBe(failure);
   });
 });
+
+describe("the import", () => {
+  const file = new File(["{}"], "kv.json", { type: "application/json" });
+
+  function importGatewayFor(result: RequestResult<unknown>) {
+    const upload = vi.fn(async () => result);
+    return {
+      upload,
+      gateway: createOrganizationsApiGateway({
+        upload,
+      } as unknown as RpcClient),
+    };
+  }
+
+  const refused = (code: number, pointer: string | null): RequestFailure => ({
+    kind: "serverError",
+    status: 422,
+    code,
+    title: "",
+    detail: "",
+    errors: pointer === null ? [] : [{ pointer, detail: "" }],
+    retryAfterSeconds: null,
+  });
+
+  it("previews the file", async () => {
+    const preview = {
+      added: [{ key: "a", title: "KStV Askania", city: "Bonn" }],
+      changed: [
+        { key: "b", title: "AV Zollern", city: "Tübingen", fields: ["phone"] },
+      ],
+      takenOver: [
+        { key: "c", title: "Rhenania", city: "Köln", cleared: ["motto"] },
+      ],
+      ambiguous: [],
+      unchanged: 3,
+      unknownColours: ["Mint"],
+      unresolved: [{ key: "a", field: "mother", missing: "x" }],
+    };
+    const { upload, gateway } = importGatewayFor({
+      kind: "success",
+      data: preview,
+    });
+    await expect(gateway.previewImport(file)).resolves.toEqual({
+      kind: "previewed",
+      preview,
+    });
+    expect(upload).toHaveBeenCalledWith(
+      "v1/organizations.import.preview",
+      {},
+      file,
+    );
+  });
+
+  it("imports the file once", async () => {
+    const result = { added: 1, changed: 2, takenOver: 0, coloursAdded: [] };
+    const { upload, gateway } = importGatewayFor({
+      kind: "success",
+      data: result,
+    });
+    await expect(gateway.applyImport(file)).resolves.toEqual({
+      kind: "imported",
+      result,
+    });
+    expect(upload).toHaveBeenCalledWith(
+      "v1/organizations.import.apply",
+      {},
+      file,
+      { retries: 0 },
+    );
+  });
+
+  it("names the reason of a refused file with its place", async () => {
+    const cases: [number, string | null, string, string][] = [
+      [12, "/file", "not-json", ""],
+      [13, "/file/format", "unknown-format", "format"],
+      [14, "/file/version", "unsupported-version", "version"],
+      [
+        15,
+        "/file/organizations/3/city",
+        "missing-field",
+        "organizations[3].city",
+      ],
+      [16, "/file/organizations", "wrong-type", "organizations"],
+      [
+        17,
+        "/file/organizations/12/colours/stripes",
+        "invalid-value",
+        "organizations[12].colours.stripes",
+      ],
+      [18, null, "duplicate-key", ""],
+    ];
+    for (const [code, pointer, reason, path] of cases) {
+      const { gateway } = importGatewayFor(refused(code, pointer));
+      await expect(gateway.previewImport(file)).resolves.toEqual({
+        kind: "invalidFile",
+        reason,
+        path,
+      });
+      await expect(gateway.applyImport(file)).resolves.toEqual({
+        kind: "invalidFile",
+        reason,
+        path,
+      });
+    }
+  });
+
+  it("passes other failures on", async () => {
+    const other = serverError(422, 1);
+    await expect(
+      importGatewayFor(other).gateway.previewImport(file),
+    ).resolves.toEqual(other);
+    await expect(
+      importGatewayFor({ kind: "timeout" }).gateway.applyImport(file),
+    ).resolves.toEqual({ kind: "timeout" });
+  });
+});

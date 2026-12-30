@@ -9,6 +9,9 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Organizations\Domain\PublicApi\ApplyImportDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\ApplyImportInvalid;
+use Kcms\Features\Organizations\Domain\PublicApi\ApplyImportUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\ColourInput;
 use Kcms\Features\Organizations\Domain\PublicApi\ColoursDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\ColoursUnavailable;
@@ -17,6 +20,7 @@ use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationUnavailable;
+use Kcms\Features\Organizations\Domain\PublicApi\ImportFileProblem;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationDenied;
@@ -24,6 +28,9 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationUnavailable;
+use Kcms\Features\Organizations\Domain\PublicApi\PreviewImportDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\PreviewImportInvalid;
+use Kcms\Features\Organizations\Domain\PublicApi\PreviewImportUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveColourDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveColourUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationDenied;
@@ -46,6 +53,9 @@ use Psr\Log\NullLogger;
  */
 final class OrganizationsFacadeTest extends TestCase
 {
+    /** A file to import with one organization. */
+    private const string IMPORT = '{"format": "kcms.organizations", "version": 1, "source": "test", "organizations": [{"key": "a", "name": "Zollern", "city": "Tübingen"}]}';
+
     public function testEveryMethodIsProtected(): void
     {
         $protected = [];
@@ -87,6 +97,10 @@ final class OrganizationsFacadeTest extends TestCase
         yield 'saveColour' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->saveColour(null, self::colour())) instanceof SaveColourDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deleteColour' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->deleteColour('c-1')) instanceof DeleteColourDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'previewImport' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->previewImport(self::IMPORT)) instanceof PreviewImportDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'applyImport' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->applyImport(self::IMPORT)) instanceof ApplyImportDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testTheListNeedsTheDatabaseAfterThePermission(): void
@@ -123,6 +137,22 @@ final class OrganizationsFacadeTest extends TestCase
         self::assertSame(DeleteColourUnavailable::DatabaseFailed, $facade->deleteColour('c-1'));
     }
 
+    public function testImportingNeedsTheDatabaseAfterThePermission(): void
+    {
+        $facade = self::facade([OrganizationsPermission::Manage]);
+
+        self::assertSame(PreviewImportUnavailable::DatabaseFailed, $facade->previewImport(self::IMPORT));
+        self::assertSame(ApplyImportUnavailable::DatabaseFailed, $facade->applyImport(self::IMPORT));
+    }
+
+    public function testABrokenFileIsRefusedBeforeTheDatabase(): void
+    {
+        $facade = self::facade([OrganizationsPermission::Manage]);
+
+        self::assertEquals(new PreviewImportInvalid([], ImportFileProblem::NotJson), $facade->previewImport('no json'));
+        self::assertEquals(new ApplyImportInvalid(['version'], ImportFileProblem::UnsupportedVersion), $facade->applyImport('{"format": "kcms.organizations", "version": 2}'));
+    }
+
     public function testViewingDoesNotAllowChanges(): void
     {
         $facade = self::facade([OrganizationsPermission::View, OrganizationsPermission::Contacts]);
@@ -131,6 +161,8 @@ final class OrganizationsFacadeTest extends TestCase
         self::assertInstanceOf(DeleteOrganizationDenied::class, $facade->delete('o-1'));
         self::assertInstanceOf(SaveColourDenied::class, $facade->saveColour(null, self::colour()));
         self::assertInstanceOf(DeleteColourDenied::class, $facade->deleteColour('c-1'));
+        self::assertInstanceOf(PreviewImportDenied::class, $facade->previewImport(self::IMPORT));
+        self::assertInstanceOf(ApplyImportDenied::class, $facade->applyImport(self::IMPORT));
     }
 
     private static function colour(): ColourInput

@@ -239,3 +239,113 @@ export type DeleteColourOutcome =
   | { readonly kind: "deleted" }
   | { readonly kind: "unknown-colour" | "in-use" }
   | RequestFailure;
+
+/** A field of an organization, as an import names what it changes. */
+export type ImportField =
+  | "name"
+  | "abbreviation"
+  | "type"
+  | "umbrella"
+  | "umbrellaNumber"
+  | "city"
+  | "addressExtra"
+  | "street"
+  | "postalCode"
+  | "locality"
+  | "phone"
+  | "email"
+  | "website"
+  | "founded"
+  | "motto"
+  | "colourVerse"
+  | "anthem"
+  | "foxVerse"
+  | "status"
+  | "mother"
+  | "mergedInto"
+  | "colours";
+
+/**
+ * An entry of a file to import: its key in the file, its type and name,
+ * such as "KStV Askania-Burgundia", and its city.
+ */
+export type ImportItem = {
+  readonly key: string;
+  readonly title: string;
+  readonly city: string;
+};
+
+/**
+ * What an import would do, by the order of the file: the entries it adds,
+ * the ambiguous ones too; those it changes, with the fields that change;
+ * the organizations without a source it takes over, with the fields it
+ * clears; the entries added because several organizations without a
+ * source have their name and city; how many it leaves unchanged; the
+ * colours the palette does not know; and the mothers and organizations
+ * merged into it names by a key no organization has.
+ */
+export type ImportPreview = {
+  readonly added: readonly ImportItem[];
+  readonly changed: readonly (ImportItem & {
+    readonly fields: readonly ImportField[];
+  })[];
+  readonly takenOver: readonly (ImportItem & {
+    readonly cleared: readonly ImportField[];
+  })[];
+  readonly ambiguous: readonly ImportItem[];
+  readonly unchanged: number;
+  readonly unknownColours: readonly string[];
+  readonly unresolved: readonly {
+    readonly key: string;
+    readonly field: "mother" | "mergedInto";
+    readonly missing: string;
+  }[];
+};
+
+/**
+ * What an import did: how many organizations it added, changed, and took
+ * over, and the colours it added to the palette without a drawing colour.
+ */
+export type ImportResult = {
+  readonly added: number;
+  readonly changed: number;
+  readonly takenOver: number;
+  readonly coloursAdded: readonly string[];
+};
+
+/**
+ * Why the server refused a file to import: it is no JSON, not in the
+ * KCMS format for organizations or not in its version 1, a required field
+ * is missing, a field has the wrong type or a value that is not allowed,
+ * or two entries share a key.
+ */
+export type ImportFileReason =
+  | "not-json"
+  | "unknown-format"
+  | "unsupported-version"
+  | "missing-field"
+  | "wrong-type"
+  | "invalid-value"
+  | "duplicate-key";
+
+/**
+ * A refused file with the reason and the place in the file, such as
+ * "organizations[12].colours.stripes", "" for the whole file.
+ */
+export type InvalidImportFile = {
+  readonly kind: "invalidFile";
+  readonly reason: ImportFileReason;
+  readonly path: string;
+};
+
+/** How previewing an import ended: the preview, a refused file, or failed. */
+export type PreviewImportOutcome =
+  | { readonly kind: "previewed"; readonly preview: ImportPreview }
+  | InvalidImportFile
+  | RequestFailure;
+
+/** How an import ended: what it did, a refused file, or failed. */
+export type ApplyImportOutcome =
+  | { readonly kind: "imported"; readonly result: ImportResult }
+  | InvalidImportFile
+  | RequestFailure;

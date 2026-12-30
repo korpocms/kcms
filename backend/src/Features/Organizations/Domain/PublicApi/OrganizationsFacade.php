@@ -11,6 +11,14 @@ use Kcms\Features\Organizations\Domain\Internal\Assembly\OrganizationsAssembly;
 use Kcms\Features\Organizations\Domain\Internal\ColoursFailure as PaletteColoursFailure;
 use Kcms\Features\Organizations\Domain\Internal\DeleteColourFailure as PaletteDeleteFailure;
 use Kcms\Features\Organizations\Domain\Internal\DeleteOrganizationFailure as RegisterDeleteFailure;
+use Kcms\Features\Organizations\Domain\Internal\Import\ApplyImportFailure as RunImportFailure;
+use Kcms\Features\Organizations\Domain\Internal\Import\ImportFile;
+use Kcms\Features\Organizations\Domain\Internal\Import\ImportPlan;
+use Kcms\Features\Organizations\Domain\Internal\Import\ImportStep;
+use Kcms\Features\Organizations\Domain\Internal\Import\ImportStepKind;
+use Kcms\Features\Organizations\Domain\Internal\Import\ImportUnresolved;
+use Kcms\Features\Organizations\Domain\Internal\Import\ParseImportFileFailure;
+use Kcms\Features\Organizations\Domain\Internal\Import\PlanImportFailure;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationFailure as RegisterOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationSummariesFailure;
 use Kcms\Features\Organizations\Domain\Internal\SaveColourFailure as PaletteSaveFailure;
@@ -21,6 +29,7 @@ use Kcms\Features\Organizations\Domain\Model\ColourRef;
 use Kcms\Features\Organizations\Domain\Model\Colours;
 use Kcms\Features\Organizations\Domain\Model\ContactDetails;
 use Kcms\Features\Organizations\Domain\Model\FoundingDate;
+use Kcms\Features\Organizations\Domain\Model\ImportFileFlaw;
 use Kcms\Features\Organizations\Domain\Model\Organization;
 use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
 use Kcms\Features\Organizations\Domain\Model\OrganizationLink;
@@ -33,8 +42,8 @@ use Psr\Log\LoggerInterface;
  * The register of Korporationen (PRD 015): Verbindungen, Ortszirkel, and
  * Ortskartelle with their colours. Seeing the register needs
  * organizations.view; its contact details also need
- * organizations.contacts; changing it or its palette needs
- * organizations.manage.
+ * organizations.contacts; changing it or its palette, also by importing a
+ * file, needs organizations.manage.
  */
 final class OrganizationsFacade
 {
@@ -233,6 +242,128 @@ final class OrganizationsFacade
             PaletteDeleteFailure::InUse => DeleteColourRefused::InUse,
             PaletteDeleteFailure::DatabaseFailed => DeleteColourUnavailable::DatabaseFailed,
         };
+    }
+
+    /**
+     * What importing the file in the KCMS format for organizations would
+     * do (PRD 015), without saving anything: the organizations it adds,
+     * changes, takes over, and leaves unchanged, the colours the palette
+     * does not know, and the keys no organization has.
+     */
+    #[\NoDiscard]
+    public function previewImport(string $bytes): ImportPreviewView|PreviewImportFailure
+    {
+        $denied = $this->security->require(OrganizationsPermission::Manage);
+        if (null !== $denied) {
+            return new PreviewImportDenied($denied->principalIsAnonymous);
+        }
+        $file = ImportFile::parse($bytes, $this->currentYear());
+        if ($file instanceof ParseImportFileFailure) {
+            return new PreviewImportInvalid($file->location, self::problem($file->flaw));
+        }
+        $plan = $this->assembly()->import()->plan($file);
+        if ($plan instanceof PlanImportFailure) {
+            return PreviewImportUnavailable::DatabaseFailed;
+        }
+
+        return self::preview($plan);
+    }
+
+    /**
+     * Imports the file as previewImport() shows it, in one transaction:
+     * the colours the palette does not know, without a drawing colour,
+     * then the organizations. Nothing is deleted.
+     */
+    #[\NoDiscard]
+    public function applyImport(string $bytes): ApplyImportFailure|ImportResultView
+    {
+        $denied = $this->security->require(OrganizationsPermission::Manage);
+        if (null !== $denied) {
+            return new ApplyImportDenied($denied->principalIsAnonymous);
+        }
+        $file = ImportFile::parse($bytes, $this->currentYear());
+        if ($file instanceof ParseImportFileFailure) {
+            return new ApplyImportInvalid($file->location, self::problem($file->flaw));
+        }
+        $summary = $this->assembly()->import()->apply($file);
+        if ($summary instanceof RunImportFailure) {
+            return match ($summary) {
+                RunImportFailure::RandomnessFailed => ApplyImportUnavailable::RandomnessFailed,
+                RunImportFailure::DatabaseFailed => ApplyImportUnavailable::DatabaseFailed,
+            };
+        }
+
+        return new ImportResultView($summary->added, $summary->changed, $summary->takenOver, $summary->coloursAdded);
+    }
+
+    private function currentYear(): int
+    {
+        return (int) $this->clock->now()->format('Y');
+    }
+
+    private static function problem(ImportFileFlaw $flaw): ImportFileProblem
+    {
+        return match ($flaw) {
+            ImportFileFlaw::NotJson => ImportFileProblem::NotJson,
+            ImportFileFlaw::UnknownFormat => ImportFileProblem::UnknownFormat,
+            ImportFileFlaw::UnsupportedVersion => ImportFileProblem::UnsupportedVersion,
+            ImportFileFlaw::MissingField => ImportFileProblem::MissingField,
+            ImportFileFlaw::WrongType => ImportFileProblem::WrongType,
+            ImportFileFlaw::InvalidValue => ImportFileProblem::InvalidValue,
+            ImportFileFlaw::DuplicateKey => ImportFileProblem::DuplicateKey,
+        };
+    }
+
+    private static function preview(ImportPlan $plan): ImportPreviewView
+    {
+        $added = [];
+        $changed = [];
+        $takenOver = [];
+        $ambiguous = [];
+        $unchanged = 0;
+        foreach ($plan->steps as $step) {
+            $item = self::item($step);
+
+            switch ($step->kind) {
+                case ImportStepKind::Added:
+                    $added[] = $item;
+                    if ($step->ambiguous) {
+                        $ambiguous[] = $item;
+                    }
+
+                    break;
+
+                case ImportStepKind::Changed:
+                    $changed[] = new ImportChangeView($item, $step->fields);
+
+                    break;
+
+                case ImportStepKind::TakenOver:
+                    $takenOver[] = new ImportTakeoverView($item, $step->fields);
+
+                    break;
+
+                case ImportStepKind::Unchanged:
+                    ++$unchanged;
+
+                    break;
+            }
+        }
+
+        return new ImportPreviewView(
+            $added,
+            $changed,
+            $takenOver,
+            $ambiguous,
+            $unchanged,
+            $plan->unknownColours,
+            array_map(static fn (ImportUnresolved $unresolved): ImportUnresolvedView => new ImportUnresolvedView($unresolved->key, $unresolved->field, $unresolved->missing), $plan->unresolved),
+        );
+    }
+
+    private static function item(ImportStep $step): ImportItemView
+    {
+        return new ImportItemView($step->entry->key, $step->entry->title(), $step->entry->city);
     }
 
     /**

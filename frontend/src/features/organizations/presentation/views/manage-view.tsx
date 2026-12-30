@@ -34,6 +34,7 @@ import {
 import type { SearchFilterFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { organizationsMessages } from "../messages/organizations-messages";
+import { type ImportProps, ImportView } from "./import-view";
 import type {
   DirectoryColours,
   DirectoryUmbrella,
@@ -413,6 +414,8 @@ type Props = {
   onOpenPalette: () => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
+  /** The import from a file, which the menu of the create button opens. */
+  importDialog: ImportProps;
 };
 
 /**
@@ -421,7 +424,7 @@ type Props = {
  * ones (PRD 015). The chosen one opens beside the list with every field,
  * each section edited in the same editor that creates an organization;
  * its menu deletes it after asking. The menu of the create button leads
- * to the palette.
+ * to the palette and opens the import from a file.
  */
 export function ManageView(props: Props): ReactElement {
   const messages = useMessages(organizationsMessages);
@@ -462,6 +465,7 @@ export function ManageView(props: Props): ReactElement {
         <>
           {panel(props, messages)}
           {dialog(props, messages)}
+          <ImportView {...props.importDialog} />
           <AtomToast state={toastState(props.state.toast, manage)} />
         </>
       }
@@ -476,6 +480,11 @@ function createMenu(
 ): readonly MenuAction[] {
   return [
     { id: "palette", label: messages.palette, onAction: props.onOpenPalette },
+    {
+      id: "import",
+      label: messages.import,
+      onAction: props.importDialog.onOpen,
+    },
   ];
 }
 
