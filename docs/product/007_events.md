@@ -86,6 +86,9 @@ There is no separate management page for events. Those who may manage
 events see on the page "Veranstaltungen" a button for a new event, and
 in the details of every event the ways to change, cancel, duplicate,
 and delete it. Everyone else sees the page without these buttons.
+For those who also manage Chargiertermine, the button for a new event
+becomes a split button whose menu offers "Neuer Chargiertermin"
+(PRD 016).
 Choosing a day in the calendar starts a new event on that day at
 20:15. A new event lasts until the end of its day unless an end is
 set.

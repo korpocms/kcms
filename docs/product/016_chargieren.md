@@ -1,0 +1,172 @@
+# Chargieren
+
+## Problem to Solve
+
+A Verbindung sends a Chargenabordnung to the Stiftungsfeste and
+Kneipen of other Verbindungen, to Kommerse, to Verband events such as
+the VV, and to processions. The Scriptor issues the dates at the start
+of each semester as a Chargierkalender. Who went where is remembered by
+those who were there; years later nobody can say how often the
+Verbindung was at a Stiftungsfest or who chargierte there.
+
+The previous version of the product had a second calendar for these
+dates. Members with the right permission entered a date, the host
+Verbindung, and a name. Members who joined the Chargenabordnung pressed
+a button to take part, and their profile then said where they had
+chargiert. Its main purpose was documentation, but it helped to
+coordinate who goes as well.
+
+These dates are not events of the own Verbindung (PRD 007): someone
+else hosts them, the precise time is often unknown, they are for the
+Chargierten only, and what matters is who took part.
+
+## Success
+
+Not yet agreed.
+
+## Proposed Solution
+
+Chargiertermine are a feature of their own, separate from events. A
+Chargiertermin has a name and a date, and optionally a time, a
+location, a dress code, and a host from the register "Verbindungen &
+Zirkel" (PRD 015). Members sign up for the Chargenabordnung themselves,
+also afterwards; whoever manages Chargiertermine adds and removes
+participants. Chargiertermine appear on the page "Veranstaltungen"
+beside the events, with a filter, in the Werdegang of every
+participant, on the page of the host, and in the personal calendar
+feed of their participants only.
+
+## Solution Details
+
+### A Chargiertermin needs a name and a date
+
+A Chargiertermin has:
+
+- a name, required, such as "125. Stiftungsfest";
+- a date, required;
+- a start time, optional; without one, it is an all-day entry in the
+  calendar and the feed;
+- a location, optional;
+- a dress code, optional;
+- a host, optional, picked from the register.
+
+Dates without a host from the register, such as the KV-VV or the
+Fronleichnamsprozession, say everything in their name. Wherever a
+Chargiertermin is listed, its host follows its name, such as
+"125. Stiftungsfest · KStV Rheno-Guestphalia Münster".
+
+A Chargiertermin can be cancelled and the cancellation taken back, like
+an event; a cancelled Chargiertermin stays visible and is recognizable
+as cancelled. Whoever manages Chargiertermine can delete one.
+
+Each Chargiertermin has a page of its own, whose address is generated
+from its date and name, like the page of an event.
+
+### Chargiertermine are always internal
+
+Chargiertermine are never public and never appear on the website.
+Seeing them needs the permission **Chargiertermine sehen**. Creating,
+changing, cancelling, and deleting them, and adding and removing
+participants, needs **Chargiertermine verwalten**, which includes
+seeing them. No account holds either by default.
+
+Whoever sees a Chargiertermin sees the name of its host. The host links
+to its page in the register only for those who may see the register.
+
+### Everyone who sees a Chargiertermin can sign up
+
+The details of a Chargiertermin show its participants and a button
+"Ich chargiere mit", or "Abmelden" for those already signed up. Signing
+up works for past dates as well, without a time limit, so members can
+record afterwards where they went. Only attendance is recorded, not the
+position in the Chargenabordnung.
+
+Whoever manages Chargiertermine adds any member as participant and
+removes participants. Members remove themselves also when someone else
+added them.
+
+### Chargiertermine appear on "Veranstaltungen"
+
+For those who may see Chargiertermine, the page "Veranstaltungen" shows
+them beside the events, in the month calendar and in the list, set
+apart from the events. A filter shows events, Chargiertermine, or both;
+it starts with both and is remembered on each device. Choosing a
+Chargiertermin shows its details, with its participants and the button
+to sign up, without leaving the page.
+
+### New Chargiertermine start from the button for new events
+
+Dates are mostly entered in a burst before a semester, so a new event
+must stay a single click. For those who may manage both, "Neue
+Veranstaltung" becomes a split button, as in Material 3 or shadcn/ui:
+its main part still starts an event with one click, and its arrow part
+opens a menu with "Neuer Chargiertermin". The design system gains the
+split button for this. Those who may
+manage only Chargiertermine get "Neuer Chargiertermin" as the button.
+A new Chargiertermin starts without a time.
+
+Choosing a day in the calendar still starts an event only. Starting a
+Chargiertermin from a day is left for a later revision of the calendar.
+
+### Participation enters the Werdegang
+
+Every participant's Werdegang (PRD 005) shows each Chargiertermin they
+took part in as a step, such as "Chargiert: 125. Stiftungsfest, KStV
+Rheno-Guestphalia Münster", with Chargieren as its source.
+
+A cancelled Chargiertermin leaves the Werdegang; its participants stay
+recorded, so its steps return when the cancellation is taken back. The
+steps show only to those who may see Chargiertermine, like every
+section of another feature checks its own permission; everyone else
+sees the rest of the Werdegang.
+
+### The host's page lists the visits
+
+The page of an organization in the register shows, for those who may
+see Chargiertermine, every Chargiertermin it hosted with its number of
+participants, newest first, under "Unsere Besuche".
+
+### Only participants get Chargiertermine in their feed
+
+The personal calendar feed (PRD 007) contains a Chargiertermin only for
+the members signed up for it, including those added by someone else.
+Removing a participant or signing off removes the date from their feed
+on its next refresh; a cancelled Chargiertermin stays in the feed with
+"Abgesagt: " before its name. The feed still contains only what its
+account may see. The public feed never contains Chargiertermine.
+
+## Alternative Solutions Considered
+
+-   **One kind of event with a type "Chargiertermin":** dropped.
+    Chargiertermine differ in host, required fields, audience,
+    participation, and what they leave behind; events would carry fields
+    and rules that only one type uses.
+-   **A second calendar page:** dropped; members look for dates on
+    "Veranstaltungen", and the filter separates the two.
+-   **A required host from the register:** what the previous version
+    required. Dropped; Verband events and processions have no host
+    Verbindung.
+-   **Recording the position in the Chargenabordnung:** dropped;
+    attendance is enough for the documentation.
+-   **Only members or only managers record participation:** dropped;
+    members record what they remember, and managers complete it.
+-   **Chargiertermine in every personal feed:** dropped; most members
+    never chargieren.
+
+## Scope
+
+-   Chargiertermine with the fields above, cancellation, and deletion.
+-   Signing up and signing off, also afterwards, and participants
+    managed by whoever manages Chargiertermine.
+-   Chargiertermine on "Veranstaltungen", in the Werdegang, on the
+    host's page, and in the personal feed of participants.
+-   Not included: chargieren at the own events, positions in the
+    Chargenabordnung, reminders, and a Chargierkalender to print or
+    send.
+
+## Deferred to TDD
+
+-   Data model, the permissions, how "Veranstaltungen", the Werdegang,
+    the register, and the personal feed combine Chargiertermine with
+    other features, and the page addresses: a new ADR, building on
+    [ADR 038](../architecture/adr/038_events_and_calendar_feeds.md).
