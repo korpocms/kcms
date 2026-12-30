@@ -17,15 +17,9 @@ use Sabre\VObject\Property\Unknown;
  */
 final readonly class ContactCard
 {
-    public const string CONTENT_TYPE = 'text/vcard; charset=utf-8';
-
-    /**
-     * @param string $etag the entity tag with its quotes; it changes exactly when the vCard does
-     */
     private function __construct(
         public string $memberId,
         public string $vcard,
-        public string $etag,
     ) {}
 
     /**
@@ -91,9 +85,7 @@ final readonly class ContactCard
             $card->add('PHOTO', base64_decode($contact->photo->base64, true), ['ENCODING' => 'b', 'TYPE' => strtoupper(substr($contact->photo->mediaType, strlen('image/')))]);
         }
 
-        $vcard = $card->serialize();
-
-        return new self($contact->id, $vcard, '"'.hash('sha256', $vcard).'"');
+        return new self($contact->id, $card->serialize());
     }
 
     /**

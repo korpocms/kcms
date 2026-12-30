@@ -2,33 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Tests\Unit\Features\Members\Presentation\Dav;
+namespace Kcms\Tests\Unit\Core\Dav;
 
-use Kcms\Core\Clock\PublicApi\SystemClock;
-use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Dav\PublicApi\DavCollectionUnavailable;
+use Kcms\Core\Dav\PublicApi\DavItem;
+use Kcms\Core\Dav\PublicApi\DavServer;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
-use Kcms\Core\Security\PublicApi\Principal;
-use Kcms\Core\Security\PublicApi\Security;
-use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Presentation\Dav\DavEntry;
-use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
-use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 
 /**
- * The answers of contacts sync (ADR 046) that need no database: those for
- * a principal without the permission, whose address book is empty, and
- * those when the database is unreachable. The integration test
- * ContactsSyncTest covers the ones with contacts.
+ * The answers below /dav/ (ADR 046) for an address book that is empty,
+ * cannot be read, or holds cards. The integration test ContactsSyncTest
+ * covers the contacts of real members.
  *
  * @internal
  *
  * @coversNothing
  */
-final class DavEntryTest extends TestCase
+final class DavServerTest extends TestCase
 {
     private const string BOOK = '/dav/books/members/';
 
@@ -38,31 +31,31 @@ final class DavEntryTest extends TestCase
 
     private const string MULTIGET = '<C:addressbook-multiget xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><prop><getetag/></prop><href>/dav/books/members/m-1.vcf</href></C:addressbook-multiget>';
 
-    public function testWithoutThePermissionTheAddressBookIsEmptyButFound(): void
+    public function testAnEmptyAddressBookIsFound(): void
     {
-        $home = $this->denied('PROPFIND', '/dav/books/', '<propfind xmlns="DAV:"><prop><resourcetype/></prop></propfind>');
+        $home = $this->answer('PROPFIND', '/dav/books/', '<propfind xmlns="DAV:"><prop><resourcetype/></prop></propfind>');
         self::assertSame(207, $home->status);
         self::assertSame(['/dav/books/', self::BOOK], self::hrefs($home));
 
-        $listing = $this->denied('PROPFIND', self::BOOK, self::LISTING);
+        $listing = $this->answer('PROPFIND', self::BOOK, self::LISTING);
         self::assertSame(207, $listing->status);
         self::assertSame([self::BOOK], self::hrefs($listing));
 
-        $query = $this->denied('REPORT', self::BOOK, self::QUERY);
+        $query = $this->answer('REPORT', self::BOOK, self::QUERY);
         self::assertSame(207, $query->status);
         self::assertSame([], self::hrefs($query));
 
-        $multiget = $this->denied('REPORT', self::BOOK, self::MULTIGET);
+        $multiget = $this->answer('REPORT', self::BOOK, self::MULTIGET);
         self::assertSame(207, $multiget->status);
         self::assertStringContainsString('HTTP/1.1 404 Not Found', $multiget->body);
         self::assertStringNotContainsString('HTTP/1.1 200 OK', $multiget->body);
 
-        self::assertSame(404, $this->denied('GET', self::BOOK.'m-1.vcf')->status);
+        self::assertSame(404, $this->answer('GET', self::BOOK.'m-1.vcf')->status);
     }
 
     public function testAFailureIsNeverAnEmptyAddressBook(): void
     {
-        $unreachable = $this->entry(['members.contacts.sync']);
+        $unreachable = self::server(DavCollectionUnavailable::ReadFailed);
         foreach ([
             ['PROPFIND', '/dav/books/', self::LISTING],
             ['PROPFIND', self::BOOK, self::LISTING],
@@ -80,17 +73,51 @@ final class DavEntryTest extends TestCase
         }
     }
 
+    public function testTheRootAndThePrincipalReadNoItems(): void
+    {
+        $unreachable = self::server(DavCollectionUnavailable::ReadFailed);
+        foreach (['/dav/', '/dav/me/'] as $path) {
+            self::assertSame(207, $unreachable->respond(new Request('PROPFIND', $path, ['depth' => '1']))->status, $path);
+        }
+        self::assertSame(200, $unreachable->respond(new Request('OPTIONS', self::BOOK))->status);
+    }
+
+    public function testTheHomeAnswers500EvenWithoutItsAddressBooks(): void
+    {
+        $response = self::server(DavCollectionUnavailable::ReadFailed)->respond(new Request('PROPFIND', '/dav/books/', ['depth' => '0']));
+
+        self::assertSame(500, $response->status);
+    }
+
+    public function testItemsAreListedLoadedAndDownloaded(): void
+    {
+        $anna = new DavItem('m 1', 'BEGIN:VCARD');
+        $server = self::server([$anna, new DavItem('m-2', 'Ben')]);
+        $path = self::BOOK.'m%201.vcf';
+
+        self::assertSame([self::BOOK, $path, self::BOOK.'m-2.vcf'], self::hrefs($server->respond(new Request('PROPFIND', self::BOOK, ['depth' => '1'], self::LISTING))));
+        self::assertSame([$path, self::BOOK.'m-2.vcf'], self::hrefs($server->respond(new Request('REPORT', self::BOOK, [], self::QUERY))));
+
+        $loaded = $server->respond(new Request('REPORT', self::BOOK, [], '<C:addressbook-multiget xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><prop><C:address-data/></prop><href>'.$path.'</href><href>'.$path.'</href></C:addressbook-multiget>'));
+        self::assertSame([$path], self::hrefs($loaded), 'The card is named twice, but sent once.');
+        self::assertStringContainsString('<card:address-data>BEGIN:VCARD</card:address-data>', $loaded->body);
+
+        $card = $server->respond(new Request('GET', $path));
+        self::assertSame([200, 'text/vcard; charset=utf-8', $anna->etag, 'BEGIN:VCARD'], [$card->status, $card->header('Content-Type'), $card->header('ETag'), $card->body]);
+        self::assertSame(304, $server->respond(new Request('GET', $path, ['if-none-match' => $anna->etag]))->status);
+    }
+
     public function testTheRootLeadsToThePrincipalAndTheAddressBooks(): void
     {
-        self::assertSame(['/dav/', '/dav/me/', '/dav/books/'], self::hrefs($this->denied('PROPFIND', '/dav')));
-        self::assertSame(['/dav/'], self::hrefs($this->denied('PROPFIND', '/dav/', depth: '0')));
-        self::assertSame(['/dav/me/'], self::hrefs($this->denied('PROPFIND', '/dav/me')));
-        self::assertSame(['/dav/books/'], self::hrefs($this->denied('PROPFIND', '/dav/books', depth: '0')));
+        self::assertSame(['/dav/', '/dav/me/', '/dav/books/'], self::hrefs($this->answer('PROPFIND', '/dav')));
+        self::assertSame(['/dav/'], self::hrefs($this->answer('PROPFIND', '/dav/', depth: '0')));
+        self::assertSame(['/dav/me/'], self::hrefs($this->answer('PROPFIND', '/dav/me')));
+        self::assertSame(['/dav/books/'], self::hrefs($this->answer('PROPFIND', '/dav/books', depth: '0')));
     }
 
     public function testThePropertiesOfTheAddressBook(): void
     {
-        $response = $this->denied('PROPFIND', self::BOOK, <<<'XML'
+        $response = $this->answer('PROPFIND', self::BOOK, <<<'XML'
             <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/"><d:prop>
               <d:resourcetype/><d:displayname/><d:current-user-principal/><d:owner/><d:supported-report-set/>
               <d:current-user-privilege-set/><c:supported-address-data/><d:sync-token/><c:address-data/>
@@ -119,24 +146,24 @@ final class DavEntryTest extends TestCase
             XML, $response->body);
     }
 
-    public function testTheAccountAndTheAddressBookCarryTheNameOfTheAssociation(): void
+    public function testTheAccountAndTheAddressBookCarryTheirNames(): void
     {
-        $entry = $this->entry([], 'K.St.V. Beispiel');
+        $server = new DavServer('K.St.V. Beispiel', [new FakeAddressBook([], 'Unsere Mitglieder')]);
         $displayName = '<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>';
 
-        foreach (['/dav/', '/dav/me/', self::BOOK] as $path) {
-            $response = $entry->respond(new Request('PROPFIND', $path, ['depth' => '0'], $displayName));
-            self::assertStringContainsString('<d:displayname>K.St.V. Beispiel</d:displayname>', $response->body, $path);
+        foreach (['/dav/' => 'K.St.V. Beispiel', '/dav/me/' => 'K.St.V. Beispiel', self::BOOK => 'Unsere Mitglieder'] as $path => $name) {
+            $response = $server->respond(new Request('PROPFIND', $path, ['depth' => '0'], $displayName));
+            self::assertStringContainsString('<d:displayname>'.$name.'</d:displayname>', $response->body, $path);
         }
     }
 
     public function testAllPropertiesAndTheirNames(): void
     {
-        $all = $this->denied('PROPFIND', '/dav/me/', '<propfind xmlns="DAV:"><allprop/></propfind>');
-        self::assertSame($all->body, $this->denied('PROPFIND', '/dav/me/')->body, 'An empty body asks for all properties.');
+        $all = $this->answer('PROPFIND', '/dav/me/', '<propfind xmlns="DAV:"><allprop/></propfind>');
+        self::assertSame($all->body, $this->answer('PROPFIND', '/dav/me/')->body, 'An empty body asks for all properties.');
         self::assertStringContainsString('<d:displayname>KCMS</d:displayname>', $all->body);
 
-        $names = $this->denied('PROPFIND', '/dav/me/', '<propfind xmlns="DAV:"><propname/></propfind>');
+        $names = $this->answer('PROPFIND', '/dav/me/', '<propfind xmlns="DAV:"><propname/></propfind>');
         self::assertStringContainsString('<card:addressbook-home-set/>', $names->body);
         self::assertStringNotContainsString('KCMS', $names->body);
     }
@@ -144,7 +171,7 @@ final class DavEntryTest extends TestCase
     public function testListingsNeedAFiniteDepth(): void
     {
         foreach (['infinity', null, '2'] as $depth) {
-            $response = $this->denied('PROPFIND', self::BOOK, self::LISTING, $depth);
+            $response = $this->answer('PROPFIND', self::BOOK, self::LISTING, $depth);
 
             self::assertSame(403, $response->status);
             self::assertStringContainsString('<d:propfind-finite-depth/>', $response->body);
@@ -154,15 +181,15 @@ final class DavEntryTest extends TestCase
     public function testUnknownPathsAreNotFound(): void
     {
         foreach (['/dav/other/', '/dav/books/others/', '/dav/books/members/m-1.txt', '/dav/books/members/m-1.vcf', '/dav//'] as $path) {
-            self::assertSame(404, $this->denied('PROPFIND', $path)->status, $path);
-            self::assertSame(404, $this->denied('GET', $path)->status, $path);
+            self::assertSame(404, $this->answer('PROPFIND', $path)->status, $path);
+            self::assertSame(404, $this->answer('GET', $path)->status, $path);
         }
-        self::assertSame(404, $this->denied('REPORT', '/dav/books/others/', self::QUERY)->status);
+        self::assertSame(404, $this->answer('REPORT', '/dav/books/others/', self::QUERY)->status);
     }
 
     public function testCollectionsHaveNoContent(): void
     {
-        $response = $this->denied('GET', self::BOOK);
+        $response = $this->answer('GET', self::BOOK);
 
         self::assertSame(405, $response->status);
         self::assertSame('OPTIONS, PROPFIND, REPORT', $response->header('Allow'));
@@ -171,7 +198,7 @@ final class DavEntryTest extends TestCase
     #[DataProvider('refusedReports')]
     public function testOtherReportsAreRefused(string $path, string $body, string $condition): void
     {
-        $response = $this->denied('REPORT', $path, $body);
+        $response = $this->answer('REPORT', $path, $body);
 
         self::assertSame(403, $response->status);
         self::assertStringContainsString($condition, $response->body);
@@ -198,18 +225,18 @@ final class DavEntryTest extends TestCase
     public function testInvalidBodiesAreRefused(): void
     {
         foreach (['PROPFIND', 'REPORT'] as $method) {
-            self::assertSame(400, $this->denied($method, self::BOOK, '<propfind')->status);
-            self::assertSame(400, $this->denied($method, self::BOOK, '<!DOCTYPE propfind><propfind xmlns="DAV:"/>')->status);
-            self::assertSame(413, $this->entry([])->respond(new Request($method, self::BOOK, ['depth' => '1'], bodyTooLarge: true))->status);
+            self::assertSame(400, $this->answer($method, self::BOOK, '<propfind')->status);
+            self::assertSame(400, $this->answer($method, self::BOOK, '<!DOCTYPE propfind><propfind xmlns="DAV:"/>')->status);
+            self::assertSame(413, self::server([])->respond(new Request($method, self::BOOK, ['depth' => '1'], bodyTooLarge: true))->status);
         }
-        self::assertSame(400, $this->denied('REPORT', self::BOOK)->status);
-        self::assertSame(400, $this->denied('PROPFIND', self::BOOK, self::QUERY)->status);
+        self::assertSame(400, $this->answer('REPORT', self::BOOK)->status);
+        self::assertSame(400, $this->answer('PROPFIND', self::BOOK, self::QUERY)->status);
     }
 
     public function testNothingCanBeWritten(): void
     {
         foreach (['PUT', 'DELETE', 'PROPPATCH', 'MKCOL', 'MOVE', 'COPY', 'POST', 'PATCH', 'LOCK', 'UNLOCK', 'ACL'] as $method) {
-            $response = $this->denied($method, self::BOOK."m \xFF.vcf", 'BEGIN:VCARD');
+            $response = $this->answer($method, self::BOOK."m \xFF.vcf", 'BEGIN:VCARD');
 
             self::assertSame(403, $response->status, $method);
             self::assertXmlStringEqualsXmlString(
@@ -222,28 +249,24 @@ final class DavEntryTest extends TestCase
     public function testEveryAnswerTellsTheProtocolAndIsNotStored(): void
     {
         foreach ([['PROPFIND', '/dav/'], ['PROPFIND', '/dav/other/'], ['GET', self::BOOK], ['PUT', self::BOOK], ['REPORT', self::BOOK], ['OPTIONS', self::BOOK]] as [$method, $path]) {
-            $response = $this->denied($method, $path);
+            $response = $this->answer($method, $path);
 
             self::assertSame('1, 3, addressbook', $response->header('DAV'));
             self::assertSame('private, no-store', $response->header('Cache-Control'));
         }
     }
 
-    private function denied(string $method, string $path, string $body = '', ?string $depth = '1'): Response
+    private function answer(string $method, string $path, string $body = '', ?string $depth = '1'): Response
     {
-        return $this->entry([])->respond(new Request($method, $path, null === $depth ? [] : ['depth' => $depth], $body));
+        return self::server([])->respond(new Request($method, $path, null === $depth ? [] : ['depth' => $depth], $body));
     }
 
     /**
-     * @param list<string> $permissions
+     * @param DavCollectionUnavailable|list<DavItem> $items
      */
-    private function entry(array $permissions, ?string $associationName = null): DavEntry
+    private static function server(array|DavCollectionUnavailable $items): DavServer
     {
-        $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
-        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
-
-        return new DavEntry(new MembersFacade($persistence, new SystemClock(), $security, new NullLogger()), $associationName);
+        return new DavServer(null, [new FakeAddressBook($items)]);
     }
 
     /**

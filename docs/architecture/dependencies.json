@@ -80,7 +80,8 @@
           "layer": "presentation",
           "uses": ["Configuration", "Logging", "Clock", "Security", "Performance", "Result"]
         },
-        "Rendering": { "layer": "presentation", "uses": ["Logging", "Result"] }
+        "Rendering": { "layer": "presentation", "uses": ["Logging", "Result"] },
+        "Dav": { "layer": "presentation", "uses": ["Http", "Result"] }
       },
       "allow": {
         "feature:presentation.api-entry": [

@@ -2,17 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Tests\Unit\Features\Members\Presentation\Dav;
+namespace Kcms\Tests\Unit\Core\Dav;
 
-use Kcms\Features\Members\Presentation\Dav\Xml\DavBody;
-use Kcms\Features\Members\Presentation\Dav\Xml\DavPath;
-use Kcms\Features\Members\Presentation\Dav\Xml\DavXml;
-use Kcms\Features\Members\Presentation\Dav\Xml\ParseFailure;
+use Kcms\Core\Dav\Internal\CollectionType;
+use Kcms\Core\Dav\Internal\DavBody;
+use Kcms\Core\Dav\Internal\DavPath;
+use Kcms\Core\Dav\Internal\DavXml;
+use Kcms\Core\Dav\Internal\ParseFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Reading and writing the XML of contacts sync (ADR 046).
+ * Reading and writing the XML and the paths below /dav/ (ADR 046).
  *
  * @internal
  *
@@ -148,11 +149,11 @@ final class DavXmlTest extends TestCase
     }
 
     #[DataProvider('hrefs')]
-    public function testAnHrefNamesTheMemberOfItsCard(string $href, ?string $memberId): void
+    public function testAnHrefNamesItsItem(string $href, ?string $itemId): void
     {
         $path = DavPath::ofHref($href, 'Verein.example:8443');
 
-        self::assertSame($memberId, null === $path ? null : DavPath::memberId($path));
+        self::assertSame($itemId, null === $path ? null : DavPath::itemId(CollectionType::addressBook(), '/dav/books/members/', $path));
     }
 
     /**
@@ -183,8 +184,10 @@ final class DavXmlTest extends TestCase
 
     public function testCollectionsAreFoundWithoutTheirSlash(): void
     {
-        self::assertSame('/dav/books/', DavPath::normalized('/dav/books'));
-        self::assertSame('/dav/', DavPath::normalized('/dav/'));
-        self::assertSame('/dav/other', DavPath::normalized('/dav/other'));
+        $collections = ['/dav/', '/dav/books/'];
+
+        self::assertSame('/dav/books/', DavPath::normalized('/dav/books', $collections));
+        self::assertSame('/dav/', DavPath::normalized('/dav/', $collections));
+        self::assertSame('/dav/other', DavPath::normalized('/dav/other', $collections));
     }
 }

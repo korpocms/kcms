@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Members\Presentation\Dav\Xml;
+namespace Kcms\Core\Dav\Internal;
 
 use Kcms\Core\Result\PublicApi\Failure;
 

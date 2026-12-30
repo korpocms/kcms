@@ -61,6 +61,7 @@ use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\DatabasePerformanceStore;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Dav\PublicApi\DavServer;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\ContentEntry;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
@@ -137,7 +138,7 @@ use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
-use Kcms\Features\Members\Presentation\Dav\DavEntry;
+use Kcms\Features\Members\Presentation\Dav\ContactsCollection;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
@@ -581,7 +582,7 @@ final class Kernel implements Entry
             return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
         }
         if ('OPTIONS' === $request->method) {
-            return DavEntry::options();
+            return DavServer::options();
         }
         // The two details differ on purpose: they show whether the web
         // server passes the Authorization header on to PHP.
@@ -1568,12 +1569,16 @@ final class Kernel implements Entry
     private function contactsResponse(Request $request): Response
     {
         $members = $this->members();
+        if (null === $members) {
+            return $this->requestFailed(ContactsUnavailable::DatabaseFailed);
+        }
+        $associationName = $this->publicTitleName();
         // Without a main address, cards link to no profile.
         $origin = $this->mainAddress();
 
-        return null === $members
-            ? $this->requestFailed(ContactsUnavailable::DatabaseFailed)
-            : new DavEntry($members, $this->publicTitleName(), null === $origin ? null : $origin.'/app/profile/')->respond($request);
+        return new DavServer($associationName, [
+            new ContactsCollection($members, $associationName, null === $origin ? null : $origin.'/app/profile/'),
+        ])->respond($request);
     }
 
     /**

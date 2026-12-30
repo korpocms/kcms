@@ -47,7 +47,6 @@ final class ContactCardTest extends TestCase
             '',
         ]), $card->vcard);
         self::assertSame('m-1', $card->memberId);
-        self::assertSame('"'.hash('sha256', $card->vcard).'"', $card->etag);
     }
 
     public function testAMemberWithoutContactDataHasACardWithNames(): void

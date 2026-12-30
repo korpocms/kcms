@@ -103,7 +103,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
     ├── Presentation/
     │   ├── Api/              <Feature>ApiEntry and openapi.yaml at the root (ADR 029)
     │   ├── Content/          <Feature>ContentEntry at the root (ADR 041)
-    │   ├── Dav/              DavEntry of contacts sync at the root (ADR 046)
+    │   ├── Dav/              <Content>Collection at the root (ADR 046)
     │   └── Html/             <Feature>HtmlEntry at the root,
     │       ├── ViewModels/       block renderers: facade → state
     │       └── Views/            state classes and Latte templates
@@ -247,6 +247,7 @@ are not listed: their dependencies are the core module tables.
 | `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `Result`, `package:plugin-api` |
 | `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security`, `Performance`, `Result` |
 | `Rendering` | presentation | | `Logging`, `Result` |
+| `Dav` | presentation | | `Http`, `Result` |
 | `Result` | foundation | | nothing |
 | `TextMatching` | foundation | | nothing |
 
@@ -301,9 +302,11 @@ Features/Members/Presentation/
 -   A content entry implements `ContentEntry` of core `Http`. It owns
     one prefix below `/content/` and delivers that content, such as
     files, through the feature's facade (ADR 041).
--   `DavEntry` of Members answers the contacts apps below `/dav/`
-    through the feature's facade (ADR 046). `App/Composition` calls it
-    directly, because no other feature has such an entry.
+-   A Dav entry implements `DavCollection` of core `Dav`. It provides
+    the items of one collection below `/dav/`, such as the contacts of
+    Members, through the feature's facade (ADR 046). `App/Composition`
+    passes the collections to `DavServer` of core `Dav`, which answers
+    the apps.
 -   Only the website feature routes public URLs (ADR 021) and renders
     blocks (ADR 023); its HTML entry registers the public page route and
     receives plugin block renderers as core `Rendering` interfaces.
@@ -328,6 +331,7 @@ ADRs:
 -   `Security`: identities and permission checks (ADR 027).
 -   `Database`: provides the entity manager (ADR 006).
 -   `Scheduler`: scheduled work (ADR 033).
+-   `Dav`: the WebDAV protocol below `/dav/` (ADR 046).
 -   `Images`: decoding, scaling, and re-encoding uploaded images
     (ADR 048).
 -   `Mail`: outgoing mail (ADR 031).
@@ -571,6 +575,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Add the Dav core module Project stakeholders
+                          (ADR 046)
   2026-12-29              Call the pages feature  Project stakeholders
                           Website (ADR 023)
   2026-12-29              Add the Images core     Project stakeholders

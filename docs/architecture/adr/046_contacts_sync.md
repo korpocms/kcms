@@ -99,7 +99,8 @@ Adopt option 2.
 -   `OPTIONS` is answered without a login. Everything else without a
     valid device password answers `401`.
 -   `App/Composition` resolves the device password through `Access` to a
-    principal, and the entry of `Members` answers for that principal.
+    principal, and the address book of `Members` answers for that
+    principal.
 
 ### Paths
 
@@ -236,10 +237,14 @@ permission, or the shown fields would have to keep correct.
 -   The `401` for a request without a password and the `401` for an
     unknown password have different texts. They show whether a host
     passes the header on.
--   **Handler:** `DavEntry` in `Features/Members/Presentation/Dav`
-    (`feature:presentation.dav-entry`, ADR 026) reaches the contacts only
-    through the Members facade. The XML goes through `sabre/xml`, which
-    was installed for `sabre/vobject` already.
+-   **Handler:** `DavServer` in the core module `Dav` speaks the
+    protocol: paths, properties, reports, and versions. It knows no
+    contacts. `ContactsCollection` in `Features/Members/Presentation/Dav`
+    (`feature:presentation.dav-entry`, ADR 026) implements its interface
+    `DavCollection` and reaches the contacts only through the Members
+    facade. A collection that cannot be read is a typed failure, never an
+    empty list. The XML goes through `sabre/xml`, which was installed for
+    `sabre/vobject` already.
 -   **`PROPFIND`** needs `Depth: 0` or `1`; `infinity` or no header is
     refused with `propfind-finite-depth`. Requested properties a resource
     does not have are listed with `404`.
@@ -317,6 +322,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Move the protocol into  Project stakeholders
+                          the core module Dav
   2026-12-27              Link every card to the  Project stakeholders
                           profile
   2026-12-27              Leibbursch and          Project stakeholders

@@ -2,14 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Members\Presentation\Dav\Xml;
-
-use Kcms\Features\Members\Presentation\Dav\Cards\AddressBook;
-use Kcms\Features\Members\Presentation\Dav\Cards\ContactCard;
+namespace Kcms\Core\Dav\Internal;
 
 /**
- * The properties of the resources of contacts sync, by name. No resource
- * has a sync-token, because KCMS keeps no table of changes (ADR 046).
+ * The properties of the resources below /dav/, by name. No resource has
+ * a sync-token, because KCMS keeps no table of changes (ADR 046).
  *
  * @phpstan-import-type Value from DavXml
  */
@@ -52,63 +49,67 @@ final class DavProperties
     /**
      * @return array<string, Value>
      */
-    public static function ofRoot(?string $associationName): array
+    public static function ofRoot(?string $accountName): array
     {
-        return self::collection($associationName ?? 'KCMS', []);
+        return self::collection($accountName ?? 'KCMS', []);
     }
 
     /**
+     * @param list<CollectionType> $types every type with a home
+     *
      * @return array<string, Value>
      */
-    public static function ofPrincipal(?string $associationName): array
+    public static function ofPrincipal(?string $accountName, array $types): array
     {
-        return [
-            ...self::collection($associationName ?? 'KCMS', [DavXml::DAV.'principal' => null]),
+        $properties = [
+            ...self::collection($accountName ?? 'KCMS', [DavXml::DAV.'principal' => null]),
             DavXml::DAV.'principal-URL' => self::href(DavPath::PRINCIPAL),
-            DavXml::CARDDAV.'addressbook-home-set' => self::href(DavPath::HOME),
         ];
+        foreach ($types as $type) {
+            $properties[$type->homeSet] = self::href($type->home);
+        }
+
+        return $properties;
     }
 
     /**
      * @return array<string, Value>
      */
-    public static function ofHome(): array
+    public static function ofHome(CollectionType $type): array
     {
-        return [...self::collection('Adressbücher', []), DavXml::DAV.'owner' => self::href(DavPath::PRINCIPAL)];
+        return [...self::collection($type->homeName, []), DavXml::DAV.'owner' => self::href(DavPath::PRINCIPAL)];
     }
 
     /**
+     * @param string $version changes when an item is added, changed, or removed
+     *
      * @return array<string, Value>
      */
-    public static function ofBook(AddressBook $book, ?string $associationName): array
+    public static function ofCollection(CollectionType $type, string $displayName, string $version): array
     {
         return [
-            // Apps show this name in their list of address books, where
-            // a plain "Mitglieder" says nothing about whose members.
-            ...self::collection($associationName ?? 'Mitglieder', [DavXml::CARDDAV.'addressbook' => null]),
+            ...self::collection($displayName, [$type->resourceType => null]),
             DavXml::DAV.'owner' => self::href(DavPath::PRINCIPAL),
             DavXml::DAV.'supported-report-set' => array_map(
                 static fn (string $report): array => ['name' => DavXml::DAV.'supported-report', 'value' => [DavXml::DAV.'report' => [$report => null]]],
-                [DavXml::CARDDAV.'addressbook-multiget', DavXml::CARDDAV.'addressbook-query'],
+                [$type->multiget, $type->query],
             ),
-            DavXml::CARDDAV.'supported-address-data' => [
-                ['name' => DavXml::CARDDAV.'address-data-type', 'attributes' => ['content-type' => 'text/vcard', 'version' => '3.0']],
-            ],
-            DavXml::CALENDARSERVER.'getctag' => $book->version,
+            ...$type->formats,
+            DavXml::CALENDARSERVER.'getctag' => $version,
         ];
     }
 
     /**
      * @return array<string, Value>
      */
-    public static function ofCard(ContactCard $card): array
+    public static function ofItem(CollectionType $type, string $etag, string $data): array
     {
         return [
             ...self::common(null),
             DavXml::DAV.'owner' => self::href(DavPath::PRINCIPAL),
-            DavXml::DAV.'getetag' => $card->etag,
-            DavXml::DAV.'getcontenttype' => ContactCard::CONTENT_TYPE,
-            DavXml::DAV.'getcontentlength' => (string) strlen($card->vcard),
+            DavXml::DAV.'getetag' => $etag,
+            DavXml::DAV.'getcontenttype' => $type->contentType,
+            DavXml::DAV.'getcontentlength' => (string) strlen($data),
         ];
     }
 

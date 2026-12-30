@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Members\Presentation\Dav\Xml;
+namespace Kcms\Core\Dav\Internal;
 
 use Sabre\Xml\ParseException;
 use Sabre\Xml\Reader;
