@@ -23,6 +23,12 @@ export const glyphTile = style({
   color: vars.color.onSelected,
 });
 
+// The band brings its own height and outline.
+export const bandBlock = style({
+  display: "flex",
+  flexShrink: 0,
+});
+
 // A square that grows in height only if a large text size needs it.
 export const sizes = styleVariants({
   page: {

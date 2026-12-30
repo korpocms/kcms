@@ -10,8 +10,10 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsUnavailable;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -58,11 +60,18 @@ final class OrganizationsFacadeTest extends TestCase
     public static function protectedCalls(): iterable
     {
         yield 'list' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->list()) instanceof ListOrganizationsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'organization' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->organization('zollern-tuebingen')) instanceof OrganizationDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testTheListNeedsTheDatabaseAfterThePermission(): void
     {
         self::assertSame(ListOrganizationsUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::View])->list());
+    }
+
+    public function testThePageNeedsTheDatabaseAfterThePermission(): void
+    {
+        self::assertSame(OrganizationUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::View])->organization('zollern-tuebingen'));
     }
 
     /**

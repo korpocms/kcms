@@ -36,6 +36,24 @@ export const Section: Story = {
   },
 };
 
+/** A line of a card over a longer text, hidden at first. */
+export const Detail: Story = {
+  args: {
+    appearance: "detail",
+    label: "Bundeslied",
+    children: "Wir halten fest und treu zusammen",
+  },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Bundeslied" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.queryAllByRole("heading")).toHaveLength(0);
+    await userEvent.click(trigger);
+    await expect(
+      canvas.getAllByText("Wir halten fest und treu zusammen")[0],
+    ).toBeVisible();
+  },
+};
+
 export const Navigation: Story = {
   args: { appearance: "navigation" },
 };

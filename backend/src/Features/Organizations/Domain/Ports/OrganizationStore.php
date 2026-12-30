@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\Domain\Ports;
 
+use Kcms\Features\Organizations\Domain\Model\Organization;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
 
 /**
@@ -20,4 +21,11 @@ interface OrganizationStore
      */
     #[\NoDiscard]
     public function summaries(): array|OrganizationSummariesFailure;
+
+    /**
+     * The organization with the slug, with its colours, history, and
+     * contact details.
+     */
+    #[\NoDiscard]
+    public function findBySlug(string $slug): FindOrganizationBySlugFailure|Organization;
 }

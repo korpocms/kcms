@@ -35,3 +35,30 @@ export const GlyphInPanel: Story = {
 export const GlyphOnPage: Story = {
   args: { leading: { kind: "glyph", glyph: glyphs.folder } },
 };
+
+const band = {
+  kind: "band",
+  segments: [
+    { units: 1, colour: "#C0C4CA" },
+    { units: 4, colour: "#FFFFFF" },
+    { units: 9.5, colour: "#1E7B34" },
+    { units: 9.5, colour: "#1C1B1F" },
+    { units: 4, colour: "#FFFFFF" },
+    { units: 1, colour: "#C0C4CA" },
+  ],
+  label: "Grün-Schwarz auf weißem Grund mit silberner Perkussion",
+} as const;
+
+/** The colour band of a Verbindung beside the heading of its page. */
+export const BandOnPage: Story = {
+  args: { leading: band },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll("rect").length).toBeGreaterThan(
+      0,
+    );
+  },
+};
+
+export const BandInPanel: Story = {
+  args: { leading: band, size: "panel" },
+};

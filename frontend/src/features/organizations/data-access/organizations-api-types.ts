@@ -21,6 +21,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/organizations.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the page of an organization.
+     * @description The organization with the slug, with its colours, founding date, texts, and history. Its contact details are included only for a caller with organizations.contacts and are null otherwise. Needs organizations.view.
+     */
+    readonly post: operations["v1/organizations.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -37,9 +57,147 @@ export interface components {
       /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
       readonly drawing: string | null;
     };
+    /** @description An organization with everything its page shows. */
+    readonly Organization: {
+      readonly id: string;
+      /** @description The last part of the address of the organization's page. */
+      readonly slug: string;
+      /** @description The type, such as KStV or Ortszirkel, or null without one. */
+      readonly type: string | null;
+      readonly name: string;
+      /** @description The Kürzel, such as Ask-Bg, or null without one. */
+      readonly abbreviation: string | null;
+      readonly city: string;
+      /** @description The Dachverband, such as KV, or null without one. */
+      readonly umbrella: string | null;
+      /** @description The organization's number in its Dachverband, or null without one. */
+      readonly umbrellaNumber: string | null;
+      /**
+       * @description Aktiv, vertagt, aufgelöst, or fusioniert.
+       * @enum {string}
+       */
+      readonly status: "active" | "suspended" | "dissolved" | "merged";
+      /** @description The organization's colours, or null without colours. */
+      readonly colours: {
+        /** @description The stripes from top to bottom. */
+        readonly stripes: readonly components["schemas"]["ColourRef"][];
+        /** @description The Grund, or null without one. */
+        readonly ground: {
+          readonly id: string;
+          /** @description The name of the colour, such as Grün. */
+          readonly name: string;
+          /** @description The stem of the adjective the colour forms, such as golden for Gold. */
+          readonly adjective: string;
+          /** @description Whether the adjective takes no ending, as rosa does. */
+          readonly invariable: boolean;
+          /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
+          readonly drawing: string | null;
+        } | null;
+        /** @description The Perkussion at the top, or null without one. */
+        readonly percussionTop: {
+          readonly id: string;
+          /** @description The name of the colour, such as Grün. */
+          readonly name: string;
+          /** @description The stem of the adjective the colour forms, such as golden for Gold. */
+          readonly adjective: string;
+          /** @description Whether the adjective takes no ending, as rosa does. */
+          readonly invariable: boolean;
+          /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
+          readonly drawing: string | null;
+        } | null;
+        /** @description The Perkussion at the bottom, or null without one. */
+        readonly percussionBottom: {
+          readonly id: string;
+          /** @description The name of the colour, such as Grün. */
+          readonly name: string;
+          /** @description The stem of the adjective the colour forms, such as golden for Gold. */
+          readonly adjective: string;
+          /** @description Whether the adjective takes no ending, as rosa does. */
+          readonly invariable: boolean;
+          /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
+          readonly drawing: string | null;
+        } | null;
+      } | null;
+      /** @description The founding date, of which only the year is required, or null while unknown. */
+      readonly founded: {
+        readonly year: number;
+        /** @description The month, or null without a known month. */
+        readonly month: number | null;
+        /** @description The day, or null without a known day. */
+        readonly day: number | null;
+      } | null;
+      /** @description The address of its website, or null without one. */
+      readonly website: string | null;
+      /** @description The Wahlspruch, or null without one. */
+      readonly motto: string | null;
+      /** @description The Farbenstrophe with its line breaks, or null without one. */
+      readonly colourVerse: string | null;
+      /** @description The Bundeslied with its line breaks, or null without one. */
+      readonly anthem: string | null;
+      /** @description The Fuchsenstrophe with its line breaks, or null without one. */
+      readonly foxVerse: string | null;
+      /** @description The mother organization, or null without one. */
+      readonly mother: {
+        readonly id: string;
+        /** @description The last part of the address of the organization's page. */
+        readonly slug: string;
+        /** @description The type, such as KStV, or null without one. */
+        readonly type: string | null;
+        readonly name: string;
+        readonly city: string;
+      } | null;
+      /** @description The organization it merged into, or null if it did not merge. */
+      readonly mergedInto: {
+        readonly id: string;
+        /** @description The last part of the address of the organization's page. */
+        readonly slug: string;
+        /** @description The type, such as KStV, or null without one. */
+        readonly type: string | null;
+        readonly name: string;
+        readonly city: string;
+      } | null;
+      /** @description The organizations whose mother it is, by name. */
+      readonly daughters: readonly components["schemas"]["OrganizationLink"][];
+      /** @description The organizations that merged into it, by name. */
+      readonly mergedFrom: readonly components["schemas"]["OrganizationLink"][];
+      /** @description How to reach the organization, or null for a caller without organizations.contacts. */
+      readonly contact: {
+        /** @description The Zusatz of the address, such as c/o and the spokesperson of an Ortszirkel, or null without one. */
+        readonly addressExtra: string | null;
+        /** @description The street and house number, or null without one. */
+        readonly street: string | null;
+        /** @description The postal code, or null without one. */
+        readonly postalCode: string | null;
+        /** @description The town of the address, or null without one. */
+        readonly locality: string | null;
+        /** @description The phone number, or null without one. */
+        readonly phone: string | null;
+        /** @description The e-mail address, or null without one. */
+        readonly email: string | null;
+      } | null;
+    };
+    /** @description Another organization as an organization's page links to it. */
+    readonly OrganizationLink: {
+      readonly id: string;
+      /** @description The last part of the address of the organization's page. */
+      readonly slug: string;
+      /** @description The type, such as KStV, or null without one. */
+      readonly type: string | null;
+      readonly name: string;
+      readonly city: string;
+    };
     /** @description The organizations of the register. */
     readonly OrganizationList: {
       readonly organizations: readonly components["schemas"]["OrganizationSummary"][];
+    };
+    /** @description The organization for its page. */
+    readonly OrganizationPage: {
+      readonly organization: components["schemas"]["Organization"];
+    };
+    /** @description Which organization to get. */
+    readonly OrganizationReference: {
+      /** @description The last part of the address of the organization's page. */
+      readonly slug: string;
     };
     /** @description An organization as the register lists it, without its contact details. */
     readonly OrganizationSummary: {
@@ -185,6 +343,42 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/organizations.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["OrganizationReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The organization. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationPage"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      /** @description OrganizationsErrorCode UnknownOrganization: no organization has this slug. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
 }

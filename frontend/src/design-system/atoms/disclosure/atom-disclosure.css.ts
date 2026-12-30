@@ -51,9 +51,21 @@ const sectionTrigger: StyleRule = {
   letterSpacing: vars.font.letterSpacing.title,
 };
 
+// Reads as a line of the card it stands in, in the text's colour and size.
+const detailTrigger: StyleRule = {
+  ...navigationTrigger,
+  width: "auto",
+  marginInlineStart: `calc(-1 * ${vars.space.element.regular})`,
+  color: vars.color.onSurface,
+  fontSize: vars.font.size.body,
+  fontWeight: vars.font.weight.body,
+  lineHeight: vars.font.lineHeight.body,
+};
+
 export const triggers = styleVariants({
   navigation: navigationTrigger,
   section: sectionTrigger,
+  detail: detailTrigger,
 });
 
 export const heading = style({ margin: 0 });
@@ -83,6 +95,7 @@ const chevron: StyleRule = {
 export const chevrons = styleVariants({
   navigation: chevron,
   section: { ...chevron, marginInlineStart: 0 },
+  detail: { ...chevron, marginInlineStart: 0 },
 });
 
 export const panels = styleVariants({
@@ -92,6 +105,7 @@ export const panels = styleVariants({
     paddingInlineStart: vars.space.element.regular,
   },
   section: { paddingBlockStart: vars.space.stack.regular },
+  detail: { paddingBlockStart: vars.space.stack.tight },
 });
 
 // After a glyph, the entries below start where the label does: their own

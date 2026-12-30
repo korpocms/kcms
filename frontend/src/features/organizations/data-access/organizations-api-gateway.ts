@@ -3,6 +3,8 @@ import type { RequestResult } from "../../../core/result/public-api/request-resu
 import type {
   ColourRef,
   Colours,
+  Organization,
+  OrganizationLink,
   OrganizationSummary,
 } from "../domain/model/organizations";
 import type { OrganizationsGateway } from "../domain/ports/organizations-gateway";
@@ -12,6 +14,10 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 type WireColours = NonNullable<Schemas["OrganizationSummary"]["colours"]>;
+
+const UNPROCESSABLE = 422;
+/** OrganizationsErrorCode UnknownOrganization of the Organizations API spec. */
+const UNKNOWN_ORGANIZATION = 1;
 
 /**
  * The OrganizationsGateway on the Organizations operations of the API
@@ -32,11 +38,74 @@ export function createOrganizationsApiGateway(
         ? { kind: "success", data: result.data.organizations.map(summaryOf) }
         : result;
     },
+    async organization(
+      slug,
+      signal,
+    ): Promise<RequestResult<Organization | null>> {
+      const body: Body<"v1/organizations.get"> = { slug };
+      const result = await rpc.call<Schemas["OrganizationPage"]>(
+        "v1/organizations.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        return {
+          kind: "success",
+          data: organizationOf(result.data.organization),
+        };
+      }
+      return result.kind === "serverError" &&
+        result.status === UNPROCESSABLE &&
+        result.code === UNKNOWN_ORGANIZATION
+        ? { kind: "success", data: null }
+        : result;
+    },
+  };
+}
+
+function organizationOf(organization: Schemas["Organization"]): Organization {
+  const { mother, mergedInto, contact, founded } = organization;
+  return {
+    ...summaryOf(organization),
+    founded:
+      founded === null
+        ? null
+        : { year: founded.year, month: founded.month, day: founded.day },
+    website: organization.website,
+    motto: organization.motto,
+    colourVerse: organization.colourVerse,
+    anthem: organization.anthem,
+    foxVerse: organization.foxVerse,
+    mother: mother === null ? null : linkOf(mother),
+    mergedInto: mergedInto === null ? null : linkOf(mergedInto),
+    daughters: organization.daughters.map(linkOf),
+    mergedFrom: organization.mergedFrom.map(linkOf),
+    contact:
+      contact === null
+        ? null
+        : {
+            addressExtra: contact.addressExtra,
+            street: contact.street,
+            postalCode: contact.postalCode,
+            locality: contact.locality,
+            phone: contact.phone,
+            email: contact.email,
+          },
+  };
+}
+
+function linkOf(link: Schemas["OrganizationLink"]): OrganizationLink {
+  return {
+    id: link.id,
+    slug: link.slug,
+    type: link.type,
+    name: link.name,
+    city: link.city,
   };
 }
 
 function summaryOf(
-  organization: Schemas["OrganizationSummary"],
+  organization: Schemas["OrganizationSummary"] | Schemas["Organization"],
 ): OrganizationSummary {
   return {
     id: organization.id,
@@ -53,7 +122,9 @@ function summaryOf(
   };
 }
 
-function coloursOf(colours: WireColours): Colours {
+function coloursOf(
+  colours: WireColours | NonNullable<Schemas["Organization"]["colours"]>,
+): Colours {
   return {
     stripes: colours.stripes.map(colourOf),
     ground: colours.ground === null ? null : colourOf(colours.ground),

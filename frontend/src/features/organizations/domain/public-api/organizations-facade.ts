@@ -3,9 +3,13 @@ import type { RequestResult } from "../../../../core/result/public-api/request-r
 import { createOrganizationsAssembly } from "../internal/assembly/organizations-assembly";
 import { colourBand } from "../model/colour-band";
 import { colourText } from "../model/colour-text";
+import { foundingDateText } from "../model/founding-date";
 import type {
   BandPart,
   Colours,
+  FoundingDate,
+  Organization,
+  OrganizationLink,
   OrganizationSummary,
 } from "../model/organizations";
 
@@ -19,6 +23,18 @@ export type ColoursEntry = Colours;
 export type BandPartEntry = BandPart;
 
 /**
+ * An organization for its page, with its history, texts, and contact
+ * details, null for a user who may not see them.
+ */
+export type OrganizationEntry = Organization;
+
+/** Another organization as a page links to it. */
+export type OrganizationLinkEntry = OrganizationLink;
+
+/** The day an organization was founded, perhaps without day or month. */
+export type FoundingDateEntry = FoundingDate;
+
+/**
  * The Organizations feature for the rest of the frontend (PRD 015): the
  * register of Korporationen with their colours.
  */
@@ -27,10 +43,20 @@ export type OrganizationsFacade = {
   list(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly OrganizationSummaryEntry[]>>;
+  /**
+   * The organization with the slug for its page, or null if no
+   * organization has it.
+   */
+  organization(
+    slug: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<OrganizationEntry | null>>;
   /** The parts of the band the colours are drawn as, from top to bottom. */
   band(colours: ColoursEntry): readonly BandPartEntry[];
   /** The colours as text, such as "Grün-Schwarz auf weißem Grund". */
   colourText(colours: ColoursEntry): string;
+  /** The founding date as "06.12.1853", "12.1853", or "1853". */
+  foundingDateText(date: FoundingDateEntry): string;
 };
 
 /**
@@ -40,7 +66,10 @@ export function createOrganizationsFacade(rpc: RpcClient): OrganizationsFacade {
   const assembly = createOrganizationsAssembly(rpc);
   return {
     list: (signal) => assembly.gateway().list(signal),
+    organization: (slug, signal) =>
+      assembly.gateway().organization(slug, signal),
     band: colourBand,
     colourText,
+    foundingDateText,
   };
 }

@@ -1,24 +1,40 @@
 import type { ReactElement } from "react";
+import {
+  AtomColourBand,
+  type BandSegment,
+} from "../../atoms/colour-band/atom-colour-band.tsx";
+import type { ColourBandSizeRole } from "../../atoms/colour-band/roles/colour-band-size-role.ts";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
-import { dateBlock, glyphTile, sizes } from "./org-title-leading.css.ts";
+import {
+  bandBlock,
+  dateBlock,
+  glyphTile,
+  sizes,
+} from "./org-title-leading.css.ts";
 import type { TitleLeadingSizeRole } from "./roles/title-leading-size-role.ts";
 
 /**
  * What stands before a title: the date of something dated, such as an
- * event, as day and short month ("16", "Jan."), or the glyph of a kind of
- * thing, such as a folder.
+ * event, as day and short month ("16", "Jan."), the glyph of a kind of
+ * thing, such as a folder, or the colour band of something with colours,
+ * with its label naming the colours.
  */
 export type TitleLeading =
   | { readonly kind: "date"; readonly day: string; readonly month: string }
-  | { readonly kind: "glyph"; readonly glyph: IconGlyph };
+  | { readonly kind: "glyph"; readonly glyph: IconGlyph }
+  | {
+      readonly kind: "band";
+      readonly segments: readonly BandSegment[];
+      readonly label: string;
+    };
 
 /**
  * The visual before a title, as decoration: the title and the text
  * around it must already say what it shows. A date is a block in the
  * primary colour with the day large above the month; a glyph sits on a
- * tinted tile.
+ * tinted tile; a band stands as high as the tile, without one.
  */
 export function OrgTitleLeading(props: {
   leading: TitleLeading;
@@ -47,6 +63,25 @@ export function OrgTitleLeading(props: {
           />
         </div>
       );
+    case "band":
+      return (
+        <div className={bandBlock} aria-hidden={true}>
+          <AtomColourBand
+            segments={leading.segments}
+            label={leading.label}
+            size={bandSize(props.size)}
+          />
+        </div>
+      );
+  }
+}
+
+function bandSize(size: TitleLeadingSizeRole): ColourBandSizeRole {
+  switch (size) {
+    case "page":
+      return "l";
+    case "panel":
+      return "m";
   }
 }
 

@@ -57,3 +57,7 @@ export const truncated = style({
   whiteSpace: "nowrap",
   textOverflow: "ellipsis",
 });
+
+// Line breaks of the text start new lines; spaces still collapse and long
+// lines still wrap.
+export const lineBreaks = style({ whiteSpace: "pre-line" });

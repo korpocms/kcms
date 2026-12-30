@@ -27,6 +27,38 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+  /v1/organizations.get:
+    post:
+      operationId: v1/organizations.get
+      summary: Get the page of an organization.
+      description: >-
+        The organization with the slug, with its colours, founding date, texts, and history. Its contact details are included only for a caller with organizations.contacts and are null otherwise. Needs organizations.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationReference"
+      responses:
+        "200":
+          description: The organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            OrganizationsErrorCode UnknownOrganization: no organization has this slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -220,6 +252,389 @@ components:
         - status
         - colours
       additionalProperties: false
+    OrganizationReference:
+      type: object
+      description: Which organization to get.
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The last part of the address of the organization's page.
+      required:
+        - slug
+      additionalProperties: false
+    OrganizationPage:
+      type: object
+      description: The organization for its page.
+      properties:
+        organization:
+          $ref: "#/components/schemas/Organization"
+      required:
+        - organization
+      additionalProperties: false
+    Organization:
+      type: object
+      description: An organization with everything its page shows.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last part of the address of the organization's page.
+        type:
+          type:
+            - string
+            - "null"
+          description: The type, such as KStV or Ortszirkel, or null without one.
+        name:
+          type: string
+        abbreviation:
+          type:
+            - string
+            - "null"
+          description: The Kürzel, such as Ask-Bg, or null without one.
+        city:
+          type: string
+        umbrella:
+          type:
+            - string
+            - "null"
+          description: The Dachverband, such as KV, or null without one.
+        umbrellaNumber:
+          type:
+            - string
+            - "null"
+          description: The organization's number in its Dachverband, or null without one.
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - dissolved
+            - merged
+          description: Aktiv, vertagt, aufgelöst, or fusioniert.
+        colours:
+          type:
+            - object
+            - "null"
+          description: The organization's colours, or null without colours.
+          properties:
+            stripes:
+              type: array
+              description: The stripes from top to bottom.
+              minItems: 2
+              maxItems: 4
+              items:
+                $ref: "#/components/schemas/ColourRef"
+            ground:
+              type:
+                - object
+                - "null"
+              description: The Grund, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+            percussionTop:
+              type:
+                - object
+                - "null"
+              description: The Perkussion at the top, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+            percussionBottom:
+              type:
+                - object
+                - "null"
+              description: The Perkussion at the bottom, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+          required:
+            - stripes
+            - ground
+            - percussionTop
+            - percussionBottom
+          additionalProperties: false
+        founded:
+          type:
+            - object
+            - "null"
+          description: The founding date, of which only the year is required, or null while unknown.
+          properties:
+            year:
+              type: integer
+            month:
+              type:
+                - integer
+                - "null"
+              minimum: 1
+              maximum: 12
+              description: The month, or null without a known month.
+            day:
+              type:
+                - integer
+                - "null"
+              minimum: 1
+              maximum: 31
+              description: The day, or null without a known day.
+          required:
+            - year
+            - month
+            - day
+          additionalProperties: false
+        website:
+          type:
+            - string
+            - "null"
+          description: The address of its website, or null without one.
+        motto:
+          type:
+            - string
+            - "null"
+          description: The Wahlspruch, or null without one.
+        colourVerse:
+          type:
+            - string
+            - "null"
+          description: The Farbenstrophe with its line breaks, or null without one.
+        anthem:
+          type:
+            - string
+            - "null"
+          description: The Bundeslied with its line breaks, or null without one.
+        foxVerse:
+          type:
+            - string
+            - "null"
+          description: The Fuchsenstrophe with its line breaks, or null without one.
+        mother:
+          type:
+            - object
+            - "null"
+          description: The mother organization, or null without one.
+          properties:
+            id:
+              type: string
+            slug:
+              type: string
+              description: The last part of the address of the organization's page.
+            type:
+              type:
+                - string
+                - "null"
+              description: The type, such as KStV, or null without one.
+            name:
+              type: string
+            city:
+              type: string
+          required:
+            - id
+            - slug
+            - type
+            - name
+            - city
+          additionalProperties: false
+        mergedInto:
+          type:
+            - object
+            - "null"
+          description: The organization it merged into, or null if it did not merge.
+          properties:
+            id:
+              type: string
+            slug:
+              type: string
+              description: The last part of the address of the organization's page.
+            type:
+              type:
+                - string
+                - "null"
+              description: The type, such as KStV, or null without one.
+            name:
+              type: string
+            city:
+              type: string
+          required:
+            - id
+            - slug
+            - type
+            - name
+            - city
+          additionalProperties: false
+        daughters:
+          type: array
+          description: The organizations whose mother it is, by name.
+          items:
+            $ref: "#/components/schemas/OrganizationLink"
+        mergedFrom:
+          type: array
+          description: The organizations that merged into it, by name.
+          items:
+            $ref: "#/components/schemas/OrganizationLink"
+        contact:
+          type:
+            - object
+            - "null"
+          description: How to reach the organization, or null for a caller without organizations.contacts.
+          properties:
+            addressExtra:
+              type:
+                - string
+                - "null"
+              description: The Zusatz of the address, such as c/o and the spokesperson of an Ortszirkel, or null without one.
+            street:
+              type:
+                - string
+                - "null"
+              description: The street and house number, or null without one.
+            postalCode:
+              type:
+                - string
+                - "null"
+              description: The postal code, or null without one.
+            locality:
+              type:
+                - string
+                - "null"
+              description: The town of the address, or null without one.
+            phone:
+              type:
+                - string
+                - "null"
+              description: The phone number, or null without one.
+            email:
+              type:
+                - string
+                - "null"
+              description: The e-mail address, or null without one.
+          required:
+            - addressExtra
+            - street
+            - postalCode
+            - locality
+            - phone
+            - email
+          additionalProperties: false
+      required:
+        - id
+        - slug
+        - type
+        - name
+        - abbreviation
+        - city
+        - umbrella
+        - umbrellaNumber
+        - status
+        - colours
+        - founded
+        - website
+        - motto
+        - colourVerse
+        - anthem
+        - foxVerse
+        - mother
+        - mergedInto
+        - daughters
+        - mergedFrom
+        - contact
+      additionalProperties: false
+    OrganizationLink:
+      type: object
+      description: Another organization as an organization's page links to it.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last part of the address of the organization's page.
+        type:
+          type:
+            - string
+            - "null"
+          description: The type, such as KStV, or null without one.
+        name:
+          type: string
+        city:
+          type: string
+      required:
+        - id
+        - slug
+        - type
+        - name
+        - city
+      additionalProperties: false
+    OrganizationsErrorCode:
+      type: integer
+      description: The business error codes of the Organizations feature (ADR 032).
+      enum:
+        - 1
+      x-enum-varnames:
+        - UnknownOrganization
     ColourRef:
       type: object
       description: A colour of the palette as an organization's colours use it.

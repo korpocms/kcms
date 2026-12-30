@@ -12,3 +12,9 @@ export const organizationsRead = (facade: OrganizationsFacade) =>
     key: [...ORGANIZATIONS_KEY, "list"],
     run: (signal) => facade.list(signal),
   });
+
+export const organizationRead = (facade: OrganizationsFacade, slug: string) =>
+  defineRead({
+    key: [...ORGANIZATIONS_KEY, "page", slug],
+    run: (signal) => facade.organization(slug, signal),
+  });

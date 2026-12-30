@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsGetController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsListController;
 
 /**
@@ -20,5 +21,6 @@ final readonly class OrganizationsApiEntry implements ApiRoutes
     public function registerRoutes(OperationRegistry $operations): void
     {
         $operations->register('v1/organizations.list', fn (): OperationHandler => new OrganizationsListController($this->organizations));
+        $operations->register('v1/organizations.get', fn (): OperationHandler => new OrganizationsGetController($this->organizations));
     }
 }

@@ -22,7 +22,8 @@ import type { DisclosureAppearanceRole } from "./roles/disclosure-appearance-rol
 /**
  * A label that shows or hides what is below it: as navigation, an entry
  * over the pages of an area; as section, a section heading over a
- * part of a page, of level 2, or 3 inside a record panel. It starts open
+ * part of a page, of level 2, or 3 inside a record panel; as detail, a
+ * line of a card over a longer text, such as the verses of a song. It starts open
  * with defaultExpanded. glyph, such as the icon of an area, is drawn
  * before the label as decoration; the entries below then line up with
  * the label.

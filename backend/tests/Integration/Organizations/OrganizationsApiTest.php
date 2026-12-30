@@ -11,9 +11,17 @@ use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationRefused;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
@@ -131,6 +139,98 @@ final class OrganizationsApiTest extends DatabaseTestCase
         self::assertSame([null, null, 'dissolved'], [$organizations[0]['colours'], $organizations[0]['abbreviation'], $organizations[0]['status']], 'An organization without stripes has no colours.');
     }
 
+    public function testThePageNeedsASession(): void
+    {
+        self::assertSame(401, $this->call('v1/organizations.get', ['slug' => 'test-organization-1'])->status);
+    }
+
+    public function testThePageShowsEverythingWithTheContactDetailsToWhoMaySeeThem(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active', ['type' => 'KStV']);
+        $this->organization(2, 'Askania-Burgundia', 'Bonn', 'active', [
+            'type' => 'KStV',
+            'abbreviation' => 'Ask-Bg',
+            'umbrella' => 'KV',
+            'umbrella_number' => '87',
+            'mother_id' => self::ID_PREFIX.'000000000001',
+            'address_extra' => 'c/o Haus Askania',
+            'street' => 'Musterstraße 12',
+            'postal_code' => '53113',
+            'locality' => 'Bonn',
+            'phone' => '0228 123456',
+            'email' => 'senior@askania.example',
+            'website' => 'https://askania.example',
+            'founded_year' => '1853',
+            'founded_month' => '12',
+            'founded_day' => '6',
+            'motto' => 'In necessariis unitas',
+            'colour_verse' => "Grün und Schwarz\nauf weißem Grund",
+            'ground_id' => self::WHITE,
+            'percussion_top_id' => self::SILVER,
+            'percussion_bottom_id' => self::SILVER,
+        ]);
+        $this->stripes(2, [self::GREEN, self::BLACK]);
+        $this->organization(3, 'Hasso-Borussia', 'Marburg', 'active', ['type' => 'KStV', 'mother_id' => self::ID_PREFIX.'000000000002']);
+        $this->organization(4, 'Guestphalia', 'Bonn', 'merged', ['merged_into_id' => self::ID_PREFIX.'000000000002', 'founded_year' => '1901']);
+
+        $response = $this->call('v1/organizations.get', ['slug' => 'test-organization-2'], $this->token);
+
+        self::assertSame(200, $response->status);
+        $body = json_decode($response->body, true, flags: JSON_THROW_ON_ERROR);
+        $page = self::list(self::list($body)['organization'] ?? null);
+        self::assertSame(
+            ['Askania-Burgundia', 'Ask-Bg', 'KV', '87', ['year' => 1853, 'month' => 12, 'day' => 6], 'https://askania.example', 'In necessariis unitas', "Grün und Schwarz\nauf weißem Grund", null, null],
+            [$page['name'] ?? null, $page['abbreviation'] ?? null, $page['umbrella'] ?? null, $page['umbrellaNumber'] ?? null, $page['founded'] ?? null, $page['website'] ?? null, $page['motto'] ?? null, $page['colourVerse'] ?? null, $page['anthem'] ?? null, $page['foxVerse'] ?? null],
+        );
+        self::assertSame([self::GREEN, self::BLACK], array_column(self::list(self::list($page['colours'] ?? null)['stripes'] ?? null), 'id'));
+        self::assertSame(['id' => self::ID_PREFIX.'000000000001', 'slug' => 'test-organization-1', 'type' => 'KStV', 'name' => 'Rheno-Palatia', 'city' => 'Köln'], $page['mother'] ?? null);
+        self::assertArrayHasKey('mergedInto', $page);
+        self::assertNull($page['mergedInto']);
+        self::assertSame(['Hasso-Borussia'], array_column(self::list($page['daughters'] ?? null), 'name'));
+        self::assertSame(['Guestphalia'], array_column(self::list($page['mergedFrom'] ?? null), 'name'));
+        self::assertSame([
+            'addressExtra' => 'c/o Haus Askania',
+            'street' => 'Musterstraße 12',
+            'postalCode' => '53113',
+            'locality' => 'Bonn',
+            'phone' => '0228 123456',
+            'email' => 'senior@askania.example',
+        ], $page['contact'] ?? null, 'The administrator holds organizations.contacts.');
+
+        $merged = $this->facade([OrganizationsPermission::View, OrganizationsPermission::Contacts])->organization('test-organization-4');
+        self::assertInstanceOf(OrganizationView::class, $merged);
+        self::assertSame(['Askania-Burgundia', 1901, null, null], [$merged->mergedInto?->name, $merged->founded?->year, $merged->founded?->month, $merged->founded?->day]);
+        self::assertSame([[], []], [$merged->daughters, $merged->mergedFrom]);
+        self::assertNotNull($merged->contact, 'organizations.contacts shows the contact details, even when none are stored.');
+
+        $viewed = $this->facade([OrganizationsPermission::View])->organization('test-organization-2');
+        self::assertInstanceOf(OrganizationView::class, $viewed);
+        self::assertNull($viewed->contact, 'organizations.view alone shows no contact details.');
+        self::assertSame(['Hasso-Borussia'], array_map(static fn (OrganizationLinkView $daughter): string => $daughter->name, $viewed->daughters));
+    }
+
+    public function testAnUnknownSlugIsRefused(): void
+    {
+        $response = $this->call('v1/organizations.get', ['slug' => 'test-organization-unknown'], $this->token);
+
+        self::assertSame(422, $response->status);
+        self::assertSame(1, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null);
+        self::assertSame(OrganizationRefused::UnknownOrganization, $this->facade([OrganizationsPermission::View])->organization('test-organization-unknown'));
+    }
+
+    /**
+     * The facade for a user who holds only the permissions.
+     *
+     * @param list<OrganizationsPermission> $permissions
+     */
+    private function facade(array $permissions): OrganizationsFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-organizations'), array_map(static fn (OrganizationsPermission $permission): string => $permission->permissionName(), $permissions)));
+
+        return new OrganizationsFacade($this->persistence, $security, new NullLogger());
+    }
+
     /**
      * @param array<string, string> $fields further columns
      */
@@ -156,10 +256,15 @@ final class OrganizationsApiTest extends DatabaseTestCase
         }
     }
 
-    /** Stripes go with their organization. */
+    /**
+     * Stripes go with their organization. The references between them go
+     * first, as they keep an organization from being deleted.
+     */
     private function removeTestOrganizations(): void
     {
-        $this->persistence->connection()->executeStatement('DELETE FROM organizations_organization WHERE id LIKE ?', [self::ID_PREFIX.'%']);
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('UPDATE organizations_organization SET mother_id = NULL, merged_into_id = NULL WHERE id LIKE ?', [self::ID_PREFIX.'%']);
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE id LIKE ?', [self::ID_PREFIX.'%']);
     }
 
     /**

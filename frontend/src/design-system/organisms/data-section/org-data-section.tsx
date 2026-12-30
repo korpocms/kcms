@@ -12,14 +12,17 @@ import {
   section,
   term,
   value,
+  valueLinks,
 } from "./org-data-section.css.ts";
 
 /**
- * One labelled value of a data section.
+ * One labelled value of a data section: a text, or links stacked below
+ * each other, such as an e-mail address that opens a new message or the
+ * pages of related records.
  */
 export type DataSectionRow = {
   readonly label: string;
-  readonly value: string;
+  readonly value: string | readonly DataSectionLink[];
 };
 
 /**
@@ -33,7 +36,8 @@ export type DataSectionLink = {
 };
 
 /**
- * A titled card that shows values read-only, as label and value, with
+ * A titled card that shows values read-only, as label and value, a value
+ * also as links, with
  * links below them and optional further content, such as a grid of
  * people, at the end. With action, a quiet button at the end of the title
  * row starts editing, for example in a popup.
@@ -70,9 +74,7 @@ export function OrgDataSection(props: {
               <dt className={term}>
                 <AtomText text={entry.label} font="body" color="muted" />
               </dt>
-              <dd className={value}>
-                <AtomText text={entry.value} font="body" />
-              </dd>
+              <dd className={value}>{rowValue(entry.value)}</dd>
             </div>
           ))}
         </dl>
@@ -94,5 +96,24 @@ export function OrgDataSection(props: {
         <div className={content}>{props.content}</div>
       )}
     </section>
+  );
+}
+
+function rowValue(entry: DataSectionRow["value"]): ReactNode {
+  if (typeof entry === "string") {
+    return <AtomText text={entry} font="body" />;
+  }
+  return (
+    <ul className={valueLinks}>
+      {entry.map((link) => (
+        <li key={link.href}>
+          <AtomLink
+            label={link.label}
+            href={link.href}
+            opensInNewTab={link.opensInNewTab}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

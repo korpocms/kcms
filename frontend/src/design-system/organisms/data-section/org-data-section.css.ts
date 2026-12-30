@@ -39,6 +39,16 @@ export const value = style({
   overflowWrap: "anywhere",
 });
 
+// Several links of one value stack below each other.
+export const valueLinks = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.tight,
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+});
+
 export const linkList = style({
   display: "flex",
   flexDirection: "column",

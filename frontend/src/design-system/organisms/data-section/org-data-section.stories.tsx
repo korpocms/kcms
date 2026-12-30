@@ -65,6 +65,42 @@ export const LinkInNewTab: Story = {
   },
 };
 
+/** Values that are links, such as an e-mail address or related records. */
+export const LinkValues: Story = {
+  args: {
+    title: "Geschichte",
+    rows: [
+      { label: "Gegründet", value: "06.12.1853" },
+      {
+        label: "E-Mail",
+        value: [
+          {
+            label: "senior@verein.example",
+            href: "mailto:senior@verein.example",
+          },
+        ],
+      },
+      {
+        label: "Töchter",
+        value: [
+          { label: "Hasso-Borussia · Marburg", href: "#hasso-borussia" },
+          { label: "Rheno-Palatia · Köln", href: "#rheno-palatia" },
+        ],
+      },
+    ],
+    links: [],
+  },
+  play: async ({ canvas }) => {
+    const [mail] = canvas.getAllByRole("link", {
+      name: "senior@verein.example",
+    });
+    await expect(mail).toHaveAttribute("href", "mailto:senior@verein.example");
+    await expect(
+      canvas.getAllByRole("link", { name: "Rheno-Palatia · Köln" })[0],
+    ).toBeVisible();
+  },
+};
+
 export const WithContent: Story = {
   args: {
     rows: [],

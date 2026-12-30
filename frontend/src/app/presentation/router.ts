@@ -22,7 +22,7 @@ import {
   PagesRoute,
   PagesSettingsRoute,
 } from "./pages-route";
-import { OrganizationsRoute } from "./organizations-route";
+import { OrganizationRoute, OrganizationsRoute } from "./organizations-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
@@ -343,13 +343,20 @@ const filesDirectoryRoute = createRoute({
 
 /**
  * The Korporationsverzeichnis (PRD 015): the active and suspended
- * organizations by city. Its search query is in the address as ?q=….
+ * organizations by city, and the page of one organization. Its search
+ * query is in the address as ?q=….
  */
 const organizationsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/organizations",
   validateSearch: validateQuerySearch,
   component: OrganizationsRoute,
+});
+
+const organizationRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/organizations/$slug",
+  component: OrganizationRoute,
 });
 
 /**
@@ -578,6 +585,7 @@ const routeTree = rootRoute.addChildren([
     filesRoute,
     filesDirectoryRoute,
     organizationsRoute,
+    organizationRoute,
     photosRoute,
     photoAlbumRoute,
     pagesRoute,

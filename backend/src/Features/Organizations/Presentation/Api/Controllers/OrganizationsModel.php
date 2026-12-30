@@ -4,10 +4,24 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Organizations\Domain\PublicApi\ColoursView;
 use Kcms\Features\Organizations\Domain\PublicApi\ColourView;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationSummaryView;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
 use Kcms\Features\Organizations\Presentation\Api\Models\ColourRef;
+use Kcms\Features\Organizations\Presentation\Api\Models\Organization;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationColours;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationColoursGround;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationColoursPercussionBottom;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationColoursPercussionTop;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationContact;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationFounded;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationLink;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationMergedInto;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationMother;
+use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationsErrorCode;
 use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationSummary;
 use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationSummaryColours;
 use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationSummaryColoursGround;
@@ -15,7 +29,8 @@ use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationSummaryColou
 use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationSummaryColoursPercussionTop;
 
 /**
- * Maps organizations and their colours to the API (ADR 032).
+ * Maps organizations and their colours to the API, and its refusals to
+ * problems (ADR 032).
  */
 final class OrganizationsModel
 {
@@ -37,6 +52,69 @@ final class OrganizationsModel
         );
     }
 
+    public static function organization(OrganizationView $organization): Organization
+    {
+        $summary = $organization->summary;
+        $founded = $organization->founded;
+        $mother = $organization->mother;
+        $mergedInto = $organization->mergedInto;
+        $contact = $organization->contact;
+
+        return new Organization(
+            $summary->id,
+            $summary->slug,
+            $summary->type,
+            $summary->name,
+            $summary->abbreviation,
+            $summary->city,
+            $summary->umbrella,
+            $summary->umbrellaNumber,
+            $summary->status,
+            null === $summary->colours ? null : self::organizationColours($summary->colours),
+            null === $founded ? null : new OrganizationFounded($founded->year, $founded->month, $founded->day),
+            $organization->website,
+            $organization->motto,
+            $organization->colourVerse,
+            $organization->anthem,
+            $organization->foxVerse,
+            null === $mother ? null : new OrganizationMother($mother->id, $mother->slug, $mother->type, $mother->name, $mother->city),
+            null === $mergedInto ? null : new OrganizationMergedInto($mergedInto->id, $mergedInto->slug, $mergedInto->type, $mergedInto->name, $mergedInto->city),
+            array_map(self::link(...), $organization->daughters),
+            array_map(self::link(...), $organization->mergedFrom),
+            null === $contact ? null : new OrganizationContact($contact->addressExtra, $contact->street, $contact->postalCode, $contact->locality, $contact->phone, $contact->email),
+        );
+    }
+
+    public static function unknownOrganization(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::UnknownOrganization->value, 'No organization has this slug.');
+    }
+
+    private static function link(OrganizationLinkView $link): OrganizationLink
+    {
+        return new OrganizationLink($link->id, $link->slug, $link->type, $link->name, $link->city);
+    }
+
+    // The same colours as in the list, in the models the page's schema generates.
+    private static function organizationColours(ColoursView $colours): OrganizationColours
+    {
+        $ground = $colours->ground;
+        $top = $colours->percussionTop;
+        $bottom = $colours->percussionBottom;
+
+        return new OrganizationColours(
+            array_map(self::colourRef(...), $colours->stripes),
+            null === $ground ? null : new OrganizationColoursGround($ground->id, $ground->name, $ground->adjective, $ground->invariable, $ground->drawing),
+            null === $top ? null : new OrganizationColoursPercussionTop($top->id, $top->name, $top->adjective, $top->invariable, $top->drawing),
+            null === $bottom ? null : new OrganizationColoursPercussionBottom($bottom->id, $bottom->name, $bottom->adjective, $bottom->invariable, $bottom->drawing),
+        );
+    }
+
+    private static function colourRef(ColourView $colour): ColourRef
+    {
+        return new ColourRef($colour->id, $colour->name, $colour->adjective, $colour->invariable, $colour->drawing);
+    }
+
     private static function colours(ColoursView $colours): OrganizationSummaryColours
     {
         $ground = $colours->ground;
@@ -44,7 +122,7 @@ final class OrganizationsModel
         $bottom = $colours->percussionBottom;
 
         return new OrganizationSummaryColours(
-            array_map(static fn (ColourView $colour): ColourRef => new ColourRef($colour->id, $colour->name, $colour->adjective, $colour->invariable, $colour->drawing), $colours->stripes),
+            array_map(self::colourRef(...), $colours->stripes),
             null === $ground ? null : new OrganizationSummaryColoursGround($ground->id, $ground->name, $ground->adjective, $ground->invariable, $ground->drawing),
             null === $top ? null : new OrganizationSummaryColoursPercussionTop($top->id, $top->name, $top->adjective, $top->invariable, $top->drawing),
             null === $bottom ? null : new OrganizationSummaryColoursPercussionBottom($bottom->id, $bottom->name, $bottom->adjective, $bottom->invariable, $bottom->drawing),

@@ -1,6 +1,7 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { DirectoryScreen } from "../../features/organizations/presentation/entry/directory-screen";
+import { OrganizationPageScreen } from "../../features/organizations/presentation/entry/organization-page-screen";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 /** The address of an organization's page. */
@@ -27,6 +28,25 @@ export function OrganizationsRoute(): ReactElement {
         });
       }}
       organizationHref={organizationHref}
+    />
+  );
+}
+
+/**
+ * The page of one organization at /app/organizations/<slug>. Its back
+ * button leads to the Korporationsverzeichnis, whose menu entry stays
+ * current on the page.
+ */
+export function OrganizationRoute(): ReactElement {
+  const { slug } = useParams({ from: "/shell/organizations/$slug" });
+  const navigate = useNavigate();
+  return (
+    <OrganizationPageScreen
+      slug={slug}
+      organizationHref={organizationHref}
+      onBack={() => {
+        void navigate({ to: "/organizations" });
+      }}
     />
   );
 }

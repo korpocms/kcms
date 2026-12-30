@@ -197,3 +197,16 @@ export const Truncated: Story = {
     }
   },
 };
+
+const verse = "Grün und Schwarz und Weiß\nauf Silbergrund getragen";
+
+export const KeepsLineBreaks: Story = {
+  args: { keepsLineBreaks: true, text: verse, element: "p" },
+  play: async ({ canvasElement }) => {
+    const elements = canvasElement.querySelectorAll("p");
+    await expect(elements).toHaveLength(2);
+    for (const element of elements) {
+      await expect(element).toHaveStyle({ whiteSpace: "pre-line" });
+    }
+  },
+};
