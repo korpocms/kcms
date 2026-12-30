@@ -155,8 +155,9 @@ Adopt option 3.
 -   Sessions, link tokens, and login throttling records are expiring
     rows (ADR 033). A session's expiry moves with its last-activity time
     and never passes its maximum lifetime.
--   Contacts apps cannot use a session. They log in with a password per
-    device, which is valid only for the contacts sync (ADR 046).
+-   Contacts and calendar apps cannot use a session. They log in with a
+    password per device, which is valid only for the sync of contacts and
+    the calendar (ADR 046).
 
 ### Request flow
 
@@ -464,6 +465,8 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Name the calendar among Project stakeholders
+                          what devices sync
   2026-12-24              Refer to the device     Project stakeholders
                           passwords of ADR 046
   2026-12-22              Invite the account of   Project stakeholders

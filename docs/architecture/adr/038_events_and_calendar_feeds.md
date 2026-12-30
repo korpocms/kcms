@@ -11,7 +11,8 @@
     [026_source_layout.md](./026_source_layout.md);
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [028_server_side_rendering.md](./028_server_side_rendering.md);
-    [030_session_and_login.md](./030_session_and_login.md)
+    [030_session_and_login.md](./030_session_and_login.md);
+    [046_contacts_sync.md](./046_contacts_sync.md)
 
 ## Context
 
@@ -203,6 +204,8 @@ It needs its own decision when repetitions get an API again.
     prefix is the only sign Apple Calendar shows.
 -   Feeds are served over HTTPS, except in local development, and with
     `Cache-Control: private`.
+-   Devices can also sync the calendar with CalDAV (ADR 046). It holds the
+    same events as the personal feed, by the same rule.
 
 ### Times on screen
 
@@ -271,7 +274,7 @@ repetitions return without a migration.
 
 ### Positive Consequences
 
--   One visibility rule for app, website, and feeds.
+-   One visibility rule for app, website, feeds, and synced devices.
 -   Calendar apps receive correct escaping and time zones.
 -   The website's calendar works without JavaScript and for search
     engines.
@@ -338,6 +341,8 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Point to the calendar   Project stakeholders
+                          sync of ADR 046
   2026-12-29              Record the list of next Project stakeholders
                           dates on the website;
                           defer its calendar

@@ -78,8 +78,8 @@ Use PHP to render public pages into complete HTML responses. The React
 application is the authenticated user application and is served under
 `/app/`. The PHP application API is served under `/api/`. Files and
 other delivered content go through `/content/` (ADR 041), calendar
-feeds through `/feeds/` (ADR 038), and contacts apps use `/dav/`
-(ADR 046). Other paths are resolved as public
+feeds through `/feeds/` (ADR 038), and apps that sync contacts or the
+calendar use `/dav/` (ADR 046). Other paths are resolved as public
 URLs by the CMS page router; `app`, `api`, `content`, `dav`, and `feeds`
 cannot be used as the first segment of a page path. Features never add
 further top-level segments; they register a prefix below `/content/`
@@ -259,8 +259,8 @@ leaves the public site without explanation.
     as it was filled in, `no-store` and `noindex`.
 -   Serve the React application at `/app/`, reserve `/api/` for the
     PHP API, `/content/` for delivered content (ADR 041), `/feeds/`
-    for calendar feeds, and `/dav/` for contacts apps (ADR 046), each
-    with its own front controller. Route remaining requests through the public page resolver.
+    for calendar feeds, and `/dav/` for apps that sync contacts or the
+    calendar (ADR 046), each with its own front controller. Route remaining requests through the public page resolver.
 -   Return correct HTTP status codes for published, unpublished,
     redirected, and missing pages; restricted content answers like
     missing content.
@@ -325,6 +325,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-30  Sync calendars too  Project stakeholders
   2026-12-29  Move login to menu  Project stakeholders
   2026-12-29  Share the theme     Project stakeholders
   2026-12-29  Add social image    Project stakeholders

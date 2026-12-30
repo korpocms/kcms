@@ -304,7 +304,7 @@ Features/Members/Presentation/
     files, through the feature's facade (ADR 041).
 -   A Dav entry implements `DavCollection` of core `Dav`. It provides
     the items of one collection below `/dav/`, such as the contacts of
-    Members, through the feature's facade (ADR 046). `App/Composition`
+    Members or the calendar of Events, through the feature's facade (ADR 046). `App/Composition`
     passes the collections to `DavServer` of core `Dav`, which answers
     the apps.
 -   Only the website feature routes public URLs (ADR 021) and renders
@@ -575,6 +575,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Name the calendar as a  Project stakeholders
+                          Dav entry (ADR 046)
   2026-12-30              Add the Dav core module Project stakeholders
                           (ADR 046)
   2026-12-29              Call the pages feature  Project stakeholders
