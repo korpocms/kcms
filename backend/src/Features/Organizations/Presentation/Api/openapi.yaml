@@ -1,0 +1,249 @@
+# Operations of the Organizations feature: the register of
+# Korporationen with their colours (PRD 015).
+paths:
+  /v1/organizations.list:
+    post:
+      operationId: v1/organizations.list
+      summary: List the organizations.
+      description: >-
+        Every organization of the register with its colours and without its contact details, ordered by name. Needs organizations.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    OrganizationsForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    OrganizationList:
+      type: object
+      description: The organizations of the register.
+      properties:
+        organizations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationSummary"
+      required:
+        - organizations
+      additionalProperties: false
+    OrganizationSummary:
+      type: object
+      description: An organization as the register lists it, without its contact details.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last part of the address of the organization's page.
+        type:
+          type:
+            - string
+            - "null"
+          description: The type, such as KStV or Ortszirkel, or null without one.
+        name:
+          type: string
+        abbreviation:
+          type:
+            - string
+            - "null"
+          description: The Kürzel, such as Ask-Bg, or null without one.
+        city:
+          type: string
+        umbrella:
+          type:
+            - string
+            - "null"
+          description: The Dachverband, such as KV, or null without one.
+        umbrellaNumber:
+          type:
+            - string
+            - "null"
+          description: The organization's number in its Dachverband, or null without one.
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - dissolved
+            - merged
+          description: Aktiv, vertagt, aufgelöst, or fusioniert.
+        colours:
+          type:
+            - object
+            - "null"
+          description: The organization's colours, or null without colours.
+          properties:
+            stripes:
+              type: array
+              description: The stripes from top to bottom.
+              minItems: 2
+              maxItems: 4
+              items:
+                $ref: "#/components/schemas/ColourRef"
+            ground:
+              type:
+                - object
+                - "null"
+              description: The Grund, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+            percussionTop:
+              type:
+                - object
+                - "null"
+              description: The Perkussion at the top, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+            percussionBottom:
+              type:
+                - object
+                - "null"
+              description: The Perkussion at the bottom, or null without one.
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  description: The name of the colour, such as Grün.
+                adjective:
+                  type: string
+                  description: The stem of the adjective the colour forms, such as golden for Gold.
+                invariable:
+                  type: boolean
+                  description: Whether the adjective takes no ending, as rosa does.
+                drawing:
+                  type:
+                    - string
+                    - "null"
+                  description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+              required:
+                - id
+                - name
+                - adjective
+                - invariable
+                - drawing
+              additionalProperties: false
+          required:
+            - stripes
+            - ground
+            - percussionTop
+            - percussionBottom
+          additionalProperties: false
+      required:
+        - id
+        - slug
+        - type
+        - name
+        - abbreviation
+        - city
+        - umbrella
+        - umbrellaNumber
+        - status
+        - colours
+      additionalProperties: false
+    ColourRef:
+      type: object
+      description: A colour of the palette as an organization's colours use it.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The name of the colour, such as Grün.
+        adjective:
+          type: string
+          description: The stem of the adjective the colour forms, such as golden for Gold.
+        invariable:
+          type: boolean
+          description: Whether the adjective takes no ending, as rosa does.
+        drawing:
+          type:
+            - string
+            - "null"
+          description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+      required:
+        - id
+        - name
+        - adjective
+        - invariable
+        - drawing
+      additionalProperties: false

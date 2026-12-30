@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { ResultTarget } from "../../features/omnisearch/presentation/entry/omnibox";
 import { validateGlobalSearch, withoutGlobalSearch } from "./global-search";
 import {
+  appNavigation,
   filesSearchHref,
   globalSearchHrefOver,
   type NavigationUser,
   resultHref,
   searchViewHref,
+  showsPage,
 } from "./navigation";
+import { appMessages } from "./messages/app-messages";
 
 const MEMBER: NavigationUser = {
   managesMembers: false,
@@ -22,6 +25,7 @@ const MEMBER: NavigationUser = {
   readsTechnicalLog: false,
   readsHealth: false,
   seesPhotos: false,
+  seesOrganizations: false,
   editsPages: false,
   configures: {},
 };
@@ -149,5 +153,26 @@ describe("filesSearchHref", () => {
       filesSearchHref('Protokoll ordner:"Vorstand/Protokolle"', "d1"),
     ).toBe("/app/dateiablage/d1?q=Protokoll");
     expect(filesSearchHref("ordner:Protokolle", null)).toBe("/app/dateiablage");
+  });
+});
+
+describe("appNavigation", () => {
+  const labels = appMessages["de-DE"];
+  const entries = (user: NavigationUser) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      () => false,
+      undefined,
+      (path) => showsPage(user, path),
+    ).map((entry) => entry.label);
+
+  it("leads to the Korporationsverzeichnis after the Dateiablage for those who may see it", () => {
+    expect(entries(MEMBER)).not.toContain("Korporationsverzeichnis");
+    const shown = entries({ ...MEMBER, seesOrganizations: true });
+    expect(shown.indexOf("Korporationsverzeichnis")).toBe(
+      shown.indexOf("Dateiablage") + 1,
+    );
   });
 });

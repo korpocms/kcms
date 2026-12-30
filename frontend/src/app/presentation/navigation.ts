@@ -19,6 +19,7 @@ export type NavigationPath =
   | "/events"
   | "/circulars"
   | "/dateiablage"
+  | "/organizations"
   | "/fotos"
   | "/pages"
   | "/manage/members"
@@ -49,6 +50,7 @@ export type NavigationUser = {
   readonly readsTechnicalLog: boolean;
   readonly readsHealth: boolean;
   readonly seesPhotos: boolean;
+  readonly seesOrganizations: boolean;
   readonly editsPages: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
@@ -68,6 +70,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.sendsCirculars;
     case "/fotos":
       return user.seesPhotos;
+    case "/organizations":
+      return user.seesOrganizations;
     case "/pages":
       return user.editsPages;
     case "/manage/members":
@@ -279,7 +283,8 @@ export function menuBadgeLabel(
  * user may use a page; a group without such a page is left out. The
  * entries at the top carry the icon of their area, the pages of a group
  * none. Every signed-in user sees the Dateiablage, which lists only
- * what they may read. The links
+ * what they may read; the Korporationsverzeichnis follows it for those
+ * who may see the organizations. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -289,6 +294,7 @@ export function appNavigation(
     readonly events: string;
     readonly circulars: string;
     readonly files: string;
+    readonly organizations: string;
     readonly photos: string;
     readonly pages: string;
     readonly manage: string;
@@ -367,6 +373,10 @@ export function appNavigation(
       glyph: glyphs.folder,
       isCurrent: isCurrent("/dateiablage", true),
     },
+    ...page(labels.organizations, "/organizations").map((item) => ({
+      ...item,
+      glyph: glyphs.handshake,
+    })),
     ...page(labels.pages, "/pages").map((item) => ({
       ...item,
       glyph: glyphs.globe,

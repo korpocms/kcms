@@ -4,6 +4,10 @@ import {
   type HighlightRange,
 } from "../../atoms/highlighted-text/atom-highlighted-text.tsx";
 import { AtomCardButton } from "../../atoms/card-button/atom-card-button.tsx";
+import {
+  AtomColourBand,
+  type BandSegment,
+} from "../../atoms/colour-band/atom-colour-band.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
@@ -15,10 +19,7 @@ import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   addCover,
   badge,
-  band,
   bandCover,
-  bandStripe,
-  bandStripeMissing,
   card,
   cards,
   cover,
@@ -26,30 +27,27 @@ import {
   group,
   groups,
   mosaic,
-  stripeColour,
-  stripeUnits,
   text,
   tile,
   tilePlaces,
 } from "./org-cover-grid.css.ts";
 
 /**
- * One stripe of a colour band, top to bottom: its height in units relative
- * to the other stripes, and its colour, or null when the colour is not
- * known and the stripe is drawn hatched.
+ * One stripe of a colour band, top to bottom, as AtomColourBand draws it:
+ * its height in units relative to the other stripes, and its colour, or
+ * null when the colour is not known and the stripe is drawn hatched.
  */
-export type CoverBandSegment = {
-  readonly units: number;
-  readonly colour: string | null;
-};
+export type CoverBandSegment = BandSegment;
 
 /**
  * One card of a cover grid: the cover that stands for a collection, its
  * title linking to it from anywhere on the card, and muted details below,
  * such as a date. The cover is either one to three pictures, the first
  * large and the others small beside it, or, for what has no pictures, a
- * colour band whose label names its colours. badge sits on the cover, such
- * as the count "48 Fotos" with a glyph. highlights are the parts of the
+ * colour band whose label names its colours. A band without segments,
+ * for what has no colours, leaves the cover empty but for a neutral
+ * glyph, which reads the label to assistive technology. badge sits on
+ * the cover, such as the count "48 Fotos" with a glyph. highlights are the parts of the
  * title that matched a search.
  */
 export type CoverGridCard = {
@@ -228,47 +226,22 @@ function LinkCard(props: { entry: CoverGridCard }): ReactElement {
 }
 
 /**
- * The stripes of a colour band stacked top to bottom, each as high as its
- * share of the units. A stand-in until the colour band atom draws it.
+ * The colour band, or without segments the neutral glyph in its place.
  */
 function Band(props: {
   segments: readonly CoverBandSegment[];
   label: string;
 }): ReactElement {
-  return (
-    <div className={band} role="img" aria-label={props.label}>
-      {props.segments.map((segment, index) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: stripes have no identity besides their place.
-          key={index}
-          className={
-            segment.colour === null
-              ? `${bandStripe} ${bandStripeMissing}`
-              : bandStripe
-          }
-          ref={(element) => {
-            element?.style.setProperty(
-              propertyOf(stripeUnits),
-              String(segment.units),
-            );
-            if (segment.colour === null) {
-              element?.style.removeProperty(propertyOf(stripeColour));
-            } else {
-              element?.style.setProperty(
-                propertyOf(stripeColour),
-                segment.colour,
-              );
-            }
-          }}
-        />
-      ))}
-    </div>
+  return props.segments.length === 0 ? (
+    <AtomIcon
+      glyph={glyphs.shieldCheck}
+      size="l"
+      color="muted"
+      label={props.label}
+    />
+  ) : (
+    <AtomColourBand segments={props.segments} label={props.label} size="l" />
   );
-}
-
-/** The custom property behind a vanilla-extract variable. */
-function propertyOf(variable: string): string {
-  return variable.replace(/^var\((--[^,)]+).*$/, "$1");
 }
 
 function placeOf(

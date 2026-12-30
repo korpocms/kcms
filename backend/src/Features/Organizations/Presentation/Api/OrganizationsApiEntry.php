@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Organizations\Presentation\Api;
+
+use Kcms\Core\Http\PublicApi\ApiRoutes;
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\OperationRegistry;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsListController;
+
+/**
+ * The API operations of the Organizations feature (Presentation/Api/openapi.yaml).
+ */
+final readonly class OrganizationsApiEntry implements ApiRoutes
+{
+    public function __construct(private OrganizationsFacade $organizations) {}
+
+    public function registerRoutes(OperationRegistry $operations): void
+    {
+        $operations->register('v1/organizations.list', fn (): OperationHandler => new OrganizationsListController($this->organizations));
+    }
+}

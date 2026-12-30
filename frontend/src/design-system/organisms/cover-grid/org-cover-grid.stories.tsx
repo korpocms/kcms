@@ -160,7 +160,8 @@ export const Searched: Story = {
 
 /**
  * Organizations without pictures, each with its colour band: one of three
- * stripes, and one whose middle colour is not known.
+ * stripes, one whose middle colour is not known, and one without colours,
+ * whose cover shows a glyph instead.
  */
 export const Bands: Story = {
   args: {
@@ -199,6 +200,13 @@ export const Bands: Story = {
             },
             details: ["Burschenschaft"],
           },
+          {
+            id: "7",
+            title: "Ortszirkel Bonn",
+            href: "#ortszirkel",
+            cover: { kind: "band", segments: [], label: "Keine Farben" },
+            details: ["Ortszirkel"],
+          },
         ],
       },
     ],
@@ -208,7 +216,10 @@ export const Bands: Story = {
       canvas.getAllByRole("img", { name: "blau-weiß-rot" }),
     ).toHaveLength(2);
     await expect(
-      canvas.getAllByRole("heading", { name: "Bonn (2)" }),
+      canvas.getAllByRole("img", { name: "Keine Farben" }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("heading", { name: "Bonn (3)" }),
     ).toHaveLength(2);
   },
 };

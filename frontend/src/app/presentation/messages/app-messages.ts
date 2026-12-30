@@ -26,6 +26,7 @@ export const appMessages = defineCatalog({
       events: "Veranstaltungen",
       circulars: "Rundbrief",
       files: "Dateiablage",
+      organizations: "Korporationsverzeichnis",
       photos: "Fotos",
       pages: "Seiten",
       manage: "Verwaltung",

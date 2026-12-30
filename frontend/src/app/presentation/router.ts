@@ -22,6 +22,7 @@ import {
   PagesRoute,
   PagesSettingsRoute,
 } from "./pages-route";
+import { OrganizationsRoute } from "./organizations-route";
 import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
@@ -91,6 +92,8 @@ export type AppUser = {
   readonly managesFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
+  /** Whether they may see the Korporationsverzeichnis: organizations.view. */
+  readonly seesOrganizations: boolean;
   /** Whether they may edit the public pages: website.edit. */
   readonly editsPages: boolean;
   /** Whether they may change what visitors see: website.publish. */
@@ -339,6 +342,17 @@ const filesDirectoryRoute = createRoute({
 });
 
 /**
+ * The Korporationsverzeichnis (PRD 015): the active and suspended
+ * organizations by city. Its search query is in the address as ?q=….
+ */
+const organizationsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/organizations",
+  validateSearch: validateQuerySearch,
+  component: OrganizationsRoute,
+});
+
+/**
  * The albums of events (PRD 013): every event with photos, and the album
  * of one.
  */
@@ -563,6 +577,7 @@ const routeTree = rootRoute.addChildren([
     circularsRoute,
     filesRoute,
     filesDirectoryRoute,
+    organizationsRoute,
     photosRoute,
     photoAlbumRoute,
     pagesRoute,

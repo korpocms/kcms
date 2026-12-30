@@ -1,0 +1,18 @@
+# The permissions of the Organizations feature (PRD 015, ADR 027). npm run
+# api:generate turns this catalog into the PHP enum
+# OrganizationsPermission and the TypeScript constants of the frontend
+# feature (ADR 029).
+View:
+  name: organizations.view
+  label: Korporationen sehen
+  description: Das Verzeichnis und die Seite jeder Korporation sehen, ohne ihre Kontaktdaten.
+Contacts:
+  name: organizations.contacts
+  label: Kontaktdaten von Korporationen sehen
+  description: Auch Anschrift mit Zusatz, Telefonnummer und E-Mail-Adresse der Korporationen sehen.
+  implies: [View]
+Manage:
+  name: organizations.manage
+  label: Korporationen verwalten
+  description: Korporationen anlegen, ändern, importieren und löschen und die Farbpalette ändern.
+  implies: [Contacts, View]

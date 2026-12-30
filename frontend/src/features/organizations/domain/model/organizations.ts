@@ -33,3 +33,28 @@ export type BandPart = {
   readonly units: number;
   readonly colour: string | null;
 };
+
+/** Whether an organization is aktiv, vertagt, aufgelöst, or fusioniert. */
+export type OrganizationStatus =
+  | "active"
+  | "suspended"
+  | "dissolved"
+  | "merged";
+
+/**
+ * An organization as the register lists it, without its contact details:
+ * its type, such as "KStV", its Kürzel, its Dachverband with its number
+ * there, and its colours, null without colours.
+ */
+export type OrganizationSummary = {
+  readonly id: string;
+  readonly slug: string;
+  readonly type: string | null;
+  readonly name: string;
+  readonly abbreviation: string | null;
+  readonly city: string;
+  readonly umbrella: string | null;
+  readonly umbrellaNumber: string | null;
+  readonly status: OrganizationStatus;
+  readonly colours: Colours | null;
+};

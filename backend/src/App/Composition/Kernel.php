@@ -146,6 +146,9 @@ use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
 use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
 use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
+use Kcms\Features\Organizations\Presentation\Api\OrganizationsApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosPermission;
@@ -223,6 +226,8 @@ final class Kernel implements Entry
     private ?CircularsFacade $circulars = null;
 
     private ?KartellverbandFacade $kartellverband = null;
+
+    private ?OrganizationsFacade $organizations = null;
 
     private ?BierfamilieFacade $bierfamilie = null;
 
@@ -878,6 +883,16 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Organizations facade, or null while no database is configured.
+     */
+    public function organizations(): ?OrganizationsFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->organizations ??= new OrganizationsFacade($persistence, $this->security(), $this->log()->channel('organizations'));
+    }
+
+    /**
      * The Bierfamilie facade, or null while no database is configured. It
      * gets member names from the Members feature.
      */
@@ -1345,7 +1360,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1657,6 +1672,10 @@ final class Kernel implements Entry
         $kartellverband = $installed ? $this->kartellverband() : null;
         if (null !== $kartellverband) {
             $entries[] = new KartellverbandApiEntry($kartellverband);
+        }
+        $organizations = $installed ? $this->organizations() : null;
+        if (null !== $organizations) {
+            $entries[] = new OrganizationsApiEntry($organizations);
         }
         $bierfamilie = $installed ? $this->bierfamilie() : null;
         if (null !== $bierfamilie) {

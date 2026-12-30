@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Organizations\Domain\Internal\Assembly;
+
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Features\Organizations\DataAccess\SqlOrganizationStore;
+use Kcms\Features\Organizations\Domain\Internal\OrganizationRegister;
+use Kcms\Features\Organizations\Domain\Ports\OrganizationStore;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Builds the internal objects of the Organizations feature (ADR 026).
+ */
+final class OrganizationsAssembly
+{
+    private ?OrganizationStore $store = null;
+
+    private ?OrganizationRegister $register = null;
+
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    public function register(): OrganizationRegister
+    {
+        return $this->register ??= new OrganizationRegister($this->store());
+    }
+
+    private function store(): OrganizationStore
+    {
+        return $this->store ??= new SqlOrganizationStore($this->persistence, $this->logger);
+    }
+}
