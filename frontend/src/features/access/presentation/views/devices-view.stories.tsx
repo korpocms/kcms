@@ -48,6 +48,7 @@ const meta = preview.meta({
   },
   args: {
     state: some,
+    syncsContacts: true,
     onAdd: fn(),
     onNameChange: fn(),
     onCreate: fn(),
@@ -162,25 +163,25 @@ export const Creating = meta.story({
   },
 });
 
+const created: DevicesState = {
+  ...some,
+  list: { kind: "loaded", devices: many(9), isLimitReached: false },
+  dialog: {
+    kind: "created",
+    name: "Annas iPhone",
+    host: "verbindung.example",
+    username: "anna@verbindung.example",
+    password: PASSWORD,
+    davx5Link: DAVX5_LINK,
+  },
+};
+
 /**
  * The one time the login shows, with the QR code and link for DAVx⁵. The
  * long list gives the dialog, which is as tall as its page, some room.
  */
 export const Created = meta.story({
-  args: {
-    state: {
-      ...some,
-      list: { kind: "loaded", devices: many(9), isLimitReached: false },
-      dialog: {
-        kind: "created",
-        name: "Annas iPhone",
-        host: "verbindung.example",
-        username: "anna@verbindung.example",
-        password: PASSWORD,
-        davx5Link: DAVX5_LINK,
-      },
-    },
-  },
+  args: { state: created },
   play: async ({ args }) => {
     const writeText = fn(async (_text: string) => undefined);
     Object.defineProperty(navigator.clipboard, "writeText", {
@@ -197,6 +198,9 @@ export const Created = meta.story({
       PASSWORD,
     ]);
     await expect(dialog.getByText(PASSWORD)).toBeInTheDocument();
+    await expect(dialog.getAllByText(/CardDAV-Account/)).toHaveLength(2);
+    await expect(dialog.getAllByText(/CalDAV-Account/)).toHaveLength(2);
+    await expect(dialog.getByText(/zwei getrennte Accounts/)).toBeVisible();
     const code = dialog.getByRole("img", {
       name: "QR-Code zum Einrichten von DAVx⁵",
     });
@@ -210,6 +214,19 @@ export const Created = meta.story({
   },
 });
 
+/** Without the right to sync contacts, only the calendar is set up. */
+export const CreatedCalendarOnly = meta.story({
+  args: { state: created, syncsContacts: false },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(dialog.getAllByText(/CalDAV-Account/)).toHaveLength(2);
+    await expect(
+      dialog.getByRole("link", { name: "In DAVx⁵ öffnen" }),
+    ).toHaveAttribute("href", DAVX5_LINK);
+    await expect(dialog.queryAllByText(/CardDAV|Kontakte/)).toHaveLength(0);
+  },
+});
+
 export const Revoking = meta.story({
   args: {
     state: {
@@ -220,10 +237,25 @@ export const Revoking = meta.story({
   play: async ({ args }) => {
     const dialog = within(lastDialog());
     await expect(
-      dialog.getByText(/Kopien in Backups bleiben erhalten/),
+      dialog.getByText(/Die Kontakte und Termine verschwinden/),
     ).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Entfernen" }));
     await expect(args.onRevokeConfirm).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const RevokingCalendarOnly = meta.story({
+  args: {
+    syncsContacts: false,
+    state: {
+      ...some,
+      dialog: { kind: "revoking", name: "Laptop zu Hause", notice: "none" },
+    },
+  },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(dialog.getByText(/Die Termine verschwinden/)).toBeVisible();
+    await expect(dialog.queryAllByText(/Kontakte/)).toHaveLength(0);
   },
 });
 

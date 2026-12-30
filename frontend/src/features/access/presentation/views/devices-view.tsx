@@ -16,7 +16,10 @@ import { MolCopyButton } from "../../../../design-system/molecules/copy-button/m
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDescriptionList } from "../../../../design-system/organisms/description-list/org-description-list.tsx";
+import {
+  type DescriptionListRow,
+  OrgDescriptionList,
+} from "../../../../design-system/organisms/description-list/org-description-list.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { TemplateEmbedded } from "../../../../design-system/templates/embedded/template-embedded.tsx";
@@ -88,6 +91,8 @@ type Messages = (typeof accessMessages)["de-DE"]["devices"];
 
 type Props = {
   state: DevicesState;
+  /** Whether the devices get the contacts too, not only the calendar. */
+  syncsContacts: boolean;
   onAdd: () => void;
   onNameChange: (name: string) => void;
   onCreate: () => void;
@@ -97,8 +102,9 @@ type Props = {
 };
 
 /**
- * The devices that sync contacts, each with a password of its own, as a
- * section of the host's screen (ADR 046).
+ * The devices that sync the calendar and, for those who may, the contacts,
+ * each with a password of its own, as a section of the host's screen
+ * (ADR 046).
  */
 export function DevicesView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).devices;
@@ -210,7 +216,11 @@ function overlay(props: Props, messages: Messages): ReactNode {
         <OrgConfirmDialog
           isOpen={true}
           title={messages.removeTitle(dialog.name)}
-          description={removeDescription(dialog.notice, messages)}
+          description={removeDescription(
+            dialog.notice,
+            props.syncsContacts,
+            messages,
+          )}
           confirmLabel={messages.remove}
           cancelLabel={messages.cancel}
           confirmState={props.state.busy}
@@ -256,16 +266,10 @@ function createdDialog(
           },
         ]}
       />
+      {separateAccounts(props.syncsContacts, messages)}
       <OrgDescriptionList
         rows={[
-          {
-            label: messages.iphoneTitle,
-            value: <AtomText text={messages.iphoneSteps} font="body" />,
-          },
-          {
-            label: messages.macTitle,
-            value: <AtomText text={messages.macSteps} font="body" />,
-          },
+          ...appleRows(props.syncsContacts, messages),
           {
             label: messages.androidTitle,
             value: (
@@ -284,6 +288,43 @@ function createdDialog(
       />
     </AtomModal>
   );
+}
+
+/** Apple devices need an account each for the contacts and the calendar. */
+function separateAccounts(
+  syncsContacts: boolean,
+  messages: Messages,
+): ReactNode {
+  switch (syncsContacts) {
+    case true:
+      return <MolNotice tone="info" text={messages.separateAccounts} />;
+    case false:
+      return null;
+  }
+}
+
+function appleRows(
+  syncsContacts: boolean,
+  messages: Messages,
+): readonly DescriptionListRow[] {
+  switch (syncsContacts) {
+    case true:
+      return [
+        steps(messages.iphoneContacts, messages.iphoneContactsSteps),
+        steps(messages.iphoneCalendar, messages.iphoneCalendarSteps),
+        steps(messages.macContacts, messages.macContactsSteps),
+        steps(messages.macCalendar, messages.macCalendarSteps),
+      ];
+    case false:
+      return [
+        steps(messages.iphoneTitle, messages.iphoneCalendarSteps),
+        steps(messages.macTitle, messages.macCalendarSteps),
+      ];
+  }
+}
+
+function steps(label: string, text: string): DescriptionListRow {
+  return { label, value: <AtomText text={text} font="body" /> };
 }
 
 /** A value shown in full, as it may be typed on another device. */
@@ -338,13 +379,23 @@ function creationNotice(problem: NameProblem, messages: Messages): ReactNode {
 
 function removeDescription(
   notice: "none" | "failed",
+  syncsContacts: boolean,
   messages: Messages,
 ): string {
   switch (notice) {
     case "none":
-      return messages.removeDescription;
+      return whatDisappears(syncsContacts, messages);
     case "failed":
       return messages.failed;
+  }
+}
+
+function whatDisappears(syncsContacts: boolean, messages: Messages): string {
+  switch (syncsContacts) {
+    case true:
+      return messages.removeContactsAndCalendar;
+    case false:
+      return messages.removeCalendar;
   }
 }
 

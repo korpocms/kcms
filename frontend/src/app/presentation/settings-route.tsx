@@ -1,8 +1,5 @@
 import { MolRadioGroup } from "../../design-system/molecules/radio-group/mol-radio-group.tsx";
-import {
-  TemplateSettings,
-  type TemplateSettingsSection,
-} from "../../design-system/templates/settings/template-settings.tsx";
+import { TemplateSettings } from "../../design-system/templates/settings/template-settings.tsx";
 import { getRouteApi } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { DevicesSection } from "../../features/access/presentation/entry/devices-section";
@@ -19,8 +16,8 @@ const shell = getRouteApi("/shell");
 
 /**
  * The settings of the signed-in user at /app/settings: the theme, which
- * this browser keeps, their personal calendar subscription, and, for those
- * who may sync contacts, their devices.
+ * this browser keeps, their personal calendar subscription, and the devices
+ * that sync their calendar and, for those who may, the contacts.
  */
 export function SettingsRoute(): ReactElement {
   const { colorScheme, user } = shell.useRouteContext();
@@ -49,27 +46,25 @@ export function SettingsRoute(): ReactElement {
           description: messages.calendar.description,
           fields: <CalendarFeedsSection />,
         },
-        ...contactsSections(user.syncsContacts, messages.contacts),
+        {
+          title: messages.devices.title,
+          description: devicesDescription(user.syncsContacts, messages.devices),
+          fields: <DevicesSection syncsContacts={user.syncsContacts} />,
+        },
       ]}
     />
   );
 }
 
-/** The devices that sync contacts, only for those who may. */
-function contactsSections(
-  isAllowed: boolean,
-  messages: { title: string; description: string },
-): readonly TemplateSettingsSection[] {
-  switch (isAllowed) {
+/** What the devices sync: contacts only for those who may. */
+function devicesDescription(
+  syncsContacts: boolean,
+  messages: { calendar: string; contactsAndCalendar: string },
+): string {
+  switch (syncsContacts) {
     case true:
-      return [
-        {
-          title: messages.title,
-          description: messages.description,
-          fields: <DevicesSection />,
-        },
-      ];
+      return messages.contactsAndCalendar;
     case false:
-      return [];
+      return messages.calendar;
   }
 }

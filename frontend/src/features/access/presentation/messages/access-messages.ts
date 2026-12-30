@@ -268,7 +268,7 @@ export const accessMessages = defineCatalog({
         "Du hast schon 10 Geräte. Entferne eines, bevor du ein neues hinzufügst.",
       addTitle: "Gerät hinzufügen",
       addDescription:
-        "Jedes Gerät bekommt ein eigenes Gerätepasswort, das nur für die Kontakte gilt.",
+        "Jedes Gerät bekommt ein eigenes Gerätepasswort, das nur für den Abgleich gilt.",
       name: "Name",
       nameHint: "Zum Beispiel „iPhone“ oder „Laptop zu Hause“.",
       nameMissing: "Bitte gib dem Gerät einen Namen.",
@@ -286,22 +286,34 @@ export const accessMessages = defineCatalog({
       copyPassword: "Gerätepasswort kopieren",
       copied: "Kopiert",
       copyFailed: "Kopieren nicht möglich",
+      separateAccounts:
+        "Auf iPhone und Mac sind Kontakte und Kalender zwei getrennte Accounts. Richte beide mit demselben Server, Benutzernamen und Gerätepasswort ein.",
       iphoneTitle: "iPhone",
-      iphoneSteps:
+      iphoneContacts: "iPhone: Kontakte",
+      iphoneContactsSteps:
         "Öffne „Einstellungen“ → „Apps“ → „Kontakte“ → „Kontakte-Accounts“ → „Account hinzufügen“ → „Andere“ → „CardDAV-Account hinzufügen“ und gib Server, Benutzername und Gerätepasswort ein.",
+      iphoneCalendar: "iPhone: Kalender",
+      iphoneCalendarSteps:
+        "Öffne „Einstellungen“ → „Apps“ → „Kalender“ → „Kalender-Accounts“ → „Account hinzufügen“ → „Andere“ → „CalDAV-Account hinzufügen“ und gib Server, Benutzername und Gerätepasswort ein.",
       macTitle: "Mac",
-      macSteps:
+      macContacts: "Mac: Kontakte",
+      macContactsSteps:
         "Öffne „Systemeinstellungen“ → „Internetaccounts“ → „Account hinzufügen“ → „Anderen Account hinzufügen“ → „CardDAV-Account“, wähle den Accounttyp „Manuell“ und gib dieselben Angaben ein.",
+      macCalendar: "Mac: Kalender",
+      macCalendarSteps:
+        "Öffne „Systemeinstellungen“ → „Internetaccounts“ → „Account hinzufügen“ → „Anderen Account hinzufügen“ → „CalDAV-Account“, wähle den Accounttyp „Manuell“ und gib dieselben Angaben ein.",
       androidTitle: "Android",
       androidSteps:
-        "Installiere die App DAVx⁵ und scanne mit der Kamera diesen QR-Code. Bist du gerade auf dem Android-Gerät, öffne DAVx⁵ direkt. Der QR-Code enthält das Gerätepasswort, zeige ihn also niemandem.",
+        "Installiere die App DAVx⁵ und scanne mit der Kamera diesen QR-Code. Bist du gerade auf dem Android-Gerät, öffne DAVx⁵ direkt. Wähle danach in DAVx⁵ aus, was abgeglichen werden soll. Der QR-Code enthält das Gerätepasswort, zeige ihn also niemandem.",
       qrCode: "QR-Code zum Einrichten von DAVx⁵",
       openDavx5: "In DAVx⁵ öffnen",
       done: "Fertig",
       remove: "Entfernen",
       removeTitle: (name: string): string => `„${name}“ entfernen?`,
-      removeDescription:
-        "Das Gerätepasswort gilt dann nicht mehr. Die Kontakte verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
+      removeCalendar:
+        "Das Gerätepasswort gilt dann nicht mehr. Die Termine verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
+      removeContactsAndCalendar:
+        "Das Gerätepasswort gilt dann nicht mehr. Die Kontakte und Termine verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
       removed: (name: string): string => `„${name}“ ist entfernt.`,
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },

@@ -54,7 +54,7 @@ type OpenDialog =
     };
 
 /**
- * The state and actions of the devices that sync contacts: the list,
+ * The state and actions of the devices that sync with KCMS: the list,
  * adding a device, which shows its login once, and revoking one.
  */
 export function useDevicesViewModel(facade: AccessFacade) {
