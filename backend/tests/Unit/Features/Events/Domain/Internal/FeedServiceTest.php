@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Events\Domain\Internal;
 
+use Kcms\Features\Events\Domain\Internal\CalendarFailure;
 use Kcms\Features\Events\Domain\Internal\FeedAccountFailure;
+use Kcms\Features\Events\Domain\Internal\FeedFailure;
 use Kcms\Features\Events\Domain\Internal\FeedService;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\FeedAccess;
@@ -47,6 +49,25 @@ final class FeedServiceTest extends TestCase
         self::assertStringContainsString("UID:e-public\r\n", $public);
         self::assertStringNotContainsString('e-internal', $public);
         self::assertStringContainsString("UID:e-internal\r\n", $personal);
+    }
+
+    public function testTheCalendarHasTheEventsOfTheFeed(): void
+    {
+        $this->store->events = [
+            'e-public' => EventFixtures::event(id: 'e-public'),
+            'e-internal' => EventFixtures::event(isPublic: false, id: 'e-internal'),
+        ];
+
+        self::assertSame([$this->store->events['e-public']], $this->feeds->calendar(static fn (Event $event): bool => $event->isPublic));
+        self::assertSame(array_values($this->store->events), $this->feeds->calendar(static fn (Event $event): bool => true));
+    }
+
+    public function testAFailureIsNeverAnEmptyCalendar(): void
+    {
+        $this->store->unavailable = true;
+
+        self::assertSame(CalendarFailure::DatabaseFailed, $this->feeds->calendar(static fn (Event $event): bool => true));
+        self::assertSame(FeedFailure::DatabaseFailed, $this->feeds->feed(static fn (Event $event): bool => true));
     }
 
     public function testATokenStaysVisibleUntilItIsRenewed(): void

@@ -28,14 +28,16 @@ final class EventFixtures
         bool $isPublic = true,
         string $id = 'e-1',
         array $cancelledDates = [],
+        string $title = 'Weihnachtskneipe',
+        string $description = 'Mit Gästen.',
     ): Event {
         $utc = new \DateTimeZone('UTC');
         $changed = new \DateTimeImmutable('2026-12-01 10:00:00', $utc);
 
         return new Event(
             $id,
-            'Weihnachtskneipe',
-            'Mit Gästen.',
+            $title,
+            $description,
             $locationName,
             $address,
             $dressCode,

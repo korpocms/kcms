@@ -16,7 +16,8 @@ use Kcms\Features\Events\Domain\Ports\SaveFeedTokenFailure;
 use Random\RandomException;
 
 /**
- * The calendar feeds and the personal feed tokens (ADR 038). A token is
+ * The calendar feeds, the calendar on devices, and the personal feed
+ * tokens (ADR 038). A token is
  * 32 random bytes in base64url. It is stored so its account can see it
  * again, and it is never logged.
  */
@@ -40,12 +41,22 @@ final readonly class FeedService
     public function feed(\Closure $sees): FeedFailure|string
     {
         $now = $this->clock->now();
-        $events = $this->store->events(Calendar::plusDays($now, -365), null, []);
-        if ($events instanceof StoreEventsFailure) {
-            return FeedFailure::DatabaseFailed;
-        }
+        $events = $this->events($sees, $now);
 
-        return Calendar::feed(array_values(array_filter($events, $sees)), $now);
+        return null === $events ? FeedFailure::DatabaseFailed : Calendar::feed($events, $now);
+    }
+
+    /**
+     * The events of the feed one by one, for the calendar on devices.
+     *
+     * @param \Closure(Event): bool $sees whether the caller sees the event
+     *
+     * @return CalendarFailure|list<Event>
+     */
+    #[\NoDiscard]
+    public function calendar(\Closure $sees): array|CalendarFailure
+    {
+        return $this->events($sees, $this->clock->now()) ?? CalendarFailure::DatabaseFailed;
     }
 
     /**
@@ -99,6 +110,21 @@ final readonly class FeedService
     public function renewFeed(string $userRef): FeedAccess|RenewFeedFailure
     {
         return $this->issue($userRef);
+    }
+
+    /**
+     * The events from one year back onward that the caller sees, or null
+     * if they could not be read.
+     *
+     * @param \Closure(Event): bool $sees
+     *
+     * @return null|list<Event>
+     */
+    private function events(\Closure $sees, \DateTimeImmutable $now): ?array
+    {
+        $events = $this->store->events(Calendar::plusDays($now, -365), null, []);
+
+        return $events instanceof StoreEventsFailure ? null : array_values(array_filter($events, $sees));
     }
 
     #[\NoDiscard]

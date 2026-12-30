@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Events\Domain\Internal;
 
 use Kcms\Features\Events\Domain\Internal\Calendar;
+use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\Frequency;
 use Kcms\Features\Events\Domain\Model\Occurrence;
 use Kcms\Features\Events\Domain\Model\Recurrence;
@@ -12,8 +13,8 @@ use Kcms\Tests\Unit\Features\Events\Fakes\EventFixtures;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The iCalendar side of events (ADR 038): the feed, and the dates of a
- * series in the instance time zone Europe/Berlin.
+ * The iCalendar side of events (ADR 038): the feed, single events for
+ * devices (ADR 046), and the dates of a series in the instance time zone Europe/Berlin.
  *
  * @internal
  *
@@ -121,6 +122,85 @@ final class CalendarTest extends TestCase
         $feed = self::unfolded(Calendar::feed([$fahrt], self::utc('2027-01-01')));
 
         self::assertStringContainsString("DTSTART;VALUE=DATE:20270701\r\nDTEND;VALUE=DATE:20270703\r\nRECURRENCE-ID;VALUE=DATE:20270701\r\n", $feed);
+    }
+
+    public function testASingleEventIsAnObjectOfItsOwn(): void
+    {
+        $ics = Calendar::single(EventFixtures::event());
+
+        self::assertSame([1, 1, 1], [substr_count($ics, 'BEGIN:VCALENDAR'), substr_count($ics, 'BEGIN:VTIMEZONE'), substr_count($ics, 'BEGIN:VEVENT')]);
+        self::assertStringNotContainsString('METHOD', $ics, 'RFC 4791 forbids it.');
+        self::assertStringContainsString("UID:e-1\r\n", $ics);
+        self::assertStringContainsString("DTSTART;TZID=Europe/Berlin:20270116T201500\r\n", $ics);
+        self::assertStringContainsString("DTSTART:20270101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0100\r\n", $ics, 'The time zone begins with the year of the event.');
+        self::assertStringContainsString("DTSTART:20270328T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\n", $ics);
+        self::assertStringNotContainsString('DTSTART:2028', $ics);
+    }
+
+    public function testASingleEventHasTheEventOfTheFeed(): void
+    {
+        foreach ([
+            EventFixtures::event(address: 'Hauptstraße 1', dressCode: 'Vollwichs'),
+            EventFixtures::event(cancelledAt: '2027-01-10 12:00:00'),
+            EventFixtures::event('2027-05-14 00:00:00', '2027-05-16 00:00:00', allDay: true),
+            EventFixtures::event('2027-03-17 19:00:00', '2027-03-17 22:00:00', recurrence: new Recurrence(Frequency::Weekly, 2, '2027-04-14'), cancelledDates: ['2027-03-31']),
+        ] as $event) {
+            self::assertSame(self::events(Calendar::feed([$event], self::utc('2027-01-01'))), self::events(Calendar::single($event)));
+        }
+    }
+
+    public function testASingleEventOfAFarYearHasItsDaylightSaving(): void
+    {
+        $ics = Calendar::single(EventFixtures::event('2189-06-01 18:00:00', '2189-06-01 20:00:00'));
+
+        self::assertStringContainsString("DTSTART;TZID=Europe/Berlin:21890601T200000\r\n", $ics);
+        self::assertStringContainsString("BEGIN:DAYLIGHT\r\nDTSTART:21890329T020000\r\n", $ics);
+    }
+
+    public function testControlCharactersThatXmlCannotHoldAreRemoved(): void
+    {
+        $event = EventFixtures::event(address: "Weg\u{1} 1", dressCode: "Voll\u{8}wichs", locationName: "Saal\u{FFFF}", title: "Knei\u{B}pe", description: "Erste\tZeile\r\nZweite\u{0} \u{1F37A}");
+
+        foreach ([Calendar::single($event), Calendar::feed([$event], self::utc('2027-01-01'))] as $ics) {
+            $ics = self::unfolded($ics);
+            self::assertStringContainsString("SUMMARY:Kneipe\r\n", $ics);
+            self::assertStringContainsString("LOCATION:Saal\\, Weg 1\r\n", $ics);
+            self::assertStringContainsString("DESCRIPTION:Erste\tZeile\\nZweite \u{1F37A}\\n\\nDresscode: Vollwichs\r\n", $ics);
+            self::assertSame(0, preg_match('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', $ics));
+        }
+    }
+
+    public function testTheSpanOfAnEventEndsAfterIt(): void
+    {
+        self::assertSame(['2027-01-16 19:15', '2027-01-16 23:00'], self::span(EventFixtures::event()));
+        self::assertSame(
+            ['2027-03-26 23:00', '2027-03-28 22:00'],
+            self::span(EventFixtures::event('2027-03-27 00:00:00', '2027-03-28 00:00:00', allDay: true)),
+            'From midnight to midnight in Berlin, where the clocks change on the last day.',
+        );
+        self::assertSame(
+            ['2027-03-17 19:00', '2027-04-07 21:00'],
+            self::span(EventFixtures::event('2027-03-17 19:00:00', '2027-03-17 22:00:00', recurrence: new Recurrence(Frequency::Weekly, 1, '2027-04-07'))),
+            'A series reaches to the end of its last date.',
+        );
+    }
+
+    /**
+     * @return list<string> the start and the end in UTC
+     */
+    private static function span(Event $event): array
+    {
+        return array_map(static fn (\DateTimeImmutable $time): string => $time->format('Y-m-d H:i'), Calendar::span($event));
+    }
+
+    /**
+     * @return list<string> the VEVENTs of the calendar
+     */
+    private static function events(string $ics): array
+    {
+        self::assertGreaterThan(0, preg_match_all('/BEGIN:VEVENT.*?END:VEVENT/s', $ics, $matches));
+
+        return $matches[0];
     }
 
     /**

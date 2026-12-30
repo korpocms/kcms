@@ -16,7 +16,7 @@ use Sabre\VObject\Recur\NoInstancesException;
 
 /**
  * Events as iCalendar (RFC 5545) through sabre/vobject (ADR 038): the
- * feeds, and the dates of a series. Times of day and repetitions use the
+ * feeds, single events for devices, and the dates of a series. Times of day and repetitions use the
  * instance's time zone, so a weekly event at 20:00 stays at 20:00 across
  * daylight saving.
  */
@@ -35,27 +35,52 @@ final class Calendar
     public static function feed(array $events, \DateTimeImmutable $now): string
     {
         $calendar = new VCalendar(['PRODID' => self::PRODUCT, 'CALSCALE' => 'GREGORIAN', 'X-WR-CALNAME' => 'Veranstaltungen', 'X-WR-TIMEZONE' => InstanceTimeZone::NAME]);
-        $timeZone = $calendar->createComponent('VTIMEZONE', ['TZID' => InstanceTimeZone::NAME]);
-        foreach (self::timeZoneParts(self::plusDays($now, -2 * 366)->setTime(0, 0), self::plusDays($now, 10 * 366)) as [$name, $properties]) {
-            $timeZone->add($calendar->createComponent($name, $properties, false));
-        }
-        $calendar->add($timeZone);
+        self::addTimeZone($calendar, self::plusDays($now, -2 * 366)->setTime(0, 0), self::plusDays($now, 10 * 366));
         foreach ($events as $event) {
-            $vevent = $calendar->createComponent('VEVENT', [], false);
-            foreach (self::eventProperties($event) as [$name, $value, $parameters]) {
-                $vevent->add($name, $value, $parameters);
-            }
-            $calendar->add($vevent);
-            foreach ($event->cancelledDates as $date) {
-                $override = $calendar->createComponent('VEVENT', [], false);
-                foreach (self::cancelledDateProperties($event, $date) as [$name, $value, $parameters]) {
-                    $override->add($name, $value, $parameters);
-                }
-                $calendar->add($override);
-            }
+            self::addEvent($calendar, $event);
         }
 
         return $calendar->serialize();
+    }
+
+    /**
+     * The event as an iCalendar object of its own, for the calendar on
+     * devices (ADR 046). It depends on the event alone and not on today,
+     * as the feed does: apps load it again whenever a byte changes. So its
+     * time zone definition covers the years of the event.
+     */
+    public static function single(Event $event): string
+    {
+        $calendar = new VCalendar(['PRODID' => self::PRODUCT, 'CALSCALE' => 'GREGORIAN']);
+        $zone = InstanceTimeZone::zone();
+        [$start, $end] = self::span($event);
+        self::addTimeZone(
+            $calendar,
+            $start->setTimezone($zone)->modify('first day of January this year')->setTime(0, 0),
+            $end->setTimezone($zone)->modify('first day of January next year')->setTime(0, 0),
+        );
+        self::addEvent($calendar, $event);
+
+        return $calendar->serialize();
+    }
+
+    /**
+     * The time from the start of the event to the first moment after it,
+     * or after the last date of a series, in UTC. All-day events reach
+     * from midnight to midnight in the instance's time zone.
+     *
+     * @return array{\DateTimeImmutable, \DateTimeImmutable}
+     */
+    public static function span(Event $event): array
+    {
+        $zone = InstanceTimeZone::zone();
+        $start = $event->allDay ? self::day($event->startsAt->format('Y-m-d'), $zone) : $event->startsAt;
+        $end = $event->allDay ? self::plusDays(self::day($event->endsAt->format('Y-m-d'), $zone), 1) : $event->endsAt;
+        if (null !== $event->recurrence) {
+            $end = self::plusDays($end->setTimezone($zone), self::daysAfterStart($event, $event->recurrence->until));
+        }
+
+        return [self::utc($start), self::utc($end)];
     }
 
     /**
@@ -165,6 +190,42 @@ final class Calendar
     }
 
     /**
+     * Adds the event, and a cancelled copy for each cancelled date of a
+     * series.
+     *
+     * @param VCalendar<int, mixed> $calendar
+     */
+    private static function addEvent(VCalendar $calendar, Event $event): void
+    {
+        $vevent = $calendar->createComponent('VEVENT', [], false);
+        foreach (self::eventProperties($event) as [$name, $value, $parameters]) {
+            $vevent->add($name, $value, $parameters);
+        }
+        $calendar->add($vevent);
+        foreach ($event->cancelledDates as $date) {
+            $override = $calendar->createComponent('VEVENT', [], false);
+            foreach (self::cancelledDateProperties($event, $date) as [$name, $value, $parameters]) {
+                $override->add($name, $value, $parameters);
+            }
+            $calendar->add($override);
+        }
+    }
+
+    /**
+     * Adds the definition of the instance's time zone for the range.
+     *
+     * @param VCalendar<int, mixed> $calendar
+     */
+    private static function addTimeZone(VCalendar $calendar, \DateTimeImmutable $from, \DateTimeImmutable $to): void
+    {
+        $timeZone = $calendar->createComponent('VTIMEZONE', ['TZID' => InstanceTimeZone::NAME]);
+        foreach (self::timeZoneParts($from, $to) as [$name, $properties]) {
+            $timeZone->add($calendar->createComponent($name, $properties, false));
+        }
+        $calendar->add($timeZone);
+    }
+
+    /**
      * The properties of the event's VEVENT, each as name, value, and
      * parameters, in the order sabre/vobject writes them.
      *
@@ -173,8 +234,9 @@ final class Calendar
     private static function eventProperties(Event $event): array
     {
         $zone = InstanceTimeZone::zone();
-        $location = implode(', ', array_filter([$event->locationName, $event->address], static fn (string $part): bool => '' !== $part));
-        $description = implode("\n\n", array_filter([$event->description, '' === $event->dressCode ? '' : 'Dresscode: '.$event->dressCode], static fn (string $part): bool => '' !== $part));
+        $dressCode = self::text($event->dressCode);
+        $location = implode(', ', array_filter([self::text($event->locationName), self::text($event->address)], static fn (string $part): bool => '' !== $part));
+        $description = implode("\n\n", array_filter([self::text($event->description), '' === $dressCode ? '' : 'Dresscode: '.$dressCode], static fn (string $part): bool => '' !== $part));
         $cancelled = null !== $event->cancelledAt;
         $properties = [
             ['UID', $event->id, []],
@@ -184,7 +246,7 @@ final class Calendar
             ['SEQUENCE', $event->sequence, []],
             // Apple Calendar shows a cancelled event like any other, so the
             // prefix is the only sign it gives (ADR 038).
-            ['SUMMARY', ($cancelled ? 'Abgesagt: ' : '').$event->title, []],
+            ['SUMMARY', ($cancelled ? 'Abgesagt: ' : '').self::text($event->title), []],
             ['STATUS', $cancelled ? 'CANCELLED' : 'CONFIRMED', []],
             ['TRANSP', $cancelled ? 'TRANSPARENT' : 'OPAQUE', []],
             ['CLASS', $event->isPublic ? 'PUBLIC' : 'PRIVATE', []],
@@ -233,8 +295,7 @@ final class Calendar
      */
     private static function cancelledDateProperties(Event $event, string $date): array
     {
-        $utc = new \DateTimeZone('UTC');
-        $days = (int) self::day(self::firstDay($event), $utc)->diff(self::day($date, $utc))->format('%r%a');
+        $days = self::daysAfterStart($event, $date);
         // Timed dates move in the instance's time zone to keep their time of day across daylight saving.
         $shift = static fn (\DateTimeImmutable $time): \DateTimeImmutable => $event->allDay
             ? self::plusDays($time, $days)
@@ -268,6 +329,28 @@ final class Calendar
         }
 
         return $properties;
+    }
+
+    /**
+     * The number of days from the first day of the event to the day, in
+     * the form YYYY-MM-DD.
+     */
+    private static function daysAfterStart(Event $event, string $day): int
+    {
+        $utc = new \DateTimeZone('UTC');
+
+        return (int) self::day(self::firstDay($event), $utc)->diff(self::day($day, $utc))->format('%r%a');
+    }
+
+    /**
+     * The text without the control characters that neither iCalendar nor
+     * XML can hold: one of them would make the answer with all events
+     * unreadable for devices. The only line break is "\n".
+     */
+    private static function text(string $value): string
+    {
+        return preg_replace(['/\r\n?/', '/[^\x{9}\x{A}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u'], ["\n", ''], $value)
+            ?? throw new Unrecoverable('the database stores valid UTF-8 only');
     }
 
     private static function occurrence(Event $event, ?\DateTimeImmutable $start, ?\DateTimeImmutable $end): Occurrence

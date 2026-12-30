@@ -163,7 +163,7 @@ final class AccessFacade
 
     /**
      * The principal of the account that a device password belongs to, for
-     * requests of contacts apps (ADR 046). The password itself is the
+     * requests of contacts and calendar apps (ADR 046). The password itself is the
      * authorization; it is random enough that no throttle is needed. A
      * revoked device gets the anonymous principal for 90 days, as a
      * blocked account does, so its app learns that the access has ended;

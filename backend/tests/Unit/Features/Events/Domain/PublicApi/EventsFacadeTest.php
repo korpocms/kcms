@@ -8,6 +8,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Events\Domain\PublicApi\CalendarFailure;
 use Kcms\Features\Events\Domain\PublicApi\DeleteEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\DeleteObligationDenied;
 use Kcms\Features\Events\Domain\PublicApi\DuplicateEventDenied;
@@ -40,8 +41,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method but the feed lookups is
- * protected, and each returns its denied failure for a user without the
+ * The facade test of ARCH-17: every method but the feed lookups and the
+ * calendar on devices is protected, and each returns its denied failure for a user without the
  * feature's permissions, before it touches the database.
  *
  * @internal
@@ -50,7 +51,7 @@ use Psr\Log\NullLogger;
  */
 final class EventsFacadeTest extends TestCase
 {
-    public function testEveryMethodButTheFeedsIsProtected(): void
+    public function testEveryMethodButTheFeedsAndTheCalendarIsProtected(): void
     {
         $protected = [];
         $unprotected = [];
@@ -66,7 +67,7 @@ final class EventsFacadeTest extends TestCase
         }
 
         self::assertSame(array_keys(iterator_to_array(self::protectedCalls())), $protected);
-        self::assertSame(['feedAccount', 'feed'], $unprotected);
+        self::assertSame(['feedAccount', 'feed', 'calendar'], $unprotected);
     }
 
     /**
@@ -135,6 +136,20 @@ final class EventsFacadeTest extends TestCase
     public function testAnUnreachableDatabaseIsAFailureOfTheFeed(): void
     {
         self::assertSame(FeedFailure::DatabaseFailed, self::facade([])->feed());
+    }
+
+    public function testAnUnreachableDatabaseIsNeverAnEmptyCalendar(): void
+    {
+        self::assertSame(CalendarFailure::DatabaseFailed, self::facade([EventsPermission::View])->calendar());
+        self::assertSame(CalendarFailure::DatabaseFailed, self::facade([])->calendar());
+    }
+
+    public function testTheCalendarOfAnAnonymousPrincipalIsEmptyEvenWithThePermission(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::anonymous([EventsPermission::View->permissionName(), EventsPermission::InternalView->permissionName()]));
+
+        self::assertSame([], self::facadeFor($security)->calendar(), 'A revoked device or a blocked account.');
     }
 
     private static function input(): EventInput

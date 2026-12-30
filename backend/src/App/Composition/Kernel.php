@@ -119,11 +119,13 @@ use Kcms\Features\Birthdays\Presentation\Api\BirthdaysApiEntry;
 use Kcms\Features\Circulars\Domain\PublicApi\CircularsFacade;
 use Kcms\Features\Circulars\Domain\PublicApi\CircularsPermission;
 use Kcms\Features\Circulars\Presentation\Api\CircularsApiEntry;
+use Kcms\Features\Events\Domain\PublicApi\CalendarFailure;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
+use Kcms\Features\Events\Presentation\Dav\CalendarCollection;
 use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
 use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
 use Kcms\Features\Files\Presentation\Api\FilesApiEntry;
@@ -533,7 +535,8 @@ final class Kernel implements Entry
     }
 
     /**
-     * Handles a request of a contacts app below /dav/ (ADR 046).
+     * Handles a request of a contacts or calendar app below /dav/
+     * (ADR 046).
      */
     public function handleDav(): void
     {
@@ -541,8 +544,8 @@ final class Kernel implements Entry
     }
 
     /**
-     * Serves a request of a contacts app as handleDav() does, but with the
-     * given request and sender. The tests call it directly.
+     * Serves a request below /dav/ as handleDav() does, but with the given
+     * request and sender. The tests call it directly.
      *
      * @param \Closure(Response, Request): void $send
      * @param null|RequestStart                 $start when the request started; now if null
@@ -553,19 +556,19 @@ final class Kernel implements Entry
     }
 
     /**
-     * The response to a request of a contacts app (ADR 046). Contacts apps
-     * send no session but the password of a device with every request, so
+     * The response to a request of an app that syncs the contacts or the
+     * calendar (ADR 046). These apps send no session but the password of a device with every request, so
      * plain HTTP answers 403 except on the developer's own machine. No
      * cookie is read, so no Origin check is needed. OPTIONS tells what the
      * address offers and needs no login.
      *
-     * An app deletes its copies when the address book is empty, so a
-     * failure or an update pause answers 500 or 503, never an empty book.
+     * An app deletes its copies when a collection is empty, so a failure
+     * or an update pause answers 500 or 503, never an empty collection.
      */
     public function respondToDav(Request $request): Response
     {
         if ('https' !== $request->scheme && !$request->isLocalHost()) {
-            return Problem::forbidden('Contacts are only served over HTTPS.')->toResponse();
+            return Problem::forbidden('Contacts and calendars are only served over HTTPS.')->toResponse();
         }
         $pause = $this->configuration->updatePause();
         if ($pause instanceof UpdatePauseFailure) {
@@ -603,7 +606,7 @@ final class Kernel implements Entry
         $this->security()->authenticate($principal);
         $this->log->setActor($principal->user?->value);
 
-        return $this->contactsResponse($request);
+        return $this->davResponse($request);
     }
 
     /**
@@ -1562,15 +1565,19 @@ final class Kernel implements Entry
     }
 
     /**
-     * The answer to a contacts app whose principal is authenticated.
-     * Without a configured database it is a failure, because an app
-     * deletes its copies when it takes the address book for empty.
+     * The answer to an app whose principal is authenticated. Without a
+     * configured database it is a failure, because an app deletes its
+     * copies when it takes a collection for empty.
      */
-    private function contactsResponse(Request $request): Response
+    private function davResponse(Request $request): Response
     {
         $members = $this->members();
         if (null === $members) {
             return $this->requestFailed(ContactsUnavailable::DatabaseFailed);
+        }
+        $events = $this->events();
+        if (null === $events) {
+            return $this->requestFailed(CalendarFailure::DatabaseFailed);
         }
         $associationName = $this->publicTitleName();
         // Without a main address, cards link to no profile.
@@ -1578,11 +1585,12 @@ final class Kernel implements Entry
 
         return new DavServer($associationName, [
             new ContactsCollection($members, $associationName, null === $origin ? null : $origin.'/app/profile/'),
+            new CalendarCollection($events, $associationName),
         ])->respond($request);
     }
 
     /**
-     * A 401 that makes contacts apps ask for the username and the device
+     * A 401 that makes contacts and calendar apps ask for the username and the device
      * password (RFC 7617).
      */
     private static function davUnauthorized(string $detail): Response

@@ -16,6 +16,7 @@ use Kcms\Features\Events\Domain\Extensions\SemestersFailure;
 use Kcms\Features\Events\Domain\Internal\AllEventsFailure;
 use Kcms\Features\Events\Domain\Internal\Assembly\EventsAssembly;
 use Kcms\Features\Events\Domain\Internal\Calendar;
+use Kcms\Features\Events\Domain\Internal\CalendarFailure as ServiceCalendarFailure;
 use Kcms\Features\Events\Domain\Internal\DeleteEventFailure as ServiceDeleteEventFailure;
 use Kcms\Features\Events\Domain\Internal\DeleteObligationFailure as ServiceDeleteObligationFailure;
 use Kcms\Features\Events\Domain\Internal\DuplicateEventFailure as ServiceDuplicateEventFailure;
@@ -49,8 +50,8 @@ use Psr\Log\LoggerInterface;
  *
  * Who sees which event is decided in one place, sees(): public events a
  * principal with events.view, which every principal holds, internal ones
- * only one with events.internal.view. The dates, the event pages, and the
- * feeds follow it for the principal of the request, which App/Composition
+ * only one with events.internal.view. The dates, the event pages, the
+ * feeds, and the calendar on devices follow it for the principal of the request, which App/Composition
  * sets. An event the principal may not see answers like a missing one
  * (ADR 039).
  */
@@ -464,6 +465,31 @@ final class EventsFacade
         $feed = $this->assembly()->feeds()->feed($this->sees(...));
 
         return $feed instanceof ServiceFeedFailure ? FeedFailure::DatabaseFailed : $feed;
+    }
+
+    /**
+     * The events of the principal's feed one by one, for the calendar on
+     * the caller's devices (ADR 046).
+     *
+     * An anonymous principal gets none, not even the public events it may
+     * see: it stands for a revoked device or a blocked account, whose
+     * copies the empty calendar removes.
+     *
+     * @return CalendarFailure|list<CalendarEntryView> by start
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function calendar(): array|CalendarFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            return [];
+        }
+        $events = $this->assembly()->feeds()->calendar($this->sees(...));
+        if ($events instanceof ServiceCalendarFailure) {
+            return CalendarFailure::DatabaseFailed;
+        }
+
+        return array_map(static fn (Event $event): CalendarEntryView => new CalendarEntryView($event->id, Calendar::single($event), ...Calendar::span($event)), $events);
     }
 
     /**

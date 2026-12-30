@@ -28,7 +28,8 @@ interface Entry
     public function handleFeed(): void;
 
     /**
-     * Handles a request of a contacts app below /dav/ (ADR 046).
+     * Handles a request of a contacts or calendar app below /dav/
+     * (ADR 046).
      */
     public function handleDav(): void;
 
