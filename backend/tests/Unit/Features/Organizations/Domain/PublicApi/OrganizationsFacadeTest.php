@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Organizations\Domain\PublicApi;
 
+use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Organizations\Domain\PublicApi\ContactDetailsView;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationUnavailable;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationRefused;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,6 +70,10 @@ final class OrganizationsFacadeTest extends TestCase
         yield 'list' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->list()) instanceof ListOrganizationsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'organization' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->organization('zollern-tuebingen')) instanceof OrganizationDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'save' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->save(null, self::input('active'))) instanceof SaveOrganizationDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'delete' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->delete('o-1')) instanceof DeleteOrganizationDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testTheListNeedsTheDatabaseAfterThePermission(): void
@@ -72,6 +84,52 @@ final class OrganizationsFacadeTest extends TestCase
     public function testThePageNeedsTheDatabaseAfterThePermission(): void
     {
         self::assertSame(OrganizationUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::View])->organization('zollern-tuebingen'));
+    }
+
+    public function testSavingNeedsTheDatabaseAfterThePermission(): void
+    {
+        self::assertSame(SaveOrganizationUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::Manage])->save(null, self::input('active')));
+    }
+
+    public function testAnUnknownStatusIsRefusedBeforeTheDatabase(): void
+    {
+        self::assertSame(SaveOrganizationRefused::InvalidStatus, self::facade([OrganizationsPermission::Manage])->save(null, self::input('closed')));
+    }
+
+    public function testDeletingNeedsTheDatabaseAfterThePermission(): void
+    {
+        self::assertSame(DeleteOrganizationUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::Manage])->delete('o-1'));
+    }
+
+    public function testViewingDoesNotAllowChanges(): void
+    {
+        $facade = self::facade([OrganizationsPermission::View, OrganizationsPermission::Contacts]);
+
+        self::assertInstanceOf(SaveOrganizationDenied::class, $facade->save(null, self::input('active')));
+        self::assertInstanceOf(DeleteOrganizationDenied::class, $facade->delete('o-1'));
+    }
+
+    private static function input(string $status): OrganizationInput
+    {
+        return new OrganizationInput(
+            'Zollern',
+            null,
+            'KStV',
+            null,
+            null,
+            'Tübingen',
+            new ContactDetailsView(null, null, null, null, null, null),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            $status,
+            null,
+            null,
+            null,
+        );
     }
 
     /**
@@ -92,6 +150,6 @@ final class OrganizationsFacadeTest extends TestCase
     {
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new OrganizationsFacade($persistence, $security, new NullLogger());
+        return new OrganizationsFacade($persistence, new SystemClock(), $security, new NullLogger());
     }
 }

@@ -52,13 +52,15 @@ function placeholderRows(
   columns: readonly TableColumn[],
   loadingLabel: string,
 ): readonly TableRow[] {
+  const marked = columns.findIndex((column) => column.isRowHeader === true);
+  const header = marked === -1 ? 0 : marked;
   return Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => ({
     id: `placeholder-${index}`,
     cells: columns.map((column, index) => (
       <AtomSkeleton
         key={column.id}
         shape="line"
-        label={index === 0 ? loadingLabel : undefined}
+        label={index === header ? loadingLabel : undefined}
       />
     )),
   }));

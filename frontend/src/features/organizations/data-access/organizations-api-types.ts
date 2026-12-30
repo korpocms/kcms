@@ -41,6 +41,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/organizations.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Create or change an organization.
+     * @description Creates an organization when id is null, otherwise changes it. The slug is made once from the name and the city when the organization is created and kept afterwards. Every field is replaced, the colours too. Needs organizations.manage.
+     */
+    readonly post: operations["v1/organizations.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/organizations.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Delete an organization.
+     * @description Deletes an organization that no other organization refers to. Needs organizations.manage.
+     */
+    readonly post: operations["v1/organizations.delete"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -176,6 +216,75 @@ export interface components {
         readonly email: string | null;
       } | null;
     };
+    /** @description Which organization to delete. */
+    readonly OrganizationIdReference: {
+      readonly id: string;
+    };
+    /** @description Every field of an organization. Texts are trimmed; an empty optional text is stored as none. */
+    readonly OrganizationInput: {
+      /** @description The name, such as Askania-Burgundia. */
+      readonly name: string;
+      /** @description The Kürzel, such as Ask-Bg, or null without one. */
+      readonly abbreviation: string | null;
+      /** @description The type, such as KStV or Ortszirkel, or null without one. */
+      readonly type: string | null;
+      /** @description The Dachverband, such as KV, or null without one. */
+      readonly umbrella: string | null;
+      /** @description The organization's number in its Dachverband, or null without one. */
+      readonly umbrellaNumber: string | null;
+      /** @description The city, which tells apart organizations of the same name. */
+      readonly city: string;
+      /** @description The Zusatz of the address, such as c/o and the spokesperson of an Ortszirkel, or null without one. */
+      readonly addressExtra: string | null;
+      /** @description The street and house number, or null without one. */
+      readonly street: string | null;
+      /** @description The postal code, or null without one. */
+      readonly postalCode: string | null;
+      /** @description The town of the address, or null without one. */
+      readonly locality: string | null;
+      /** @description The phone number, or null without one. */
+      readonly phone: string | null;
+      /** @description The e-mail address, or null without one. */
+      readonly email: string | null;
+      /** @description The address of its website, or null without one. */
+      readonly website: string | null;
+      /** @description The founding date, of which only the year is required, or null while unknown. */
+      readonly founded: {
+        readonly year: number;
+        /** @description The month, or null without a known month. */
+        readonly month: number | null;
+        /** @description The day, or null without a known day; only with a month. */
+        readonly day: number | null;
+      } | null;
+      /** @description The Wahlspruch, or null without one. */
+      readonly motto: string | null;
+      /** @description The Farbenstrophe with its line breaks, or null without one. */
+      readonly colourVerse: string | null;
+      /** @description The Bundeslied with its line breaks, or null without one. */
+      readonly anthem: string | null;
+      /** @description The Fuchsenstrophe with its line breaks, or null without one. */
+      readonly foxVerse: string | null;
+      /**
+       * @description Aktiv, vertagt, aufgelöst, or fusioniert.
+       * @enum {string}
+       */
+      readonly status: "active" | "suspended" | "dissolved" | "merged";
+      /** @description The mother organization, or null without one. */
+      readonly motherId: string | null;
+      /** @description The organization it merged into, only with the status merged, or null. */
+      readonly mergedIntoId: string | null;
+      /** @description The organization's colours by the IDs of the palette, or null without colours. */
+      readonly colours: {
+        /** @description The stripes from top to bottom. */
+        readonly stripes: readonly string[];
+        /** @description The Grund, or null without one. */
+        readonly groundId: string | null;
+        /** @description The Perkussion at the top, or null without one; set together with the one at the bottom. */
+        readonly percussionTopId: string | null;
+        /** @description The Perkussion at the bottom, or null without one; set together with the one at the top. */
+        readonly percussionBottomId: string | null;
+      } | null;
+    };
     /** @description Another organization as an organization's page links to it. */
     readonly OrganizationLink: {
       readonly id: string;
@@ -198,6 +307,12 @@ export interface components {
     readonly OrganizationReference: {
       /** @description The last part of the address of the organization's page. */
       readonly slug: string;
+    };
+    /** @description The organization to create or change. */
+    readonly OrganizationSaveRequest: {
+      /** @description The organization to change, or null for a new one. */
+      readonly id: string | null;
+      readonly organization: components["schemas"]["OrganizationInput"];
     };
     /** @description An organization as the register lists it, without its contact details. */
     readonly OrganizationSummary: {
@@ -261,6 +376,8 @@ export interface components {
         } | null;
       } | null;
     };
+    /** @description The operation succeeded. */
+    readonly OrganizationsDone: Record<string, never>;
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -371,6 +488,78 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
       /** @description OrganizationsErrorCode UnknownOrganization: no organization has this slug. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/organizations.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["OrganizationSaveRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved organization. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationPage"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      /** @description OrganizationsErrorCode UnknownOrganization: no organization has the ID, the mother's ID, or the ID of the organization it merged into. UnknownColour: a colour is not in the palette. InvalidColours: there are not two to four stripes, or only one of the two Perkussion colours is set. InvalidFoundingDate: a day without a month, a date that does not exist, or a year before 1000 or after the current year. MotherCycle: the organization would be its own mother, or a mother of its mother. InvalidMergedInto: the organization merged into is set while the status is not merged, or is the organization itself. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/organizations.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["OrganizationIdReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationsDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      /** @description OrganizationsErrorCode UnknownOrganization: no organization has this ID. StillReferenced: the organization is the mother of another, or another merged into it. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

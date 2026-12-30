@@ -20,6 +20,7 @@ import { UsersScreen } from "../../features/access/presentation/entry/users-scre
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
 import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
+import { ManageOrganizationsScreen } from "../../features/organizations/presentation/entry/manage-organizations-screen";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
@@ -33,6 +34,7 @@ import { HealthScreen } from "../../features/system/presentation/entry/health-sc
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
 import { profileHref, technicalLogHref } from "./navigation";
+import { organizationHref } from "./organizations-route";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 import { SEMESTER_ORIGINS } from "./semester-origin";
 
@@ -148,6 +150,22 @@ export function ManageStatusesRoute(): ReactElement {
     <StatusesScreen
       permissionsSection={usePermissionsSection()}
       copyPermissions={useCopyPermissions()}
+    />
+  );
+}
+
+/**
+ * The organizations of the register at /app/manage/organizations; the
+ * record panel's expand button opens an organization's page.
+ */
+export function ManageOrganizationsRoute(): ReactElement {
+  const navigate = useNavigate();
+  return (
+    <ManageOrganizationsScreen
+      organizationHref={organizationHref}
+      onOpenPage={(slug) => {
+        void navigate({ to: "/organizations/$slug", params: { slug } });
+      }}
     />
   );
 }

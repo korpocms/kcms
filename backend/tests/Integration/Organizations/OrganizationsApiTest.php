@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Organizations;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
@@ -13,15 +14,20 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Organizations\Domain\PublicApi\ContactDetailsView;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationDenied;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 
 /**
@@ -41,6 +47,9 @@ final class OrganizationsApiTest extends DatabaseTestCase
 
     /** The IDs of the test's organizations all start with this. */
     private const string ID_PREFIX = 'e0e00000-0000-4000-8000-';
+
+    /** The names of the organizations the test saves through the API all start with this. */
+    private const string NAME_PREFIX = 'Testkorporation';
 
     /** Colours of the shipped palette. */
     private const string WHITE = 'c0100000-0000-4000-8000-000000000001';
@@ -218,6 +227,200 @@ final class OrganizationsApiTest extends DatabaseTestCase
         self::assertSame(OrganizationRefused::UnknownOrganization, $this->facade([OrganizationsPermission::View])->organization('test-organization-unknown'));
     }
 
+    public function testSavingCreatesAnOrganizationWhoseSlugStaysOnLaterChanges(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active', ['type' => 'KStV']);
+        $created = $this->save(null, [
+            'name' => '  Testkorporation Askania-Burgundia ',
+            'abbreviation' => 'Ask-Bg',
+            'type' => 'KStV',
+            'umbrella' => 'KV',
+            'umbrellaNumber' => '87',
+            'city' => 'Bonn',
+            'street' => 'Musterstraße 12',
+            'email' => 'senior@askania.example',
+            'founded' => ['year' => 1853, 'month' => 12, 'day' => 6],
+            'colourVerse' => "Grün und Schwarz\r\nauf weißem Grund\n",
+            'motherId' => self::ID_PREFIX.'000000000001',
+            'colours' => ['stripes' => [self::GREEN, self::BLACK], 'groundId' => self::WHITE, 'percussionTopId' => self::SILVER, 'percussionBottomId' => self::SILVER],
+        ]);
+
+        self::assertSame(200, $created->status);
+        $organization = self::organizationOf($created);
+        $id = $organization['id'] ?? null;
+        self::assertIsString($id);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $id);
+        self::assertSame(
+            ['testkorporation-askania-burgundia-bonn', 'Testkorporation Askania-Burgundia', 'Ask-Bg', 'KV', '87', ['year' => 1853, 'month' => 12, 'day' => 6], "Grün und Schwarz\nauf weißem Grund", 'Rheno-Palatia'],
+            [$organization['slug'] ?? null, $organization['name'] ?? null, $organization['abbreviation'] ?? null, $organization['umbrella'] ?? null, $organization['umbrellaNumber'] ?? null, $organization['founded'] ?? null, $organization['colourVerse'] ?? null, self::list($organization['mother'] ?? null)['name'] ?? null],
+            'Texts are trimmed; lyrics keep their line breaks.',
+        );
+        $colours = self::list($organization['colours'] ?? null);
+        self::assertSame([[self::GREEN, self::BLACK], self::WHITE, self::SILVER, self::SILVER], [array_column(self::list($colours['stripes'] ?? null), 'id'), self::list($colours['ground'] ?? null)['id'] ?? null, self::list($colours['percussionTop'] ?? null)['id'] ?? null, self::list($colours['percussionBottom'] ?? null)['id'] ?? null]);
+        self::assertSame(['Musterstraße 12', 'senior@askania.example', null], [self::list($organization['contact'] ?? null)['street'] ?? null, self::list($organization['contact'] ?? null)['email'] ?? null, self::list($organization['contact'] ?? null)['phone'] ?? null]);
+
+        $changed = self::organizationOf($this->save($id, ['name' => 'Testkorporation Askania', 'city' => 'Bonn', 'abbreviation' => '  ', 'status' => 'suspended']));
+
+        self::assertSame(
+            [$id, 'testkorporation-askania-burgundia-bonn', 'Testkorporation Askania', null, 'suspended', null, null, null],
+            [$changed['id'] ?? null, $changed['slug'] ?? null, $changed['name'] ?? null, $changed['abbreviation'] ?? null, $changed['status'] ?? null, $changed['colours'] ?? null, $changed['founded'] ?? null, $changed['mother'] ?? null],
+            'The slug stays, and every other field is replaced: blank texts, colours, and the mother are cleared; the schema requires each.',
+        );
+    }
+
+    public function testATakenSlugGetsANumber(): void
+    {
+        $first = self::organizationOf($this->save(null, ['name' => 'Testkorporation Zollern', 'city' => 'Tübingen']));
+        $second = self::organizationOf($this->save(null, ['name' => 'Testkorporation Zollern', 'city' => 'Tübingen']));
+        $third = self::organizationOf($this->save(null, ['name' => 'Testkorporation Zollern', 'city' => 'Tübingen']));
+
+        self::assertSame(
+            ['testkorporation-zollern-tuebingen', 'testkorporation-zollern-tuebingen-2', 'testkorporation-zollern-tuebingen-3'],
+            [$first['slug'] ?? null, $second['slug'] ?? null, $third['slug'] ?? null],
+        );
+    }
+
+    public function testABlankNameIsABadRequest(): void
+    {
+        self::assertSame(400, $this->save(null, ['name' => '   ', 'city' => 'Bonn'])->status);
+        self::assertSame(400, $this->save(null, ['name' => 'Testkorporation Zollern', 'city' => ''])->status);
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    #[DataProvider('refusedSaves')]
+    public function testSavingRefusesWhatTheRegisterCannotHold(array $fields, int $code): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+        $this->organization(2, 'Hasso-Borussia', 'Marburg', 'active', ['mother_id' => self::ID_PREFIX.'000000000001']);
+
+        $response = $this->save(self::ID_PREFIX.'000000000001', $fields + ['name' => 'Rheno-Palatia', 'city' => 'Köln']);
+
+        self::assertSame(422, $response->status);
+        self::assertSame($code, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int}>
+     */
+    public static function refusedSaves(): iterable
+    {
+        $nextYear = (int) new SystemClock()->now()->format('Y') + 1;
+
+        yield 'an unknown mother' => [['motherId' => self::ID_PREFIX.'000000000099'], 1];
+
+        yield 'an unknown organization merged into' => [['status' => 'merged', 'mergedIntoId' => self::ID_PREFIX.'000000000099'], 1];
+
+        yield 'an unknown colour' => [['colours' => ['stripes' => [self::GREEN, self::ID_PREFIX.'000000000099'], 'groundId' => null, 'percussionTopId' => null, 'percussionBottomId' => null]], 2];
+
+        yield 'one stripe' => [['colours' => ['stripes' => [self::GREEN], 'groundId' => null, 'percussionTopId' => null, 'percussionBottomId' => null]], 3];
+
+        yield 'five stripes' => [['colours' => ['stripes' => [self::GREEN, self::BLACK, self::WHITE, self::GOLD, self::SILVER], 'groundId' => null, 'percussionTopId' => null, 'percussionBottomId' => null]], 3];
+
+        yield 'a Perkussion only at the top' => [['colours' => ['stripes' => [self::GREEN, self::BLACK], 'groundId' => null, 'percussionTopId' => self::SILVER, 'percussionBottomId' => null]], 3];
+
+        yield 'a day without a month' => [['founded' => ['year' => 1853, 'month' => null, 'day' => 6]], 4];
+
+        yield 'the 30th of February' => [['founded' => ['year' => 1853, 'month' => 2, 'day' => 30]], 4];
+
+        yield 'a 13th month' => [['founded' => ['year' => 1853, 'month' => 13, 'day' => null]], 4];
+
+        yield 'a year before 1000' => [['founded' => ['year' => 999, 'month' => null, 'day' => null]], 4];
+
+        yield 'a year to come' => [['founded' => ['year' => $nextYear, 'month' => null, 'day' => null]], 4];
+
+        yield 'itself as its mother' => [['motherId' => self::ID_PREFIX.'000000000001'], 5];
+
+        yield 'its daughter as its mother' => [['motherId' => self::ID_PREFIX.'000000000002'], 5];
+
+        yield 'merged into another while active' => [['mergedIntoId' => self::ID_PREFIX.'000000000002'], 6];
+
+        yield 'merged into itself' => [['status' => 'merged', 'mergedIntoId' => self::ID_PREFIX.'000000000001'], 6];
+    }
+
+    public function testSavingAnUnknownOrganizationIsRefused(): void
+    {
+        $response = $this->save(self::ID_PREFIX.'000000000099', ['name' => 'Testkorporation Zollern', 'city' => 'Tübingen']);
+
+        self::assertSame([422, 1], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+    }
+
+    public function testAMergedOrganizationNamesTheOneItMergedInto(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+
+        $merged = self::organizationOf($this->save(null, ['name' => 'Testkorporation Guestphalia', 'city' => 'Bonn', 'status' => 'merged', 'mergedIntoId' => self::ID_PREFIX.'000000000001']));
+
+        self::assertSame(['merged', 'Rheno-Palatia'], [$merged['status'] ?? null, self::list($merged['mergedInto'] ?? null)['name'] ?? null]);
+    }
+
+    public function testChangingNeedsThePermissionToManage(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+        $facade = $this->facade([OrganizationsPermission::View, OrganizationsPermission::Contacts]);
+
+        self::assertInstanceOf(SaveOrganizationDenied::class, $facade->save(null, new OrganizationInput('Testkorporation Zollern', null, null, null, null, 'Tübingen', new ContactDetailsView(null, null, null, null, null, null), null, null, null, null, null, null, 'active', null, null, null)));
+        self::assertInstanceOf(DeleteOrganizationDenied::class, $facade->delete(self::ID_PREFIX.'000000000001'));
+        self::assertSame(1, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_organization WHERE id = ?', [self::ID_PREFIX.'000000000001']));
+    }
+
+    public function testDeletingRemovesTheOrganizationWithItsStripes(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+        $this->stripes(1, [self::BLACK, self::WHITE]);
+
+        $response = $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.'000000000001'], $this->token);
+
+        self::assertSame([200, '{}'], [$response->status, $response->body]);
+        self::assertSame(422, $this->call('v1/organizations.get', ['slug' => 'test-organization-1'], $this->token)->status);
+        self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_stripe WHERE organization_id = ?', [self::ID_PREFIX.'000000000001']));
+    }
+
+    public function testAnOrganizationOthersReferToCannotBeDeleted(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+        $this->organization(2, 'Hasso-Borussia', 'Marburg', 'active', ['mother_id' => self::ID_PREFIX.'000000000001']);
+        $this->organization(3, 'Askania', 'Bonn', 'active');
+        $this->organization(4, 'Guestphalia', 'Bonn', 'merged', ['merged_into_id' => self::ID_PREFIX.'000000000003']);
+
+        foreach (['000000000001', '000000000003'] as $number) {
+            $response = $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.$number], $this->token);
+            self::assertSame([422, 7], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null], $number);
+        }
+        self::assertSame(200, $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.'000000000002'], $this->token)->status, 'A daughter refers to its mother, not the other way.');
+    }
+
+    public function testDeletingAnUnknownOrganizationIsRefused(): void
+    {
+        $response = $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.'000000000099'], $this->token);
+
+        self::assertSame([422, 1], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+    }
+
+    /**
+     * Saves the organization through the API with every field the
+     * fields leave out empty, as an active organization without colours.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function save(?string $id, array $fields): Response
+    {
+        $organization = $fields + array_fill_keys(['abbreviation', 'type', 'umbrella', 'umbrellaNumber', 'addressExtra', 'street', 'postalCode', 'locality', 'phone', 'email', 'website', 'founded', 'motto', 'colourVerse', 'anthem', 'foxVerse', 'motherId', 'mergedIntoId', 'colours'], null) + ['status' => 'active'];
+
+        return $this->call('v1/organizations.save', ['id' => $id, 'organization' => $organization], $this->token);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function organizationOf(Response $response): array
+    {
+        self::assertSame(200, $response->status, $response->body);
+
+        return self::list(self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['organization'] ?? null);
+    }
+
     /**
      * The facade for a user who holds only the permissions.
      *
@@ -228,7 +431,7 @@ final class OrganizationsApiTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-organizations'), array_map(static fn (OrganizationsPermission $permission): string => $permission->permissionName(), $permissions)));
 
-        return new OrganizationsFacade($this->persistence, $security, new NullLogger());
+        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger());
     }
 
     /**
@@ -258,13 +461,16 @@ final class OrganizationsApiTest extends DatabaseTestCase
 
     /**
      * Stripes go with their organization. The references between them go
-     * first, as they keep an organization from being deleted.
+     * first, as they keep an organization from being deleted. Those saved
+     * through the API are told by their names.
      */
     private function removeTestOrganizations(): void
     {
         $connection = $this->persistence->connection();
-        $connection->executeStatement('UPDATE organizations_organization SET mother_id = NULL, merged_into_id = NULL WHERE id LIKE ?', [self::ID_PREFIX.'%']);
-        $connection->executeStatement('DELETE FROM organizations_organization WHERE id LIKE ?', [self::ID_PREFIX.'%']);
+        $test = 'id LIKE ? OR name LIKE ?';
+        $parameters = [self::ID_PREFIX.'%', self::NAME_PREFIX.'%'];
+        $connection->executeStatement('UPDATE organizations_organization SET mother_id = NULL, merged_into_id = NULL WHERE '.$test, $parameters);
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE '.$test, $parameters);
     }
 
     /**

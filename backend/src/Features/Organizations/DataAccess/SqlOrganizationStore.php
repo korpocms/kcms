@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\DataAccess;
 
+use Doctrine\DBAL\Exception as DbalException;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -12,16 +14,24 @@ use Kcms\Features\Organizations\Domain\Model\Colours;
 use Kcms\Features\Organizations\Domain\Model\ContactDetails;
 use Kcms\Features\Organizations\Domain\Model\FoundingDate;
 use Kcms\Features\Organizations\Domain\Model\Organization;
+use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
 use Kcms\Features\Organizations\Domain\Model\OrganizationLink;
+use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationStatus;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
+use Kcms\Features\Organizations\Domain\Ports\ColourIdsFailure;
+use Kcms\Features\Organizations\Domain\Ports\DeleteOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Ports\FindOrganizationBySlugFailure;
+use Kcms\Features\Organizations\Domain\Ports\OrganizationNodesFailure;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationStore;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationSummariesFailure;
+use Kcms\Features\Organizations\Domain\Ports\SaveOrganizationFailure;
+use Kcms\Features\Organizations\Domain\Ports\SlugTakenFailure;
 use Psr\Log\LoggerInterface;
 
 /**
- * The tables of the Organizations feature, read with plain SQL.
+ * The tables of the Organizations feature, read and written with plain
+ * SQL.
  *
  * A failed statement or a stored value that does not parse is logged
  * here, with the details the failures leave out.
@@ -140,6 +150,97 @@ final readonly class SqlOrganizationStore implements OrganizationStore
                 self::optional($row, 'email'),
             ),
         );
+    }
+
+    #[\NoDiscard]
+    public function nodes(): array|OrganizationNodesFailure
+    {
+        $rows = $this->fetchAll('Organization references not read', 'SELECT id, slug, mother_id, merged_into_id FROM organizations_organization');
+        if (null === $rows) {
+            return OrganizationNodesFailure::DatabaseFailed;
+        }
+        $nodes = [];
+        foreach ($rows as $row) {
+            $id = self::string($row, 'id');
+            $nodes[$id] = new OrganizationNode($id, self::string($row, 'slug'), self::optional($row, 'mother_id'), self::optional($row, 'merged_into_id'));
+        }
+
+        return $nodes;
+    }
+
+    #[\NoDiscard]
+    public function colourIds(): array|ColourIdsFailure
+    {
+        $rows = $this->fetchAll('Palette not read', 'SELECT id FROM organizations_colour');
+
+        return null === $rows ? ColourIdsFailure::DatabaseFailed : array_map(static fn (array $row): string => self::string($row, 'id'), $rows);
+    }
+
+    #[\NoDiscard]
+    public function slugTaken(string $slug): bool|SlugTakenFailure
+    {
+        $rows = $this->fetchAll('Slug not read', 'SELECT 1 FROM organizations_organization WHERE slug = ? LIMIT 1', [$slug]);
+
+        return null === $rows ? SlugTakenFailure::DatabaseFailed : [] !== $rows;
+    }
+
+    /**
+     * Writes the organization's row, then replaces its stripes, all in
+     * one transaction, so a failed stripe leaves the organization as it
+     * was.
+     */
+    #[\NoDiscard]
+    public function save(string $id, string $slug, OrganizationDraft $draft): ?SaveOrganizationFailure
+    {
+        $contact = $draft->contact;
+        $founded = $draft->founded;
+        $colours = $draft->colours;
+        $saved = $this->transactionally('Organization not saved', function () use ($id, $slug, $draft, $contact, $founded, $colours): bool {
+            $written = $this->execute(
+                'INSERT INTO organizations_organization (id, slug, name, abbreviation, type, umbrella, umbrella_number, city,
+                    address_extra, street, postal_code, locality, phone, email, website, founded_year, founded_month, founded_day,
+                    motto, colour_verse, anthem, fox_verse, status, mother_id, merged_into_id, ground_id, percussion_top_id, percussion_bottom_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE name = VALUES(name), abbreviation = VALUES(abbreviation), type = VALUES(type), umbrella = VALUES(umbrella),
+                    umbrella_number = VALUES(umbrella_number), city = VALUES(city), address_extra = VALUES(address_extra), street = VALUES(street),
+                    postal_code = VALUES(postal_code), locality = VALUES(locality), phone = VALUES(phone), email = VALUES(email), website = VALUES(website),
+                    founded_year = VALUES(founded_year), founded_month = VALUES(founded_month), founded_day = VALUES(founded_day), motto = VALUES(motto),
+                    colour_verse = VALUES(colour_verse), anthem = VALUES(anthem), fox_verse = VALUES(fox_verse), status = VALUES(status),
+                    mother_id = VALUES(mother_id), merged_into_id = VALUES(merged_into_id), ground_id = VALUES(ground_id),
+                    percussion_top_id = VALUES(percussion_top_id), percussion_bottom_id = VALUES(percussion_bottom_id)',
+                [
+                    $id, $slug, $draft->name, $draft->abbreviation, $draft->type, $draft->umbrella, $draft->umbrellaNumber, $draft->city,
+                    $contact->addressExtra, $contact->street, $contact->postalCode, $contact->locality, $contact->phone, $contact->email, $draft->website,
+                    $founded?->year, $founded?->month, $founded?->day,
+                    $draft->motto, $draft->colourVerse, $draft->anthem, $draft->foxVerse, $draft->status->value, $draft->motherId, $draft->mergedIntoId,
+                    $colours?->groundId, $colours?->percussionTopId, $colours?->percussionBottomId,
+                ],
+            );
+            if (!$written || !$this->execute('DELETE FROM organizations_stripe WHERE organization_id = ?', [$id])) {
+                return false;
+            }
+            foreach ($colours->stripeIds ?? [] as $position => $colourId) {
+                if (!$this->execute('INSERT INTO organizations_stripe (organization_id, position, colour_id) VALUES (?, ?, ?)', [$id, $position, $colourId])) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return $saved ? null : SaveOrganizationFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function delete(string $id): ?DeleteOrganizationFailure
+    {
+        if (!$this->execute('DELETE FROM organizations_organization WHERE id = ?', [$id])) {
+            $this->logger->error('Organization not deleted', ['organization' => $id]);
+
+            return DeleteOrganizationFailure::DatabaseFailed;
+        }
+
+        return null;
     }
 
     /**
@@ -304,5 +405,75 @@ final readonly class SqlOrganizationStore implements OrganizationStore
         }
 
         return $rows;
+    }
+
+    /**
+     * Runs the statement, whose failure is logged with the work's action.
+     *
+     * @param list<null|int|string> $parameters
+     *
+     * @return bool false if the statement failed, which is logged
+     */
+    private function execute(string $sql, array $parameters): bool
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Statement failed', ['failure' => $affected]);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Runs the work in a transaction, committed if it returns true and
+     * rolled back otherwise.
+     *
+     * @param string           $action what failed, for the log, such as "Organization not saved"
+     * @param \Closure(): bool $work
+     */
+    private function transactionally(string $action, \Closure $work): bool
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error($action, ['exception' => $e]);
+
+            return false;
+        }
+
+        try {
+            if (!$work()) {
+                $this->logger->error($action);
+                $this->rollBack();
+
+                return false;
+            }
+            $connection->commit();
+        } catch (DbalException $e) {
+            $this->logger->error($action, ['exception' => $e]);
+            $this->rollBack();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function rollBack(): void
+    {
+        $connection = $this->persistence->connection();
+        if (!$connection->isTransactionActive()) {
+            return;
+        }
+
+        try {
+            $connection->rollBack();
+        } catch (DbalException $e) {
+            $this->logger->error('Transaction not rolled back', ['exception' => $e]);
+        }
     }
 }

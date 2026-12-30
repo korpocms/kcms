@@ -6,11 +6,16 @@ import { colourText } from "../model/colour-text";
 import { foundingDateText } from "../model/founding-date";
 import type {
   BandPart,
+  ColourChoice,
   Colours,
+  DeleteOutcome,
   FoundingDate,
   Organization,
+  OrganizationInput,
   OrganizationLink,
+  OrganizationStatus,
   OrganizationSummary,
+  SaveOutcome,
 } from "../model/organizations";
 
 /** An organization as the register lists it, with its colours. */
@@ -34,6 +39,21 @@ export type OrganizationLinkEntry = OrganizationLink;
 /** The day an organization was founded, perhaps without day or month. */
 export type FoundingDateEntry = FoundingDate;
 
+/** Whether an organization is aktiv, vertagt, aufgelöst, or fusioniert. */
+export type OrganizationStatusEntry = OrganizationStatus;
+
+/** Every field of an organization as it is saved. */
+export type OrganizationInputEntry = OrganizationInput;
+
+/** An organization's colours as they are saved, by the palette's IDs. */
+export type ColourChoiceEntry = ColourChoice;
+
+/** How saving an organization ended: saved, refused, or failed. */
+export type OrganizationSaveOutcome = SaveOutcome;
+
+/** How deleting an organization ended: deleted, refused, or failed. */
+export type OrganizationDeleteOutcome = DeleteOutcome;
+
 /**
  * The Organizations feature for the rest of the frontend (PRD 015): the
  * register of Korporationen with their colours.
@@ -51,6 +71,16 @@ export type OrganizationsFacade = {
     slug: string,
     signal: AbortSignal,
   ): Promise<RequestResult<OrganizationEntry | null>>;
+  /**
+   * Creates an organization when the ID is null, otherwise replaces every
+   * field of the one with the ID; the slug stays.
+   */
+  save(
+    id: string | null,
+    organization: OrganizationInputEntry,
+  ): Promise<OrganizationSaveOutcome>;
+  /** Deletes the organization unless another refers to it. */
+  delete(id: string): Promise<OrganizationDeleteOutcome>;
   /** The parts of the band the colours are drawn as, from top to bottom. */
   band(colours: ColoursEntry): readonly BandPartEntry[];
   /** The colours as text, such as "Grün-Schwarz auf weißem Grund". */
@@ -68,6 +98,8 @@ export function createOrganizationsFacade(rpc: RpcClient): OrganizationsFacade {
     list: (signal) => assembly.gateway().list(signal),
     organization: (slug, signal) =>
       assembly.gateway().organization(slug, signal),
+    save: (id, organization) => assembly.gateway().save(id, organization),
+    delete: (id) => assembly.gateway().delete(id),
     band: colourBand,
     colourText,
     foundingDateText,

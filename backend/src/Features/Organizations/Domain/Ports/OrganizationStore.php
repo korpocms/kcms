@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Organizations\Domain\Ports;
 
 use Kcms\Features\Organizations\Domain\Model\Organization;
+use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
+use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
 
 /**
@@ -28,4 +30,41 @@ interface OrganizationStore
      */
     #[\NoDiscard]
     public function findBySlug(string $slug): FindOrganizationBySlugFailure|Organization;
+
+    /**
+     * Every organization with its mother and the organization it merged
+     * into, by ID.
+     *
+     * @return array<string, OrganizationNode>|OrganizationNodesFailure
+     */
+    #[\NoDiscard]
+    public function nodes(): array|OrganizationNodesFailure;
+
+    /**
+     * The IDs of the palette's colours.
+     *
+     * @return ColourIdsFailure|list<string>
+     */
+    #[\NoDiscard]
+    public function colourIds(): array|ColourIdsFailure;
+
+    /**
+     * Whether an organization has the slug.
+     */
+    #[\NoDiscard]
+    public function slugTaken(string $slug): bool|SlugTakenFailure;
+
+    /**
+     * Creates the organization with the ID and slug, or replaces every
+     * field and the stripes of the one with the ID, keeping its slug and
+     * where it was imported from, in one transaction.
+     */
+    #[\NoDiscard]
+    public function save(string $id, string $slug, OrganizationDraft $draft): ?SaveOrganizationFailure;
+
+    /**
+     * Deletes the organization with its stripes.
+     */
+    #[\NoDiscard]
+    public function delete(string $id): ?DeleteOrganizationFailure;
 }

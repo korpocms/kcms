@@ -36,6 +36,7 @@ import {
   ManageObligationsRoute,
   ManagePositionsRoute,
   ManageRegistrationsRoute,
+  ManageOrganizationsRoute,
   ManageSemestersRoute,
   ManageStatusesRoute,
   ManageUsersRoute,
@@ -94,6 +95,8 @@ export type AppUser = {
   readonly seesPhotos: boolean;
   /** Whether they may see the Korporationsverzeichnis: organizations.view. */
   readonly seesOrganizations: boolean;
+  /** Whether they may change the Korporationsverzeichnis: organizations.manage. */
+  readonly managesOrganizations: boolean;
   /** Whether they may edit the public pages: website.edit. */
   readonly editsPages: boolean;
   /** Whether they may change what visitors see: website.publish. */
@@ -482,6 +485,13 @@ const manageSemestersRoute = createRoute({
   component: ManageSemestersRoute,
 });
 
+/** The organizations of the register to manage (PRD 015). */
+const manageOrganizationsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/organizations",
+  component: ManageOrganizationsRoute,
+});
+
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -598,6 +608,7 @@ const routeTree = rootRoute.addChildren([
       manageMembersRoute,
       manageMemberRoute,
       manageSemestersRoute,
+      manageOrganizationsRoute,
       manageRegistrationsRoute,
       manageLogRoute,
       manageHealthRoute,

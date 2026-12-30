@@ -26,6 +26,7 @@ const MEMBER: NavigationUser = {
   readsHealth: false,
   seesPhotos: false,
   seesOrganizations: false,
+  managesOrganizations: false,
   editsPages: false,
   configures: {},
 };
@@ -174,5 +175,22 @@ describe("appNavigation", () => {
     expect(shown.indexOf("Korporationsverzeichnis")).toBe(
       shown.indexOf("Dateiablage") + 1,
     );
+  });
+
+  it("leads to the management of the Korporationen after the semesters for those who may manage them", () => {
+    const manageItems = (user: NavigationUser) =>
+      appNavigation(
+        labels.navigation,
+        labels.manage,
+        labels.configure,
+        () => false,
+        undefined,
+        (path) => showsPage(user, path),
+      ).flatMap((entry) =>
+        "items" in entry ? entry.items.map((item) => item.label) : [],
+      );
+    expect(manageItems(BOARD)).not.toContain("Korporationen");
+    const shown = manageItems({ ...BOARD, managesOrganizations: true });
+    expect(shown.indexOf("Korporationen")).toBe(shown.indexOf("Semester") + 1);
   });
 });

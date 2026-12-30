@@ -58,6 +58,28 @@ export const Plain: Story = {
   },
 };
 
+/** The name names each row, though the place comes first. */
+export const RowHeaderNotFirst: Story = {
+  args: {
+    columns: [
+      { id: "ort", label: "Ort" },
+      { id: "name", label: "Name", isRowHeader: true },
+      { id: "status", label: "Status" },
+      { id: "datum", label: "Eingetreten", align: "end" },
+      { id: "aktionen", label: "Aktionen", align: "end" },
+    ],
+    rows: rows.map((row) => ({
+      ...row,
+      cells: [row.cells[1], row.cells[0], ...row.cells.slice(2)],
+    })),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("rowheader", { name: "Anna Becker" }),
+    ).toHaveLength(2);
+  },
+};
+
 export const AlignedToTheStart: Story = {
   args: {
     columns: [

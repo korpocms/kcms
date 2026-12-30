@@ -59,6 +59,76 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/organizations.save:
+    post:
+      operationId: v1/organizations.save
+      summary: Create or change an organization.
+      description: >-
+        Creates an organization when id is null, otherwise changes it. The slug is made once from the name and the city when the organization is created and kept afterwards. Every field is replaced, the colours too. Needs organizations.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationSaveRequest"
+      responses:
+        "200":
+          description: The saved organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            OrganizationsErrorCode UnknownOrganization: no organization has the ID, the mother's ID, or the ID of the organization it merged into.
+            UnknownColour: a colour is not in the palette.
+            InvalidColours: there are not two to four stripes, or only one of the two Perkussion colours is set.
+            InvalidFoundingDate: a day without a month, a date that does not exist, or a year before 1000 or after the current year.
+            MotherCycle: the organization would be its own mother, or a mother of its mother.
+            InvalidMergedInto: the organization merged into is set while the status is not merged, or is the organization itself.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/organizations.delete:
+    post:
+      operationId: v1/organizations.delete
+      summary: Delete an organization.
+      description: >-
+        Deletes an organization that no other organization refers to. Needs organizations.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationIdReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationsDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            OrganizationsErrorCode UnknownOrganization: no organization has this ID.
+            StillReferenced: the organization is the mother of another, or another merged into it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -628,13 +698,266 @@ components:
         - name
         - city
       additionalProperties: false
+    OrganizationSaveRequest:
+      type: object
+      description: The organization to create or change.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+          description: The organization to change, or null for a new one.
+        organization:
+          $ref: "#/components/schemas/OrganizationInput"
+      required:
+        - id
+        - organization
+      additionalProperties: false
+    OrganizationInput:
+      type: object
+      description: >-
+        Every field of an organization. Texts are trimmed; an empty optional text is stored as none.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: "\\S"
+          description: The name, such as Askania-Burgundia.
+        abbreviation:
+          type:
+            - string
+            - "null"
+          maxLength: 30
+          description: The Kürzel, such as Ask-Bg, or null without one.
+        type:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+          description: The type, such as KStV or Ortszirkel, or null without one.
+        umbrella:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+          description: The Dachverband, such as KV, or null without one.
+        umbrellaNumber:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+          description: The organization's number in its Dachverband, or null without one.
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
+          description: The city, which tells apart organizations of the same name.
+        addressExtra:
+          type:
+            - string
+            - "null"
+          maxLength: 150
+          description: The Zusatz of the address, such as c/o and the spokesperson of an Ortszirkel, or null without one.
+        street:
+          type:
+            - string
+            - "null"
+          maxLength: 150
+          description: The street and house number, or null without one.
+        postalCode:
+          type:
+            - string
+            - "null"
+          maxLength: 10
+          description: The postal code, or null without one.
+        locality:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+          description: The town of the address, or null without one.
+        phone:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+          description: The phone number, or null without one.
+        email:
+          type:
+            - string
+            - "null"
+          maxLength: 150
+          description: The e-mail address, or null without one.
+        website:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+          description: The address of its website, or null without one.
+        founded:
+          type:
+            - object
+            - "null"
+          description: The founding date, of which only the year is required, or null while unknown.
+          properties:
+            year:
+              type: integer
+            month:
+              type:
+                - integer
+                - "null"
+              description: The month, or null without a known month.
+            day:
+              type:
+                - integer
+                - "null"
+              description: The day, or null without a known day; only with a month.
+          required:
+            - year
+            - month
+            - day
+          additionalProperties: false
+        motto:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+          description: The Wahlspruch, or null without one.
+        colourVerse:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+          description: The Farbenstrophe with its line breaks, or null without one.
+        anthem:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+          description: The Bundeslied with its line breaks, or null without one.
+        foxVerse:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+          description: The Fuchsenstrophe with its line breaks, or null without one.
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - dissolved
+            - merged
+          description: Aktiv, vertagt, aufgelöst, or fusioniert.
+        motherId:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+          description: The mother organization, or null without one.
+        mergedIntoId:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+          description: The organization it merged into, only with the status merged, or null.
+        colours:
+          type:
+            - object
+            - "null"
+          description: The organization's colours by the IDs of the palette, or null without colours.
+          properties:
+            stripes:
+              type: array
+              description: The stripes from top to bottom.
+              items:
+                type: string
+                maxLength: 36
+            groundId:
+              type:
+                - string
+                - "null"
+              maxLength: 36
+              description: The Grund, or null without one.
+            percussionTopId:
+              type:
+                - string
+                - "null"
+              maxLength: 36
+              description: The Perkussion at the top, or null without one; set together with the one at the bottom.
+            percussionBottomId:
+              type:
+                - string
+                - "null"
+              maxLength: 36
+              description: The Perkussion at the bottom, or null without one; set together with the one at the top.
+          required:
+            - stripes
+            - groundId
+            - percussionTopId
+            - percussionBottomId
+          additionalProperties: false
+      required:
+        - name
+        - abbreviation
+        - type
+        - umbrella
+        - umbrellaNumber
+        - city
+        - addressExtra
+        - street
+        - postalCode
+        - locality
+        - phone
+        - email
+        - website
+        - founded
+        - motto
+        - colourVerse
+        - anthem
+        - foxVerse
+        - status
+        - motherId
+        - mergedIntoId
+        - colours
+      additionalProperties: false
+    OrganizationIdReference:
+      type: object
+      description: Which organization to delete.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    OrganizationsDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
     OrganizationsErrorCode:
       type: integer
       description: The business error codes of the Organizations feature (ADR 032).
       enum:
         - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
       x-enum-varnames:
         - UnknownOrganization
+        - UnknownColour
+        - InvalidColours
+        - InvalidFoundingDate
+        - MotherCycle
+        - InvalidMergedInto
+        - StillReferenced
     ColourRef:
       type: object
       description: A colour of the palette as an organization's colours use it.

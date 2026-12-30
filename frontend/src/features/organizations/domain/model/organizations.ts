@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * A colour of the palette as an organization's colours use it: its name,
  * such as "Grün", the stem of the adjective it forms, such as "golden"
@@ -116,3 +118,72 @@ export type Organization = OrganizationSummary & {
   readonly mergedFrom: readonly OrganizationLink[];
   readonly contact: ContactDetails | null;
 };
+
+/**
+ * An organization's colours as they are saved: the IDs of the palette's
+ * colours for two to four stripes from top to bottom, the Grund, and the
+ * Perkussion, which is set at both ends or at neither.
+ */
+export type ColourChoice = {
+  readonly stripeIds: readonly string[];
+  readonly groundId: string | null;
+  readonly percussionTopId: string | null;
+  readonly percussionBottomId: string | null;
+};
+
+/**
+ * Every field of an organization as it is saved. The server trims texts
+ * and saves an empty optional text as none; mergedIntoId is set only
+ * with the status merged. colours is null without colours.
+ */
+export type OrganizationInput = {
+  readonly name: string;
+  readonly abbreviation: string | null;
+  readonly type: string | null;
+  readonly umbrella: string | null;
+  readonly umbrellaNumber: string | null;
+  readonly city: string;
+  readonly contact: ContactDetails;
+  readonly website: string | null;
+  readonly founded: FoundingDate | null;
+  readonly motto: string | null;
+  readonly colourVerse: string | null;
+  readonly anthem: string | null;
+  readonly foxVerse: string | null;
+  readonly status: OrganizationStatus;
+  readonly motherId: string | null;
+  readonly mergedIntoId: string | null;
+  readonly colours: ColourChoice | null;
+};
+
+/**
+ * Why the server refused to save an organization: it, its mother, or
+ * the organization it merged into is gone; a colour is not in the
+ * palette; the colours have not two to four stripes or a Perkussion at
+ * one end only; the founding date does not exist; the organization would
+ * be a mother of itself; or it merged into another without the status
+ * merged, or into itself.
+ */
+export type SaveRefusal =
+  | "unknown-organization"
+  | "unknown-colour"
+  | "invalid-colours"
+  | "invalid-founding-date"
+  | "mother-cycle"
+  | "invalid-merged-into";
+
+/** How saving an organization ended: saved, refused, or failed. */
+export type SaveOutcome =
+  | { readonly kind: "saved"; readonly organization: Organization }
+  | { readonly kind: SaveRefusal }
+  | RequestFailure;
+
+/**
+ * How deleting an organization ended: deleted, refused because it is
+ * gone or another organization refers to it as its mother or as the one
+ * it merged into, or failed.
+ */
+export type DeleteOutcome =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "unknown-organization" | "still-referenced" }
+  | RequestFailure;

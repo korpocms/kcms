@@ -889,7 +889,7 @@ final class Kernel implements Entry
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->organizations ??= new OrganizationsFacade($persistence, $this->security(), $this->log()->channel('organizations'));
+        return null === $persistence ? null : $this->organizations ??= new OrganizationsFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('organizations'));
     }
 
     /**

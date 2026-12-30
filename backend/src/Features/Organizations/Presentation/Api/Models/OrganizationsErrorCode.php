@@ -12,4 +12,10 @@ namespace Kcms\Features\Organizations\Presentation\Api\Models;
 enum OrganizationsErrorCode: int
 {
     case UnknownOrganization = 1;
+    case UnknownColour = 2;
+    case InvalidColours = 3;
+    case InvalidFoundingDate = 4;
+    case MotherCycle = 5;
+    case InvalidMergedInto = 6;
+    case StillReferenced = 7;
 }

@@ -87,7 +87,37 @@ final class OrganizationsModel
 
     public static function unknownOrganization(): Problem
     {
-        return Problem::businessError(OrganizationsErrorCode::UnknownOrganization->value, 'No organization has this slug.');
+        return Problem::businessError(OrganizationsErrorCode::UnknownOrganization->value, 'No organization has this slug or ID.');
+    }
+
+    public static function unknownColour(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::UnknownColour->value, 'A colour is not in the palette.');
+    }
+
+    public static function invalidColours(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::InvalidColours->value, 'The colours need two to four stripes and a Perkussion at both ends or at neither.');
+    }
+
+    public static function invalidFoundingDate(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::InvalidFoundingDate->value, 'The founding date does not exist.');
+    }
+
+    public static function motherCycle(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::MotherCycle->value, 'The organization would be a mother of itself.');
+    }
+
+    public static function invalidMergedInto(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::InvalidMergedInto->value, 'Only a merged organization merged into another one.');
+    }
+
+    public static function stillReferenced(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::StillReferenced->value, 'Another organization refers to this one.');
     }
 
     private static function link(OrganizationLinkView $link): OrganizationLink

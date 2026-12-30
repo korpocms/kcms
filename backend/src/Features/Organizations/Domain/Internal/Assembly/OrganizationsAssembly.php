@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\Domain\Internal\Assembly;
 
+use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Organizations\DataAccess\SqlOrganizationStore;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationRegister;
@@ -21,12 +22,13 @@ final class OrganizationsAssembly
 
     public function __construct(
         private readonly Persistence $persistence,
+        private readonly Clock $clock,
         private readonly LoggerInterface $logger,
     ) {}
 
     public function register(): OrganizationRegister
     {
-        return $this->register ??= new OrganizationRegister($this->store());
+        return $this->register ??= new OrganizationRegister($this->store(), $this->clock);
     }
 
     private function store(): OrganizationStore

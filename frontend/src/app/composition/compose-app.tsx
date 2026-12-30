@@ -147,6 +147,9 @@ export function composeApp(): ReactElement {
             seesOrganizations: session.permissions.includes(
               OrganizationsPermission.View,
             ),
+            managesOrganizations: session.permissions.includes(
+              OrganizationsPermission.Manage,
+            ),
             editsPages: session.permissions.includes(WebsitePermission.Edit),
             publishesPages: session.permissions.includes(
               WebsitePermission.Publish,

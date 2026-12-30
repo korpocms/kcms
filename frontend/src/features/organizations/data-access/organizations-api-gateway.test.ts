@@ -145,3 +145,147 @@ describe("the page of an organization", () => {
     }
   });
 });
+
+describe("changing the register", () => {
+  const saved = {
+    id: "o-1",
+    slug: "zollern-tuebingen",
+    type: "KStV",
+    name: "Zollern",
+    abbreviation: null,
+    city: "Tübingen",
+    umbrella: null,
+    umbrellaNumber: null,
+    status: "active",
+    colours: null,
+    founded: { year: 1871, month: null, day: null },
+    website: null,
+    motto: null,
+    colourVerse: null,
+    anthem: null,
+    foxVerse: null,
+    mother: null,
+    mergedInto: null,
+    daughters: [],
+    mergedFrom: [],
+    contact: null,
+  };
+  const input = {
+    name: "Zollern",
+    abbreviation: null,
+    type: "KStV",
+    umbrella: null,
+    umbrellaNumber: null,
+    city: "Tübingen",
+    contact: {
+      addressExtra: null,
+      street: "Gartenstraße 1",
+      postalCode: null,
+      locality: null,
+      phone: null,
+      email: null,
+    },
+    website: null,
+    founded: { year: 1871, month: null, day: null },
+    motto: null,
+    colourVerse: null,
+    anthem: null,
+    foxVerse: null,
+    status: "active",
+    motherId: null,
+    mergedIntoId: null,
+    colours: {
+      stripeIds: ["c-black", "c-gold"],
+      groundId: null,
+      percussionTopId: null,
+      percussionBottomId: null,
+    },
+  } as const;
+
+  it("saves every field once, with the contact details and colours flat", async () => {
+    const { call, gateway } = gatewayFor({
+      kind: "success",
+      data: { organization: saved },
+    });
+    await expect(gateway.save(null, input)).resolves.toEqual({
+      kind: "saved",
+      organization: saved,
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/organizations.save",
+      {
+        id: null,
+        organization: {
+          name: "Zollern",
+          abbreviation: null,
+          type: "KStV",
+          umbrella: null,
+          umbrellaNumber: null,
+          city: "Tübingen",
+          addressExtra: null,
+          street: "Gartenstraße 1",
+          postalCode: null,
+          locality: null,
+          phone: null,
+          email: null,
+          website: null,
+          founded: { year: 1871, month: null, day: null },
+          motto: null,
+          colourVerse: null,
+          anthem: null,
+          foxVerse: null,
+          status: "active",
+          motherId: null,
+          mergedIntoId: null,
+          colours: {
+            stripes: ["c-black", "c-gold"],
+            groundId: null,
+            percussionTopId: null,
+            percussionBottomId: null,
+          },
+        },
+      },
+      { retries: 0 },
+    );
+  });
+
+  it("names each refusal of saving and passes other failures on", async () => {
+    const refusals = [
+      [1, "unknown-organization"],
+      [2, "unknown-colour"],
+      [3, "invalid-colours"],
+      [4, "invalid-founding-date"],
+      [5, "mother-cycle"],
+      [6, "invalid-merged-into"],
+    ] as const;
+    for (const [code, kind] of refusals) {
+      const { gateway } = gatewayFor(serverError(422, code));
+      await expect(gateway.save("o-1", input)).resolves.toEqual({ kind });
+    }
+    for (const failure of [serverError(422, 7), serverError(400, null)]) {
+      const { gateway } = gatewayFor(failure);
+      await expect(gateway.save("o-1", input)).resolves.toEqual(failure);
+    }
+  });
+
+  it("deletes an organization", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: {} });
+    await expect(gateway.delete("o-1")).resolves.toEqual({ kind: "deleted" });
+    expect(call).toHaveBeenCalledWith("v1/organizations.delete", { id: "o-1" });
+  });
+
+  it("names the refusals of deleting and passes other failures on", async () => {
+    const unknown = gatewayFor(serverError(422, 1)).gateway;
+    await expect(unknown.delete("o-1")).resolves.toEqual({
+      kind: "unknown-organization",
+    });
+    const referenced = gatewayFor(serverError(422, 7)).gateway;
+    await expect(referenced.delete("o-1")).resolves.toEqual({
+      kind: "still-referenced",
+    });
+    const { gateway } = gatewayFor({ kind: "unreachable" });
+    await expect(gateway.delete("o-1")).resolves.toEqual({
+      kind: "unreachable",
+    });
+  });
+});

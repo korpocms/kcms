@@ -46,13 +46,17 @@ import type { TableSelectionRole } from "./roles/table-selection-role.ts";
 
 /**
  * A column of a table: its id, its heading, where its content lines up,
- * and whether the table can be sorted by it.
+ * and whether the table can be sorted by it. The row header, which names
+ * each row for assistive technology, is the first column unless another
+ * one is marked with isRowHeader, such as a name after a column of
+ * colour bands.
  */
 export type TableColumn = {
   readonly id: string;
   readonly label: string;
   readonly align?: TableAlignRole;
   readonly isSortable?: boolean;
+  readonly isRowHeader?: boolean;
 };
 
 /**
@@ -123,6 +127,8 @@ export type AtomTableProps = {
 export function AtomTable(props: AtomTableProps): ReactElement {
   const selection = props.selection ?? "none";
   const multiple = selection === "multiple";
+  const marked = props.columns.findIndex((entry) => entry.isRowHeader === true);
+  const rowHeaderIndex = marked === -1 ? 0 : marked;
   const expandable = props.rows.some((entry) => entry.detail !== undefined);
   const onMove = props.onMove;
   const columnCount =
@@ -207,7 +213,7 @@ export function AtomTable(props: AtomTableProps): ReactElement {
             <Column
               key={entry.id}
               id={entry.id}
-              isRowHeader={index === 0}
+              isRowHeader={index === rowHeaderIndex}
               allowsSorting={entry.isSortable}
               className={`${column} ${alignOf(index)}`}
             >

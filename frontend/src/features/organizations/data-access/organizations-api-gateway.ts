@@ -3,9 +3,13 @@ import type { RequestResult } from "../../../core/result/public-api/request-resu
 import type {
   ColourRef,
   Colours,
+  DeleteOutcome,
   Organization,
+  OrganizationInput,
   OrganizationLink,
   OrganizationSummary,
+  SaveOutcome,
+  SaveRefusal,
 } from "../domain/model/organizations";
 import type { OrganizationsGateway } from "../domain/ports/organizations-gateway";
 import type { components, operations } from "./organizations-api-types";
@@ -18,10 +22,26 @@ type WireColours = NonNullable<Schemas["OrganizationSummary"]["colours"]>;
 const UNPROCESSABLE = 422;
 /** OrganizationsErrorCode UnknownOrganization of the Organizations API spec. */
 const UNKNOWN_ORGANIZATION = 1;
+/** OrganizationsErrorCode StillReferenced of the Organizations API spec. */
+const STILL_REFERENCED = 7;
+
+/** The OrganizationsErrorCode of saving, by code. */
+const SAVE_REFUSALS: ReadonlyMap<number, SaveRefusal> = new Map([
+  [UNKNOWN_ORGANIZATION, "unknown-organization"],
+  [2, "unknown-colour"],
+  [3, "invalid-colours"],
+  [4, "invalid-founding-date"],
+  [5, "mother-cycle"],
+  [6, "invalid-merged-into"],
+]);
+
+/** Sent once: a repetition could create the organization twice. */
+const ONCE = { retries: 0 };
 
 /**
  * The OrganizationsGateway on the Organizations operations of the API
- * (PRD 015). Every failure is passed on.
+ * (PRD 015). The refusals of saving and deleting get their kinds; every
+ * other failure is passed on.
  */
 export function createOrganizationsApiGateway(
   rpc: RpcClient,
@@ -60,6 +80,87 @@ export function createOrganizationsApiGateway(
         ? { kind: "success", data: null }
         : result;
     },
+    async save(id, organization): Promise<SaveOutcome> {
+      const body: Body<"v1/organizations.save"> = {
+        id,
+        organization: inputOf(organization),
+      };
+      const result = await rpc.call<Schemas["OrganizationPage"]>(
+        "v1/organizations.save",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return {
+          kind: "saved",
+          organization: organizationOf(result.data.organization),
+        };
+      }
+      const refusal =
+        result.kind === "serverError" && result.status === UNPROCESSABLE
+          ? SAVE_REFUSALS.get(result.code ?? 0)
+          : undefined;
+      return refusal === undefined ? result : { kind: refusal };
+    },
+    async delete(id): Promise<DeleteOutcome> {
+      const body: Body<"v1/organizations.delete"> = { id };
+      const result = await rpc.call<unknown>("v1/organizations.delete", body);
+      if (result.kind === "success") {
+        return { kind: "deleted" };
+      }
+      if (result.kind !== "serverError" || result.status !== UNPROCESSABLE) {
+        return result;
+      }
+      switch (result.code) {
+        case UNKNOWN_ORGANIZATION:
+          return { kind: "unknown-organization" };
+        case STILL_REFERENCED:
+          return { kind: "still-referenced" };
+        default:
+          return result;
+      }
+    },
+  };
+}
+
+function inputOf(
+  organization: OrganizationInput,
+): Schemas["OrganizationInput"] {
+  const { contact, founded, colours } = organization;
+  return {
+    name: organization.name,
+    abbreviation: organization.abbreviation,
+    type: organization.type,
+    umbrella: organization.umbrella,
+    umbrellaNumber: organization.umbrellaNumber,
+    city: organization.city,
+    addressExtra: contact.addressExtra,
+    street: contact.street,
+    postalCode: contact.postalCode,
+    locality: contact.locality,
+    phone: contact.phone,
+    email: contact.email,
+    website: organization.website,
+    founded:
+      founded === null
+        ? null
+        : { year: founded.year, month: founded.month, day: founded.day },
+    motto: organization.motto,
+    colourVerse: organization.colourVerse,
+    anthem: organization.anthem,
+    foxVerse: organization.foxVerse,
+    status: organization.status,
+    motherId: organization.motherId,
+    mergedIntoId: organization.mergedIntoId,
+    colours:
+      colours === null
+        ? null
+        : {
+            stripes: [...colours.stripeIds],
+            groundId: colours.groundId,
+            percussionTopId: colours.percussionTopId,
+            percussionBottomId: colours.percussionBottomId,
+          },
   };
 }
 

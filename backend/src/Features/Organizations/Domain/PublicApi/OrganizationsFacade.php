@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\Domain\PublicApi;
 
+use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Organizations\Domain\Internal\Assembly\OrganizationsAssembly;
+use Kcms\Features\Organizations\Domain\Internal\DeleteOrganizationFailure as RegisterDeleteFailure;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationFailure as RegisterOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationSummariesFailure;
+use Kcms\Features\Organizations\Domain\Internal\SaveOrganizationFailure as RegisterSaveFailure;
+use Kcms\Features\Organizations\Domain\Model\ColourChoice;
 use Kcms\Features\Organizations\Domain\Model\ColourRef;
 use Kcms\Features\Organizations\Domain\Model\Colours;
 use Kcms\Features\Organizations\Domain\Model\ContactDetails;
+use Kcms\Features\Organizations\Domain\Model\FoundingDate;
+use Kcms\Features\Organizations\Domain\Model\Organization;
+use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
 use Kcms\Features\Organizations\Domain\Model\OrganizationLink;
+use Kcms\Features\Organizations\Domain\Model\OrganizationStatus;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
 use Psr\Log\LoggerInterface;
 
@@ -20,7 +28,7 @@ use Psr\Log\LoggerInterface;
  * The register of Korporationen (PRD 015): Verbindungen, Ortszirkel, and
  * Ortskartelle with their colours. Seeing the register needs
  * organizations.view; its contact details also need
- * organizations.contacts.
+ * organizations.contacts; changing it needs organizations.manage.
  */
 final class OrganizationsFacade
 {
@@ -28,6 +36,7 @@ final class OrganizationsFacade
 
     public function __construct(
         private readonly Persistence $persistence,
+        private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
     ) {}
@@ -70,6 +79,94 @@ final class OrganizationsFacade
                 RegisterOrganizationFailure::DatabaseFailed => OrganizationUnavailable::DatabaseFailed,
             };
         }
+
+        return $this->view($organization);
+    }
+
+    /**
+     * Creates an organization when the ID is null, with a slug made from
+     * its name and city, or replaces every field of the organization with
+     * the ID, its colours too; its slug stays. Returns the saved
+     * organization as its page shows it.
+     */
+    #[\NoDiscard]
+    public function save(?string $id, OrganizationInput $input): OrganizationView|SaveOrganizationFailure
+    {
+        $denied = $this->security->require(OrganizationsPermission::Manage);
+        if (null !== $denied) {
+            return new SaveOrganizationDenied($denied->principalIsAnonymous);
+        }
+        $status = OrganizationStatus::tryFrom($input->status);
+        if (null === $status) {
+            return SaveOrganizationRefused::InvalidStatus;
+        }
+        $founded = $input->founded;
+        $colours = $input->colours;
+        $contact = $input->contact;
+        $saved = $this->assembly()->register()->save($id, new OrganizationDraft(
+            $input->name,
+            $input->abbreviation,
+            $input->type,
+            $input->umbrella,
+            $input->umbrellaNumber,
+            $input->city,
+            new ContactDetails($contact->addressExtra, $contact->street, $contact->postalCode, $contact->locality, $contact->phone, $contact->email),
+            $input->website,
+            null === $founded ? null : new FoundingDate($founded->year, $founded->month, $founded->day),
+            $input->motto,
+            $input->colourVerse,
+            $input->anthem,
+            $input->foxVerse,
+            $status,
+            $input->motherId,
+            $input->mergedIntoId,
+            null === $colours ? null : new ColourChoice($colours->stripeIds, $colours->groundId, $colours->percussionTopId, $colours->percussionBottomId),
+        ));
+        if ($saved instanceof RegisterSaveFailure) {
+            return match ($saved) {
+                RegisterSaveFailure::UnknownOrganization => SaveOrganizationRefused::UnknownOrganization,
+                RegisterSaveFailure::NameMissing => SaveOrganizationRefused::NameMissing,
+                RegisterSaveFailure::CityMissing => SaveOrganizationRefused::CityMissing,
+                RegisterSaveFailure::InvalidFoundingDate => SaveOrganizationRefused::InvalidFoundingDate,
+                RegisterSaveFailure::InvalidColours => SaveOrganizationRefused::InvalidColours,
+                RegisterSaveFailure::UnknownColour => SaveOrganizationRefused::UnknownColour,
+                RegisterSaveFailure::MotherCycle => SaveOrganizationRefused::MotherCycle,
+                RegisterSaveFailure::InvalidMergedInto => SaveOrganizationRefused::InvalidMergedInto,
+                RegisterSaveFailure::RandomnessFailed => SaveOrganizationUnavailable::RandomnessFailed,
+                RegisterSaveFailure::DatabaseFailed => SaveOrganizationUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $this->view($saved);
+    }
+
+    /**
+     * Deletes the organization unless it is the mother of another or
+     * another merged into it.
+     */
+    #[\NoDiscard]
+    public function delete(string $id): ?DeleteOrganizationFailure
+    {
+        $denied = $this->security->require(OrganizationsPermission::Manage);
+        if (null !== $denied) {
+            return new DeleteOrganizationDenied($denied->principalIsAnonymous);
+        }
+        $deleted = $this->assembly()->register()->delete($id);
+
+        return match ($deleted) {
+            null => null,
+            RegisterDeleteFailure::UnknownOrganization => DeleteOrganizationRefused::UnknownOrganization,
+            RegisterDeleteFailure::StillReferenced => DeleteOrganizationRefused::StillReferenced,
+            RegisterDeleteFailure::DatabaseFailed => DeleteOrganizationUnavailable::DatabaseFailed,
+        };
+    }
+
+    /**
+     * The organization as its page shows it, with its contact details
+     * only for a caller who holds organizations.contacts.
+     */
+    private function view(Organization $organization): OrganizationView
+    {
         $founded = $organization->founded;
 
         return new OrganizationView(
@@ -131,6 +228,6 @@ final class OrganizationsFacade
 
     private function assembly(): OrganizationsAssembly
     {
-        return $this->assembly ??= new OrganizationsAssembly($this->persistence, $this->logger);
+        return $this->assembly ??= new OrganizationsAssembly($this->persistence, $this->clock, $this->logger);
     }
 }

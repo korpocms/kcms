@@ -1,5 +1,11 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
-import type { Organization, OrganizationSummary } from "../model/organizations";
+import type {
+  DeleteOutcome,
+  Organization,
+  OrganizationInput,
+  OrganizationSummary,
+  SaveOutcome,
+} from "../model/organizations";
 
 /**
  * The Organizations operations of the API, which the data access layer
@@ -18,4 +24,14 @@ export type OrganizationsGateway = {
     slug: string,
     signal: AbortSignal,
   ): Promise<RequestResult<Organization | null>>;
+  /**
+   * Creates an organization when the ID is null, otherwise replaces
+   * every field of the one with the ID.
+   */
+  save(
+    id: string | null,
+    organization: OrganizationInput,
+  ): Promise<SaveOutcome>;
+  /** Deletes the organization unless another refers to it. */
+  delete(id: string): Promise<DeleteOutcome>;
 };

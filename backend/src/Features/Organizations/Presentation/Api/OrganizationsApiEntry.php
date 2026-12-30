@@ -8,8 +8,10 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsDeleteController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsGetController;
 use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsListController;
+use Kcms\Features\Organizations\Presentation\Api\Controllers\OrganizationsSaveController;
 
 /**
  * The API operations of the Organizations feature (Presentation/Api/openapi.yaml).
@@ -22,5 +24,7 @@ final readonly class OrganizationsApiEntry implements ApiRoutes
     {
         $operations->register('v1/organizations.list', fn (): OperationHandler => new OrganizationsListController($this->organizations));
         $operations->register('v1/organizations.get', fn (): OperationHandler => new OrganizationsGetController($this->organizations));
+        $operations->register('v1/organizations.save', fn (): OperationHandler => new OrganizationsSaveController($this->organizations));
+        $operations->register('v1/organizations.delete', fn (): OperationHandler => new OrganizationsDeleteController($this->organizations));
     }
 }
