@@ -167,6 +167,12 @@ the same source is recognized and updated, also when its name changed.
 A field that the file fills replaces the stored value, also one that was
 corrected by hand; a field that the file leaves empty never clears a
 stored value.
+An organization that no file brought, such as the own Verbindung added
+by hand, is taken over by an import that brings an organization of the
+same name and city. The file then replaces all of its fields, also
+clearing those the file leaves empty, and the import warns about it
+before anything is saved. From then on it counts as imported from that
+file's source.
 A colour that the palette does not know is added to the palette without
 a drawing colour, and the import names it, so it can be filled in.
 
