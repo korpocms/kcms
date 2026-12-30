@@ -292,7 +292,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Add a device.
-     * @description Adds a device to the caller's account and returns the password that its contacts app logs in with (ADR 046), once: only its hash is stored. Needs a session and no permission; a device gets no more than its account may see.
+     * @description Adds a device to the caller's account and returns the password that its apps log in with (ADR 046), once: only its hash is stored. Needs a session and no permission; a device gets no more than its account may see.
      */
     readonly post: operations["v1/access.devices.create"];
     readonly delete?: never;
