@@ -2,12 +2,19 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createOrganizationsAssembly } from "../internal/assembly/organizations-assembly";
 import { colourBand } from "../model/colour-band";
-import { colourText } from "../model/colour-text";
+import {
+  colourText,
+  groundPhrase,
+  percussionPhrase,
+} from "../model/colour-text";
 import { foundingDateText } from "../model/founding-date";
 import type {
   BandPart,
   ColourChoice,
+  ColourInput,
+  ColourRef,
   Colours,
+  DeleteColourOutcome,
   DeleteOutcome,
   FoundingDate,
   Organization,
@@ -15,6 +22,8 @@ import type {
   OrganizationLink,
   OrganizationStatus,
   OrganizationSummary,
+  PaletteColour,
+  SaveColourOutcome,
   SaveOutcome,
 } from "../model/organizations";
 
@@ -54,6 +63,30 @@ export type OrganizationSaveOutcome = SaveOutcome;
 /** How deleting an organization ended: deleted, refused, or failed. */
 export type OrganizationDeleteOutcome = DeleteOutcome;
 
+/** A colour as the organizations' colours use it. */
+export type ColourRefEntry = ColourRef;
+
+/** A colour of the palette with its spellings and how many use it. */
+export type PaletteColourEntry = PaletteColour;
+
+/** A colour of the palette as it is saved. */
+export type ColourInputEntry = ColourInput;
+
+/** How saving a colour ended: saved, refused, or failed. */
+export type ColourSaveOutcome = SaveColourOutcome;
+
+/** How deleting a colour ended: deleted, refused, or failed. */
+export type ColourDeleteOutcome = DeleteColourOutcome;
+
+/**
+ * A colour as text in colours, inflected as it is there: "auf weißem
+ * Grund" and "mit weißer Perkussion".
+ */
+export type ColourPhrases = {
+  readonly ground: string;
+  readonly percussion: string;
+};
+
 /**
  * The Organizations feature for the rest of the frontend (PRD 015): the
  * register of Korporationen with their colours.
@@ -81,10 +114,31 @@ export type OrganizationsFacade = {
   ): Promise<OrganizationSaveOutcome>;
   /** Deletes the organization unless another refers to it. */
   delete(id: string): Promise<OrganizationDeleteOutcome>;
+  /** Every colour of the palette with its spellings and usage, by name. */
+  colours(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly PaletteColourEntry[]>>;
+  /**
+   * Creates a colour of the palette when the ID is null, otherwise
+   * replaces every field and the spellings of the one with the ID.
+   */
+  saveColour(
+    id: string | null,
+    colour: ColourInputEntry,
+  ): Promise<ColourSaveOutcome>;
+  /** Deletes the colour of the palette unless an organization uses it. */
+  deleteColour(id: string): Promise<ColourDeleteOutcome>;
   /** The parts of the band the colours are drawn as, from top to bottom. */
   band(colours: ColoursEntry): readonly BandPartEntry[];
   /** The colours as text, such as "Grün-Schwarz auf weißem Grund". */
   colourText(colours: ColoursEntry): string;
+  /**
+   * The colour as Grund and as Perkussion in the text of colours, its
+   * adjective inflected unless it takes no ending.
+   */
+  colourPhrases(
+    colour: Pick<ColourRefEntry, "adjective" | "invariable">,
+  ): ColourPhrases;
   /** The founding date as "06.12.1853", "12.1853", or "1853". */
   foundingDateText(date: FoundingDateEntry): string;
 };
@@ -100,8 +154,15 @@ export function createOrganizationsFacade(rpc: RpcClient): OrganizationsFacade {
       assembly.gateway().organization(slug, signal),
     save: (id, organization) => assembly.gateway().save(id, organization),
     delete: (id) => assembly.gateway().delete(id),
+    colours: (signal) => assembly.gateway().colours(signal),
+    saveColour: (id, colour) => assembly.gateway().saveColour(id, colour),
+    deleteColour: (id) => assembly.gateway().deleteColour(id),
     band: colourBand,
     colourText,
+    colourPhrases: (colour) => ({
+      ground: groundPhrase(colour),
+      percussion: percussionPhrase(colour),
+    }),
     foundingDateText,
   };
 }

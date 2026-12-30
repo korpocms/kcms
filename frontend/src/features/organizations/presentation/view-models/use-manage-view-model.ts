@@ -18,6 +18,7 @@ import type {
   OrganizationSaveOutcome,
   OrganizationsFacade,
   OrganizationSummaryEntry,
+  PaletteColourEntry,
 } from "../../domain/public-api/organizations-facade";
 import type {
   DirectoryColours,
@@ -25,6 +26,10 @@ import type {
   MaybeText,
 } from "../views/directory-view";
 import type {
+  ColourChange,
+  ColourEditorState,
+  ColourForm,
+  ColourProblems,
   EditorSection,
   FormProblems,
   FormTextField,
@@ -42,6 +47,16 @@ import type {
   OrganizationForm,
 } from "../views/manage-view";
 import type { OrganizationPageLink } from "../views/organization-page-view";
+import {
+  changeColourForm,
+  clearColourProblem,
+  colourChoiceOfForm,
+  colourFormOf,
+  colourPreview,
+  colourProblems,
+  hasColourProblems,
+  noColourProblems,
+} from "./colour-form";
 import {
   byName,
   CURRENT_STATUSES,
@@ -64,12 +79,14 @@ import {
   ORGANIZATIONS_KEY,
   organizationRead,
   organizationsRead,
+  paletteRead,
 } from "./organization-queries";
 
 /**
  * The editor as the model keeps it: its section, the organization it
  * changes, null for a new one, the colours that organization keeps, the
- * form, and its problems.
+ * form, and its problems, and the colours as the colour editor holds
+ * them, with their problems.
  */
 type Editor = {
   readonly kind: "edit";
@@ -78,6 +95,8 @@ type Editor = {
   readonly colours: ColourChoiceEntry | null;
   readonly form: OrganizationForm;
   readonly problems: FormProblems;
+  readonly colourForm: ColourForm;
+  readonly colourProblems: ColourProblems;
 };
 
 type Dialog =
@@ -98,15 +117,17 @@ const PROBLEM_OF: Partial<Record<FormTextField, keyof FormProblems>> = {
  * The state and actions of the management of the register (PRD 015):
  * the organizations, searched and filtered, the chosen one's record
  * beside them, the one editor that creates an organization and changes
- * a section of the chosen one, and deleting it after asking.
- * organizationHref is the address of an organization's page; onOpenPage
- * opens the page of the organization with the slug.
+ * a section of the chosen one, its colours too, and deleting it after
+ * asking. organizationHref is the address of an organization's page;
+ * onOpenPage opens the page of the organization with the slug, and
+ * onOpenPalette the palette.
  */
 export function useManageViewModel(
   facade: OrganizationsFacade,
   links: {
     readonly organizationHref: (slug: string) => string;
     readonly onOpenPage: (slug: string) => void;
+    readonly onOpenPalette: () => void;
   },
 ) {
   const cache = useReadCache();
@@ -138,6 +159,12 @@ export function useManageViewModel(
     selected === undefined ? null : organizationRead(facade, selected.slug),
   );
   const loadedRecord = record.kind === "loaded" ? record.data : null;
+  // Only the colour editor needs the palette.
+  const palette = useRead(
+    dialog.kind === "edit" && dialog.section === "colours"
+      ? paletteRead(facade)
+      : null,
+  );
   const nextKey = () => {
     const key = changes + 1;
     setChanges(key);
@@ -218,7 +245,9 @@ export function useManageViewModel(
     detail: detailState(selectedId, selected, record, (organization) =>
       recordOf(organization, facade, links.organizationHref),
     ),
-    dialog: dialogState(dialog, all, loadedRecord),
+    dialog: dialogState(dialog, all, loadedRecord, (editor) =>
+      colourEditorState(editor, palette, facade),
+    ),
     notice,
     toast,
     busy: busy ? "pending" : "enabled",
@@ -253,6 +282,8 @@ export function useManageViewModel(
         colours: null,
         form: EMPTY_FORM,
         problems: NO_PROBLEMS,
+        colourForm: colourFormOf(null),
+        colourProblems: noColourProblems(colourFormOf(null)),
       });
     },
     onEdit: (section: Exclude<EditorSection, "create">) => {
@@ -267,6 +298,8 @@ export function useManageViewModel(
         colours: colourChoiceOf(loadedRecord.colours),
         form: formOf(loadedRecord),
         problems: NO_PROBLEMS,
+        colourForm: colourFormOf(loadedRecord.colours),
+        colourProblems: noColourProblems(colourFormOf(loadedRecord.colours)),
       });
     },
     onDelete: () => {
@@ -313,6 +346,13 @@ export function useManageViewModel(
               problems: { ...open.problems, mergedInto: "none" },
             },
       ),
+    onColourChange: (change: ColourChange) =>
+      edit((open) => ({
+        ...open,
+        colourForm: changeColourForm(open.colourForm, change),
+        colourProblems: clearColourProblem(open.colourProblems, change),
+      })),
+    onOpenPalette: links.onOpenPalette,
     onDialogSubmit: () => {
       if (busy) {
         return;
@@ -325,14 +365,22 @@ export function useManageViewModel(
           return;
         case "edit": {
           const problems = formProblems(dialog.form);
-          if (hasProblems(problems)) {
-            setDialog({ ...dialog, problems });
+          const colours = colourProblems(dialog.colourForm);
+          if (hasProblems(problems) || hasColourProblems(colours)) {
+            setDialog({ ...dialog, problems, colourProblems: colours });
             return;
           }
           setNotice("none");
+          // Only the colour editor changes the colours; every other
+          // section keeps them.
           save.start({
             id: dialog.id,
-            organization: inputOf(dialog.form, dialog.colours),
+            organization: inputOf(
+              dialog.form,
+              dialog.section === "colours"
+                ? colourChoiceOfForm(dialog.colourForm)
+                : dialog.colours,
+            ),
           });
           return;
         }
@@ -379,6 +427,55 @@ function multi(
   }
   const { options: _options, ...rest } = section;
   return rest;
+}
+
+/**
+ * The colour editor of the editor: loading or failed with the palette,
+ * then the colours to choose from with their swatches, at most four and
+ * at least two stripes, and the live preview.
+ */
+function colourEditorState(
+  editor: Editor,
+  palette: ReadState<readonly PaletteColourEntry[]>,
+  facade: Pick<OrganizationsFacade, "band" | "colourText">,
+): ColourEditorState {
+  switch (palette.kind) {
+    case "idle":
+    case "loading":
+      return { kind: "loading" };
+    case "failed":
+      return { kind: "failed" };
+    case "loaded": {
+      const form = editor.colourForm;
+      const problems = editor.colourProblems;
+      return {
+        kind: "loaded",
+        hasColours: form.hasColours,
+        stripes: form.stripeIds.map((id, index) => ({
+          id,
+          problem: problems.stripes[index] ?? "none",
+        })),
+        groundId: form.groundId,
+        percussion: form.percussion,
+        percussionTop: {
+          id: form.percussionTopId,
+          problem: problems.percussionTop,
+        },
+        percussionBottom: {
+          id: form.percussionBottomId,
+          problem: problems.percussionBottom,
+        },
+        options: palette.data.map((colour) => ({
+          id: colour.id,
+          name: colour.name,
+          drawing: colour.drawing,
+        })),
+        addStripe: form.stripeIds.length < 4 ? "enabled" : "disabled",
+        removeStripe: form.stripeIds.length > 2 ? "enabled" : "disabled",
+        preview: colourPreview(form, palette.data, facade),
+      };
+    }
+  }
 }
 
 function statusOf(value: string, fallback: ManageStatus): ManageStatus {
@@ -437,6 +534,7 @@ function dialogState(
   dialog: Dialog,
   organizations: readonly OrganizationSummaryEntry[],
   record: OrganizationEntry | null,
+  colours: (editor: Editor) => ColourEditorState,
 ): ManageDialog {
   switch (dialog.kind) {
     case "none":
@@ -484,6 +582,7 @@ function dialogState(
                 name: duplicate.name,
                 city: duplicate.city,
               },
+        colours: colours(dialog),
       };
     }
   }

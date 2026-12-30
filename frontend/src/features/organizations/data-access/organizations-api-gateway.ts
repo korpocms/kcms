@@ -1,13 +1,18 @@
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type { RequestResult } from "../../../core/result/public-api/request-result";
 import type {
+  ColourInput,
   ColourRef,
   Colours,
+  DeleteColourOutcome,
   DeleteOutcome,
   Organization,
   OrganizationInput,
   OrganizationLink,
   OrganizationSummary,
+  PaletteColour,
+  SaveColourOutcome,
+  SaveColourRefusal,
   SaveOutcome,
   SaveRefusal,
 } from "../domain/model/organizations";
@@ -33,6 +38,19 @@ const SAVE_REFUSALS: ReadonlyMap<number, SaveRefusal> = new Map([
   [4, "invalid-founding-date"],
   [5, "mother-cycle"],
   [6, "invalid-merged-into"],
+]);
+
+/** OrganizationsErrorCode UnknownColour of the Organizations API spec. */
+const UNKNOWN_COLOUR = 2;
+/** OrganizationsErrorCode InUse of the Organizations API spec. */
+const IN_USE = 11;
+
+/** The OrganizationsErrorCode of saving a colour, by code. */
+const SAVE_COLOUR_REFUSALS: ReadonlyMap<number, SaveColourRefusal> = new Map([
+  [UNKNOWN_COLOUR, "unknown-colour"],
+  [8, "name-taken"],
+  [9, "alias-taken"],
+  [10, "invalid-drawing"],
 ]);
 
 /** Sent once: a repetition could create the organization twice. */
@@ -120,6 +138,79 @@ export function createOrganizationsApiGateway(
           return result;
       }
     },
+    async colours(signal): Promise<RequestResult<readonly PaletteColour[]>> {
+      const body: Body<"v1/organizations.colours.list"> = {};
+      const result = await rpc.call<Schemas["ColourList"]>(
+        "v1/organizations.colours.list",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.colours.map(paletteColourOf) }
+        : result;
+    },
+    async saveColour(id, colour): Promise<SaveColourOutcome> {
+      const body: Body<"v1/organizations.colours.save"> = {
+        id,
+        ...colourInputOf(colour),
+      };
+      const result = await rpc.call<Schemas["SavedColour"]>(
+        "v1/organizations.colours.save",
+        body,
+        ONCE,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", colour: paletteColourOf(result.data.colour) };
+      }
+      const refusal =
+        result.kind === "serverError" && result.status === UNPROCESSABLE
+          ? SAVE_COLOUR_REFUSALS.get(result.code ?? 0)
+          : undefined;
+      return refusal === undefined ? result : { kind: refusal };
+    },
+    async deleteColour(id): Promise<DeleteColourOutcome> {
+      const body: Body<"v1/organizations.colours.delete"> = { id };
+      const result = await rpc.call<unknown>(
+        "v1/organizations.colours.delete",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "deleted" };
+      }
+      if (result.kind !== "serverError" || result.status !== UNPROCESSABLE) {
+        return result;
+      }
+      switch (result.code) {
+        case UNKNOWN_COLOUR:
+          return { kind: "unknown-colour" };
+        case IN_USE:
+          return { kind: "in-use" };
+        default:
+          return result;
+      }
+    },
+  };
+}
+
+function colourInputOf(colour: ColourInput) {
+  return {
+    name: colour.name,
+    aliases: [...colour.aliases],
+    adjective: colour.adjective,
+    invariable: colour.invariable,
+    drawing: colour.drawing,
+  };
+}
+
+function paletteColourOf(colour: Schemas["Colour"]): PaletteColour {
+  return {
+    id: colour.id,
+    name: colour.name,
+    aliases: [...colour.aliases],
+    adjective: colour.adjective,
+    invariable: colour.invariable,
+    drawing: colour.drawing,
+    usage: colour.usage,
   };
 }
 

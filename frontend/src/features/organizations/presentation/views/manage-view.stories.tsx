@@ -1,6 +1,8 @@
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  type ColourEditorState,
+  type ColourOption,
   type ManageEditor,
   type ManageFilter,
   type ManageRecord,
@@ -230,8 +232,40 @@ const editor = (changes: Partial<ManageEditor>): ManageState["dialog"] => ({
     choices: [NONE, choice(ROWS[1] as ManageRow), choice(ROWS[2] as ManageRow)],
   },
   duplicate: { kind: "none" },
+  colours: { kind: "loading" },
   ...changes,
 });
+
+const OPTIONS: readonly ColourOption[] = [
+  { id: "c-black", name: "Schwarz", drawing: "#1C1B1F" },
+  { id: "c-green", name: "Grün", drawing: "#1E7B34" },
+  { id: "c-white", name: "Weiß", drawing: "#FFFFFF" },
+  { id: "c-silver", name: "Silber", drawing: "#C0C4CA" },
+  { id: "c-gold", name: "Gold", drawing: "#D4A72C" },
+  { id: "c-mint", name: "Mint", drawing: null },
+];
+
+const slot = (id: string) => ({ id, problem: "none" as const });
+
+/** The colours of Askania-Burgundia in the colour editor. */
+const COLOURS: Extract<ColourEditorState, { kind: "loaded" }> = {
+  kind: "loaded",
+  hasColours: true,
+  stripes: [slot("c-green"), slot("c-black")],
+  groundId: "c-white",
+  percussion: "same",
+  percussionTop: slot("c-silver"),
+  percussionBottom: slot("c-silver"),
+  options: OPTIONS,
+  addStripe: "enabled",
+  removeStripe: "disabled",
+  preview: BAND,
+};
+
+const colourEditor = (
+  changes: Partial<typeof COLOURS>,
+): ManageState["dialog"] =>
+  editor({ section: "colours", colours: { ...COLOURS, ...changes } });
 
 const meta = preview.meta({
   title: "Features/Organizations/Manage",
@@ -254,6 +288,8 @@ const meta = preview.meta({
     onStatusChange: fn(),
     onMotherChange: fn(),
     onMergedIntoChange: fn(),
+    onColourChange: fn(),
+    onOpenPalette: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -288,6 +324,18 @@ export const List = meta.story({
   },
 });
 
+/** The menu of the create button leads to the palette. */
+export const CreateMenu = meta.story({
+  play: async ({ canvas, args }) => {
+    const [menu] = canvas.getAllByRole("button", { name: "Weitere Aktionen" });
+    await userEvent.click(menu as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Farbpalette" }),
+    );
+    await expect(args.onOpenPalette).toHaveBeenCalled();
+  },
+});
+
 /** The chosen organization beside the list, every section with its editor. */
 export const WithRecord = meta.story({
   args: { state: { ...selected, toast: { kind: "saved", key: 1 } } },
@@ -302,6 +350,7 @@ export const WithRecord = meta.story({
       panel.getByRole("link", { name: "AV Rheno-Palatia · Köln" }),
     ).toHaveAttribute("href", "#rheno-palatia");
     for (const [title, section] of [
+      ["Farben", "colours"],
       ["Allgemeines", "general"],
       ["Kontakt", "contact"],
       ["Wahlspruch und Lieder", "songs"],
@@ -525,5 +574,131 @@ export const DeleteRefused = meta.story({
         topmost(canvasElement).getByText(/Sie ist Mutter einer anderen/),
       ).toBeVisible(),
     );
+  },
+});
+
+/** The colour editor of an organization without colours. */
+export const EditColoursNone = meta.story({
+  args: {
+    state: {
+      ...selected,
+      dialog: colourEditor({ hasColours: false, preview: { kind: "none" } }),
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(
+      dialog.getByRole("heading", { name: "Farben bearbeiten" }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("radio", { name: "Keine Farben" }),
+    ).toBeChecked();
+    await expect(
+      dialog.queryByRole("combobox", { name: "1. Streifen" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("radio", { name: "Mit Farben" }));
+    await expect(args.onColourChange).toHaveBeenCalledWith({
+      kind: "has-colours",
+      hasColours: true,
+    });
+  },
+});
+
+/** Two stripes on a Grund with one Perkussion, previewed as a band. */
+export const EditColoursWithGround = meta.story({
+  args: { state: { ...selected, dialog: colourEditor({}) } },
+  play: async ({ args, canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(
+      dialog.getByRole("combobox", { name: "1. Streifen" }),
+    ).toHaveValue("Grün");
+    await expect(dialog.getByRole("combobox", { name: "Grund" })).toHaveValue(
+      "Weiß",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Unteren Streifen entfernen" }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole("img", {
+        name: "Grün-Schwarz auf weißem Grund mit silberner Perkussion",
+      }),
+    ).toBeVisible();
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Streifen hinzufügen" }),
+    );
+    await expect(args.onColourChange).toHaveBeenCalledWith({
+      kind: "add-stripe",
+    });
+  },
+});
+
+/** A Perkussion of two colours, with a colour not chosen yet. */
+export const EditColoursSplitPercussion = meta.story({
+  args: {
+    state: {
+      ...selected,
+      dialog: colourEditor({
+        stripes: [slot("c-black"), slot("c-white"), slot("c-gold")],
+        groundId: "",
+        percussion: "split",
+        percussionTop: slot("c-gold"),
+        percussionBottom: { id: "", problem: "missing" },
+        addStripe: "enabled",
+        removeStripe: "enabled",
+        preview: { kind: "incomplete" },
+      }),
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(
+      dialog.getByRole("combobox", { name: "Perkussion oben" }),
+    ).toHaveValue("Gold");
+    await expect(dialog.getByText("Bitte eine Farbe wählen.")).toBeVisible();
+    await expect(dialog.getByText(/sobald jede Farbe gewählt/)).toBeVisible();
+    await userEvent.click(dialog.getByRole("radio", { name: "Keine" }));
+    await expect(args.onColourChange).toHaveBeenCalledWith({
+      kind: "percussion",
+      mode: "none",
+    });
+  },
+});
+
+/** A colour without a drawing colour shows hatched, in the list and the band. */
+export const EditColoursMissingDrawing = meta.story({
+  args: {
+    state: {
+      ...selected,
+      dialog: colourEditor({
+        stripes: [slot("c-mint"), slot("c-white")],
+        groundId: "",
+        percussion: "none",
+        preview: {
+          kind: "band",
+          parts: [
+            { units: 13.5, colour: null },
+            { units: 13.5, colour: "#FFFFFF" },
+          ],
+          text: "Mint-Weiß",
+        },
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(
+      dialog.getByRole("combobox", { name: "1. Streifen" }),
+    ).toHaveValue("Mint");
+    await expect(dialog.getByRole("img", { name: "Mint-Weiß" })).toBeVisible();
+  },
+});
+
+/** The colour editor while the palette loads. */
+export const EditColoursLoading = meta.story({
+  args: {
+    state: {
+      ...selected,
+      dialog: editor({ section: "colours", colours: { kind: "loading" } }),
+    },
   },
 });

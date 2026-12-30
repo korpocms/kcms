@@ -11,7 +11,10 @@ import { field } from "./mol-search-select.css.ts";
  * appear in the option, ignoring case and accents. Only an option of the
  * list can be chosen; other text falls back to the chosen one when the
  * field loses focus. value is the chosen option; onChange receives the
- * new one. The field is invalid exactly while an error is set.
+ * new one. The field is invalid exactly while an error is set. swatches,
+ * by option, lead options with the CSS colour they name, such as a
+ * colour of a palette; null draws the swatch hatched, for a colour not
+ * known, and an option missing from it shows no swatch.
  */
 export function MolSearchSelect(props: {
   label: string;
@@ -20,11 +23,16 @@ export function MolSearchSelect(props: {
   onChange: (value: string) => void;
   error?: string;
   isRequired?: boolean;
+  swatches?: ReadonlyMap<string, string | null>;
 }): ReactElement {
   return (
     <ComboBox
       className={field}
-      defaultItems={props.options.map((name) => ({ id: name, name }))}
+      defaultItems={props.options.map((name) => ({
+        id: name,
+        name,
+        swatch: props.swatches?.get(name),
+      }))}
       selectedKey={props.value === "" ? null : props.value}
       onSelectionChange={(key) => {
         if (key !== null) {

@@ -111,6 +111,41 @@ export const DisabledAction: Story = {
   },
 };
 
+/**
+ * A disabled action says below its label why it cannot be chosen; the
+ * reason is part of its name.
+ */
+export const DisabledWithReason: Story = {
+  args: {
+    groups: [
+      [{ id: "edit", label: "Bearbeiten", onAction: fn() }],
+      [
+        {
+          id: "delete",
+          label: "Löschen",
+          onAction: fn(),
+          appearance: "danger",
+          isDisabled: true,
+          description: "In 12 Einträgen verwendet, daher nicht löschbar",
+        },
+      ],
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Aktionen für Max Mustermann",
+    });
+    await userEvent.click(trigger);
+    const menu = await screen.findByRole("menu", {
+      name: "Aktionen für Max Mustermann",
+    });
+    const disabled = within(menu).getByRole("menuitem", {
+      name: "Löschen In 12 Einträgen verwendet, daher nicht löschbar",
+    });
+    await expect(disabled).toHaveAttribute("aria-disabled", "true");
+  },
+};
+
 export const KeyboardDanger: Story = {
   args: { appearance: "button", label: "Mitglied" },
   play: async ({ args, canvas }) => {

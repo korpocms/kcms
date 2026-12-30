@@ -14,7 +14,9 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Organizations\Domain\PublicApi\ColourInput;
 use Kcms\Features\Organizations\Domain\PublicApi\ContactDetailsView;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
@@ -22,6 +24,8 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
+use Kcms\Features\Organizations\Domain\PublicApi\PaletteView;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveColourDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationDenied;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
@@ -50,6 +54,9 @@ final class OrganizationsApiTest extends DatabaseTestCase
 
     /** The names of the organizations the test saves through the API all start with this. */
     private const string NAME_PREFIX = 'Testkorporation';
+
+    /** The names of the colours the test saves through the API all start with this. */
+    private const string COLOUR_PREFIX = 'Testfarbe';
 
     /** Colours of the shipped palette. */
     private const string WHITE = 'c0100000-0000-4000-8000-000000000001';
@@ -398,6 +405,171 @@ final class OrganizationsApiTest extends DatabaseTestCase
         self::assertSame([422, 1], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
     }
 
+    public function testThePaletteNeedsASession(): void
+    {
+        self::assertSame(401, $this->call('v1/organizations.colours.list', [])->status);
+    }
+
+    public function testThePaletteListsEveryColourWithItsAliasesAndHowManyUseIt(): void
+    {
+        $before = $this->usage();
+        $this->organization(1, 'Zollern', 'Tübingen', 'active', ['ground_id' => self::GREEN]);
+        $this->stripes(1, [self::BLACK, self::WHITE]);
+        $this->organization(2, 'Askania', 'Bonn', 'active', ['percussion_top_id' => self::SILVER, 'percussion_bottom_id' => self::SILVER]);
+        $this->stripes(2, [self::WHITE, self::GREEN, self::WHITE]);
+
+        $colours = self::entries($this->call('v1/organizations.colours.list', [], $this->token), 'colours');
+        $after = $this->usage();
+
+        $white = array_values(array_filter($colours, static fn (array $colour): bool => self::WHITE === ($colour['id'] ?? null)));
+        self::assertSame([['id' => self::WHITE, 'name' => 'Weiß', 'aliases' => ['weiss'], 'adjective' => 'weiß', 'invariable' => false, 'drawing' => '#FFFFFF', 'usage' => $after[self::WHITE] ?? 0]], $white);
+        self::assertSame(
+            [2, 1, 2, 1, 0],
+            [($after[self::WHITE] ?? 0) - ($before[self::WHITE] ?? 0), ($after[self::BLACK] ?? 0) - ($before[self::BLACK] ?? 0), ($after[self::GREEN] ?? 0) - ($before[self::GREEN] ?? 0), ($after[self::SILVER] ?? 0) - ($before[self::SILVER] ?? 0), ($after[self::GOLD] ?? 0) - ($before[self::GOLD] ?? 0)],
+            'An organization counts once for a colour, whether as a stripe, several stripes, Grund, or Perkussion.',
+        );
+        $names = array_column($colours, 'name');
+        self::assertLessThan(array_search('Weiß', $names, true), array_search('Blau', $names, true), 'The colours are listed by name.');
+    }
+
+    public function testSavingCreatesAndChangesAColourWithItsAliases(): void
+    {
+        $created = self::colourOf($this->saveColour(null, ['name' => '  Testfarbe Mint ', 'aliases' => ['minze', ' Mint ', '', 'MINT', 'mintgruen'], 'adjective' => ' mintgrün ', 'drawing' => '#98ff98']));
+
+        $id = $created['id'] ?? null;
+        self::assertIsString($id);
+        self::assertSame(
+            ['Testfarbe Mint', ['Mint', 'mintgruen', 'minze'], 'mintgrün', false, '#98FF98', 0],
+            [$created['name'] ?? null, $created['aliases'] ?? null, $created['adjective'] ?? null, $created['invariable'] ?? null, $created['drawing'] ?? null, $created['usage'] ?? null],
+            'Texts are trimmed, empty and repeated aliases go, and the drawing colour is saved in capitals.',
+        );
+
+        $changed = self::colourOf($this->saveColour($id, ['name' => 'Testfarbe Mintgrün', 'aliases' => ['Testfarbe Mint'], 'adjective' => 'mint', 'invariable' => true, 'drawing' => ' ']));
+
+        self::assertSame(
+            [$id, 'Testfarbe Mintgrün', ['Testfarbe Mint'], 'mint', true, null],
+            [$changed['id'] ?? null, $changed['name'] ?? null, $changed['aliases'] ?? null, $changed['adjective'] ?? null, $changed['invariable'] ?? null, $changed['drawing'] ?? null],
+            'Every field and the aliases are replaced; the old name may become an alias, and an empty drawing colour is none.',
+        );
+        self::assertSame(1, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_colour_alias WHERE colour_id = ?', [$id]));
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    #[DataProvider('refusedColours')]
+    public function testSavingRefusesSpellingsThatMeanAnotherColour(array $fields, int $code): void
+    {
+        $response = $this->saveColour(null, $fields + ['name' => 'Testfarbe Mint']);
+
+        self::assertSame([422, $code], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int}>
+     */
+    public static function refusedColours(): iterable
+    {
+        yield 'the name of another colour' => [['name' => 'grün'], 8];
+
+        yield 'the alias of another colour as the name' => [['name' => 'WEISS'], 8];
+
+        yield 'the name of another colour as an alias' => [['aliases' => ['Silber']], 9];
+
+        yield 'the alias of another colour as an alias' => [['aliases' => ['Gruen']], 9];
+
+        yield 'its own name as an alias' => [['aliases' => ['testfarbe mint']], 9];
+
+        yield 'a drawing colour of five digits' => [['drawing' => '#98FF9'], 10];
+
+        yield 'a drawing colour by name' => [['drawing' => 'mint'], 10];
+    }
+
+    public function testChangingAnUnknownColourIsRefused(): void
+    {
+        $response = $this->saveColour(self::ID_PREFIX.'000000000099', ['name' => 'Testfarbe Mint']);
+
+        self::assertSame([422, 2], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+    }
+
+    public function testAColourInUseCannotBeDeleted(): void
+    {
+        $id = self::colourOf($this->saveColour(null, ['name' => 'Testfarbe Mint', 'aliases' => ['minze']]))['id'] ?? null;
+        self::assertIsString($id);
+        $this->organization(1, 'Zollern', 'Tübingen', 'active');
+        $this->stripes(1, [$id, self::WHITE]);
+
+        $refused = $this->call('v1/organizations.colours.delete', ['id' => $id], $this->token);
+
+        self::assertSame([422, 11], [$refused->status, self::list(json_decode($refused->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+
+        $this->persistence->connection()->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::ID_PREFIX.'000000000001']);
+        $deleted = $this->call('v1/organizations.colours.delete', ['id' => $id], $this->token);
+
+        self::assertSame([200, '{}'], [$deleted->status, $deleted->body]);
+        self::assertSame([0, 0], [
+            $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_colour WHERE id = ?', [$id]),
+            $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_colour_alias WHERE colour_id = ?', [$id]),
+        ], 'The aliases go with their colour.');
+    }
+
+    public function testDeletingAnUnknownColourIsRefused(): void
+    {
+        $response = $this->call('v1/organizations.colours.delete', ['id' => self::ID_PREFIX.'000000000099'], $this->token);
+
+        self::assertSame([422, 2], [$response->status, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null]);
+    }
+
+    public function testChangingThePaletteNeedsThePermissionToManage(): void
+    {
+        $facade = $this->facade([OrganizationsPermission::View, OrganizationsPermission::Contacts]);
+
+        self::assertInstanceOf(PaletteView::class, $facade->colours());
+        self::assertInstanceOf(SaveColourDenied::class, $facade->saveColour(null, new ColourInput('Testfarbe Mint', [], 'mint', false, null)));
+        self::assertInstanceOf(DeleteColourDenied::class, $facade->deleteColour(self::WHITE));
+        self::assertSame(1, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_colour WHERE id = ?', [self::WHITE]));
+        self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_colour WHERE name LIKE ?', [self::COLOUR_PREFIX.'%']));
+    }
+
+    /**
+     * Saves the colour through the API, by default with the adjective
+     * mint, no aliases, and no drawing colour.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function saveColour(?string $id, array $fields): Response
+    {
+        return $this->call('v1/organizations.colours.save', ['id' => $id] + $fields + ['aliases' => [], 'adjective' => 'mint', 'invariable' => false, 'drawing' => null], $this->token);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function colourOf(Response $response): array
+    {
+        self::assertSame(200, $response->status, $response->body);
+
+        return self::list(self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['colour'] ?? null);
+    }
+
+    /**
+     * How many organizations use each colour, by ID, as the palette lists
+     * it.
+     *
+     * @return array<string, int>
+     */
+    private function usage(): array
+    {
+        $palette = $this->facade([OrganizationsPermission::View])->colours();
+        self::assertInstanceOf(PaletteView::class, $palette);
+        $usage = [];
+        foreach ($palette->colours as $colour) {
+            $usage[$colour->id] = $colour->usage;
+        }
+
+        return $usage;
+    }
+
     /**
      * Saves the organization through the API with every field the
      * fields leave out empty, as an active organization without colours.
@@ -462,7 +634,8 @@ final class OrganizationsApiTest extends DatabaseTestCase
     /**
      * Stripes go with their organization. The references between them go
      * first, as they keep an organization from being deleted. Those saved
-     * through the API are told by their names.
+     * through the API are told by their names, as are the colours, which
+     * go last, with their aliases.
      */
     private function removeTestOrganizations(): void
     {
@@ -471,6 +644,7 @@ final class OrganizationsApiTest extends DatabaseTestCase
         $parameters = [self::ID_PREFIX.'%', self::NAME_PREFIX.'%'];
         $connection->executeStatement('UPDATE organizations_organization SET mother_id = NULL, merged_into_id = NULL WHERE '.$test, $parameters);
         $connection->executeStatement('DELETE FROM organizations_organization WHERE '.$test, $parameters);
+        $connection->executeStatement('DELETE FROM organizations_colour WHERE name LIKE ?', [self::COLOUR_PREFIX.'%']);
     }
 
     /**

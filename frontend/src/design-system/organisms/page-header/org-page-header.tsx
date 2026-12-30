@@ -4,6 +4,8 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomBackButton } from "../../atoms/back-button/atom-back-button.tsx";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../atoms/button/state/button-state.ts";
+import type { MenuAction } from "../../atoms/menu/atom-menu.tsx";
+import { AtomSplitButton } from "../../atoms/split-button/atom-split-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.tsx";
 import type { UploadAcceptRole } from "../../atoms/upload-button/roles/upload-accept-role.ts";
@@ -22,9 +24,11 @@ import {
 import { OrgTitleLeading, type TitleLeading } from "./org-title-leading.tsx";
 
 /**
- * An action of a page header: a press, the default, or an upload that
+ * An action of a page header: a press, the default, an upload that
  * opens the browser's picker and reports the chosen files, such as
- * "Dateien hochladen". A disabled press stays visible, such as
+ * "Dateien hochladen", or a split button whose main part presses and
+ * whose menu holds related actions, such as "Eintrag anlegen" with
+ * "Aus Datei importieren". A disabled press stays visible, such as
  * "Auswählen" in an empty folder.
  */
 export type PageHeaderAction =
@@ -40,6 +44,14 @@ export type PageHeaderAction =
       readonly accept?: UploadAcceptRole;
       readonly isMultiple?: boolean;
       readonly onSelect: (files: readonly File[]) => void;
+    }
+  | {
+      readonly kind: "split";
+      readonly label: string;
+      readonly onPress: () => void;
+      readonly menuLabel: string;
+      readonly groups: readonly (readonly MenuAction[])[];
+      readonly state?: ButtonState;
     };
 
 /**
@@ -179,6 +191,17 @@ function HeaderAction(props: {
           accept={action.accept}
           isMultiple={action.isMultiple}
           onSelect={action.onSelect}
+          appearance={props.appearance}
+        />
+      );
+    case "split":
+      return (
+        <AtomSplitButton
+          label={action.label}
+          onPress={action.onPress}
+          menuLabel={action.menuLabel}
+          groups={action.groups}
+          state={action.state}
           appearance={props.appearance}
         />
       );

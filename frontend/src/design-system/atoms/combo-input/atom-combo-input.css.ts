@@ -72,3 +72,32 @@ export const mark = style({
   height: vars.size.icon.m,
   color: vars.color.primary,
 });
+
+// A swatch and the name of an option, side by side.
+export const optionLabel = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+  minWidth: 0,
+});
+
+export const swatch = style({
+  flexShrink: 0,
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  borderRadius: vars.radius.s,
+});
+
+export const swatchMissing = style({ fill: vars.color.surface });
+
+export const swatchHatching = style({
+  fill: "none",
+  stroke: vars.color.onSurfaceMuted,
+  strokeWidth: vars.border.width.regular,
+});
+
+export const swatchOutline = style({
+  fill: "none",
+  stroke: vars.color.outline,
+  strokeWidth: vars.border.width.strong,
+});

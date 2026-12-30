@@ -11,8 +11,10 @@ import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import {
   chevron,
+  description,
   icon,
   items,
+  itemsWithDescription,
   menu,
   popover,
   separator,
@@ -26,7 +28,8 @@ import type { MenuRole } from "./roles/menu-role.ts";
 /**
  * An action of a menu: its label, what it does, and whether it destroys.
  * The id must be unique within the menu. A disabled action stays visible
- * but cannot be chosen.
+ * but cannot be chosen. description, such as why an action is disabled,
+ * stands muted below the label.
  */
 export type MenuAction = {
   readonly id: string;
@@ -34,6 +37,7 @@ export type MenuAction = {
   readonly onAction: () => void;
   readonly appearance?: MenuItemRole;
   readonly isDisabled?: boolean;
+  readonly description?: string;
 };
 
 /**
@@ -72,11 +76,25 @@ export function AtomMenu(props: {
                 <MenuItem
                   key={action.id}
                   id={action.id}
-                  className={items[action.appearance ?? "default"]}
+                  className={
+                    action.description === undefined
+                      ? items[action.appearance ?? "default"]
+                      : itemsWithDescription[action.appearance ?? "default"]
+                  }
+                  textValue={action.label}
                   onAction={action.onAction}
                   isDisabled={action.isDisabled}
                 >
-                  {action.label}
+                  {action.description === undefined ? (
+                    action.label
+                  ) : (
+                    // The reason is part of the name, as it is read
+                    // together with the label.
+                    <>
+                      {action.label}{" "}
+                      <span className={description}>{action.description}</span>
+                    </>
+                  )}
                 </MenuItem>
               ))}
             </Fragment>

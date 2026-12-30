@@ -10,6 +10,8 @@ use Kcms\Features\Organizations\Domain\PublicApi\ColourView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationSummaryView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationView;
+use Kcms\Features\Organizations\Domain\PublicApi\PaletteColourView;
+use Kcms\Features\Organizations\Presentation\Api\Models\Colour;
 use Kcms\Features\Organizations\Presentation\Api\Models\ColourRef;
 use Kcms\Features\Organizations\Presentation\Api\Models\Organization;
 use Kcms\Features\Organizations\Presentation\Api\Models\OrganizationColours;
@@ -85,6 +87,11 @@ final class OrganizationsModel
         );
     }
 
+    public static function colour(PaletteColourView $colour): Colour
+    {
+        return new Colour($colour->id, $colour->name, $colour->aliases, $colour->adjective, $colour->invariable, $colour->drawing, $colour->usage);
+    }
+
     public static function unknownOrganization(): Problem
     {
         return Problem::businessError(OrganizationsErrorCode::UnknownOrganization->value, 'No organization has this slug or ID.');
@@ -118,6 +125,31 @@ final class OrganizationsModel
     public static function stillReferenced(): Problem
     {
         return Problem::businessError(OrganizationsErrorCode::StillReferenced->value, 'Another organization refers to this one.');
+    }
+
+    public static function unknownPaletteColour(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::UnknownColour->value, 'No colour of the palette has this ID.');
+    }
+
+    public static function nameTaken(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::NameTaken->value, 'Another colour has this name or alias.');
+    }
+
+    public static function aliasTaken(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::AliasTaken->value, 'An alias is the colour\'s own name, or another colour\'s name or alias.');
+    }
+
+    public static function invalidDrawing(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::InvalidDrawing->value, 'The drawing colour must be a hash sign and six hex digits.');
+    }
+
+    public static function colourInUse(): Problem
+    {
+        return Problem::businessError(OrganizationsErrorCode::InUse->value, 'An organization uses this colour.');
     }
 
     private static function link(OrganizationLinkView $link): OrganizationLink

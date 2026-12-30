@@ -157,6 +157,32 @@ const itemStyles: Record<MenuItemRole, StyleRule> = {
 
 export const items = styleVariants(itemStyles, (rule) => [item, rule]);
 
+// An action with a description stacks the two, which may wrap, so a
+// reason why it is disabled can be read in full.
+const itemWithDescription = style([
+  item,
+  {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    paddingBlock: vars.space.stack.tight,
+    whiteSpace: "normal",
+    maxWidth: `calc(${vars.size.interaction.regular} * 8)`,
+  },
+]);
+
+export const itemsWithDescription = styleVariants(itemStyles, (rule) => [
+  itemWithDescription,
+  rule,
+]);
+
+export const description = style({
+  fontSize: vars.font.size.bodySmall,
+  fontWeight: vars.font.weight.bodySmall,
+  lineHeight: vars.font.lineHeight.bodySmall,
+  color: vars.color.onSurfaceMuted,
+});
+
 // The divider reaches the edges of the menu, through its padding.
 export const separator = style({
   height: vars.border.width.regular,

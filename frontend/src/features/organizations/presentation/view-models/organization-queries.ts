@@ -18,3 +18,14 @@ export const organizationRead = (facade: OrganizationsFacade, slug: string) =>
     key: [...ORGANIZATIONS_KEY, "page", slug],
     run: (signal) => facade.organization(slug, signal),
   });
+
+/**
+ * The palette with how many organizations use each colour. Its key starts
+ * like the organizations', so saving an organization refreshes the usage
+ * and changing the palette refreshes the organizations' colours.
+ */
+export const paletteRead = (facade: Pick<OrganizationsFacade, "colours">) =>
+  defineRead({
+    key: [...ORGANIZATIONS_KEY, "palette"],
+    run: (signal) => facade.colours(signal),
+  });

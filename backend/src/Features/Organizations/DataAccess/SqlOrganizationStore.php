@@ -9,6 +9,7 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Organizations\Domain\Model\ColourDraft;
 use Kcms\Features\Organizations\Domain\Model\ColourRef;
 use Kcms\Features\Organizations\Domain\Model\Colours;
 use Kcms\Features\Organizations\Domain\Model\ContactDetails;
@@ -19,12 +20,16 @@ use Kcms\Features\Organizations\Domain\Model\OrganizationLink;
 use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationStatus;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
+use Kcms\Features\Organizations\Domain\Model\PaletteColour;
 use Kcms\Features\Organizations\Domain\Ports\ColourIdsFailure;
+use Kcms\Features\Organizations\Domain\Ports\ColoursFailure;
+use Kcms\Features\Organizations\Domain\Ports\DeleteColourFailure;
 use Kcms\Features\Organizations\Domain\Ports\DeleteOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Ports\FindOrganizationBySlugFailure;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationNodesFailure;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationStore;
 use Kcms\Features\Organizations\Domain\Ports\OrganizationSummariesFailure;
+use Kcms\Features\Organizations\Domain\Ports\SaveColourFailure;
 use Kcms\Features\Organizations\Domain\Ports\SaveOrganizationFailure;
 use Kcms\Features\Organizations\Domain\Ports\SlugTakenFailure;
 use Psr\Log\LoggerInterface;
@@ -238,6 +243,82 @@ final readonly class SqlOrganizationStore implements OrganizationStore
             $this->logger->error('Organization not deleted', ['organization' => $id]);
 
             return DeleteOrganizationFailure::DatabaseFailed;
+        }
+
+        return null;
+    }
+
+    /**
+     * Reads the colours with how many organizations use each, then the
+     * aliases of all of them, in two queries.
+     */
+    #[\NoDiscard]
+    public function colours(): array|ColoursFailure
+    {
+        $rows = $this->fetchAll(
+            'Palette not read',
+            'SELECT c.id, c.name, c.adjective, c.invariable, c.drawing,
+                (SELECT COUNT(*) FROM organizations_organization o
+                    WHERE o.ground_id = c.id OR o.percussion_top_id = c.id OR o.percussion_bottom_id = c.id
+                    OR EXISTS (SELECT 1 FROM organizations_stripe s WHERE s.organization_id = o.id AND s.colour_id = c.id)) AS usage_count
+            FROM organizations_colour c
+            ORDER BY c.name, c.id',
+        );
+        $aliasRows = $this->fetchAll('Colour aliases not read', 'SELECT alias, colour_id FROM organizations_colour_alias ORDER BY alias');
+        if (null === $rows || null === $aliasRows) {
+            return ColoursFailure::DatabaseFailed;
+        }
+        $aliases = [];
+        foreach ($aliasRows as $row) {
+            $aliases[self::string($row, 'colour_id')][] = self::string($row, 'alias');
+        }
+
+        return array_map(static fn (array $row): PaletteColour => new PaletteColour(
+            self::string($row, 'id'),
+            self::string($row, 'name'),
+            $aliases[self::string($row, 'id')] ?? [],
+            self::string($row, 'adjective'),
+            '1' === self::string($row, 'invariable'),
+            self::optional($row, 'drawing'),
+            (int) self::string($row, 'usage_count'),
+        ), $rows);
+    }
+
+    /**
+     * Writes the colour's row, then replaces its aliases, all in one
+     * transaction.
+     */
+    #[\NoDiscard]
+    public function saveColour(string $id, ColourDraft $draft): ?SaveColourFailure
+    {
+        $saved = $this->transactionally('Colour not saved', function () use ($id, $draft): bool {
+            $written = $this->execute(
+                'INSERT INTO organizations_colour (id, name, adjective, invariable, drawing) VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE name = VALUES(name), adjective = VALUES(adjective), invariable = VALUES(invariable), drawing = VALUES(drawing)',
+                [$id, $draft->name, $draft->adjective, $draft->invariable ? 1 : 0, $draft->drawing],
+            );
+            if (!$written || !$this->execute('DELETE FROM organizations_colour_alias WHERE colour_id = ?', [$id])) {
+                return false;
+            }
+            foreach ($draft->aliases as $alias) {
+                if (!$this->execute('INSERT INTO organizations_colour_alias (alias, colour_id) VALUES (?, ?)', [$alias, $id])) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return $saved ? null : SaveColourFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function deleteColour(string $id): ?DeleteColourFailure
+    {
+        if (!$this->execute('DELETE FROM organizations_colour WHERE id = ?', [$id])) {
+            $this->logger->error('Colour not deleted', ['colour' => $id]);
+
+            return DeleteColourFailure::DatabaseFailed;
         }
 
         return null;

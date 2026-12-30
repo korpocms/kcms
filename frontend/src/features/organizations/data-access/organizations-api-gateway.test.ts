@@ -289,3 +289,91 @@ describe("changing the register", () => {
     });
   });
 });
+
+describe("the palette", () => {
+  const { signal } = new AbortController();
+  const mint = {
+    id: "c-mint",
+    name: "Mint",
+    aliases: ["minze"],
+    adjective: "mint",
+    invariable: false,
+    drawing: null,
+    usage: 3,
+  };
+
+  it("lists the colours with their spellings and usage", async () => {
+    const { call, gateway } = gatewayFor({
+      kind: "success",
+      data: { colours: [mint] },
+    });
+
+    await expect(gateway.colours(signal)).resolves.toEqual({
+      kind: "success",
+      data: [mint],
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/organizations.colours.list",
+      {},
+      { signal },
+    );
+  });
+
+  it("saves a colour once, flat", async () => {
+    const { call, gateway } = gatewayFor({
+      kind: "success",
+      data: { colour: mint },
+    });
+    const input = {
+      name: "Mint",
+      aliases: ["minze"],
+      adjective: "mint",
+      invariable: false,
+      drawing: null,
+    };
+
+    await expect(gateway.saveColour(null, input)).resolves.toEqual({
+      kind: "saved",
+      colour: mint,
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/organizations.colours.save",
+      { id: null, ...input },
+      { retries: 0 },
+    );
+  });
+
+  it("names each refusal of saving a colour and passes other failures on", async () => {
+    for (const [code, kind] of [
+      [2, "unknown-colour"],
+      [8, "name-taken"],
+      [9, "alias-taken"],
+      [10, "invalid-drawing"],
+    ] as const) {
+      const { gateway } = gatewayFor(serverError(422, code));
+      await expect(
+        gateway.saveColour("c-mint", { ...mint, drawing: "#98FF98" }),
+      ).resolves.toEqual({ kind });
+    }
+    const failure = serverError(500, null);
+    await expect(
+      gatewayFor(failure).gateway.saveColour(null, mint),
+    ).resolves.toBe(failure);
+  });
+
+  it("names the refusals of deleting a colour and passes other failures on", async () => {
+    await expect(
+      gatewayFor({ kind: "success", data: {} }).gateway.deleteColour("c-mint"),
+    ).resolves.toEqual({ kind: "deleted" });
+    await expect(
+      gatewayFor(serverError(422, 11)).gateway.deleteColour("c-mint"),
+    ).resolves.toEqual({ kind: "in-use" });
+    await expect(
+      gatewayFor(serverError(422, 2)).gateway.deleteColour("c-mint"),
+    ).resolves.toEqual({ kind: "unknown-colour" });
+    const failure = serverError(422, 99);
+    await expect(
+      gatewayFor(failure).gateway.deleteColour("c-mint"),
+    ).resolves.toBe(failure);
+  });
+});

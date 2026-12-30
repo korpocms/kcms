@@ -81,10 +81,94 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/organizations.colours.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the colours of the palette.
+     * @description Every colour of the palette with its aliases and how many organizations use it, ordered by name. Needs organizations.view.
+     */
+    readonly post: operations["v1/organizations.colours.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/organizations.colours.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Create or change a colour of the palette.
+     * @description Creates a colour when id is null, otherwise replaces every field and the aliases of the colour. Texts are trimmed; empty and repeated aliases are dropped, and an empty drawing colour is stored as none. Needs organizations.manage.
+     */
+    readonly post: operations["v1/organizations.colours.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/organizations.colours.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Delete a colour of the palette.
+     * @description Deletes a colour that no organization uses. Needs organizations.manage.
+     */
+    readonly post: operations["v1/organizations.colours.delete"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description A colour of the palette with its other spellings and how many organizations use it. */
+    readonly Colour: {
+      readonly id: string;
+      /** @description The name of the colour, such as Grün. */
+      readonly name: string;
+      /** @description Other spellings that mean the colour, such as gruen, by spelling. */
+      readonly aliases: readonly string[];
+      /** @description The stem of the adjective the colour forms, such as golden for Gold. */
+      readonly adjective: string;
+      /** @description Whether the adjective takes no ending, as rosa does. */
+      readonly invariable: boolean;
+      /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
+      readonly drawing: string | null;
+      /** @description How many organizations use the colour as a stripe, Grund, or Perkussion. */
+      readonly usage: number;
+    };
+    /** @description Which colour to delete. */
+    readonly ColourIdReference: {
+      readonly id: string;
+    };
+    /** @description The colours of the palette. */
+    readonly ColourList: {
+      readonly colours: readonly components["schemas"]["Colour"][];
+    };
     /** @description A colour of the palette as an organization's colours use it. */
     readonly ColourRef: {
       readonly id: string;
@@ -95,6 +179,21 @@ export interface components {
       /** @description Whether the adjective takes no ending, as rosa does. */
       readonly invariable: boolean;
       /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set. */
+      readonly drawing: string | null;
+    };
+    /** @description The colour to create or change. */
+    readonly ColourSaveRequest: {
+      /** @description The colour to change, or null for a new one. */
+      readonly id: string | null;
+      /** @description The name, such as Weinrot. */
+      readonly name: string;
+      /** @description Other spellings that mean the colour, such as weiss for Weiß. */
+      readonly aliases: readonly string[];
+      /** @description The stem of the adjective the colour forms, such as golden for Gold. */
+      readonly adjective: string;
+      /** @description Whether the adjective takes no ending, as rosa does. */
+      readonly invariable: boolean;
+      /** @description The colour the band is drawn in, as a hash sign and six hex digits, or null or empty while none is set. */
       readonly drawing: string | null;
     };
     /** @description An organization with everything its page shows. */
@@ -398,6 +497,10 @@ export interface components {
         readonly detail: string;
       }[];
     };
+    /** @description The colour as it was saved. */
+    readonly SavedColour: {
+      readonly colour: components["schemas"]["Colour"];
+    };
   };
   responses: {
     /** @description The body is not a JSON object matching the request schema. */
@@ -560,6 +663,105 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
       /** @description OrganizationsErrorCode UnknownOrganization: no organization has this ID. StillReferenced: the organization is the mother of another, or another merged into it. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/organizations.colours.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ColourList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/organizations.colours.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ColourSaveRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved colour. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SavedColour"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      /** @description OrganizationsErrorCode UnknownColour: no colour has the ID. NameTaken: another colour has the name as its name or as an alias, ignoring case. AliasTaken: an alias is the colour's own name, or another colour's name or alias, ignoring case. InvalidDrawing: the drawing colour is not a hash sign and six hex digits. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/organizations.colours.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ColourIdReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["OrganizationsDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
+      /** @description OrganizationsErrorCode UnknownColour: no colour has this ID. InUse: an organization uses the colour as a stripe, Grund, or Perkussion. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

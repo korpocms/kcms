@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Organizations\Domain\Ports;
 
+use Kcms\Features\Organizations\Domain\Model\ColourDraft;
 use Kcms\Features\Organizations\Domain\Model\Organization;
 use Kcms\Features\Organizations\Domain\Model\OrganizationDraft;
 use Kcms\Features\Organizations\Domain\Model\OrganizationNode;
 use Kcms\Features\Organizations\Domain\Model\OrganizationSummary;
+use Kcms\Features\Organizations\Domain\Model\PaletteColour;
 
 /**
  * The stored organizations and the palette of their colours (PRD 015),
@@ -67,4 +69,26 @@ interface OrganizationStore
      */
     #[\NoDiscard]
     public function delete(string $id): ?DeleteOrganizationFailure;
+
+    /**
+     * Every colour of the palette with its aliases and how many
+     * organizations use it, by name in the collation's order.
+     *
+     * @return ColoursFailure|list<PaletteColour>
+     */
+    #[\NoDiscard]
+    public function colours(): array|ColoursFailure;
+
+    /**
+     * Creates the colour with the ID, or replaces every field and the
+     * aliases of the one with the ID, in one transaction.
+     */
+    #[\NoDiscard]
+    public function saveColour(string $id, ColourDraft $draft): ?SaveColourFailure;
+
+    /**
+     * Deletes the colour with its aliases.
+     */
+    #[\NoDiscard]
+    public function deleteColour(string $id): ?DeleteColourFailure;
 }

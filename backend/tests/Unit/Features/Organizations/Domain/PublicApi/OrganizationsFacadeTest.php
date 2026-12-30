@@ -9,7 +9,12 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Organizations\Domain\PublicApi\ColourInput;
+use Kcms\Features\Organizations\Domain\PublicApi\ColoursDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\ColoursUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\ContactDetailsView;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\ListOrganizationsDenied;
@@ -19,6 +24,8 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationUnavailable;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveColourDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\SaveColourUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationUnavailable;
@@ -74,6 +81,12 @@ final class OrganizationsFacadeTest extends TestCase
         yield 'save' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->save(null, self::input('active'))) instanceof SaveOrganizationDenied ? $denied->principalIsAnonymous : null];
 
         yield 'delete' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->delete('o-1')) instanceof DeleteOrganizationDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'colours' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->colours()) instanceof ColoursDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveColour' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->saveColour(null, self::colour())) instanceof SaveColourDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'deleteColour' => [static fn (OrganizationsFacade $facade): ?bool => ($denied = $facade->deleteColour('c-1')) instanceof DeleteColourDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testTheListNeedsTheDatabaseAfterThePermission(): void
@@ -101,12 +114,28 @@ final class OrganizationsFacadeTest extends TestCase
         self::assertSame(DeleteOrganizationUnavailable::DatabaseFailed, self::facade([OrganizationsPermission::Manage])->delete('o-1'));
     }
 
+    public function testThePaletteNeedsTheDatabaseAfterThePermission(): void
+    {
+        $facade = self::facade([OrganizationsPermission::View, OrganizationsPermission::Manage]);
+
+        self::assertSame(ColoursUnavailable::DatabaseFailed, $facade->colours());
+        self::assertSame(SaveColourUnavailable::DatabaseFailed, $facade->saveColour(null, self::colour()));
+        self::assertSame(DeleteColourUnavailable::DatabaseFailed, $facade->deleteColour('c-1'));
+    }
+
     public function testViewingDoesNotAllowChanges(): void
     {
         $facade = self::facade([OrganizationsPermission::View, OrganizationsPermission::Contacts]);
 
         self::assertInstanceOf(SaveOrganizationDenied::class, $facade->save(null, self::input('active')));
         self::assertInstanceOf(DeleteOrganizationDenied::class, $facade->delete('o-1'));
+        self::assertInstanceOf(SaveColourDenied::class, $facade->saveColour(null, self::colour()));
+        self::assertInstanceOf(DeleteColourDenied::class, $facade->deleteColour('c-1'));
+    }
+
+    private static function colour(): ColourInput
+    {
+        return new ColourInput('Mint', ['minze'], 'mint', false, '#98FF98');
     }
 
     private static function input(string $status): OrganizationInput

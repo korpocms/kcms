@@ -26,13 +26,15 @@ export type RecordPanelAction = {
 
 /**
  * An action in the menu of a record panel, such as "Duplizieren"; isDanger
- * marks one that destroys, such as "Löschen". Labels are unique within
- * the menu.
+ * marks one that destroys, such as "Löschen". disabledReason disables it
+ * and says why below its label, such as "Wird noch verwendet". Labels are
+ * unique within the menu.
  */
 export type RecordPanelMenuAction = {
   readonly label: string;
   readonly onPress: () => void;
   readonly isDanger?: boolean;
+  readonly disabledReason?: string;
 };
 
 /**
@@ -205,6 +207,8 @@ function menuGroups(actions: readonly RecordPanelMenuAction[]) {
     label: action.label,
     onAction: action.onPress,
     appearance: action.isDanger === true ? ("danger" as const) : undefined,
+    isDisabled: action.disabledReason !== undefined,
+    description: action.disabledReason,
   });
   return [
     actions.filter((action) => action.isDanger !== true).map(item),

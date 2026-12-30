@@ -39,3 +39,37 @@ export const Open: Story = {
     );
   },
 };
+
+/** Swatches lead the options with their colours; null is hatched. */
+export const WithSwatches: Story = {
+  render: () => (
+    <ComboBox
+      aria-label="Farbe"
+      defaultSelectedKey="Grün"
+      defaultItems={[
+        { id: "Grün", name: "Grün", swatch: "#1E7B34" },
+        { id: "Weiß", name: "Weiß", swatch: "#FFFFFF" },
+        { id: "Mint", name: "Mint", swatch: null },
+        { id: "Keine", name: "Keine" },
+      ]}
+    >
+      <AtomComboInput />
+    </ComboBox>
+  ),
+  play: async ({ canvas }) => {
+    const [toggle] = canvas.getAllByRole("button");
+    await userEvent.click(toggle);
+    const options = await screen.findAllByRole("option");
+    await expect(options.map((option) => option.textContent)).toEqual([
+      "Grün",
+      "Weiß",
+      "Mint",
+      "Keine",
+    ]);
+    await expect(options[3]?.querySelector("svg")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryAllByRole("option")).toHaveLength(0),
+    );
+  },
+};

@@ -18,4 +18,8 @@ enum OrganizationsErrorCode: int
     case MotherCycle = 5;
     case InvalidMergedInto = 6;
     case StillReferenced = 7;
+    case NameTaken = 8;
+    case AliasTaken = 9;
+    case InvalidDrawing = 10;
+    case InUse = 11;
 }

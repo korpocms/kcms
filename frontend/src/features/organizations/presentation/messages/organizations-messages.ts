@@ -32,6 +32,8 @@ export const organizationsMessages = defineCatalog({
       description:
         "Verbindungen, Ortszirkel und Ortskartelle anlegen, ändern und löschen.",
       create: "Eintrag anlegen",
+      moreActions: "Weitere Aktionen",
+      palette: "Farbpalette",
       list: "Korporationen",
       search: "Korporationen durchsuchen",
       searchExample: "Name, Kürzel, Typ oder Ort",
@@ -82,6 +84,32 @@ export const organizationsMessages = defineCatalog({
         general: "Allgemeines bearbeiten",
         contact: "Kontakt bearbeiten",
         songs: "Wahlspruch und Lieder bearbeiten",
+        colours: "Farben bearbeiten",
+      },
+      colourFields: {
+        paletteLoading: "Farbpalette wird geladen …",
+        paletteFailed: "Die Farbpalette konnte nicht geladen werden.",
+        choice: "Farben",
+        none: "Keine Farben",
+        some: "Mit Farben",
+        stripes: "Streifen",
+        stripesHint: "Von oben nach unten, zwei bis vier Streifen.",
+        stripe: (position: number) => `${position}. Streifen`,
+        addStripe: "Streifen hinzufügen",
+        removeStripe: "Unteren Streifen entfernen",
+        ground: "Grund",
+        noGround: "Kein Grund",
+        percussion: "Perkussion",
+        percussionModes: {
+          none: "Keine",
+          same: "Eine Farbe",
+          split: "Oben und unten verschieden",
+        },
+        percussionColour: "Farbe der Perkussion",
+        percussionTop: "Perkussion oben",
+        percussionBottom: "Perkussion unten",
+        preview: "Vorschau",
+        incomplete: "Die Vorschau erscheint, sobald jede Farbe gewählt ist.",
       },
       fields: {
         name: "Name",
@@ -121,6 +149,7 @@ export const organizationsMessages = defineCatalog({
           "Eine Korporation kann nicht ihre eigene Mutter oder die Mutter ihrer Mutter sein.",
         invalidMergedInto:
           "Eine Korporation kann nicht in sich selbst fusionieren.",
+        colourMissing: "Bitte eine Farbe wählen.",
       },
       /** On create, an entry of the same name and city, as in "KStV Askania-Burgundia · Bonn gibt es schon". */
       duplicate: (title: string, city: string) =>
@@ -134,6 +163,96 @@ export const organizationsMessages = defineCatalog({
           "Das ging nicht: Die gespeicherten Farben passen nicht mehr zur Farbpalette.",
         stillReferenced:
           "Löschen ging nicht: Sie ist Mutter einer anderen Korporation oder eine andere ist in sie fusioniert. Setze stattdessen ihren Status.",
+        failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      },
+    },
+    palette: {
+      back: "Korporationen",
+      title: "Farbpalette",
+      description:
+        "Die Farben, aus denen die Farben der Korporationen gewählt werden, mit ihren Schreibweisen und Zeichenfarben.",
+      create: "Farbe hinzufügen",
+      list: "Farben",
+      loading: "Farbpalette wird geladen …",
+      loadFailed: "Die Farbpalette konnte nicht geladen werden.",
+      emptyTitle: "Noch keine Farben",
+      emptyMessage:
+        "Füge die erste Farbe hinzu, damit Korporationen Farben bekommen können.",
+      count: (count: number) => (count === 1 ? "1 Farbe" : `${count} Farben`),
+      columns: {
+        swatch: "Zeichenfarbe",
+        name: "Name",
+        aliases: "Andere Schreibweisen",
+        adjective: "Als Adjektiv",
+        usage: "Verwendet",
+      },
+      drawingMissing: "Zeichenfarbe fehlt",
+      emptyValue: "–",
+      record: "Farbe",
+      actions: (name: string) => `Aktionen für ${name}`,
+      close: "Schließen",
+      edit: "Bearbeiten",
+      delete: "Löschen",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      saved: "Gespeichert.",
+      deleted: "Gelöscht.",
+      unknownRecord: "Diese Farbe gibt es nicht mehr.",
+      usedIn: (count: number) =>
+        count === 0
+          ? "Noch nicht verwendet"
+          : count === 1
+            ? "In 1 Eintrag verwendet"
+            : `In ${count} Einträgen verwendet`,
+      notDeletable: (count: number) =>
+        count === 1
+          ? "In 1 Eintrag verwendet, daher nicht löschbar"
+          : `In ${count} Einträgen verwendet, daher nicht löschbar`,
+      sample: "Beispiel",
+      aliases: "Schreibweisen",
+      inText: "Im Text",
+      /** The colour as Grund and as Perkussion, as in "auf weißem Grund · mit weißer Perkussion". */
+      phrases: (ground: string, percussion: string) =>
+        `${ground} · ${percussion}`,
+      drawing: "Zeichenfarbe",
+      missing: "fehlt",
+      usage: "Verwendet",
+      editors: {
+        create: "Farbe hinzufügen",
+        change: "Farbe bearbeiten",
+      },
+      fields: {
+        name: "Name",
+        aliases: "Andere Schreibweisen",
+        aliasesHint: "Durch Kommas getrennt, z. B. weiss, weiß",
+        adjective: "Adjektiv",
+        adjectiveHint:
+          "Der Stamm, z. B. golden für Gold oder silbern für Silber",
+        invariable: "Wird nicht gebeugt, wie rosa, orange und lila",
+        preview: (phrases: string) => `Im Text: ${phrases}`,
+        drawing: "Zeichenfarbe",
+        picker: "Farbe wählen",
+        hex: "Hex-Wert",
+        hexHint: "Zum Beispiel #1E7B34. Leer lassen, solange sie fehlt.",
+        drawingHint:
+          "Andere Farben brauchen eine andere Zeichenfarbe, und sie soll zum Namen passen.",
+      },
+      problems: {
+        missing: "Bitte ausfüllen.",
+        nameTaken:
+          "So heißt schon eine andere Farbe, als Name oder als Schreibweise.",
+        aliasTaken:
+          "Eine Schreibweise ist der eigene Name oder gehört schon zu einer anderen Farbe.",
+        invalidDrawing:
+          "Bitte als # und sechs Hex-Ziffern angeben, z. B. #1E7B34.",
+      },
+      deleteTitle: "Farbe löschen?",
+      deleteConsequence: (name: string) =>
+        `${name} wird mit allen Schreibweisen gelöscht. Das lässt sich nicht rückgängig machen.`,
+      notices: {
+        gone: "Das ging nicht: Diese Farbe gibt es nicht mehr.",
+        inUse:
+          "Löschen ging nicht: Inzwischen verwendet eine Korporation diese Farbe.",
         failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       },
     },

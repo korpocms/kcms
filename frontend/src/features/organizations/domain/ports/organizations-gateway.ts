@@ -1,9 +1,13 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  ColourInput,
+  DeleteColourOutcome,
   DeleteOutcome,
   Organization,
   OrganizationInput,
   OrganizationSummary,
+  PaletteColour,
+  SaveColourOutcome,
   SaveOutcome,
 } from "../model/organizations";
 
@@ -34,4 +38,18 @@ export type OrganizationsGateway = {
   ): Promise<SaveOutcome>;
   /** Deletes the organization unless another refers to it. */
   delete(id: string): Promise<DeleteOutcome>;
+  /** Every colour of the palette with its spellings and usage, by name. */
+  colours(
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly PaletteColour[]>>;
+  /**
+   * Creates a colour when the ID is null, otherwise replaces every field
+   * and the spellings of the one with the ID.
+   */
+  saveColour(
+    id: string | null,
+    colour: ColourInput,
+  ): Promise<SaveColourOutcome>;
+  /** Deletes the colour unless an organization uses it. */
+  deleteColour(id: string): Promise<DeleteColourOutcome>;
 };

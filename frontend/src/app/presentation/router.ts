@@ -36,6 +36,7 @@ import {
   ManageObligationsRoute,
   ManagePositionsRoute,
   ManageRegistrationsRoute,
+  ManageOrganizationColoursRoute,
   ManageOrganizationsRoute,
   ManageSemestersRoute,
   ManageStatusesRoute,
@@ -492,6 +493,13 @@ const manageOrganizationsRoute = createRoute({
   component: ManageOrganizationsRoute,
 });
 
+/** The palette the organizations' colours come from (PRD 015). */
+const manageOrganizationColoursRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/organizations/colours",
+  component: ManageOrganizationColoursRoute,
+});
+
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -609,6 +617,7 @@ const routeTree = rootRoute.addChildren([
       manageMemberRoute,
       manageSemestersRoute,
       manageOrganizationsRoute,
+      manageOrganizationColoursRoute,
       manageRegistrationsRoute,
       manageLogRoute,
       manageHealthRoute,

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomToggleGroup } from "../../atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
@@ -60,6 +60,33 @@ export const WithUploadAction: Story = {
       { label: "Ordnerinfo", onPress: fn() },
       { label: "Auswählen", onPress: fn(), state: "disabled" },
     ],
+  },
+};
+
+/** A split button keeps related actions behind its menu part. */
+export const WithSplitAction: Story = {
+  args: {
+    title: "Korporationen",
+    primaryAction: {
+      kind: "split",
+      label: "Eintrag anlegen",
+      onPress: onCreate,
+      menuLabel: "Weitere Aktionen",
+      groups: [
+        [
+          { id: "import", label: "Aus Datei importieren", onAction: fn() },
+          { id: "palette", label: "Farbpalette", onAction: fn() },
+        ],
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    const [menu] = canvas.getAllByRole("button", { name: "Weitere Aktionen" });
+    await userEvent.click(menu);
+    await expect(
+      await screen.findByRole("menuitem", { name: "Farbpalette" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{Escape}");
   },
 };
 

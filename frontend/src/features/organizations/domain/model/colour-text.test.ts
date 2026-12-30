@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colourText } from "./colour-text";
+import { colourText, groundPhrase, percussionPhrase } from "./colour-text";
 import type { ColourRef, Colours } from "./organizations";
 
 const colour = (
@@ -92,5 +92,14 @@ describe("colourText", () => {
 
   it("writes stripes alone without Grund or Perkussion", () => {
     expect(colourText(colours({ stripes: [blau, weiss] }))).toBe("Blau-Weiß");
+  });
+});
+
+describe("groundPhrase and percussionPhrase", () => {
+  it("inflect the adjective, unless it takes no ending", () => {
+    expect(groundPhrase(weiss)).toBe("auf weißem Grund");
+    expect(percussionPhrase(silber)).toBe("mit silberner Perkussion");
+    expect(groundPhrase(rosa)).toBe("auf rosa Grund");
+    expect(percussionPhrase(lila)).toBe("mit lila Perkussion");
   });
 });

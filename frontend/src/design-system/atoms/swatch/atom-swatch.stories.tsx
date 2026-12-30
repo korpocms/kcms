@@ -75,3 +75,14 @@ export const Hatched: Story = {
     await expect(canvasElement.querySelectorAll("svg path")).toHaveLength(2);
   },
 };
+
+/** A colour that is data, such as of a palette, drawn with an outline. */
+export const CssColor: Story = {
+  render: (args) => (
+    <div>
+      <AtomSwatch color={{ css: "#1E7B34" }} shape={args.shape} />
+      <AtomSwatch color={{ css: "#FFFFFF" }} shape={args.shape} />
+    </div>
+  ),
+  args: { shape: "area" },
+};

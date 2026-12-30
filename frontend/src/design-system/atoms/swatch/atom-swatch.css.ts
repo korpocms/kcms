@@ -40,3 +40,10 @@ export const hatching = style({
   stroke: vars.color.surface,
   strokeWidth: vars.border.width.strong,
 });
+
+// The edge of a swatch in a CSS colour, inside its shape.
+export const outline = style({
+  fill: "none",
+  stroke: vars.color.outline,
+  strokeWidth: vars.border.width.strong,
+});

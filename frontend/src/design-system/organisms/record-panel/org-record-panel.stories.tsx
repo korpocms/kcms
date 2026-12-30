@@ -79,6 +79,34 @@ export const WithMenu: Story = {
   },
 };
 
+/** An action that cannot be used stays in the menu with its reason. */
+export const WithDisabledAction: Story = {
+  args: {
+    menu: {
+      label: "Aktionen für Weihnachtskneipe",
+      actions: [
+        {
+          label: "Löschen",
+          onPress: fn(),
+          isDanger: true,
+          disabledReason: "Schon abgerechnet, daher nicht löschbar",
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = body
+      .getAllByRole("button", { name: "Aktionen für Weihnachtskneipe" })
+      .at(-1);
+    await userEvent.click(menu ?? document.body);
+    const remove = body.getByRole("menuitem", {
+      name: "Löschen Schon abgerechnet, daher nicht löschbar",
+    });
+    await expect(remove).toHaveAttribute("aria-disabled", "true");
+  },
+};
+
 export const ExpandsToPage: Story = {
   args: {
     expand: { label: "Seite öffnen", onExpand },

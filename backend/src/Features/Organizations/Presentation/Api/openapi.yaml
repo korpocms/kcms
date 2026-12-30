@@ -129,6 +129,100 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/organizations.colours.list:
+    post:
+      operationId: v1/organizations.colours.list
+      summary: List the colours of the palette.
+      description: >-
+        Every colour of the palette with its aliases and how many organizations use it, ordered by name. Needs organizations.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColourList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+  /v1/organizations.colours.save:
+    post:
+      operationId: v1/organizations.colours.save
+      summary: Create or change a colour of the palette.
+      description: >-
+        Creates a colour when id is null, otherwise replaces every field and the aliases of the colour. Texts are trimmed; empty and repeated aliases are dropped, and an empty drawing colour is stored as none. Needs organizations.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ColourSaveRequest"
+      responses:
+        "200":
+          description: The saved colour.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedColour"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            OrganizationsErrorCode UnknownColour: no colour has the ID.
+            NameTaken: another colour has the name as its name or as an alias, ignoring case.
+            AliasTaken: an alias is the colour's own name, or another colour's name or alias, ignoring case.
+            InvalidDrawing: the drawing colour is not a hash sign and six hex digits.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/organizations.colours.delete:
+    post:
+      operationId: v1/organizations.colours.delete
+      summary: Delete a colour of the palette.
+      description: >-
+        Deletes a colour that no organization uses. Needs organizations.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ColourIdReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationsDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OrganizationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            OrganizationsErrorCode UnknownColour: no colour has this ID.
+            InUse: an organization uses the colour as a stripe, Grund, or Perkussion.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -950,6 +1044,10 @@ components:
         - 5
         - 6
         - 7
+        - 8
+        - 9
+        - 10
+        - 11
       x-enum-varnames:
         - UnknownOrganization
         - UnknownColour
@@ -958,6 +1056,10 @@ components:
         - MotherCycle
         - InvalidMergedInto
         - StillReferenced
+        - NameTaken
+        - AliasTaken
+        - InvalidDrawing
+        - InUse
     ColourRef:
       type: object
       description: A colour of the palette as an organization's colours use it.
@@ -984,4 +1086,117 @@ components:
         - adjective
         - invariable
         - drawing
+      additionalProperties: false
+    ColourList:
+      type: object
+      description: The colours of the palette.
+      properties:
+        colours:
+          type: array
+          items:
+            $ref: "#/components/schemas/Colour"
+      required:
+        - colours
+      additionalProperties: false
+    SavedColour:
+      type: object
+      description: The colour as it was saved.
+      properties:
+        colour:
+          $ref: "#/components/schemas/Colour"
+      required:
+        - colour
+      additionalProperties: false
+    Colour:
+      type: object
+      description: A colour of the palette with its other spellings and how many organizations use it.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The name of the colour, such as Grün.
+        aliases:
+          type: array
+          description: Other spellings that mean the colour, such as gruen, by spelling.
+          items:
+            type: string
+        adjective:
+          type: string
+          description: The stem of the adjective the colour forms, such as golden for Gold.
+        invariable:
+          type: boolean
+          description: Whether the adjective takes no ending, as rosa does.
+        drawing:
+          type:
+            - string
+            - "null"
+          description: The colour the band is drawn in, as a hash sign and six hex digits, or null while none is set.
+        usage:
+          type: integer
+          description: How many organizations use the colour as a stripe, Grund, or Perkussion.
+      required:
+        - id
+        - name
+        - aliases
+        - adjective
+        - invariable
+        - drawing
+        - usage
+      additionalProperties: false
+    ColourSaveRequest:
+      type: object
+      description: The colour to create or change.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+          description: The colour to change, or null for a new one.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: "\\S"
+          description: The name, such as Weinrot.
+        aliases:
+          type: array
+          maxItems: 20
+          description: Other spellings that mean the colour, such as weiss for Weiß.
+          items:
+            type: string
+            maxLength: 60
+        adjective:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: "\\S"
+          description: The stem of the adjective the colour forms, such as golden for Gold.
+        invariable:
+          type: boolean
+          description: Whether the adjective takes no ending, as rosa does.
+        drawing:
+          type:
+            - string
+            - "null"
+          description: The colour the band is drawn in, as a hash sign and six hex digits, or null or empty while none is set.
+      required:
+        - id
+        - name
+        - aliases
+        - adjective
+        - invariable
+        - drawing
+      additionalProperties: false
+    ColourIdReference:
+      type: object
+      description: Which colour to delete.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
       additionalProperties: false

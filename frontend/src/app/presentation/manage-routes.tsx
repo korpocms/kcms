@@ -20,6 +20,7 @@ import { UsersScreen } from "../../features/access/presentation/entry/users-scre
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
 import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
+import { ColoursScreen } from "../../features/organizations/presentation/entry/colours-screen";
 import { ManageOrganizationsScreen } from "../../features/organizations/presentation/entry/manage-organizations-screen";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
@@ -156,7 +157,8 @@ export function ManageStatusesRoute(): ReactElement {
 
 /**
  * The organizations of the register at /app/manage/organizations; the
- * record panel's expand button opens an organization's page.
+ * record panel's expand button opens an organization's page, and the
+ * menu of the create button the palette.
  */
 export function ManageOrganizationsRoute(): ReactElement {
   const navigate = useNavigate();
@@ -165,6 +167,24 @@ export function ManageOrganizationsRoute(): ReactElement {
       organizationHref={organizationHref}
       onOpenPage={(slug) => {
         void navigate({ to: "/organizations/$slug", params: { slug } });
+      }}
+      onOpenPalette={() => {
+        void navigate({ to: "/manage/organizations/colours" });
+      }}
+    />
+  );
+}
+
+/**
+ * The palette of the organizations' colours at
+ * /app/manage/organizations/colours, below the organizations.
+ */
+export function ManageOrganizationColoursRoute(): ReactElement {
+  const navigate = useNavigate();
+  return (
+    <ColoursScreen
+      onBack={() => {
+        void navigate({ to: "/manage/organizations" });
       }}
     />
   );

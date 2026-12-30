@@ -1,7 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomColourBand } from "../../../../design-system/atoms/colour-band/atom-colour-band.tsx";
+import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
@@ -11,6 +13,7 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolFieldGroup } from "../../../../design-system/molecules/field-group/mol-field-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolSearchSelect } from "../../../../design-system/molecules/search-select/mol-search-select.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -221,14 +224,106 @@ export type OrganizationPick = {
  * Which fields the one editor shows: the general ones of a new
  * organization, or one section of the chosen one.
  */
-export type EditorSection = "create" | "general" | "contact" | "songs";
+export type EditorSection =
+  | "create"
+  | "general"
+  | "contact"
+  | "songs"
+  | "colours";
+
+/**
+ * The Perkussion as the colour editor offers it: none, one colour at
+ * both ends, or a different colour at the top and the bottom.
+ */
+export type PercussionMode = "none" | "same" | "split";
+
+/**
+ * The colours as the editor holds them: whether the organization has
+ * colours, the IDs of two to four stripes from top to bottom, of the
+ * Grund, and of the Perkussion, each "" while not chosen. The Grund and
+ * the Perkussion are optional; the bottom colour counts only for a split
+ * Perkussion.
+ */
+export type ColourForm = {
+  readonly hasColours: boolean;
+  readonly stripeIds: readonly string[];
+  readonly groundId: string;
+  readonly percussion: PercussionMode;
+  readonly percussionTopId: string;
+  readonly percussionBottomId: string;
+};
+
+/** A colour of the colour editor not chosen yet, per stripe and Perkussion. */
+export type ColourProblems = {
+  readonly stripes: readonly ("none" | "missing")[];
+  readonly percussionTop: "none" | "missing";
+  readonly percussionBottom: "none" | "missing";
+};
+
+/** A field of the colour editor: the chosen ID, "" for none, and its problem. */
+export type ColourSlot = {
+  readonly id: string;
+  readonly problem: "none" | "missing";
+};
+
+/**
+ * A change in the colour editor: with or without colours, the colour of
+ * a stripe, one stripe more or less, the Grund, the kind of Perkussion,
+ * or its colours. An ID of "" chooses none.
+ */
+export type ColourChange =
+  | { readonly kind: "has-colours"; readonly hasColours: boolean }
+  | { readonly kind: "stripe"; readonly index: number; readonly id: string }
+  | { readonly kind: "add-stripe" | "remove-stripe" }
+  | { readonly kind: "ground"; readonly id: string }
+  | { readonly kind: "percussion"; readonly mode: string }
+  | {
+      readonly kind: "percussion-top" | "percussion-bottom";
+      readonly id: string;
+    };
+
+/** A colour of the palette to choose, with its drawing colour, null for none. */
+export type ColourOption = {
+  readonly id: string;
+  readonly name: string;
+  readonly drawing: string | null;
+};
+
+/**
+ * The live preview of the colour editor: none without colours,
+ * incomplete while a colour is not chosen, or the band and its text.
+ */
+export type ColourPreview = DirectoryColours | { readonly kind: "incomplete" };
+
+/**
+ * The colour editor: loading or failed while the palette is, or whether
+ * the organization has colours, its stripes, Grund, kind of Perkussion
+ * and its colours, the palette's colours to choose from, whether a stripe
+ * can be added or removed, and the preview.
+ */
+export type ColourEditorState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "loaded";
+      readonly hasColours: boolean;
+      readonly stripes: readonly ColourSlot[];
+      readonly groundId: string;
+      readonly percussion: PercussionMode;
+      readonly percussionTop: ColourSlot;
+      readonly percussionBottom: ColourSlot;
+      readonly options: readonly ColourOption[];
+      readonly addStripe: ButtonState;
+      readonly removeStripe: ButtonState;
+      readonly preview: ColourPreview;
+    };
 
 /**
  * The editor of an organization: its section, the form, its problems,
  * the types and Dachverbände in use as suggestions, the organizations
  * that can be its mother or the one it merged into, without itself, and
  * on create an organization of the same name and city, which saving
- * still allows.
+ * still allows, and for the section colours the colour editor.
  */
 export type ManageEditor = {
   readonly section: EditorSection;
@@ -246,6 +341,7 @@ export type ManageEditor = {
         readonly name: string;
         readonly city: string;
       };
+  readonly colours: ColourEditorState;
 };
 
 /**
@@ -312,6 +408,9 @@ type Props = {
   onMotherChange: (id: string | undefined) => void;
   /** As onMotherChange, for the organization it merged into. */
   onMergedIntoChange: (id: string | undefined) => void;
+  onColourChange: (change: ColourChange) => void;
+  /** Opens the palette of the colours. */
+  onOpenPalette: () => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -321,7 +420,8 @@ type Props = {
  * by type, Dachverband, and status, by default the active and suspended
  * ones (PRD 015). The chosen one opens beside the list with every field,
  * each section edited in the same editor that creates an organization;
- * its menu deletes it after asking.
+ * its menu deletes it after asking. The menu of the create button leads
+ * to the palette.
  */
 export function ManageView(props: Props): ReactElement {
   const messages = useMessages(organizationsMessages);
@@ -331,7 +431,13 @@ export function ManageView(props: Props): ReactElement {
       header={{
         title: manage.title,
         description: manage.description,
-        primaryAction: { label: manage.create, onPress: props.onCreate },
+        primaryAction: {
+          kind: "split",
+          label: manage.create,
+          onPress: props.onCreate,
+          menuLabel: manage.moreActions,
+          groups: [createMenu(props, manage)],
+        },
       }}
       listToolbar={
         <OrgListToolbar
@@ -361,6 +467,16 @@ export function ManageView(props: Props): ReactElement {
       }
     />
   );
+}
+
+// The actions related to creating an entry, one per line.
+function createMenu(
+  props: Props,
+  messages: ManageMessages,
+): readonly MenuAction[] {
+  return [
+    { id: "palette", label: messages.palette, onAction: props.onOpenPalette },
+  ];
 }
 
 function filter(props: Props, messages: Messages): SearchFilterFilter {
@@ -642,6 +758,7 @@ function recordSections(
         title={page.colours}
         rows={colourRows(record.colours, page)}
         content={colourBand(record.colours, manage)}
+        action={{ label: manage.edit, onPress: () => props.onEdit("colours") }}
       />
       <OrgDataSection
         title={page.general}
@@ -876,6 +993,279 @@ function editorFields(
       return contactFields(editor.form, props, messages.manage);
     case "songs":
       return songFields(editor.form, props, messages.manage);
+    case "colours":
+      return colourEditor(editor.colours, props, messages.manage);
+  }
+}
+
+function colourEditor(
+  state: ColourEditorState,
+  props: Props,
+  messages: ManageMessages,
+): ReactNode {
+  const fields = messages.colourFields;
+  switch (state.kind) {
+    case "loading":
+      return <AtomSkeleton shape="block" label={fields.paletteLoading} />;
+    case "failed":
+      return <MolNotice tone="danger" text={fields.paletteFailed} />;
+    case "loaded":
+      return (
+        <>
+          <MolRadioGroup
+            label={fields.choice}
+            options={[
+              { value: HAS_NO_COLOURS, label: fields.none },
+              { value: HAS_COLOURS, label: fields.some },
+            ]}
+            value={hasColoursValue(state.hasColours)}
+            onChange={(value) =>
+              props.onColourChange({
+                kind: "has-colours",
+                hasColours: value === HAS_COLOURS,
+              })
+            }
+          />
+          {colourChoice(state, props, messages)}
+        </>
+      );
+  }
+}
+
+/** The values of the choice between no colours and colours. */
+const HAS_NO_COLOURS = "none";
+const HAS_COLOURS = "colours";
+
+function hasColoursValue(hasColours: boolean): string {
+  switch (hasColours) {
+    case true:
+      return HAS_COLOURS;
+    case false:
+      return HAS_NO_COLOURS;
+  }
+}
+
+function colourChoice(
+  state: Extract<ColourEditorState, { kind: "loaded" }>,
+  props: Props,
+  messages: ManageMessages,
+): ReactNode {
+  const fields = messages.colourFields;
+  switch (state.hasColours) {
+    case false:
+      return null;
+    case true:
+      return (
+        <>
+          <MolFieldGroup
+            title={fields.stripes}
+            fields={
+              <>
+                <AtomText
+                  text={fields.stripesHint}
+                  font="body-small"
+                  color="muted"
+                />
+                {state.stripes.map((stripe, index) =>
+                  colourField(
+                    {
+                      key: String(index),
+                      label: fields.stripe(index + 1),
+                      chosenId: stripe.id,
+                      none: [],
+                      error: colourError(stripe.problem, messages),
+                      onChange: (chosen) =>
+                        props.onColourChange({
+                          kind: "stripe",
+                          index,
+                          id: chosen,
+                        }),
+                    },
+                    state.options,
+                  ),
+                )}
+                <AtomButton
+                  label={fields.addStripe}
+                  appearance="secondary"
+                  state={state.addStripe}
+                  onPress={() => props.onColourChange({ kind: "add-stripe" })}
+                />
+                <AtomButton
+                  label={fields.removeStripe}
+                  appearance="secondary"
+                  state={state.removeStripe}
+                  onPress={() =>
+                    props.onColourChange({ kind: "remove-stripe" })
+                  }
+                />
+              </>
+            }
+          />
+          {colourField(
+            {
+              key: "ground",
+              label: fields.ground,
+              chosenId: state.groundId,
+              none: [fields.noGround],
+              error: undefined,
+              onChange: (chosen) =>
+                props.onColourChange({ kind: "ground", id: chosen }),
+            },
+            state.options,
+          )}
+          <MolRadioGroup
+            label={fields.percussion}
+            options={PERCUSSION_MODES.map((mode) => ({
+              value: mode,
+              label: fields.percussionModes[mode],
+            }))}
+            value={state.percussion}
+            onChange={(value) =>
+              props.onColourChange({ kind: "percussion", mode: value })
+            }
+          />
+          {percussionFields(state, props, messages)}
+          <MolFieldGroup
+            title={fields.preview}
+            fields={colourPreview(state.preview, messages)}
+          />
+        </>
+      );
+  }
+}
+
+/** The kinds of Perkussion, in the order the editor offers them. */
+const PERCUSSION_MODES: readonly PercussionMode[] = ["none", "same", "split"];
+
+function percussionFields(
+  state: Extract<ColourEditorState, { kind: "loaded" }>,
+  props: Props,
+  messages: ManageMessages,
+): ReactNode {
+  const fields = messages.colourFields;
+  const top = (label: string) =>
+    colourField(
+      {
+        key: "percussion-top",
+        label,
+        chosenId: state.percussionTop.id,
+        none: [],
+        error: colourError(state.percussionTop.problem, messages),
+        onChange: (chosen) =>
+          props.onColourChange({ kind: "percussion-top", id: chosen }),
+      },
+      state.options,
+    );
+  switch (state.percussion) {
+    case "none":
+      return null;
+    case "same":
+      return top(fields.percussionColour);
+    case "split":
+      return (
+        <>
+          {top(fields.percussionTop)}
+          {colourField(
+            {
+              key: "percussion-bottom",
+              label: fields.percussionBottom,
+              chosenId: state.percussionBottom.id,
+              none: [],
+              error: colourError(state.percussionBottom.problem, messages),
+              onChange: (chosen) =>
+                props.onColourChange({ kind: "percussion-bottom", id: chosen }),
+            },
+            state.options,
+          )}
+        </>
+      );
+  }
+}
+
+/**
+ * A field that picks a colour of the palette, each with its swatch.
+ * none holds the label of the option for no colour, if the field has
+ * one; it chooses the ID "".
+ */
+function colourField(
+  field: {
+    readonly key: string;
+    readonly label: string;
+    readonly chosenId: string;
+    readonly none: readonly string[];
+    readonly error: string | undefined;
+    readonly onChange: (id: string) => void;
+  },
+  options: readonly ColourOption[],
+): ReactNode {
+  const ids = new Map([
+    ...field.none.map((label) => [label, ""] as const),
+    ...options.map((option) => [option.name, option.id] as const),
+  ]);
+  // IDs are unique, so this is the chosen label, or "" for none.
+  const chosen = [...ids]
+    .filter(([, id]) => id === field.chosenId)
+    .map(([label]) => label)
+    .join("");
+  return (
+    <MolSearchSelect
+      key={field.key}
+      label={field.label}
+      value={chosen}
+      options={[...ids.keys()]}
+      swatches={new Map(options.map((option) => [option.name, option.drawing]))}
+      error={field.error}
+      onChange={(name) => {
+        const id = ids.get(name);
+        switch (typeof id) {
+          case "undefined":
+            return;
+          case "string":
+            field.onChange(id);
+        }
+      }}
+    />
+  );
+}
+
+function colourError(
+  problem: "none" | "missing",
+  messages: ManageMessages,
+): string | undefined {
+  switch (problem) {
+    case "none":
+      return undefined;
+    case "missing":
+      return messages.problems.colourMissing;
+  }
+}
+
+function colourPreview(
+  preview: ColourPreview,
+  messages: ManageMessages,
+): ReactNode {
+  switch (preview.kind) {
+    case "none":
+      return null;
+    case "incomplete":
+      return (
+        <AtomText
+          text={messages.colourFields.incomplete}
+          font="body"
+          color="muted"
+        />
+      );
+    case "band":
+      return (
+        <>
+          <AtomColourBand
+            segments={preview.parts}
+            label={preview.text}
+            size="l"
+          />
+          <AtomText text={preview.text} font="body" />
+        </>
+      );
   }
 }
 

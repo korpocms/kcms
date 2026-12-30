@@ -187,3 +187,55 @@ export type DeleteOutcome =
   | { readonly kind: "deleted" }
   | { readonly kind: "unknown-organization" | "still-referenced" }
   | RequestFailure;
+
+/**
+ * A colour of the palette as its management shows it: a colour as the
+ * organizations' colours use it, with the other spellings that mean it,
+ * such as "weiss" for "Weiß", by spelling, and how many organizations use
+ * it as a stripe, Grund, or Perkussion.
+ */
+export type PaletteColour = ColourRef & {
+  readonly aliases: readonly string[];
+  readonly usage: number;
+};
+
+/**
+ * A colour of the palette as it is saved: its name, its other spellings,
+ * the stem of its adjective, whether that adjective takes no ending, and
+ * its drawing colour as "#RRGGBB", null while none is set. The server
+ * trims the texts and drops empty and repeated spellings.
+ */
+export type ColourInput = {
+  readonly name: string;
+  readonly aliases: readonly string[];
+  readonly adjective: string;
+  readonly invariable: boolean;
+  readonly drawing: string | null;
+};
+
+/**
+ * Why the server refused to save a colour: it is gone; another colour has
+ * its name as name or spelling; one of its spellings is its own name or
+ * another colour's name or spelling; or its drawing colour is not
+ * "#RRGGBB".
+ */
+export type SaveColourRefusal =
+  | "unknown-colour"
+  | "name-taken"
+  | "alias-taken"
+  | "invalid-drawing";
+
+/** How saving a colour ended: saved, refused, or failed. */
+export type SaveColourOutcome =
+  | { readonly kind: "saved"; readonly colour: PaletteColour }
+  | { readonly kind: SaveColourRefusal }
+  | RequestFailure;
+
+/**
+ * How deleting a colour ended: deleted, refused because it is gone or an
+ * organization uses it, or failed.
+ */
+export type DeleteColourOutcome =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "unknown-colour" | "in-use" }
+  | RequestFailure;
