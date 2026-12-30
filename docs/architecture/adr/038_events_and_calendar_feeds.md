@@ -180,7 +180,6 @@ It needs its own decision when repetitions get an API again.
     write as `SEQUENCE`, so calendar apps replace their copy.
 
 ### Feeds
-### Feeds
 
 -   `GET /feeds/events.ics` is the public feed. `GET /feeds/<token>.ics`
     is an account's personal feed. Both have their own front controller
@@ -206,6 +205,29 @@ It needs its own decision when repetitions get an API again.
     `Cache-Control: private`.
 -   Devices can also sync the calendar with CalDAV (ADR 046). It holds the
     same events as the personal feed, by the same rule.
+
+### Dates of other features
+
+Chargiertermine (PRD 016) are a feature of their own, not a kind of
+event; the events feature does not know them. They join the events in
+two places, both through `App`:
+
+-   **Personal feed:** the events feature declares an extension port
+    for further feed entries of a principal, as it does for semesters.
+    `App/Workflows` implements it with the facade of the Chargieren
+    feature, which returns the Chargiertermine the account takes part
+    in and the principal may see. An entry carries a `UID`, a title,
+    a start and end or an all-day date, a location, a description, and
+    its cancellation; the events feature writes it into the same
+    calendar with the same rules as an event. The public feed never
+    asks the port.
+-   **The page "Veranstaltungen":** the frontend `app` layer composes
+    the page from the events feature and the Chargieren feature. Each
+    feature loads its own dates through its own API; the page merges
+    them in the month grid and the list, offers the filter, and turns
+    the button for a new event into a split button when the user may
+    manage both. The filter is remembered through the core storage
+    module.
 
 ### Times on screen
 
@@ -335,12 +357,18 @@ repetitions return without a migration.
 -   [RFC 5545: iCalendar](https://www.rfc-editor.org/rfc/rfc5545)
 -   [sabre/vobject](https://sabre.io/vobject/)
 -   docs/product/007_events.md
+-   docs/product/016_chargieren.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-30              Add Chargiertermine to  Project stakeholders
+                          the personal feed
+                          through a port; compose
+                          Veranstaltungen from
+                          both features
   2026-12-30              Point to the calendar   Project stakeholders
                           sync of ADR 046
   2026-12-29              Record the list of next Project stakeholders

@@ -166,7 +166,12 @@ account may see. The public feed never contains Chargiertermine.
 
 ## Deferred to TDD
 
--   Data model, the permissions, how "Veranstaltungen", the Werdegang,
-    the register, and the personal feed combine Chargiertermine with
-    other features, and the page addresses: a new ADR, building on
+-   The feature, its tables, and its permissions follow the existing
+    structure:
+    [ADR 001](../architecture/adr/001_application_architecture.md) and
+    [ADR 027](../architecture/adr/027_identity_and_permissions.md).
+-   The personal feed and the page "Veranstaltungen" with
+    Chargiertermine; cancellation and page addresses as for events:
     [ADR 038](../architecture/adr/038_events_and_calendar_feeds.md).
+-   Werdegang steps and missing or restricted Chargiertermine:
+    [ADR 039](../architecture/adr/039_hidden_records_answer_as_missing.md).

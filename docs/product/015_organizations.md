@@ -182,8 +182,14 @@ provided for download later.
 
 ## Deferred to TDD
 
--   Data model, import format, recognizing earlier imports, and the
-    palette with its drawing colours: a new ADR.
+-   The feature, its tables, and its permissions follow the existing
+    structure:
+    [ADR 001](../architecture/adr/001_application_architecture.md) and
+    [ADR 027](../architecture/adr/027_identity_and_permissions.md).
+    Other features refer to organizations by ID and get their names
+    through `App`.
+-   The import format: a versioned schema in the repository, written
+    with the import, as the OpenAPI spec is for the API.
 -   Converting the list of the previous version of the product into the
     import format, including its status flags and incomplete founding
     dates.
