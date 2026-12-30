@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Core\Dav\PublicApi;
 
 /**
- * A read-only collection a device syncs, such as an address book. A
+ * A read-only collection a device syncs, such as an address book or
+ * a calendar. A
  * feature implements it for the principal of the device.
  */
 interface DavCollection

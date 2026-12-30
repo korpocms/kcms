@@ -300,7 +300,7 @@ final class KernelTest extends TestCase
         $response = $this->kernel()->respondToDav(new Request('OPTIONS', '/dav/'));
 
         self::assertSame(200, $response->status);
-        self::assertSame('1, 3, addressbook', $response->header('DAV'));
+        self::assertSame('1, 3, addressbook, calendar-access', $response->header('DAV'));
         self::assertSame('OPTIONS, GET, HEAD, PROPFIND, REPORT', $response->header('Allow'));
         self::assertSame('', $response->body);
     }

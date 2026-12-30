@@ -9,8 +9,9 @@ use Sabre\Xml\Reader;
 use Sabre\Xml\Service;
 
 /**
- * Reads and writes the XML of WebDAV (RFC 4918) and CardDAV (RFC 6352)
- * through sabre/xml. Element names are in Clark notation.
+ * Reads and writes the XML of WebDAV (RFC 4918), CardDAV (RFC 6352), and
+ * CalDAV (RFC 4791) through sabre/xml. Element names are in Clark
+ * notation.
  *
  * @phpstan-type Value null|string|array<int|string, mixed>
  */
@@ -22,11 +23,14 @@ final class DavXml
 
     public const string CARDDAV = '{urn:ietf:params:xml:ns:carddav}';
 
+    public const string CALDAV = '{urn:ietf:params:xml:ns:caldav}';
+
     public const string CALENDARSERVER = '{http://calendarserver.org/ns/}';
 
     private const array PREFIXES = [
         'DAV:' => 'd',
         'urn:ietf:params:xml:ns:carddav' => 'card',
+        'urn:ietf:params:xml:ns:caldav' => 'cal',
         'http://calendarserver.org/ns/' => 'cs',
     ];
 
@@ -156,7 +160,7 @@ final class DavXml
         $properties = null;
         $namesOnly = false;
         $hrefs = [];
-        $hasFilter = false;
+        $filter = [];
         foreach ($children as [$name, $value]) {
             if (self::DAV.'prop' === $name) {
                 $properties = array_values(array_unique(array_column(self::children($value), 0)));
@@ -164,12 +168,37 @@ final class DavXml
                 $namesOnly = true;
             } elseif (self::DAV.'href' === $name && is_string($value)) {
                 $hrefs[] = trim($value);
-            } elseif (self::CARDDAV.'filter' === $name) {
-                $hasFilter = [] !== self::children($value);
+            } elseif (self::CARDDAV.'filter' === $name || self::CALDAV.'filter' === $name) {
+                $filter = [...$filter, ...self::elements($value)];
             }
         }
 
-        return new DavBody($root, $properties, $namesOnly, $hrefs, $hasFilter);
+        return new DavBody($root, $properties, $namesOnly, $hrefs, $filter);
+    }
+
+    /**
+     * The elements in the value sabre/xml read, with their attributes and
+     * the elements in them.
+     *
+     * @return list<DavElement>
+     */
+    private static function elements(mixed $value): array
+    {
+        $elements = [];
+        foreach (is_array($value) ? $value : [] as $child) {
+            if (!is_array($child) || !is_string($child['name'] ?? null)) {
+                continue;
+            }
+            $attributes = [];
+            foreach (is_array($child['attributes'] ?? null) ? $child['attributes'] : [] as $name => $attribute) {
+                if (is_string($attribute)) {
+                    $attributes[(string) $name] = $attribute;
+                }
+            }
+            $elements[] = new DavElement($child['name'], $attributes, self::elements($child['value'] ?? null));
+        }
+
+        return $elements;
     }
 
     /**

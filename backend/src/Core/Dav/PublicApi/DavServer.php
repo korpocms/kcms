@@ -8,8 +8,10 @@ use Kcms\Core\Dav\Internal\CollectionType;
 use Kcms\Core\Dav\Internal\DavBody;
 use Kcms\Core\Dav\Internal\DavPath;
 use Kcms\Core\Dav\Internal\DavProperties;
+use Kcms\Core\Dav\Internal\DavQuery;
 use Kcms\Core\Dav\Internal\DavXml;
 use Kcms\Core\Dav\Internal\ParseFailure;
+use Kcms\Core\Dav\Internal\ParseQueryFailure;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
@@ -204,9 +206,9 @@ final readonly class DavServer
     }
 
     /**
-     * REPORT: the items an app names, or all of them. A filter is refused
-     * rather than ignored, so an app never takes all items for the
-     * matching ones.
+     * REPORT: the items an app names, or those that match its query. A
+     * filter that is not supported is refused rather than ignored, so an
+     * app never takes all items for the matching ones.
      */
     private function report(string $path, Request $request): Response
     {
@@ -223,15 +225,19 @@ final readonly class DavServer
             return self::forbidden(DavXml::DAV.'supported-report');
         }
         $isMultiget = $type->multiget === $body->root;
-        if (!$isMultiget && $body->hasFilter) {
-            return self::forbidden($type->supportedFilter);
+        $query = DavQuery::parse($type, $isMultiget ? [] : $body->filter);
+        if ($query instanceof ParseQueryFailure) {
+            return self::forbidden(match ($query) {
+                ParseQueryFailure::Unsupported => $type->supportedFilter,
+                ParseQueryFailure::Malformed => $type->validFilter,
+            });
         }
         $items = self::itemsOf($collection);
         if ($items instanceof Response) {
             return $items;
         }
 
-        $found = $isMultiget ? [] : $items;
+        $found = $isMultiget ? [] : array_filter($items, static fn (DavItem $item): bool => $query->matches($item->span?->start, $item->span?->end));
         $missing = [];
         foreach ($isMultiget ? $body->hrefs : [] as $href) {
             $item = self::itemAt(DavPath::ofHref($href, $request->header('host')) ?? '', $collection, $items);
@@ -242,6 +248,9 @@ final readonly class DavServer
                 $found[$item->id] = $item;
             }
         }
+        // Every item is sent whole: parts of it, an expansion, or a limit
+        // that the app asks for with the data are ignored. No event
+        // repeats, so there is nothing to expand (ADR 046).
         $withData = in_array($type->data, $body->properties ?? [], true);
         $responses = array_map(
             static fn (DavItem $item): array => DavProperties::response(

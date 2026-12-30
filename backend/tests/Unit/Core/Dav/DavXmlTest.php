@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Core\Dav;
 
 use Kcms\Core\Dav\Internal\CollectionType;
 use Kcms\Core\Dav\Internal\DavBody;
+use Kcms\Core\Dav\Internal\DavElement;
 use Kcms\Core\Dav\Internal\DavPath;
 use Kcms\Core\Dav\Internal\DavXml;
 use Kcms\Core\Dav\Internal\ParseFailure;
@@ -55,7 +56,16 @@ final class DavXmlTest extends TestCase
 
         yield 'a filter' => [
             '<C:addressbook-query xmlns:C="urn:ietf:params:xml:ns:carddav"><C:filter><C:prop-filter name="FN"/></C:filter></C:addressbook-query>',
-            new DavBody('{urn:ietf:params:xml:ns:carddav}addressbook-query', hasFilter: true),
+            new DavBody('{urn:ietf:params:xml:ns:carddav}addressbook-query', filter: [new DavElement('{urn:ietf:params:xml:ns:carddav}prop-filter', ['name' => 'FN'])]),
+        ];
+
+        yield 'a filter of a calendar' => [
+            '<C:calendar-query xmlns:C="urn:ietf:params:xml:ns:caldav"><C:filter> <C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="20270101T000000Z"/></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>',
+            new DavBody('{urn:ietf:params:xml:ns:caldav}calendar-query', filter: [
+                new DavElement(DavXml::CALDAV.'comp-filter', ['name' => 'VCALENDAR'], [
+                    new DavElement(DavXml::CALDAV.'comp-filter', ['name' => 'VEVENT'], [new DavElement(DavXml::CALDAV.'time-range', ['start' => '20270101T000000Z'])]),
+                ]),
+            ]),
         ];
     }
 
@@ -124,7 +134,7 @@ final class DavXmlTest extends TestCase
         ]);
 
         self::assertXmlStringEqualsXmlString(<<<'XML'
-            <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/">
+            <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/">
               <d:response>
                 <d:href>/dav/a&amp;b/</d:href>
                 <d:propstat><d:prop><d:displayname>Ä &lt; B</d:displayname><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>

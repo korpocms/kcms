@@ -109,7 +109,7 @@ final class DavServerTest extends TestCase
 
     public function testTheRootLeadsToThePrincipalAndTheAddressBooks(): void
     {
-        self::assertSame(['/dav/', '/dav/me/', '/dav/books/'], self::hrefs($this->answer('PROPFIND', '/dav')));
+        self::assertSame(['/dav/', '/dav/me/', '/dav/books/', '/dav/calendars/'], self::hrefs($this->answer('PROPFIND', '/dav')));
         self::assertSame(['/dav/'], self::hrefs($this->answer('PROPFIND', '/dav/', depth: '0')));
         self::assertSame(['/dav/me/'], self::hrefs($this->answer('PROPFIND', '/dav/me')));
         self::assertSame(['/dav/books/'], self::hrefs($this->answer('PROPFIND', '/dav/books', depth: '0')));
@@ -127,7 +127,7 @@ final class DavServerTest extends TestCase
         self::assertSame(207, $response->status);
         self::assertSame('application/xml; charset=utf-8', $response->header('Content-Type'));
         self::assertXmlStringEqualsXmlString(<<<'XML'
-            <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/"><d:response>
+            <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/"><d:response>
               <d:href>/dav/books/members/</d:href>
               <d:propstat><d:prop>
                 <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
@@ -240,7 +240,7 @@ final class DavServerTest extends TestCase
 
             self::assertSame(403, $response->status, $method);
             self::assertXmlStringEqualsXmlString(
-                '<d:error xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/"><d:need-privileges><d:resource><d:href>/dav/books/members/m%20%FF.vcf</d:href><d:privilege><d:write/></d:privilege></d:resource></d:need-privileges></d:error>',
+                '<d:error xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/"><d:need-privileges><d:resource><d:href>/dav/books/members/m%20%FF.vcf</d:href><d:privilege><d:write/></d:privilege></d:resource></d:need-privileges></d:error>',
                 $response->body,
             );
         }
@@ -251,7 +251,7 @@ final class DavServerTest extends TestCase
         foreach ([['PROPFIND', '/dav/'], ['PROPFIND', '/dav/other/'], ['GET', self::BOOK], ['PUT', self::BOOK], ['REPORT', self::BOOK], ['OPTIONS', self::BOOK]] as [$method, $path]) {
             $response = $this->answer($method, $path);
 
-            self::assertSame('1, 3, addressbook', $response->header('DAV'));
+            self::assertSame('1, 3, addressbook, calendar-access', $response->header('DAV'));
             self::assertSame('private, no-store', $response->header('Cache-Control'));
         }
     }
