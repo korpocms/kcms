@@ -55,5 +55,5 @@ technical choices and their consequences.
 - [012 — Standardrechte](012_default_permissions.md)
 - [013 — Fotos](013_photos.md)
 - [014 — Verteiler](014_distribution_lists.md)
-- [015 — Verbindungen & Zirkel](015_organizations.md)
+- [015 — Korporationen](015_organizations.md)
 - [016 — Chargieren](016_chargieren.md)

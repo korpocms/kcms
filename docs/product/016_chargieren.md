@@ -28,8 +28,8 @@ Not yet agreed.
 
 Chargiertermine are a feature of their own, separate from events. A
 Chargiertermin has a name and a date, and optionally a time, a
-location, a dress code, and a host from the register "Verbindungen &
-Zirkel" (PRD 015). Members sign up for the Chargenabordnung themselves,
+location, a dress code, and a host from the register "Korporationen"
+(PRD 015). Members sign up for the Chargenabordnung themselves,
 also afterwards; whoever manages Chargiertermine adds and removes
 participants. Chargiertermine appear on the page "Veranstaltungen"
 beside the events, with a filter, in the Werdegang of every

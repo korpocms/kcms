@@ -1,4 +1,4 @@
-# Verbindungen & Zirkel
+# Korporationen
 
 ## Problem to Solve
 
@@ -20,7 +20,7 @@ Not yet agreed.
 
 ## Proposed Solution
 
-A register "Verbindungen & Zirkel" holds Verbindungen, Ortszirkel,
+A register "Korporationen" holds Verbindungen, Ortszirkel,
 Ortskartelle, and the own Verbindung as one kind of entry, an
 organization. Each organization has a name, a type such as "KStV" or
 "Ortszirkel", its city, contact details, its history, and optionally
@@ -31,12 +31,12 @@ contact details, and who manages it.
 
 ## Solution Details
 
-### One kind of entry for Verbindungen, Zirkel, and Kartelle
+### One kind of entry for Verbindungen, Ortszirkel, and Ortskartelle
 
 Every entry is an organization. Its type is free text, such as "KStV",
 "AV", "KAV", "Ortszirkel", or "Ortskartell", because the types differ
-between Dachverbände. There is no separate kind of entry for Zirkel or
-Kartelle; fields that only fit Verbindungen, such as colours or a
+between Dachverbände. There is no separate kind of entry for Ortszirkel or
+Ortskartelle; fields that only fit Verbindungen, such as colours or a
 Wahlspruch, stay empty for them.
 
 An organization has:
@@ -88,8 +88,8 @@ Verbindungen in Hannover:
 - With a Grund, a narrow strip of the Grund shows at the top and the
   bottom edge, 4 units with two stripes and 2 units with three or four,
   and the stripes share the rest evenly. "Grün-Schwarz auf weißem Grund
-  mit silberner Perkussion" is drawn silver 1, white 4, green 8.5,
-  black 8.5, white 4, silver 1.
+  mit silberner Perkussion" is drawn silver 1, white 4, green 9.5,
+  black 9.5, white 4, silver 1.
 - The Perkussion is a line of 1 unit at the very top and the very bottom
   of the band, outside the Grund, each in its own colour.
 
@@ -120,11 +120,11 @@ colour that an organization uses cannot be deleted.
 
 ### Three permissions
 
-- **Verbindungen & Zirkel sehen** shows the register and every
+- **Korporationen sehen** shows the register and every
   organization's page without its contact details.
-- **Kontaktdaten von Verbindungen & Zirkeln sehen** adds the address
+- **Kontaktdaten von Korporationen sehen** adds the address
   with its Zusatz, the phone number, and the e-mail address.
-- **Verbindungen & Zirkel verwalten** includes both and allows adding,
+- **Korporationen verwalten** includes both and allows adding,
   changing, importing, and deleting organizations and changing the
   palette.
 
@@ -133,10 +133,27 @@ statuses, positions, or the Standardrechte (PRD 012).
 
 ### Organizations are managed in the register
 
-The register lists every organization with its band, name, type, and
-city, and can be searched and filtered by type, Dachverband, and status.
-Whoever manages it adds an organization, changes it in a side panel,
-and deletes it. An organization that other entries refer to, such as a
+The register has two places, as people do with "Personen" and
+"Mitglieder":
+
+- **Korporationsverzeichnis**, in the main menu, for everyone who may
+  see the register: the organizations grouped by town, each with its
+  band, type, and name, leading to the organization's page.
+- **Korporationen**, under "Verwaltung", for whoever manages the
+  register: the list where organizations are added, changed, imported,
+  and deleted, and where the palette is kept.
+
+Neither belongs under "Konfiguration", which defines the structure of
+the own Verbindung, such as its statuses and positions; the register is
+data that KCMS shows within that structure.
+
+The list in "Verwaltung" shows every organization with its band, type,
+name, and city, and can be searched and filtered by type, Dachverband,
+and status. The type stands right before the name, so an entry reads
+"KStV Askania-Burgundia" or "Ortszirkel Kleeblatt", while the list is
+still sorted by the name. A selected organization opens beside the list,
+as members do in "Mitglieder"; whoever manages the register adds,
+changes, and deletes organizations from there. An organization that other entries refer to, such as a
 Chargiertermin's host, a daughter, or an organization merged into it,
 cannot be deleted; its status records that it no longer exists.
 
@@ -147,6 +164,9 @@ documented KCMS format. Before anything is saved, the import shows which
 organizations it adds, which it changes, and which stay unchanged. It
 never deletes an organization. An organization imported earlier from
 the same source is recognized and updated, also when its name changed.
+A field that the file fills replaces the stored value, also one that was
+corrected by hand; a field that the file leaves empty never clears a
+stored value.
 A colour that the palette does not know is added to the palette without
 a drawing colour, and the import names it, so it can be filled in.
 
@@ -167,6 +187,10 @@ provided for download later.
     the product fetched the list from another installation of the
     product. Dropped: it breaks whenever that installation changes, and
     a file works for every Dachverband.
+-   **The name "Verbindungen & Zirkel":** dropped; a Zirkel usually
+    means the monogram of a Verbindung. "Korporationen" is the umbrella
+    term members already use, even though an Ortszirkel or Ortskartell
+    is strictly a union of Korporationen.
 -   **Colours as free text:** dropped; neither the band nor the
     generated text would work.
 -   **Unknown colours drawn as black:** what the previous version did.
