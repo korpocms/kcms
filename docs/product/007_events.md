@@ -20,9 +20,10 @@ Authorized members manage events right on the page "Veranstaltungen",
 where everyone looks for them. Each event is internal or public. Logged-in users see the events on the page
 "Veranstaltungen" of the app, internal ones only with the right
 permission, and subscribe to them in Apple Calendar, Google Calendar,
-or Outlook. The same page later appears on the website for guests,
-with the public events only. Changes and cancellations reach
-subscribed calendars on their next refresh.
+or Outlook, or sync them to their devices. The same page later appears
+on the website for guests, with the public events only. Changes and
+cancellations reach subscribed calendars on their next refresh and
+devices on their next sync.
 
 Mockup: the "KCMS calendar mockup" canvas, pages Termine and
 Veranstaltungen (Website).
@@ -118,8 +119,21 @@ settings. It shows exactly the events the account may see in the app,
 checked on every refresh. The link stays available and can be renewed,
 for example after a leak; the old link stops working at once. The
 settings point out that calendar providers fetch subscriptions through
-their own servers. A public feed with the public events serves the
-website. Feeds are only served over HTTPS.
+their own servers, and that a device that already syncs the calendar
+would show every event twice when it also subscribes. A public feed with
+the public events serves the website. Feeds are only served over HTTPS.
+
+### Devices sync the calendar
+
+Every logged-in user can also set up the calendar on an iPhone, a Mac, or
+an Android phone under "Geräte" in the settings, with the server, the
+username, and a Gerätepasswort. Adding and removing devices is described
+in [PRD 005](005_member_administration.md#devices-sync-contacts-and-the-calendar).
+The calendar holds exactly the events of the personal link, from one year
+back, and can only be read: changes made on a device never reach KCMS.
+
+The personal link stays, because Google Calendar and Outlook cannot be
+relied on to sync this way.
 
 ### Restricted addresses look like missing ones
 
@@ -160,6 +174,7 @@ tell from the answer whether something exists.
     for now, and events that repeated before are gone.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
+-   The calendar on devices, read-only.
 -   The page "Veranstaltungen" in the app; on the website once the
     website feature exists.
 -   Not included: registrations and regrets, attendance, reminders,

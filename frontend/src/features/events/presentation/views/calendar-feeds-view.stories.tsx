@@ -49,6 +49,7 @@ export const Shown = meta.story({
       "href",
       "webcal://verbindung.example/feeds/3q2-example-token.ics",
     );
+    await expect(canvas.getAllByText(/jeden Termin doppelt/)).toHaveLength(2);
     const [renew] = canvas.getAllByRole("button", { name: "Link erneuern" });
     await userEvent.click(renew);
     await expect(args.onRenew).toHaveBeenCalledTimes(1);

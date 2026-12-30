@@ -179,6 +179,8 @@ export const eventsMessages = defineCatalog({
       renewTitle: "Persönlichen Link erneuern?",
       renewDescription:
         "Der bisherige Link funktioniert sofort nicht mehr. Kalender, die ihn abonniert haben, musst du mit dem neuen Link neu abonnieren.",
+      duplicates:
+        "Hast du den Kalender schon unter „Geräte“ auf einem Gerät eingerichtet, abonniere ihn dort nicht zusätzlich. Sonst siehst du jeden Termin doppelt.",
       providers:
         "Google und Apple rufen abonnierte Kalender von ihren eigenen Servern ab. Die Termine deines persönlichen Links gehen dabei auch über deren Server.",
     },

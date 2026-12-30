@@ -55,7 +55,8 @@ type Props = {
 
 /**
  * The personal calendar feed as a section of the host's screen, with its
- * renewal and where subscriptions are fetched from (ADR 038).
+ * renewal, where subscriptions are fetched from (ADR 038), and that a
+ * device set up to sync the calendar needs no subscription (ADR 046).
  */
 export function CalendarFeedsView(props: Props): ReactElement {
   const messages = useMessages(eventsMessages);
@@ -100,6 +101,7 @@ function content(props: Props, messages: Messages): ReactNode {
             state={props.state.busy}
             onPress={props.onRenew}
           />
+          <MolNotice tone="info" text={messages.feeds.duplicates} />
           <MolNotice tone="info" text={messages.feeds.providers} />
         </>
       );
