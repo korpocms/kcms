@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Affiliations;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\AffiliationsOrganizationReferences;
 use Kcms\App\Workflows\MembersAffiliationsDirectory;
 use Kcms\App\Workflows\OrganizationsAffiliationsDirectory;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -30,11 +31,13 @@ use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveRefused;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Affiliations\Fakes\StubDirectories;
 use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
@@ -253,6 +256,21 @@ final class AffiliationsApiTest extends DatabaseTestCase
         self::assertSame([], self::body($this->profile($member))['affiliations'] ?? null);
     }
 
+    public function testAnOrganizationStaysInTheRegisterWhileAMembershipNamesIt(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        self::assertSame(200, $this->save($member, self::ALANIA)->status);
+
+        self::assertRefused(7, $this->call('v1/organizations.delete', ['id' => self::ALANIA], $this->token));
+        self::assertSame(DeleteOrganizationRefused::StillReferenced, $this->register(['organizations.manage'])->delete(self::ALANIA), 'Also for who may not see memberships.');
+        self::assertNull($this->register(['organizations.manage'])->delete(self::KLEEBLATT), 'No member belongs to it.');
+
+        self::assertSame(200, $this->call('v1/members.delete', ['id' => $member], $this->token)->status);
+        self::assertSame(0, $this->storedFor($member), 'The memberships go with the member.');
+        self::assertSame(200, $this->call('v1/organizations.delete', ['id' => self::ALANIA], $this->token)->status);
+    }
+
     public function testTheStoreReplacesAnAffiliationOrKeepsItWhole(): void
     {
         $member = $this->member('Fritz', 'Fux');
@@ -295,6 +313,22 @@ final class AffiliationsApiTest extends DatabaseTestCase
             new MembersAffiliationsDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())),
             new OrganizationsAffiliationsDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences()), $security),
         );
+    }
+
+    /**
+     * The register as the kernel wires it, for a user who holds only the
+     * permissions.
+     *
+     * @param list<string> $permissions
+     */
+    private function register(array $permissions): OrganizationsFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-register'), $permissions));
+        $directories = new StubDirectories();
+        $affiliations = new AffiliationsFacade($this->persistence, $security, new NullLogger(), $directories, $directories);
+
+        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new AffiliationsOrganizationReferences($affiliations, $security));
     }
 
     private function storedFor(string $member): int

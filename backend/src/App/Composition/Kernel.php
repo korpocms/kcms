@@ -15,6 +15,7 @@ use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\AffiliationsMemberDeletion;
+use Kcms\App\Workflows\AffiliationsOrganizationReferences;
 use Kcms\App\Workflows\AnyOrganizationReferences;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
@@ -903,7 +904,8 @@ final class Kernel implements Entry
 
     /**
      * The Organizations facade, or null while no database is configured.
-     * It asks the Chargieren feature whether an organization is a host.
+     * It asks the Chargieren feature whether an organization is a host, and
+     * the Affiliations feature whether a member belongs to it.
      */
     public function organizations(): ?OrganizationsFacade
     {
@@ -915,8 +917,9 @@ final class Kernel implements Entry
             $this->security(),
             $this->log()->channel('organizations'),
             new AnyOrganizationReferences([
-                // Lazy: building Chargieren needs this facade for its host directory.
+                // Lazy: building Chargieren and Affiliations needs this facade for their directories.
                 new ChargierenOrganizationReferences($this->lazyChargieren(), $this->security()),
+                new AffiliationsOrganizationReferences($this->lazyAffiliations(), $this->security()),
             ]),
         );
     }
