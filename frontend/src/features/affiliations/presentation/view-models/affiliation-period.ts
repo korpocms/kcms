@@ -4,7 +4,7 @@ import type { AffiliationPeriod } from "../views/affiliation-period-text";
 /**
  * The time a membership covers: from the semester of its first step,
  * which come by semester, to the one it ended in, null while it lasts.
- * labelOf writes a semester.
+ * If both are the same, it is within that one. labelOf writes a semester.
  */
 export function affiliationPeriod(
   steps: readonly AffiliationStepEntry[],
@@ -17,7 +17,10 @@ export function affiliationPeriod(
       ? { kind: "unknown" }
       : { kind: "since", semester: labelOf(first.semester) };
   }
-  return first === undefined
-    ? { kind: "until", semester: labelOf(endedIn) }
+  if (first === undefined) {
+    return { kind: "until", semester: labelOf(endedIn) };
+  }
+  return first.semester === endedIn
+    ? { kind: "within", semester: labelOf(endedIn) }
     : { kind: "range", from: labelOf(first.semester), to: labelOf(endedIn) };
 }

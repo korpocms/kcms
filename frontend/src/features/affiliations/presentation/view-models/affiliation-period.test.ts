@@ -23,6 +23,15 @@ describe("affiliationPeriod", () => {
     });
   });
 
+  it("is within one semester if it began and ended in it", () => {
+    expect(
+      affiliationPeriod(steps.slice(0, 1), "2014W", semesterLabel),
+    ).toEqual({
+      kind: "within",
+      semester: "WS 2014/15",
+    });
+  });
+
   it("only knows the end without steps", () => {
     expect(affiliationPeriod([], "2017S", semesterLabel)).toEqual({
       kind: "until",

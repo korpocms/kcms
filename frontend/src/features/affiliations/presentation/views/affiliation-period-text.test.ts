@@ -4,6 +4,7 @@ import { type AffiliationPeriod, periodText } from "./affiliation-period-text";
 
 describe("periodText", () => {
   it.each<[AffiliationPeriod, string]>([
+    [{ kind: "within", semester: "WS 2014/15" }, "WS 2014/15"],
     [{ kind: "unknown" }, ""],
     [{ kind: "since", semester: "WS 2014/15" }, "seit WS 2014/15"],
     [
