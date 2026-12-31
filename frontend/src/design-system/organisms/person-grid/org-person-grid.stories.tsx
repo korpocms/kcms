@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgPersonGrid } from "./org-person-grid.tsx";
 
@@ -186,5 +186,46 @@ export const Matched: Story = {
     for (const guess of canvas.getAllByText("Weyber", { selector: "mark" })) {
       await expect(getComputedStyle(guess).textDecorationStyle).toBe("dotted");
     }
+  },
+};
+
+/** Rows of a flat section, one without a page to open, each with an action. */
+export const Divided: Story = {
+  args: {
+    layout: "divided",
+    groups: [
+      {
+        id: "people",
+        people: [
+          {
+            id: "1",
+            name: "Anna Berg",
+            href: "#anna",
+            action: {
+              label: "Anna Berg entfernen",
+              glyph: glyphs.close,
+              onPress: fn(),
+            },
+          },
+          {
+            id: "2",
+            name: "Jonas Klein",
+            pictureBadge: { label: "Du", glyph: glyphs.user, tone: "primary" },
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.queryAllByRole("link")).toHaveLength(
+      canvas.getAllByRole("link", { name: "Anna Berg" }).length,
+    );
+    await expect(canvas.getAllByText("Jonas Klein")[0]).toBeVisible();
+    await userEvent.click(
+      canvas.getAllByRole("button", { name: "Anna Berg entfernen" })[0],
+    );
+    await expect(
+      args.groups[0]?.people[0]?.action?.onPress,
+    ).toHaveBeenCalledTimes(1);
   },
 };

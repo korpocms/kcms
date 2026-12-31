@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import type { ButtonState } from "../../atoms/button/state/button-state.ts";
 import { AtomDisclosure } from "../../atoms/disclosure/atom-disclosure.tsx";
 import {
   AtomHighlightedText,
@@ -11,12 +13,16 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { AtomTooltip } from "../../atoms/tooltip/atom-tooltip.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   badges,
   card,
   cards,
   cardText,
+  dividedList,
+  dividedRow,
+  dividedText,
   grid,
   group,
   highlight,
@@ -26,6 +32,7 @@ import {
   pictureCorner,
   plainList,
   row,
+  rowAction,
   rows,
   rowText,
   selected,
@@ -41,11 +48,14 @@ import {
  * row beside the name, such as "Du" for the signed-in member. match emphasises the parts of
  * the name and nickname that matched a search, in the guess look when
  * the match is only a guess, such as a name spelled or sounding alike.
+ * Without href, such as for a viewer who may not open the person's page,
+ * the name is plain text. A row shows action, such as "Anna Berg
+ * entfernen", as a glyph at its end.
  */
 export type PersonGridPerson = {
   readonly id: string;
   readonly name: string;
-  readonly href: string;
+  readonly href?: string;
   readonly nickname?: string;
   readonly detail?: string;
   readonly pictureUrl?: string;
@@ -56,6 +66,15 @@ export type PersonGridPerson = {
   }[];
   readonly pictureBadge?: PersonGridBadge;
   readonly match?: PersonGridMatch;
+  readonly action?: PersonGridAction;
+};
+
+/** An action on one person; the label, which names both, is its hint. */
+export type PersonGridAction = {
+  readonly label: string;
+  readonly glyph: IconGlyph;
+  readonly onPress: () => void;
+  readonly state?: ButtonState;
 };
 
 /** A badge on a person's picture, such as "Du" with a person glyph. */
@@ -106,7 +125,8 @@ export type PersonGridGroup = {
  * for the people and read the label to assistive technology. Layout row
  * shows each person as a compact row, small picture beside the name, for
  * a few people inside a section; list shows the same rows without a
- * frame each, for a card that already frames them; card is the default.
+ * frame each, for a card that already frames them; divided separates the
+ * rows by hairlines, for a flat section of a page; card is the default.
  * selectedId marks the person open beside the grid, such as in a record
  * panel.
  */
@@ -152,7 +172,7 @@ export function OrgPersonGrid(props: {
   );
 }
 
-type PersonGridLayout = "card" | "row" | "list";
+type PersonGridLayout = "card" | "row" | "list" | "divided";
 
 function Group(props: {
   group: PersonGridGroup;
@@ -169,14 +189,16 @@ function Group(props: {
         props.layout !== "card" ? (
           <li
             key={person.id}
-            className={`${props.layout === "row" ? row : listRow} ${selectedClass(person.id)}`}
+            className={`${rowClasses[props.layout]} ${selectedClass(person.id)}`}
           >
             <AtomAvatar
               name={person.name}
               pictureUrl={person.pictureUrl}
               size="s"
             />
-            <div className={rowText}>
+            <div
+              className={`${rowText} ${props.layout === "divided" ? dividedText : ""}`}
+            >
               <Details
                 person={person}
                 isSelected={person.id === props.selectedId}
@@ -185,6 +207,19 @@ function Group(props: {
                 <PictureBadge badge={person.pictureBadge} />
               )}
             </div>
+            {person.action !== undefined && (
+              <div className={rowAction}>
+                <AtomTooltip text={person.action.label}>
+                  <AtomButton
+                    label={person.action.label}
+                    glyph={person.action.glyph}
+                    appearance="quiet"
+                    state={person.action.state}
+                    onPress={person.action.onPress}
+                  />
+                </AtomTooltip>
+              </div>
+            )}
           </li>
         ) : (
           <li key={person.id} className={`${card} ${selectedClass(person.id)}`}>
@@ -235,25 +270,29 @@ function Details(props: {
   const look = match?.isGuess === true ? "guess" : "match";
   return (
     <>
-      <AtomLink
-        label={
-          match === undefined ? (
-            person.name
-          ) : (
-            <AtomHighlightedText
-              text={person.name}
-              highlights={match.name}
-              look={look}
-            />
-          )
-        }
-        // The name as one text, as marks split it for assistive technology.
-        accessibleLabel={match === undefined ? undefined : person.name}
-        href={person.href}
-        appearance="card"
-        // Tells assistive technology which person the record panel shows.
-        isSelected={props.isSelected}
-      />
+      {person.href === undefined ? (
+        <AtomText text={person.name} font="label" />
+      ) : (
+        <AtomLink
+          label={
+            match === undefined ? (
+              person.name
+            ) : (
+              <AtomHighlightedText
+                text={person.name}
+                highlights={match.name}
+                look={look}
+              />
+            )
+          }
+          // The name as one text, as marks split it for assistive technology.
+          accessibleLabel={match === undefined ? undefined : person.name}
+          href={person.href}
+          appearance="card"
+          // Tells assistive technology which person the record panel shows.
+          isSelected={props.isSelected}
+        />
+      )}
       {person.nickname !== undefined &&
         (match === undefined ? (
           <AtomText text={person.nickname} font="body" color="muted" />
@@ -316,4 +355,11 @@ const listClasses: Record<PersonGridLayout, string> = {
   card: cards,
   row: rows,
   list: plainList,
+  divided: dividedList,
+};
+
+const rowClasses: Record<Exclude<PersonGridLayout, "card">, string> = {
+  row,
+  list: listRow,
+  divided: dividedRow,
 };

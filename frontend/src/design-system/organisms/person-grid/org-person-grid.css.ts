@@ -175,3 +175,32 @@ export const highlightedNickname = style({
   lineHeight: vars.font.lineHeight.body,
   color: vars.color.onSurfaceMuted,
 });
+
+// In a flat section, hairlines divide the rows as they do its values.
+export const dividedList = style([plainList, { gap: 0 }]);
+
+export const dividedRow = style([
+  listRow,
+  {
+    minBlockSize: vars.size.interaction.regular,
+    paddingBlock: vars.space.stack.regular,
+    borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+    selectors: { "&:first-child": { paddingBlockStart: 0 } },
+  },
+]);
+
+// A badge stands beside the name, below it where the name takes the line.
+export const dividedText = style({
+  flexDirection: "row",
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: vars.space.element.compact,
+});
+
+// Above the link that covers the row, so a press on it reaches it.
+export const rowAction = style({
+  position: "relative",
+  display: "flex",
+  flexShrink: 0,
+  marginInlineStart: "auto",
+});
