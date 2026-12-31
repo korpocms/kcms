@@ -277,8 +277,8 @@ uploaded HTML or SVG file from running as part of the app.
     operating system frees the lock when PHP ends, also after a crash or
     when the client disconnects, so no slot has to be cleaned up.
 -   `TransferLimit` in `App/Presentation` decides whether a response
-    needs a slot. The kernel applies it to the prefix `files` after the
-    entry has answered, so a caller without access still gets `401` or
+    needs a slot. The kernel applies it to the prefix `files`, and to
+    files over WebDAV (ADR 052), after the entry has answered, so a caller without access still gets `401` or
     `404`, and frees the slot right after the response is sent, before
     the work after the response. `DownloadsBusyPage` is the page.
 

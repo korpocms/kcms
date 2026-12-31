@@ -1700,8 +1700,15 @@ final class Kernel implements Entry
     private function davFilesResponse(Request $request): Response
     {
         $files = $this->files();
+        if (null === $files) {
+            return $this->requestFailed(EntryAtRefused::DatabaseFailed);
+        }
 
-        return null === $files ? $this->requestFailed(EntryAtRefused::DatabaseFailed) : new DavTreeServer(FilesTree::PATH, new FilesTree($files))->respond($request);
+        return $this->transferLimit()->admit(
+            $request,
+            new DavTreeServer(FilesTree::PATH, new FilesTree($files))->respond($request),
+            static fn (): Response => new Problem(503, 'Service Unavailable', 'Other downloads are running. Try again shortly.', headers: ['Retry-After' => '5'])->toResponse(),
+        );
     }
 
     /**

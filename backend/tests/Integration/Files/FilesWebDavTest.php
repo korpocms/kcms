@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Files;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Presentation\TransferLimit;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Http\PublicApi\FileDisposition;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
@@ -22,6 +24,7 @@ use Kcms\Features\Files\Domain\PublicApi\OnConflict;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
@@ -220,6 +223,29 @@ final class FilesWebDavTest extends DatabaseTestCase
         self::assertGreaterThan(0, $few);
         self::assertSame($few, $this->queriesOf($path));
         self::assertCount(13, $this->ownHrefs($this->send('PROPFIND', $path)));
+    }
+
+    /**
+     * The responses are not sent, so their kernels hold the transfer slots
+     * until the test ends.
+     */
+    public function testTheDriveAndTheBrowserShareTheTransferSlots(): void
+    {
+        $bytes = str_repeat('x', TransferLimit::FREE_BYTES + 1);
+        $this->file($this->root('Kasse', true), 'film.txt', $bytes);
+        $folder = self::ROOT.'Kasse'.$this->suffix.'/';
+        $large = $this->dataDirectory.'/film.txt';
+        file_put_contents($large, $bytes);
+        $browser = new StubContentEntry('files', static fn (string $rest, Request $request): Response => Response::file($large, 'text/plain', 'film.txt', FileDisposition::Attachment, 'f-1', $request));
+
+        self::assertSame(200, $this->send('GET', $folder.'film.txt')->status);
+        self::assertSame(200, $this->kernel()->respondToContent(new Request('GET', '/content/files/f-1/film.txt', ['host' => 'kcms.test']), [$browser])->status);
+
+        $refused = $this->send('GET', $folder.'film.txt');
+        self::assertSame([503, '5', 'application/problem+json'], [$refused->status, $refused->header('Retry-After'), $refused->header('Content-Type')]);
+        self::assertSame(207, $this->send('PROPFIND', $folder)->status);
+        self::assertSame(200, $this->send('HEAD', $folder.'film.txt')->status);
+        self::assertSame(206, $this->send('GET', $folder.'film.txt', ['range' => 'bytes=0-1023'])->status);
     }
 
     public function testADeviceCannotWrite(): void
