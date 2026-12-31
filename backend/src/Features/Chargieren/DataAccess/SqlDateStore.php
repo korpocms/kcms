@@ -9,14 +9,17 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
 use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
+use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -110,6 +113,38 @@ final readonly class SqlDateStore implements DateStore
     public function deleteDate(string $id): ?DeleteDateFailure
     {
         return $this->execute('Chargiertermin not deleted', 'DELETE FROM chargieren_date WHERE id = ?', [$id]) ? null : DeleteDateFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function visits(string $hostId): array|VisitsFailure
+    {
+        $rows = $this->fetchAll(
+            'Visits not read',
+            'SELECT d.*, (SELECT COUNT(*) FROM chargieren_participant p WHERE p.date_id = d.id) AS participant_count
+            FROM chargieren_date d WHERE d.host_id = ? ORDER BY d.starts_at DESC, d.name, d.id',
+            [$hostId],
+        );
+        if (null === $rows) {
+            return VisitsFailure::DatabaseFailed;
+        }
+        $visits = [];
+        foreach ($rows as $row) {
+            $date = $this->dateOf($row);
+            if (null === $date) {
+                return VisitsFailure::DatabaseFailed;
+            }
+            $visits[] = new Visit($date, (int) self::string($row, 'participant_count'));
+        }
+
+        return $visits;
+    }
+
+    #[\NoDiscard]
+    public function isHost(string $organizationId): bool|IsHostFailure
+    {
+        $rows = $this->fetchAll('Host not checked', 'SELECT 1 FROM chargieren_date WHERE host_id = ? LIMIT 1', [$organizationId]);
+
+        return null === $rows ? IsHostFailure::DatabaseFailed : [] !== $rows;
     }
 
     /**

@@ -81,6 +81,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/chargieren.visits": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the Chargiertermine of a host.
+     * @description Every Chargiertermin the organization hosts, cancelled ones too, newest first; none for an unknown organization. Needs chargieren.view.
+     */
+    readonly post: operations["v1/chargieren.visits"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -164,10 +184,37 @@ export interface components {
       /** @description With type and city, such as KStV Askania-Burgundia Bonn. */
       readonly name: string;
     };
+    /** @description Whose Chargiertermine to list. */
+    readonly ChargierenHostReference: {
+      /** @description The organization of the register. */
+      readonly hostId: string;
+    };
     /** @description A member who takes part or could. */
     readonly ChargierenMember: {
       readonly memberId: string;
       readonly name: string;
+    };
+    /** @description A Chargiertermin as the page of its host lists it. */
+    readonly ChargierenVisit: {
+      readonly id: string;
+      /** @description The last segment of the page address, such as 2027-05-15-125-stiftungsfest. */
+      readonly slug: string;
+      /**
+       * Format: date
+       * @description The day in timeZone.
+       */
+      readonly date: string;
+      readonly name: string;
+      readonly isCancelled: boolean;
+      /** @description How many members take part. */
+      readonly participantCount: number;
+    };
+    /** @description The Chargiertermine of a host. */
+    readonly ChargierenVisits: {
+      /** @description The instance's IANA time zone, such as Europe/Berlin. */
+      readonly timeZone: string;
+      /** @description Newest first. */
+      readonly visits: readonly components["schemas"]["ChargierenVisit"][];
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -354,6 +401,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["ChargierenChoices"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/chargieren.visits": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ChargierenHostReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ChargierenVisits"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

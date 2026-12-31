@@ -7,14 +7,17 @@ namespace Kcms\Features\Chargieren\Domain\Internal;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
 use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure as StoreDeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure as StoreIsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure as StoreParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
+use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure as StoreVisitsFailure;
 
 /**
  * Chargiertermine and who takes part in them (PRD 016). Every change of a
@@ -126,6 +129,31 @@ final readonly class DateService
         }
 
         return $this->store->deleteDate($id) instanceof StoreDeleteDateFailure ? DeleteDateFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Every date the organization hosts, cancelled ones too, newest first.
+     *
+     * @return list<Visit>|VisitsFailure
+     */
+    #[\NoDiscard]
+    public function visits(string $hostId): array|VisitsFailure
+    {
+        $visits = $this->store->visits($hostId);
+
+        return $visits instanceof StoreVisitsFailure ? VisitsFailure::DatabaseFailed : $visits;
+    }
+
+    /**
+     * Whether any date, also a cancelled or past one, names the
+     * organization as its host.
+     */
+    #[\NoDiscard]
+    public function isHost(string $organizationId): bool|IsHostFailure
+    {
+        $isHost = $this->store->isHost($organizationId);
+
+        return $isHost instanceof StoreIsHostFailure ? IsHostFailure::DatabaseFailed : $isHost;
     }
 
     /**

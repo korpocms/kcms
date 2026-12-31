@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Chargieren\Domain\Ports;
 
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\Visit;
 
 /**
  * The stored Chargiertermine and their participants.
@@ -43,4 +44,18 @@ interface DateStore
      */
     #[\NoDiscard]
     public function deleteDate(string $id): ?DeleteDateFailure;
+
+    /**
+     * Every date the organization hosts, cancelled ones too, newest first.
+     *
+     * @return list<Visit>|VisitsFailure
+     */
+    #[\NoDiscard]
+    public function visits(string $hostId): array|VisitsFailure;
+
+    /**
+     * Whether any date names the organization as its host.
+     */
+    #[\NoDiscard]
+    public function isHost(string $organizationId): bool|IsHostFailure;
 }

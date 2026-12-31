@@ -123,6 +123,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+  /v1/chargieren.visits:
+    post:
+      operationId: v1/chargieren.visits
+      summary: List the Chargiertermine of a host.
+      description: >-
+        Every Chargiertermin the organization hosts, cancelled ones too, newest first; none for an unknown organization. Needs chargieren.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenHostReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenVisits"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -360,4 +385,61 @@ components:
       required:
         - hosts
         - members
+      additionalProperties: false
+    ChargierenHostReference:
+      type: object
+      description: Whose Chargiertermine to list.
+      properties:
+        hostId:
+          type: string
+          minLength: 1
+          maxLength: 36
+          description: The organization of the register.
+      required:
+        - hostId
+      additionalProperties: false
+    ChargierenVisits:
+      type: object
+      description: The Chargiertermine of a host.
+      properties:
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin.
+        visits:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/ChargierenVisit"
+      required:
+        - timeZone
+        - visits
+      additionalProperties: false
+    ChargierenVisit:
+      type: object
+      description: A Chargiertermin as the page of its host lists it.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last segment of the page address, such as 2027-05-15-125-stiftungsfest.
+        date:
+          type: string
+          format: date
+          description: The day in timeZone.
+        name:
+          type: string
+        isCancelled:
+          type: boolean
+        participantCount:
+          type: integer
+          minimum: 0
+          description: How many members take part.
+      required:
+        - id
+        - slug
+        - date
+        - name
+        - isCancelled
+        - participantCount
       additionalProperties: false

@@ -17,6 +17,7 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -70,7 +71,7 @@ final class ChargierenDirectoriesTest extends TestCase
 
     private static function hosts(Security $security): OrganizationsHostDirectory
     {
-        return new OrganizationsHostDirectory(new OrganizationsFacade(self::persistence(), new FrozenClock(), $security, new NullLogger()), $security);
+        return new OrganizationsHostDirectory(new OrganizationsFacade(self::persistence(), new FrozenClock(), $security, new NullLogger(), new StubReferences()), $security);
     }
 
     private static function persistence(): Persistence

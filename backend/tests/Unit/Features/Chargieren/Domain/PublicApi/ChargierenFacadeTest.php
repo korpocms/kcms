@@ -25,9 +25,13 @@ use Kcms\Features\Chargieren\Domain\PublicApi\DateUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\DeleteDateDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\DeleteDateUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
+use Kcms\Features\Chargieren\Domain\PublicApi\IsHostDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\IsHostUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
 use Kcms\Features\Chargieren\Domain\PublicApi\SaveDateDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\SaveDateUnavailable;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitsDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitsUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Chargieren\Fakes\StubDirectories;
@@ -55,7 +59,7 @@ final class ChargierenFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['date', ...array_keys(iterator_to_array(self::managingCalls()))], $protected);
+        self::assertSame(['date', 'visits', ...array_keys(iterator_to_array(self::managingCalls())), 'isHost'], $protected);
     }
 
     public function testEveryDateIsHiddenFromUsersWithoutThePermission(): void
@@ -63,6 +67,16 @@ final class ChargierenFacadeTest extends TestCase
         self::assertSame(DateRefused::UnknownDate, self::facade([])->date('2027-05-15-125-stiftungsfest'), 'Hidden answers like missing (ADR 039).');
         self::assertEquals(new DateDenied(true), self::facadeFor(new Security(new NullLogger()))->date('2027-05-15-125-stiftungsfest'), 'A visitor is asked to log in.');
         self::assertSame(DateUnavailable::DatabaseFailed, self::facade([ChargierenPermission::View])->date('2027-05-15-125-stiftungsfest'));
+    }
+
+    public function testTheVisitsAndTheHostNeedThePermission(): void
+    {
+        $visitor = self::facadeFor(new Security(new NullLogger()));
+
+        self::assertEquals([new VisitsDenied(false), new IsHostDenied(false)], [self::facade([])->visits('o-1'), self::facade([])->isHost('o-1')]);
+        self::assertEquals([new VisitsDenied(true), new IsHostDenied(true)], [$visitor->visits('o-1'), $visitor->isHost('o-1')]);
+        self::assertSame(VisitsUnavailable::DatabaseFailed, self::facade([ChargierenPermission::View])->visits('o-1'));
+        self::assertSame(IsHostUnavailable::DatabaseFailed, self::facade([ChargierenPermission::View])->isHost('o-1'));
     }
 
     /**

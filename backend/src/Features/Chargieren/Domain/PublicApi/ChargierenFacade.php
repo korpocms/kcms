@@ -18,12 +18,15 @@ use Kcms\Features\Chargieren\Domain\Internal\Assembly\ChargierenAssembly;
 use Kcms\Features\Chargieren\Domain\Internal\Calendar;
 use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure as ServiceDeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\IsHostFailure as ServiceIsHostFailure;
 use Kcms\Features\Chargieren\Domain\Internal\OwnMember;
 use Kcms\Features\Chargieren\Domain\Internal\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure as ServiceSaveDateFailure;
 use Kcms\Features\Chargieren\Domain\Internal\ViewFailure;
+use Kcms\Features\Chargieren\Domain\Internal\VisitsFailure as ServiceVisitsFailure;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -75,6 +78,35 @@ final class ChargierenFacade
         }
 
         return $view;
+    }
+
+    /**
+     * Every date the organization hosts, cancelled ones too, newest first;
+     * none for an organization that does not exist.
+     */
+    #[\NoDiscard]
+    public function visits(string $hostId): VisitsFailure|VisitsView
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return new VisitsDenied($denied->principalIsAnonymous);
+        }
+        $visits = $this->assembly()->dates()->visits($hostId);
+        if ($visits instanceof ServiceVisitsFailure) {
+            return VisitsUnavailable::DatabaseFailed;
+        }
+
+        return new VisitsView(InstanceTimeZone::NAME, array_map(
+            static fn (Visit $visit): VisitView => new VisitView(
+                $visit->date->id,
+                $visit->date->slug,
+                Calendar::day($visit->date),
+                $visit->date->name,
+                null !== $visit->date->cancelledAt,
+                $visit->participantCount,
+            ),
+            $visits,
+        ));
     }
 
     /**
@@ -164,6 +196,23 @@ final class ChargierenFacade
                 array_filter($members, static fn (DirectoryMember $member): bool => !$member->isFormer),
             )),
         );
+    }
+
+    /**
+     * Whether any date names the organization as its host, so the register
+     * keeps it. The app lends chargieren.view for this question to those
+     * who delete organizations.
+     */
+    #[\NoDiscard]
+    public function isHost(string $organizationId): bool|IsHostFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return new IsHostDenied($denied->principalIsAnonymous);
+        }
+        $isHost = $this->assembly()->dates()->isHost($organizationId);
+
+        return $isHost instanceof ServiceIsHostFailure ? IsHostUnavailable::DatabaseFailed : $isHost;
     }
 
     /**

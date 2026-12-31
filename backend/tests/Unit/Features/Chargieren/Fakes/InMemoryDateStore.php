@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Chargieren\Fakes;
 
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
@@ -56,5 +57,18 @@ final class InMemoryDateStore implements DateStore
         unset($this->dates[$id]);
 
         return null;
+    }
+
+    public function visits(string $hostId): array
+    {
+        $dates = array_values(array_filter($this->dates, static fn (ChargierenDate $date): bool => $date->hostId === $hostId));
+        usort($dates, static fn (ChargierenDate $one, ChargierenDate $other): int => $other->startsAt <=> $one->startsAt);
+
+        return array_map(static fn (ChargierenDate $date): Visit => new Visit($date, 0), $dates);
+    }
+
+    public function isHost(string $organizationId): bool
+    {
+        return array_any($this->dates, static fn (ChargierenDate $date): bool => $date->hostId === $organizationId);
     }
 }

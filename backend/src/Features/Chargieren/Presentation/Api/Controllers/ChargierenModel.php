@@ -9,12 +9,16 @@ use Kcms\Features\Chargieren\Domain\PublicApi\ChoicesView;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitsView;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitView;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenChoices;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDate;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDateHost;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenErrorCode;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenHost;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenMember;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenVisit;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenVisits;
 
 /**
  * Maps Chargiertermine, choices, and refused changes to the API (ADR 032).
@@ -52,6 +56,17 @@ final class ChargierenModel
         return new ChargierenChoices(
             array_map(static fn (HostView $host): ChargierenHost => new ChargierenHost($host->id, $host->name), $choices->hosts),
             array_map(self::member(...), $choices->members),
+        );
+    }
+
+    public static function visits(VisitsView $visits): ChargierenVisits
+    {
+        return new ChargierenVisits(
+            $visits->timeZone,
+            array_map(
+                static fn (VisitView $visit): ChargierenVisit => new ChargierenVisit($visit->id, $visit->slug, $visit->date, $visit->name, $visit->isCancelled, $visit->participantCount),
+                $visits->visits,
+            ),
         );
     }
 

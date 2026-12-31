@@ -12,6 +12,7 @@ use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenChoicesContr
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenDeleteController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenGetController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenSaveController;
+use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenVisitsController;
 
 /**
  * The API operations of the Chargieren feature (Presentation/Api/openapi.yaml).
@@ -26,5 +27,6 @@ final readonly class ChargierenApiEntry implements ApiRoutes
         $operations->register('v1/chargieren.save', fn (): OperationHandler => new ChargierenSaveController($this->chargieren));
         $operations->register('v1/chargieren.delete', fn (): OperationHandler => new ChargierenDeleteController($this->chargieren));
         $operations->register('v1/chargieren.choices', fn (): OperationHandler => new ChargierenChoicesController($this->chargieren));
+        $operations->register('v1/chargieren.visits', fn (): OperationHandler => new ChargierenVisitsController($this->chargieren));
     }
 }
