@@ -4,4 +4,4 @@
 Send:
   name: circulars.send
   label: Rundbriefe senden
-  description: Rundbriefe per E-Mail an Mitglieder ausgewählter Status senden.
+  description: Rundbriefe per E-Mail an ausgewählte Status oder einen Verteiler senden.

@@ -19,6 +19,7 @@ final readonly class CircularInput implements \JsonSerializable
         public string $subject,
         public string $body,
         public array $statusIds,
+        public ?string $listId,
         public array $memberIds,
     ) {}
 
@@ -28,6 +29,7 @@ final readonly class CircularInput implements \JsonSerializable
         $data->subject = $this->subject;
         $data->body = $this->body;
         $data->statusIds = $this->statusIds;
+        $data->listId = $this->listId;
         $data->memberIds = $this->memberIds;
 
         return $data;

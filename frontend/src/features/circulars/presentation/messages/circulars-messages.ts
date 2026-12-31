@@ -31,7 +31,13 @@ export const circularsMessages = defineCatalog({
     fileRefused: (name: string): string =>
       `${name} kann nicht angehängt werden.`,
     recipients: "Empfänger",
+    recipientMode: "Empfänger wählen",
+    recipientModes: { statuses: "An Status", list: "An einen Verteiler" },
     statuses: "Status",
+    lists: "Verteiler",
+    noListsTitle: "Noch keine Verteiler",
+    noListsMessage:
+      "Verteiler werden unter Verwaltung › Verteiler angelegt. Bis dahin kannst du an Status senden.",
     people,
     from: (name: string): string => `Von ${name}`,
     replyTo: (address: string): string => `Antworten gehen an ${address}`,
@@ -51,6 +57,8 @@ export const circularsMessages = defineCatalog({
       title: "Rundbrief senden?",
       statuses: (count: number, names: readonly string[]): string =>
         `An ${people(count)} (${names.join(", ")}).`,
+      list: (count: number, name: string): string =>
+        `An ${people(count)} (Verteiler ${name}).`,
       rest: (count: number): string =>
         `An die übrigen ${people(count)}, die ihn noch nicht erhalten haben.`,
       from: "Von",
@@ -101,6 +109,8 @@ export const circularsMessages = defineCatalog({
       "sender-address-missing":
         "Du hast keine E-Mail-Adresse, an die Antworten gehen könnten. Trage eine in deinem Profil ein.",
       "too-large": "Die Anhänge sind zu groß.",
+      "unknown-list":
+        "Den gewählten Verteiler gibt es nicht mehr. Es wurde nichts gesendet. Wähle andere Empfänger; was du geschrieben hast, ist noch da.",
     },
     sendFailed:
       "Der Rundbrief konnte nicht gesendet werden. Bitte versuche es erneut.",

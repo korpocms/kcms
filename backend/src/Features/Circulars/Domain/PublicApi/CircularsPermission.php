@@ -52,7 +52,7 @@ enum CircularsPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::Send => 'Rundbriefe per E-Mail an Mitglieder ausgewählter Status senden.',
+            self::Send => 'Rundbriefe per E-Mail an ausgewählte Status oder einen Verteiler senden.',
         };
     }
 

@@ -54,6 +54,23 @@ export const WithHint: Story = {
   },
 };
 
+export const WithDetails: Story = {
+  args: {
+    value: "active",
+    options: [
+      { value: "active", label: "Aktiv", detail: "17" },
+      { value: "inactive", label: "Inaktiv", detail: "9" },
+      { value: "honorary", label: "Ehrenmitglied", detail: "2" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [option] = canvas.getAllByRole("radio", { name: "Aktiv" });
+    await expect(option).toBeChecked();
+    const [detail] = canvas.getAllByText("17");
+    await expect(detail).toBeVisible();
+  },
+};
+
 export const WithError: Story = {
   args: { error: "Bitte wähle einen Status.", isRequired: true },
   play: async ({ canvas }) => {

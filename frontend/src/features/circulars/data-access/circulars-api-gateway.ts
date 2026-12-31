@@ -28,6 +28,7 @@ const REFUSALS: Readonly<Partial<Record<number, CircularRefusal>>> = {
   5: "files-too-large",
   6: "file-refused",
   7: "sender-address-missing",
+  8: "unknown-list",
 };
 
 /**
@@ -53,6 +54,8 @@ export function createCircularsApiGateway(rpc: RpcClient): CircularsGateway {
           draft.recipients.kind === "statuses"
             ? draft.recipients.statusIds
             : [],
+        listId:
+          draft.recipients.kind === "list" ? draft.recipients.listId : null,
         memberIds:
           draft.recipients.kind === "members" ? draft.recipients.memberIds : [],
       };

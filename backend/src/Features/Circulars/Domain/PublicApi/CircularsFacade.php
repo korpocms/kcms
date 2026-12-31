@@ -6,6 +6,7 @@ namespace Kcms\Features\Circulars\Domain\PublicApi;
 
 use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Circulars\Domain\Extensions\AudienceList;
 use Kcms\Features\Circulars\Domain\Extensions\CircularAudience;
 use Kcms\Features\Circulars\Domain\Extensions\CircularSender;
 use Kcms\Features\Circulars\Domain\Internal\Assembly\CircularsAssembly;
@@ -19,7 +20,7 @@ use Kcms\Features\Circulars\Domain\Model\Person;
 use Psr\Log\LoggerInterface;
 
 /**
- * Circulars to members by status (PRD 010). Both methods need
+ * Circulars to members by status or to a Verteiler (PRD 010). Both methods need
  * circulars.send; members and the writer come from CircularAudience and
  * CircularSender, which lend what reading them needs.
  */
@@ -43,8 +44,9 @@ final class CircularsFacade
     ) {}
 
     /**
-     * The statuses with their numbers of members, how the mail will
-     * appear, whether it can be sent, and the limits of the attachments.
+     * The statuses and the Verteiler with their numbers of members, how
+     * the mail will appear, whether it can be sent, and the limits of the
+     * attachments.
      */
     #[\NoDiscard]
     public function compose(): CircularComposition|ComposeFailure
@@ -60,6 +62,7 @@ final class CircularsFacade
 
         return new CircularComposition(
             array_map(static fn (StatusCount $count): CircularStatus => new CircularStatus($count->status->id, $count->status->name, $count->members), $overview->statuses),
+            array_map(static fn (AudienceList $list): CircularList => new CircularList($list->id, $list->name, $list->description, $list->memberCount), $overview->lists),
             $overview->authorName,
             $overview->replyAddress,
             $overview->mailConfigured,
@@ -82,6 +85,7 @@ final class CircularsFacade
             $draft->subject,
             $draft->body,
             $draft->statusIds,
+            $draft->listId,
             $draft->memberIds,
             array_map(static fn (CircularFile $file): AttachmentFile => new AttachmentFile($file->name, $file->content), $draft->files),
             $this->maxTotalBytes(),
@@ -95,6 +99,7 @@ final class CircularsFacade
                 SendFailure::FilesTooLarge => SendCircularRefused::FilesTooLarge,
                 SendFailure::FileRefused => SendCircularRefused::FileRefused,
                 SendFailure::SenderAddressMissing => SendCircularRefused::SenderAddressMissing,
+                SendFailure::UnknownList => SendCircularRefused::UnknownList,
                 SendFailure::Failed => SendCircularRefused::Unavailable,
             };
         }

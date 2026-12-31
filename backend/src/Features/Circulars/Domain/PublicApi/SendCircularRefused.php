@@ -6,7 +6,7 @@ namespace Kcms\Features\Circulars\Domain\PublicApi;
 
 enum SendCircularRefused implements SendCircularFailure
 {
-    /** The subject or the message is empty, the subject is too long, or both statuses and members were given. */
+    /** The subject or the message is empty, the subject is too long, or not exactly one of statuses, a Verteiler, and members was given. */
     case DraftInvalid;
 
     /** No mail server is configured. */
@@ -26,6 +26,9 @@ enum SendCircularRefused implements SendCircularFailure
 
     /** The writer has no address replies could go to. */
     case SenderAddressMissing;
+
+    /** The chosen Verteiler does not exist, such as after it was deleted. */
+    case UnknownList;
 
     /** Members, the writer, or the mail settings could not be read; the error is logged. */
     case Unavailable;

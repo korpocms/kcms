@@ -65,7 +65,7 @@ final readonly class SendController implements OperationHandler
             $files[] = new CircularFile($file->clientName, $content);
         }
 
-        $sent = $this->circulars->send(new CircularDraft($input->subject, $input->body, $input->statusIds, $input->memberIds, $files));
+        $sent = $this->circulars->send(new CircularDraft($input->subject, $input->body, $input->statusIds, $input->listId, $input->memberIds, $files));
         if ($sent instanceof SendCircularFailure) {
             $problem = match (true) {
                 $sent instanceof SendCircularDenied => Problem::permissionDenied($sent->principalIsAnonymous),

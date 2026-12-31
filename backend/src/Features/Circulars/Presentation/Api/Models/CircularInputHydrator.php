@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class CircularInputHydrator
 {
-    private const array PROPERTIES = ['subject', 'body', 'statusIds', 'memberIds'];
+    private const array PROPERTIES = ['subject', 'body', 'statusIds', 'listId', 'memberIds'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -120,6 +120,19 @@ final class CircularInputHydrator
             $valid = false;
         }
 
+        $listIdValue = null;
+        if (array_key_exists('listId', $input)) {
+            if (is_string($input['listId'])) {
+                $listIdValue = $input['listId'];
+            } elseif (null !== $input['listId']) {
+                $violations[] = new RequestViolation($pointer.'/listId', 'must be a string or null');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/listId', 'is required');
+            $valid = false;
+        }
+
         $memberIdsValue = null;
         if (array_key_exists('memberIds', $input)) {
             if (is_array($input['memberIds']) && array_is_list($input['memberIds'])) {
@@ -153,6 +166,7 @@ final class CircularInputHydrator
             subject: $subjectValue,
             body: $bodyValue,
             statusIds: $statusIdsValue,
+            listId: $listIdValue,
             memberIds: $memberIdsValue,
         );
     }

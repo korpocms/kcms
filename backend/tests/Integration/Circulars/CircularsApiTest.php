@@ -22,9 +22,10 @@ use Psr\Log\NullLogger;
 
 /**
  * Circulars through the kernel against the database and Mailpit (PRD
- * 009): a member whose group may send circulars writes to one status
- * with an attachment, with members.view and access.users.view lent for
- * reading the recipients. Every response is checked against the bundled
+ * 010): a member whose group may send circulars writes to one status
+ * with an attachment or to a Verteiler, with members.view,
+ * access.users.view, and distributionLists.view lent for reading the
+ * recipients. Every response is checked against the bundled
  * spec.
  *
  * @internal
@@ -39,6 +40,9 @@ final class CircularsApiTest extends DatabaseTestCase
 
     /** The last name of the test's members, by which tearDown() removes them. */
     private const string LAST_NAME = 'Rundbrieftest';
+
+    /** The names of the test's Verteiler all start with this. */
+    private const string LIST_PREFIX = 'Rundbrieftest';
 
     private const string COOKIE = '__Host-kcms-session';
 
@@ -70,6 +74,7 @@ final class CircularsApiTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM distribution_list WHERE name LIKE ?', [self::LIST_PREFIX.'%']);
         $connection->executeStatement('DELETE FROM members_member WHERE last_name = ?', [self::LAST_NAME]);
         $connection->executeStatement('DELETE FROM members_status WHERE id = ?', [$this->statusId]);
         $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
@@ -94,7 +99,7 @@ final class CircularsApiTest extends DatabaseTestCase
         $fuchs = $this->login(self::FUCHS);
         $forbidden = ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'];
         self::assertSame($forbidden, self::body($this->call('v1/circulars.compose', [], $fuchs)));
-        self::assertSame($forbidden, self::body($this->send($fuchs, ['subject' => 'Betreff', 'body' => 'Text', 'statusIds' => [$this->statusId], 'memberIds' => []])));
+        self::assertSame($forbidden, self::body($this->send($fuchs, ['subject' => 'Betreff', 'body' => 'Text', 'statusIds' => [$this->statusId], 'listId' => null, 'memberIds' => []])));
         self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['circulars.send']], $admin)->status);
         $address = 'alice-'.bin2hex(random_bytes(4)).'@verein.example';
         $this->member('Alice', $address);
@@ -106,7 +111,7 @@ final class CircularsApiTest extends DatabaseTestCase
         self::assertSame(['Fritz '.self::LAST_NAME, self::FUCHS, true, 10], [$composition['authorName'], $composition['replyAddress'], $composition['mailConfigured'], $composition['maxFiles']]);
 
         $subject = 'Einladung '.bin2hex(random_bytes(4));
-        $sent = self::body($this->send($fuchs, ['subject' => $subject, 'body' => "Liebe Bundesbrüder,\nbis bald.", 'statusIds' => [$this->statusId], 'memberIds' => []], ['file0' => ['Programm.txt', "Semesterprogramm\n"]]));
+        $sent = self::body($this->send($fuchs, ['subject' => $subject, 'body' => "Liebe Bundesbrüder,\nbis bald.", 'statusIds' => [$this->statusId], 'listId' => null, 'memberIds' => []], ['file0' => ['Programm.txt', "Semesterprogramm\n"]]));
 
         self::assertSame(['reachedCount' => 2, 'skipped' => [['memberId' => $bob, 'name' => 'Bob '.self::LAST_NAME]], 'notReached' => [], 'failure' => null], $sent);
         $message = $this->mailpitMessage($subject);
@@ -124,10 +129,52 @@ final class CircularsApiTest extends DatabaseTestCase
         self::assertSame("Liebe Bundesbrüder,\nbis bald.", rtrim(is_string($message['Text']) ? $message['Text'] : ''));
     }
 
+    public function testAMemberWhoMayOnlySendWritesToAVerteiler(): void
+    {
+        $this->configureMail();
+        $admin = $this->login(self::EMAIL);
+        $fuchsMember = $this->accept($admin);
+        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['circulars.send']], $admin)->status);
+        $address = 'alice-'.bin2hex(random_bytes(4)).'@verein.example';
+        $this->member('Alice', $address);
+        $bob = $this->member('Bob', null);
+        $this->member('Linus', 'linus@verein.example', leftAt: '2021-01-01');
+        $list = $this->distributionList('Aktivenpost', 'always', hidden: true);
+        $fuchs = $this->login(self::FUCHS);
+        self::assertSame(403, $this->call('v1/distributionLists.list', [], $fuchs)->status, 'The Verteiler are lent for circulars only.');
+
+        $composition = self::body($this->call('v1/circulars.compose', [], $fuchs));
+        self::assertContains(['id' => $list, 'name' => self::LIST_PREFIX.' Aktivenpost', 'description' => 'Neues der Aktivitas.', 'memberCount' => 3], self::listOf($composition['lists'] ?? null), 'Hidden in profiles only.');
+
+        $subject = 'Aktivenpost '.bin2hex(random_bytes(4));
+        $sent = self::body($this->send($fuchs, ['subject' => $subject, 'body' => 'Text', 'statusIds' => [], 'listId' => $list, 'memberIds' => []]));
+
+        self::assertSame(['reachedCount' => 2, 'skipped' => [['memberId' => $bob, 'name' => 'Bob '.self::LAST_NAME]], 'notReached' => [], 'failure' => null], $sent);
+        $bcc = array_column(self::listOf($this->mailpitMessage($subject)['Bcc'] ?? null), 'Address');
+        sort($bcc);
+        self::assertSame([$address, self::FUCHS], $bcc, 'Linus left.');
+    }
+
+    public function testRecipientsThatAreNotOneChoiceOrGoneAreRefused(): void
+    {
+        $this->configureMail();
+        $admin = $this->login(self::EMAIL);
+        $member = $this->member('Alice', 'alice@verein.example');
+        $list = $this->distributionList('Bierkasse', 'always');
+        $draft = ['subject' => 'Betreff', 'body' => 'Text', 'statusIds' => [], 'listId' => null, 'memberIds' => []];
+
+        foreach ([[], ['statusIds' => [$this->statusId], 'listId' => $list], ['listId' => $list, 'memberIds' => [$member]], ['statusIds' => [$this->statusId], 'memberIds' => [$member]]] as $recipients) {
+            self::assertSame(1, self::body($this->send($admin, [...$draft, ...$recipients]))['code'] ?? null);
+        }
+        $this->persistence->connection()->executeStatement('DELETE FROM distribution_list WHERE id = ?', [$list]);
+        self::assertSame(8, self::body($this->send($admin, [...$draft, 'listId' => $list]))['code'] ?? null);
+        self::assertSame(3, self::body($this->send($admin, [...$draft, 'listId' => $this->distributionList('Leer', 'by_hand')]))['code'] ?? null);
+    }
+
     public function testRefusedCircularsAnswerWithTheirProblem(): void
     {
         $admin = $this->login(self::EMAIL);
-        $draft = ['subject' => 'Betreff', 'body' => 'Text', 'statusIds' => [$this->statusId], 'memberIds' => []];
+        $draft = ['subject' => 'Betreff', 'body' => 'Text', 'statusIds' => [$this->statusId], 'listId' => null, 'memberIds' => []];
 
         self::assertSame(401, $this->send(null, $draft)->status);
         self::assertSame(2, self::body($this->send($admin, $draft))['code'] ?? null, 'Mail sending is not set up.');
@@ -162,12 +209,27 @@ final class CircularsApiTest extends DatabaseTestCase
      *
      * @return string the member's ID
      */
-    private function member(string $firstName, ?string $email): string
+    private function member(string $firstName, ?string $email, ?string $leftAt = null): string
     {
         $id = 'c2c2c2c2-0000-4000-8000-'.bin2hex(random_bytes(6));
         $connection = $this->persistence->connection();
-        $connection->executeStatement('INSERT INTO members_member (id, first_name, last_name, email, created_at) VALUES (?, ?, ?, ?, ?)', [$id, $firstName, self::LAST_NAME, $email, '2026-12-21 12:00:00']);
+        $connection->executeStatement('INSERT INTO members_member (id, first_name, last_name, email, left_at, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$id, $firstName, self::LAST_NAME, $email, $leftAt, '2026-12-21 12:00:00']);
         $connection->executeStatement('INSERT INTO members_member_status (id, member_id, status_id, since) VALUES (UUID(), ?, ?, ?)', [$id, $this->statusId, '2020-01-01']);
+
+        return $id;
+    }
+
+    /**
+     * A Verteiler with the rule for the test's status.
+     *
+     * @return string the ID of the Verteiler
+     */
+    private function distributionList(string $name, string $rule, bool $hidden = false): string
+    {
+        $id = 'c3c3c3c3-0000-4000-8000-'.bin2hex(random_bytes(6));
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('INSERT INTO distribution_list (id, name, description, hidden) VALUES (?, ?, ?, ?)', [$id, self::LIST_PREFIX.' '.$name, 'Neues der Aktivitas.', $hidden ? 1 : 0]);
+        $connection->executeStatement("INSERT INTO distribution_list_rule (list_id, subject_kind, subject_ref, rule) VALUES (?, 'status', ?, ?)", [$id, $this->statusId, $rule]);
 
         return $id;
     }

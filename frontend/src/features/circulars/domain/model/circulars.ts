@@ -11,12 +11,24 @@ export type CircularStatus = {
 };
 
 /**
- * What writing a Rundbrief needs: the statuses in their order, how the
- * mail will appear, whether mail sending is set up, and the limits of
- * the attachments (PRD 010).
+ * A Verteiler a Rundbrief can go to, with the number of its current
+ * members, with an address or not (PRD 014).
+ */
+export type CircularList = {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly memberCount: number;
+};
+
+/**
+ * What writing a Rundbrief needs: the statuses in their order, every
+ * Verteiler by name, how the mail will appear, whether mail sending is
+ * set up, and the limits of the attachments (PRD 010).
  */
 export type CircularComposition = {
   readonly statuses: readonly CircularStatus[];
+  readonly lists: readonly CircularList[];
   /** The writer's name, as the mail shows it before "via". */
   readonly authorName: string;
   /** Where replies go, or null while the writer has no usable address. */
@@ -27,11 +39,12 @@ export type CircularComposition = {
 };
 
 /**
- * Who a Rundbrief goes to: the current members of statuses, or, to send
- * the rest after a failed batch, chosen members.
+ * Who a Rundbrief goes to: the current members of statuses, those on a
+ * Verteiler, or, to send the rest after a failed batch, chosen members.
  */
 export type CircularRecipients =
   | { readonly kind: "statuses"; readonly statusIds: readonly string[] }
+  | { readonly kind: "list"; readonly listId: string }
   | { readonly kind: "members"; readonly memberIds: readonly string[] };
 
 /**
@@ -78,6 +91,7 @@ export type CircularRefusal =
   | "files-too-large"
   | "file-refused"
   | "sender-address-missing"
+  | "unknown-list"
   | "too-large";
 
 /**

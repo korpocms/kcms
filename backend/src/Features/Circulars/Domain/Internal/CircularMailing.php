@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Circulars\Domain\Internal;
 
+use Kcms\Features\Circulars\Domain\Extensions\AudienceListMembersFailure;
+use Kcms\Features\Circulars\Domain\Extensions\AudienceListsFailure;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceMember;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceMembersFailure;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceStatus;
@@ -19,10 +21,10 @@ use Kcms\Features\Circulars\Domain\Ports\DeliverFailure;
 use Psr\Log\LoggerInterface;
 
 /**
- * Writes circulars to members by status (PRD 010). A member's address is
- * the one of the profile, or the login address without a usable one;
- * members with neither are skipped. Replies go to the writer's address,
- * chosen the same way.
+ * Writes circulars to members by status or on a Verteiler (PRD 010). A
+ * member's address is the one of the profile, or the login address
+ * without a usable one; members with neither are skipped. Replies go to
+ * the writer's address, chosen the same way.
  */
 final readonly class CircularMailing
 {
@@ -40,9 +42,10 @@ final readonly class CircularMailing
     {
         $statuses = $this->audience->statuses();
         $members = $this->audience->members();
+        $lists = $this->audience->lists();
         $author = $this->sender->sender();
-        if ($statuses instanceof AudienceStatusesFailure || $members instanceof AudienceMembersFailure || $author instanceof SenderFailure) {
-            $this->logger->error('Circular overview unavailable', ['statuses' => self::failureOf($statuses), 'members' => self::failureOf($members), 'sender' => self::failureOf($author)]);
+        if ($statuses instanceof AudienceStatusesFailure || $members instanceof AudienceMembersFailure || $lists instanceof AudienceListsFailure || $author instanceof SenderFailure) {
+            $this->logger->error('Circular overview unavailable', ['statuses' => self::failureOf($statuses), 'members' => self::failureOf($members), 'lists' => self::failureOf($lists), 'sender' => self::failureOf($author)]);
 
             return OverviewFailure::Failed;
         }
@@ -55,6 +58,7 @@ final readonly class CircularMailing
 
         return new Overview(
             array_map(static fn (AudienceStatus $status): StatusCount => new StatusCount($status, $counts[$status->id] ?? 0), $statuses),
+            $lists,
             $author->name,
             $this->replyAddress($author),
             $this->postman->isAvailable(),
@@ -63,19 +67,21 @@ final readonly class CircularMailing
 
     /**
      * Sends the circular to the current members whose status is among
-     * the status IDs, or, to send the rest after a failed batch, to the
-     * current members among the member IDs. Exactly one list is used.
+     * the status IDs, to those on the Verteiler, or, to send the rest
+     * after a failed batch, to those among the member IDs. Exactly one of
+     * the three is given.
      *
      * @param list<string>         $statusIds
      * @param list<string>         $memberIds
      * @param list<AttachmentFile> $files
      */
     #[\NoDiscard]
-    public function send(string $subject, string $body, array $statusIds, array $memberIds, array $files, int $maxTotalBytes): Dispatched|SendFailure
+    public function send(string $subject, string $body, array $statusIds, ?string $listId, array $memberIds, array $files, int $maxTotalBytes): Dispatched|SendFailure
     {
+        $kindsOfRecipients = ([] === $statusIds ? 0 : 1) + (null === $listId ? 0 : 1) + ([] === $memberIds ? 0 : 1);
         $subject = trim($subject);
         $visibleSubject = trim(preg_replace('/[\x00-\x1F\x7F]+/', '', $subject) ?? '');
-        if ('' === $visibleSubject || mb_strlen($subject) > self::MAX_SUBJECT_LENGTH || '' === trim($body) || ([] !== $statusIds && [] !== $memberIds)) {
+        if ('' === $visibleSubject || mb_strlen($subject) > self::MAX_SUBJECT_LENGTH || '' === trim($body) || 1 !== $kindsOfRecipients) {
             return SendFailure::DraftInvalid;
         }
         $attachments = Attachments::check($files, $maxTotalBytes);
@@ -99,6 +105,17 @@ final readonly class CircularMailing
         $replyAddress = $this->replyAddress($author);
         if (null === $replyAddress) {
             return SendFailure::SenderAddressMissing;
+        }
+        if (null !== $listId) {
+            $memberIds = $this->audience->listMemberIds($listId);
+            if ($memberIds instanceof AudienceListMembersFailure) {
+                if (AudienceListMembersFailure::UnknownList === $memberIds) {
+                    return SendFailure::UnknownList;
+                }
+                $this->logger->error('Circular not sent', ['listMembers' => $memberIds->name]);
+
+                return SendFailure::Failed;
+            }
         }
         $members = $this->audience->members();
         if ($members instanceof AudienceMembersFailure) {

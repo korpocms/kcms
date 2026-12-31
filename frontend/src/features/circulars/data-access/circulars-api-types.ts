@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get what writing a circular needs.
-     * @description The member statuses in their order, each with the number of its current members, how the mail will appear, whether mail sending is set up, and the limits of the attachments. Needs circulars.send; members.view and access.users.view are delegated (ADR 027).
+     * @description The member statuses in their order and every Verteiler by name, each with the number of its current members, how the mail will appear, whether mail sending is set up, and the limits of the attachments. Needs circulars.send; members.view, access.users.view, and distributionLists.view are delegated (ADR 027).
      */
     readonly post: operations["v1/circulars.compose"];
     readonly delete?: never;
@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Send a circular.
-     * @description An upload (ADR 032): sent as multipart/form-data with this object as JSON in the part "meta" and up to 10 attachments in the parts "file0" to "file9". Sends the circular in BCC batches to the current members of the chosen statuses, or, to send the rest after a failed batch, to the chosen members; exactly one list is not empty. Sending stops at the first batch the mail server refuses; the result names who did not get it. Needs circulars.send; members.view and access.users.view are delegated (ADR 027).
+     * @description An upload (ADR 032): sent as multipart/form-data with this object as JSON in the part "meta" and up to 10 attachments in the parts "file0" to "file9". Sends the circular in BCC batches to the current members of the chosen statuses, to those on the chosen Verteiler, or, to send the rest after a failed batch, to the chosen members; exactly one of the three is given. Sending stops at the first batch the mail server refuses; the result names who did not get it. Needs circulars.send; members.view, access.users.view, and distributionLists.view are delegated (ADR 027).
      */
     readonly post: operations["v1/circulars.send"];
     readonly delete?: never;
@@ -49,6 +49,8 @@ export interface components {
     readonly CircularComposition: {
       /** @description The member statuses in their order. */
       readonly statuses: readonly components["schemas"]["CircularStatusOption"][];
+      /** @description Every Verteiler by name, also those hidden in profiles. */
+      readonly lists: readonly components["schemas"]["CircularListOption"][];
       /** @description The writer's name, as the mail shows it before "via" and the association's name. */
       readonly authorName: string;
       /** @description Where replies go, or null while the writer has no usable address. */
@@ -60,15 +62,26 @@ export interface components {
       /** @description The most bytes of all attachments together. */
       readonly maxTotalBytes: number;
     };
-    /** @description A circular as written, sent as JSON in the part "meta". Exactly one of statusIds and memberIds is not empty. */
+    /** @description A circular as written, sent as JSON in the part "meta". Exactly one of statusIds, listId, and memberIds is given: the lists are empty and listId is null otherwise. */
     readonly CircularInput: {
       readonly subject: string;
       /** @description The message as plain text. */
       readonly body: string;
       /** @description The statuses whose current members get the circular. */
       readonly statusIds: readonly string[];
+      /** @description The Verteiler whose current members get the circular, or null for other recipients. */
+      readonly listId: string | null;
       /** @description The members who get the circular, to send the rest after a failed batch. */
       readonly memberIds: readonly string[];
+    };
+    /** @description A Verteiler a circular can go to. */
+    readonly CircularListOption: {
+      readonly id: string;
+      readonly name: string;
+      /** @description What the Verteiler is for, in one line, or null without one. */
+      readonly description: string | null;
+      /** @description The current members on it, with an address or not. */
+      readonly memberCount: number;
     };
     /** @description A member named in the result, never with an address. */
     readonly CircularMember: {
@@ -234,7 +247,7 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
-      /** @description CircularsErrorCode DraftInvalid: the subject or the message is empty, the subject is longer than 200 characters, or both statuses and members were given. MailNotConfigured: mail sending is not set up. NoRecipients: none of the chosen members has an address. TooManyFiles: more than 10 attachments. FilesTooLarge: the attachments are larger together than allowed. FileRefused: an attachment is an executable or a script. SenderAddressMissing: the writer has no address replies could go to. */
+      /** @description CircularsErrorCode DraftInvalid: the subject or the message is empty, the subject is longer than 200 characters, or not exactly one of statusIds, listId, and memberIds was given. MailNotConfigured: mail sending is not set up. NoRecipients: none of the chosen members has an address. TooManyFiles: more than 10 attachments. FilesTooLarge: the attachments are larger together than allowed. FileRefused: an attachment is an executable or a script. SenderAddressMissing: the writer has no address replies could go to. UnknownList: the chosen Verteiler does not exist, such as after it was deleted. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

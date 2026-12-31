@@ -18,4 +18,5 @@ enum CircularsErrorCode: int
     case FilesTooLarge = 5;
     case FileRefused = 6;
     case SenderAddressMissing = 7;
+    case UnknownList = 8;
 }

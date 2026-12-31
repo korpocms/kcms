@@ -6,7 +6,7 @@ namespace Kcms\Features\Circulars\Domain\Extensions;
 
 /**
  * The members a circular can go to (PRD 010), from the features that own
- * members and accounts. The implementation lends the caller who may send
+ * members, accounts, and Verteiler. The implementation lends the caller who may send
  * circulars what reading them needs.
  */
 interface CircularAudience
@@ -22,4 +22,16 @@ interface CircularAudience
      */
     #[\NoDiscard]
     public function members(): array|AudienceMembersFailure;
+
+    /**
+     * @return AudienceListsFailure|list<AudienceList> every Verteiler by name, also those hidden in profiles
+     */
+    #[\NoDiscard]
+    public function lists(): array|AudienceListsFailure;
+
+    /**
+     * @return AudienceListMembersFailure|list<string> the IDs of the current members on the Verteiler
+     */
+    #[\NoDiscard]
+    public function listMemberIds(string $listId): array|AudienceListMembersFailure;
 }

@@ -8,12 +8,15 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { MolCheckboxGroup } from "../../../../design-system/molecules/checkbox-group/mol-checkbox-group.tsx";
 import { MolDropZone } from "../../../../design-system/molecules/drop-zone/mol-drop-zone.tsx";
 import { MolFieldGroup } from "../../../../design-system/molecules/field-group/mol-field-group.tsx";
 import { MolAttachmentChip } from "../../../../design-system/molecules/attachment-chip/mol-attachment-chip.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgStickyAside } from "../../../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
@@ -27,6 +30,36 @@ export type StatusOption = {
   readonly name: string;
   readonly memberCount: number;
 };
+
+/**
+ * A Verteiler the Rundbrief can go to.
+ */
+export type ListOption = {
+  readonly id: string;
+  readonly name: string;
+  readonly memberCount: number;
+};
+
+/** How the recipients are chosen: "An Status" or "An einen Verteiler". */
+export type RecipientMode = "statuses" | "list";
+
+/**
+ * The shown choice of recipients: several statuses, exactly one
+ * Verteiler with its description, or a hint while there is no Verteiler.
+ */
+export type RecipientsField =
+  | {
+      readonly mode: "statuses";
+      readonly statuses: readonly StatusOption[];
+      readonly chosen: readonly string[];
+    }
+  | {
+      readonly mode: "list";
+      readonly lists: readonly ListOption[];
+      readonly chosen: string | null;
+      readonly chosenDescription: string | undefined;
+    }
+  | { readonly mode: "noLists" };
 
 /**
  * A file attached to the Rundbrief; key stays with it while others are
@@ -59,6 +92,7 @@ export type SendRefusal =
   | "files-too-large"
   | "file-refused"
   | "sender-address-missing"
+  | "unknown-list"
   | "too-large";
 
 /**
@@ -100,8 +134,8 @@ export type SendResult =
   | { readonly kind: "failed" };
 
 /**
- * The confirmation before sending: closed, to the chosen statuses, or to
- * the rest after a failed batch.
+ * The confirmation before sending: closed, to the chosen statuses, to
+ * the chosen Verteiler, or to the rest after a failed batch.
  */
 export type SendConfirmation =
   | { readonly kind: "closed" }
@@ -109,6 +143,12 @@ export type SendConfirmation =
       readonly kind: "statuses";
       readonly count: number;
       readonly statusNames: readonly string[];
+      readonly state: ButtonState;
+    }
+  | {
+      readonly kind: "list";
+      readonly count: number;
+      readonly listName: string;
       readonly state: ButtonState;
     }
   | {
@@ -128,7 +168,7 @@ export type MissingParts =
     };
 
 /**
- * The form of a Rundbrief: what is written, the chosen statuses, the
+ * The form of a Rundbrief: what is written, the recipients, the
  * attachments, how the mail will appear, and the last result.
  */
 export type CircularForm = {
@@ -137,9 +177,8 @@ export type CircularForm = {
     | { readonly kind: "address"; readonly address: string }
     | { readonly kind: "missing" };
   readonly authorName: string;
-  readonly statuses: readonly StatusOption[];
-  readonly chosen: readonly string[];
-  /** The sum of the member counts of the chosen statuses. */
+  readonly recipients: RecipientsField;
+  /** The members of the chosen statuses or the chosen Verteiler. */
   readonly peopleCount: number;
   readonly subject: string;
   readonly body: string;
@@ -169,13 +208,17 @@ export type CircularsState = {
     | { readonly kind: "asking"; readonly reason: "draft" | "partial" };
 };
 
+const RECIPIENT_MODES: readonly RecipientMode[] = ["statuses", "list"];
+
 type Messages = (typeof circularsMessages)["de-DE"];
 
 type Props = {
   state: CircularsState;
   onSubjectChange: (value: string) => void;
   onBodyChange: (value: string) => void;
+  onModeChange: (mode: RecipientMode) => void;
   onStatusesChange: (ids: string[]) => void;
+  onListChange: (id: string) => void;
   onFiles: (files: readonly File[]) => void;
   onRemoveFile: (key: string) => void;
   onSend: () => void;
@@ -188,7 +231,7 @@ type Props = {
 
 /**
  * The page "Rundbrief" (PRD 010): subject, message, and attachments in
- * the main column, the statuses it goes to, how it appears, and sending
+ * the main column, the statuses or the Verteiler it goes to, how it appears, and sending
  * beside them; the confirmation, the result, and sending the rest after
  * a failed batch.
  */
@@ -285,17 +328,22 @@ function form(
             title={messages.recipients}
             fields={
               <>
-                <MolCheckboxGroup
-                  label={messages.statuses}
-                  options={form.statuses.map((status) => ({
-                    value: status.id,
-                    label: status.name,
-                    detail: format.number(status.memberCount),
+                <AtomToggleGroup
+                  label={messages.recipientMode}
+                  options={RECIPIENT_MODES.map((mode) => ({
+                    id: mode,
+                    label: messages.recipientModes[mode],
                   }))}
-                  value={form.chosen}
-                  isDisabled={isDisabled}
-                  onChange={props.onStatusesChange}
+                  selectedId={shownMode(form.recipients)}
+                  onChange={(id) => {
+                    switch (id) {
+                      case "statuses":
+                      case "list":
+                        props.onModeChange(id);
+                    }
+                  }}
                 />
+                {recipients(form, props, messages, format)}
                 <AtomText
                   text={messages.people(form.peopleCount)}
                   font="label"
@@ -324,6 +372,65 @@ function form(
       {confirmDialog(form, props, messages, size)}
     </>
   );
+}
+
+function recipients(
+  form: CircularForm,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactNode {
+  const field = form.recipients;
+  const isDisabled = form.editing === "disabled";
+  switch (field.mode) {
+    case "statuses":
+      return (
+        <MolCheckboxGroup
+          label={messages.statuses}
+          options={field.statuses.map((status) => ({
+            value: status.id,
+            label: status.name,
+            detail: format.number(status.memberCount),
+          }))}
+          value={field.chosen}
+          isDisabled={isDisabled}
+          onChange={props.onStatusesChange}
+        />
+      );
+    case "list":
+      return (
+        <MolRadioGroup
+          label={messages.lists}
+          options={field.lists.map((list) => ({
+            value: list.id,
+            label: list.name,
+            detail: format.number(list.memberCount),
+          }))}
+          value={field.chosen}
+          hint={field.chosenDescription}
+          isDisabled={isDisabled}
+          onChange={props.onListChange}
+        />
+      );
+    case "noLists":
+      return (
+        <MolTitleMessage
+          title={messages.noListsTitle}
+          message={messages.noListsMessage}
+        />
+      );
+  }
+}
+
+/** The segment of the switch that belongs to what is shown. */
+function shownMode(field: RecipientsField): RecipientMode {
+  switch (field.mode) {
+    case "statuses":
+      return "statuses";
+    case "list":
+    case "noLists":
+      return "list";
+  }
 }
 
 function removal(
@@ -511,6 +618,24 @@ function confirmDialog(
           description={messages.confirm.statuses(
             confirmation.count,
             confirmation.statusNames,
+          )}
+          facts={facts}
+          confirmLabel={messages.confirm.confirm(confirmation.count)}
+          cancelLabel={messages.confirm.cancel}
+          tone="primary"
+          confirmState={confirmation.state}
+          onConfirm={props.onConfirm}
+          onClose={props.onCancel}
+        />
+      );
+    case "list":
+      return (
+        <OrgConfirmDialog
+          isOpen={true}
+          title={messages.confirm.title}
+          description={messages.confirm.list(
+            confirmation.count,
+            confirmation.listName,
           )}
           facts={facts}
           confirmLabel={messages.confirm.confirm(confirmation.count)}

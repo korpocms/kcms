@@ -13,9 +13,11 @@ final readonly class CircularComposition implements \JsonSerializable
 {
     /**
      * @param list<CircularStatusOption> $statuses
+     * @param list<CircularListOption>   $lists
      */
     public function __construct(
         public array $statuses,
+        public array $lists,
         public string $authorName,
         public ?string $replyAddress,
         public bool $mailConfigured,
@@ -27,6 +29,7 @@ final readonly class CircularComposition implements \JsonSerializable
     {
         $data = new \stdClass();
         $data->statuses = $this->statuses;
+        $data->lists = $this->lists;
         $data->authorName = $this->authorName;
         $data->replyAddress = $this->replyAddress;
         $data->mailConfigured = $this->mailConfigured;

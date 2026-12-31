@@ -8,6 +8,7 @@ import type {
   CircularComposition,
   CircularDraft,
   CircularFailure,
+  CircularList,
   CircularMember,
   CircularRecipients,
   CircularRefusal,
@@ -21,6 +22,7 @@ export type {
   CircularComposition,
   CircularDraft,
   CircularFailure,
+  CircularList,
   CircularMember,
   CircularRecipients,
   CircularRefusal,
@@ -30,8 +32,8 @@ export type {
 
 /**
  * The Circulars feature for the rest of the frontend: writing a
- * Rundbrief to the members of chosen statuses and sending the rest after
- * a failed batch (PRD 010). A plain object; app/composition creates it
+ * Rundbrief to the members of chosen statuses or to a Verteiler and
+ * sending the rest after a failed batch (PRD 010). A plain object; app/composition creates it
  * and passes it to the feature's screen through CircularsFacadeProvider.
  * Every method needs circulars.send.
  */

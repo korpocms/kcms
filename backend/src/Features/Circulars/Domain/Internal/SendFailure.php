@@ -15,6 +15,7 @@ enum SendFailure implements Failure
     case FilesTooLarge;
     case FileRefused;
     case SenderAddressMissing;
+    case UnknownList;
 
     /** Members, the writer, or the mail settings could not be read; the error is logged. */
     case Failed;

@@ -11,12 +11,24 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\LoginAddressesDenied;
 use Kcms\Features\Access\Domain\PublicApi\LoginAddressesFailure;
 use Kcms\Features\Access\Domain\PublicApi\LoginAddressesUnavailable;
+use Kcms\Features\Circulars\Domain\Extensions\AudienceList;
+use Kcms\Features\Circulars\Domain\Extensions\AudienceListMembersFailure;
+use Kcms\Features\Circulars\Domain\Extensions\AudienceListsFailure;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceMember;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceMembersFailure;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceStatus;
 use Kcms\Features\Circulars\Domain\Extensions\AudienceStatusesFailure;
 use Kcms\Features\Circulars\Domain\Extensions\CircularAudience;
 use Kcms\Features\Circulars\Domain\PublicApi\CircularsPermission;
+use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsFacade;
+use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsPermission;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListsDenied;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListsFailure;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListSummary;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListsUnavailable;
+use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsDenied;
+use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsFailure;
+use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsRefused;
 use Kcms\Features\Members\Domain\PublicApi\CurrentMember;
 use Kcms\Features\Members\Domain\PublicApi\CurrentMembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\CurrentMembersFailure;
@@ -29,17 +41,20 @@ use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
 
 /**
- * The recipients of circulars from the Members and Access features. A
- * caller who may send circulars writes to members of any status (PRD
- * 009), so they are lent members.view to read the statuses and the
- * current members, and access.users.view for the login addresses, for
- * exactly these reads (ADR 027).
+ * The recipients of circulars from the Members, Access, and
+ * DistributionLists features. A caller who may send circulars writes to
+ * members of any status and to every Verteiler (PRD 010), so they are
+ * lent members.view to read the statuses and the current members,
+ * access.users.view for the login addresses, and distributionLists.view
+ * for the Verteiler and who is on them, for exactly these reads (ADR
+ * 027).
  */
 final readonly class MembersCircularAudience implements CircularAudience
 {
     public function __construct(
         private MembersFacade $members,
         private AccessFacade $access,
+        private DistributionListsFacade $lists,
         private Security $security,
     ) {}
 
@@ -70,6 +85,43 @@ final readonly class MembersCircularAudience implements CircularAudience
         );
 
         return $members instanceof DelegateFailure ? AudienceMembersFailure::Denied : $members;
+    }
+
+    #[\NoDiscard]
+    public function lists(): array|AudienceListsFailure
+    {
+        $lists = $this->security->delegate(CircularsPermission::Send, [DistributionListsPermission::View], fn (): array|ListsFailure => $this->lists->lists());
+        if ($lists instanceof DelegateFailure) {
+            return AudienceListsFailure::Denied;
+        }
+        if ($lists instanceof ListsFailure) {
+            return match (true) {
+                $lists instanceof ListsDenied => AudienceListsFailure::Denied,
+                $lists instanceof ListsUnavailable => AudienceListsFailure::Failed,
+            };
+        }
+
+        return array_map(static fn (ListSummary $list): AudienceList => new AudienceList($list->id, $list->name, $list->description, $list->memberCount), $lists);
+    }
+
+    #[\NoDiscard]
+    public function listMemberIds(string $listId): array|AudienceListMembersFailure
+    {
+        $refs = $this->security->delegate(CircularsPermission::Send, [DistributionListsPermission::View], fn (): array|MemberRefsFailure => $this->lists->memberRefs($listId));
+        if ($refs instanceof DelegateFailure) {
+            return AudienceListMembersFailure::Denied;
+        }
+        if ($refs instanceof MemberRefsFailure) {
+            return match (true) {
+                $refs instanceof MemberRefsDenied => AudienceListMembersFailure::Denied,
+                $refs instanceof MemberRefsRefused => match ($refs) {
+                    MemberRefsRefused::UnknownList => AudienceListMembersFailure::UnknownList,
+                    MemberRefsRefused::DatabaseFailed, MemberRefsRefused::MembersUnavailable => AudienceListMembersFailure::Failed,
+                },
+            };
+        }
+
+        return $refs;
     }
 
     /**

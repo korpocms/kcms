@@ -1116,17 +1116,18 @@ final class Kernel implements Entry
 
     /**
      * The Circulars facade, or null while no database is configured. It
-     * reads members and the writer through the Members and Access
-     * facades and sends through the mailer.
+     * reads members, the Verteiler, and the writer through the Members,
+     * DistributionLists, and Access facades and sends through the mailer.
      */
     public function circulars(): ?CircularsFacade
     {
         $access = $this->access();
         $members = $this->members();
+        $distributionLists = $this->distributionLists();
 
-        return null === $access || null === $members ? null : $this->circulars ??= new CircularsFacade(
+        return null === $access || null === $members || null === $distributionLists ? null : $this->circulars ??= new CircularsFacade(
             $this->security(),
-            new MembersCircularAudience($members, $access, $this->security()),
+            new MembersCircularAudience($members, $access, $distributionLists, $this->security()),
             new MembersCircularSender($members, $access),
             $this->mailer(),
             $this->log()->channel('circulars'),
