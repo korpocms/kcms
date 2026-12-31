@@ -97,5 +97,8 @@ export type InstallOutcome =
   | { readonly kind: "unsuitable" }
   | RequestFailure;
 
+/** What choosing the update mode came to. */
+export type ModeSaveOutcome = { readonly kind: "saved" } | RequestFailure;
+
 /** What the development release, which gets no updates, names itself. */
 export const DEVELOPMENT_VERSION = "development";

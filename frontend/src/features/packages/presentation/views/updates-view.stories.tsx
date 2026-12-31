@@ -2,6 +2,7 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type InstallStage,
+  type ModeEditor,
   type UpdatesPage,
   type UpdatesState,
   type UpdatesStatus,
@@ -55,6 +56,35 @@ const available = {
 const installing = (stage: InstallStage): UpdatesState =>
   loaded({ status: { kind: "installing", stage, ...update } });
 
+const editing = (
+  change: Partial<Extract<ModeEditor, { readonly kind: "open" }>> = {},
+): ModeEditor => ({
+  kind: "open",
+  chosen: "manual",
+  effect: { kind: "none" },
+  error: "none",
+  save: "enabled",
+  ...change,
+});
+
+/**
+ * The dialog that changes the mode. Both themes open one, and a press in
+ * one closes the other, so it is the one opened last.
+ */
+async function modeDialog(
+  canvasElement: HTMLElement,
+): Promise<ReturnType<typeof within>> {
+  const body = within(canvasElement.ownerDocument.body);
+  const dialogs = await body.findAllByRole("dialog", {
+    name: "Updates installieren",
+  });
+  const dialog = dialogs.at(-1);
+  if (dialog === undefined) {
+    throw new Error("The dialog is missing.");
+  }
+  return within(dialog);
+}
+
 /** Presses the first button of the name, as each theme shows one. */
 async function press(
   canvas: ReturnType<typeof within>,
@@ -78,6 +108,12 @@ const meta = preview.meta({
     onInstall: fn(),
     onInstallConfirm: fn(),
     onInstallCancel: fn(),
+    modeEditor: { kind: "closed" },
+    toast: { kind: "none" },
+    onModeOpen: fn(),
+    onModeClose: fn(),
+    onModeChange: fn(),
+    onModeSave: fn(),
     logHref: "#log",
   },
 });
@@ -90,6 +126,8 @@ export const UpToDate = meta.story({
     await expect(log).toHaveAttribute("href", "#log");
     await press(canvas, "Nach Updates suchen");
     await expect(args.onCheck).toHaveBeenCalledTimes(1);
+    await press(canvas, "Ändern");
+    await expect(args.onModeOpen).toHaveBeenCalledTimes(1);
   },
 });
 
@@ -183,6 +221,7 @@ export const Preparing = meta.story({
     await expect(
       canvas.queryByRole("button", { name: "Nach Updates suchen" }),
     ).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Ändern" })).toBeNull();
   },
 });
 
@@ -296,5 +335,109 @@ export const LoadFailed = meta.story({
     }
     await userEvent.click(retry);
     await expect(args.onRetry).toHaveBeenCalled();
+    await press(canvas, "Ändern");
+    await expect(args.onModeOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+const waiting = loaded({
+  status: { kind: "available", ...update, mode: "manual" },
+  mode: "manual",
+});
+
+export const ChoosingMode = meta.story({
+  parameters: { overlay: true },
+  args: { state: waiting, modeEditor: editing() },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await modeDialog(canvasElement);
+    await expect(dialog.getByRole("radio", { name: /Manuell/ })).toBeChecked();
+    await expect(dialog.queryByText(/Version 1.5.0/)).toBeNull();
+    await userEvent.click(dialog.getByRole("radio", { name: /Automatisch/ }));
+    await expect(args.onModeChange).toHaveBeenCalledWith("automatic");
+    await press(dialog, "Speichern");
+    await expect(args.onModeSave).toHaveBeenCalledTimes(1);
+    await press(dialog, "Abbrechen");
+    await expect(args.onModeClose).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const ChoosingAutomaticWhileAVersionWaits = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: waiting,
+    modeEditor: editing({
+      chosen: "automatic",
+      effect: { kind: "installs", version: update.version },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await modeDialog(canvasElement);
+    await expect(
+      dialog.getByText(
+        "Version 1.5.0 wartet. Nach dem Speichern installiert KCMS sie in Kürze von selbst.",
+      ),
+    ).toBeVisible();
+  },
+});
+
+export const ChoosingAutomaticAfterAFailure = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: loaded({
+      status: { ...failure, retry: { kind: "none" } },
+      mode: "manual",
+    }),
+    modeEditor: editing({
+      chosen: "automatic",
+      effect: { kind: "retries", version: update.version },
+    }),
+  },
+});
+
+export const ChoosingUnknownMode = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: { kind: "failed", retry: "enabled" },
+    modeEditor: editing({ chosen: "none", save: "disabled" }),
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await modeDialog(canvasElement);
+    for (const option of dialog.getAllByRole("radio")) {
+      await expect(option).not.toBeChecked();
+    }
+    await expect(
+      dialog.getByRole("button", { name: "Speichern" }),
+    ).toBeDisabled();
+  },
+});
+
+export const SavingMode = meta.story({
+  parameters: { overlay: true },
+  args: { modeEditor: editing({ save: "pending" }) },
+  play: async ({ args, canvasElement }) => {
+    await press(await modeDialog(canvasElement), "Speichern");
+    await expect(args.onModeSave).not.toHaveBeenCalled();
+  },
+});
+
+export const ModeNotSaved = meta.story({
+  parameters: { overlay: true },
+  args: { modeEditor: editing({ error: "failed" }) },
+  play: async ({ canvasElement }) => {
+    const dialog = await modeDialog(canvasElement);
+    await expect(dialog.getByRole("alert")).toHaveTextContent(
+      "Das Speichern hat nicht geklappt.",
+    );
+  },
+});
+
+export const ModeSaved = meta.story({
+  parameters: { overlay: true },
+  args: { state: loaded({ mode: "manual" }), toast: { kind: "saved", key: 1 } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      (await body.findAllByText("Die Einstellung ist gespeichert."))[0],
+    ).toBeVisible();
   },
 });

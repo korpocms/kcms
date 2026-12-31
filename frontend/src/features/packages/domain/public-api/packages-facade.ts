@@ -4,6 +4,7 @@ import { createPackagesAssembly } from "../internal/assembly/packages-assembly";
 import {
   DEVELOPMENT_VERSION,
   type InstallOutcome,
+  type ModeSaveOutcome,
   type Update,
   type UpdateFailure,
   type UpdateMode,
@@ -16,6 +17,7 @@ import {
 
 export type {
   InstallOutcome,
+  ModeSaveOutcome,
   Update,
   UpdateFailure,
   UpdateMode,
@@ -29,10 +31,10 @@ export { DEVELOPMENT_VERSION };
 
 /**
  * The Packages feature for the rest of the frontend: the state of the
- * updates of KCMS, looking for them, and installing one (PRD 003), which
- * needs packages.updates.manage. A plain
- * object; app/composition creates it and passes it to the feature's
- * screen through PackagesFacadeProvider.
+ * updates of KCMS, looking for them, installing one, and choosing whether
+ * they start by themselves (PRD 003), which needs packages.updates.manage.
+ * A plain object; app/composition creates it and passes it to the
+ * feature's screen through PackagesFacadeProvider.
  */
 export type PackagesFacade = {
   /** The state of the updates, until signal cancels it. */
@@ -49,6 +51,11 @@ export type PackagesFacade = {
   check(): Promise<UpdatesCheckOutcome>;
   /** Starts the update, also after failed attempts. */
   install(updateId: string): Promise<InstallOutcome>;
+  /**
+   * Chooses whether found updates start by themselves. In automatic mode
+   * one that waits then starts, unless KCMS gave up on it.
+   */
+  saveMode(mode: UpdateMode): Promise<ModeSaveOutcome>;
 };
 
 /**
@@ -61,5 +68,6 @@ export function createPackagesFacade(rpc: RpcClient): PackagesFacade {
     standing: (version, signal) => assembly.gateway().standing(version, signal),
     check: () => assembly.gateway().check(),
     install: (updateId) => assembly.gateway().install(updateId),
+    saveMode: (mode) => assembly.gateway().saveMode(mode),
   };
 }

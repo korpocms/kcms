@@ -189,3 +189,26 @@ describe("installing an update", () => {
     ]);
   });
 });
+
+describe("choosing the update mode", () => {
+  const save = (result: RequestResult<unknown>) => {
+    const call = vi.fn(async () => result);
+    const saved = createPackagesApiGateway({
+      call,
+    } as unknown as RpcClient).saveMode("manual");
+    return { call, saved };
+  };
+
+  it("sends the mode", async () => {
+    const { call, saved } = save({ kind: "success", data: {} });
+    await expect(saved).resolves.toEqual({ kind: "saved" });
+    expect(call).toHaveBeenCalledWith("v1/packages.updates.mode.save", {
+      mode: "manual",
+    });
+  });
+
+  it("passes on a failure", async () => {
+    const { saved } = save({ kind: "unreachable" });
+    await expect(saved).resolves.toEqual({ kind: "unreachable" });
+  });
+});

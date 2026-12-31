@@ -14,6 +14,7 @@ import type {
 import type { UpdatesNotice, UpdatesState } from "../views/updates-view";
 import { type Installation, updatesPageOf } from "./updates-page";
 import { updatesRead } from "./updates-query";
+import { useModeEditor } from "./use-mode-editor";
 import { useInstallProgress } from "./use-install-progress";
 
 const reloadDocument = () => window.location.reload();
@@ -36,6 +37,10 @@ export function useUpdatesViewModel(
     advance,
     reload: reloadDocument,
   });
+  const { modeEditor, ...mode } = useModeEditor(
+    facade,
+    updates.kind === "loaded" ? updates.data : undefined,
+  );
   const [notice, setNotice] = useState<UpdatesNotice>("none");
   const [isConfirming, setConfirming] = useState(false);
 
@@ -96,6 +101,10 @@ export function useUpdatesViewModel(
           ? "pending"
           : "open",
     }),
+    ...mode,
+    // The mode waits until an update that is under way is done.
+    modeEditor:
+      installation === null ? modeEditor : ({ kind: "closed" } as const),
     onRetry: () => {
       void cache.invalidate(read.key);
     },

@@ -1,6 +1,8 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
   InstallOutcome,
+  ModeSaveOutcome,
+  UpdateMode,
   UpdateStanding,
   UpdatesCheckOutcome,
   UpdatesOverview,
@@ -18,4 +20,5 @@ export type PackagesGateway = {
   ): Promise<RequestResult<UpdateStanding>>;
   check(): Promise<UpdatesCheckOutcome>;
   install(updateId: string): Promise<InstallOutcome>;
+  saveMode(mode: UpdateMode): Promise<ModeSaveOutcome>;
 };

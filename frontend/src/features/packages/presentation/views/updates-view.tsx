@@ -7,9 +7,13 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
 import { AtomDisclosure } from "../../../../design-system/atoms/disclosure/atom-disclosure.tsx";
+import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type DataSectionLink,
@@ -17,6 +21,7 @@ import {
   type DataSectionRow,
   OrgDataSection,
 } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { packagesMessages } from "../messages/packages-messages";
 
@@ -68,7 +73,7 @@ export type UpdatesStatus =
   | { readonly kind: "development" }
   | ({
       readonly kind: "available";
-      readonly mode: "automatic" | "manual";
+      readonly mode: InstallMode;
     } & KnownUpdate)
   | ({
       readonly kind: "installing";
@@ -94,7 +99,7 @@ export type UpdatesPage = {
   readonly installed:
     | { readonly kind: "development" }
     | { readonly kind: "release"; readonly version: string };
-  readonly mode: "automatic" | "manual";
+  readonly mode: InstallMode;
   readonly lastCheck:
     | { readonly kind: "never" }
     | { readonly kind: "succeeded"; readonly at: Date }
@@ -120,9 +125,43 @@ export type UpdatesState =
       readonly confirmation: "closed" | "open" | "pending";
     };
 
+/** Whether found updates start by themselves. */
+export type InstallMode = "automatic" | "manual";
+
+/** What saving the chosen mode does to the update that waits. */
+export type ModeEffect =
+  | { readonly kind: "none" }
+  | { readonly kind: "installs"; readonly version: string }
+  /** It failed; KCMS tries it again unless it gave up. */
+  | { readonly kind: "retries"; readonly version: string };
+
+/** The dialog that changes the mode; chosen is none while it is unknown. */
+export type ModeEditor =
+  | { readonly kind: "closed" }
+  | {
+      readonly kind: "open";
+      readonly chosen: "none" | InstallMode;
+      readonly effect: ModeEffect;
+      readonly error: "none" | "failed";
+      readonly save: ButtonState;
+    };
+
+/** The toast of the last saved mode. */
+export type UpdatesToast =
+  | { readonly kind: "none" }
+  | { readonly kind: "saved"; readonly key: number };
+
 type LoadedState = Extract<UpdatesState, { readonly kind: "loaded" }>;
 
 type Messages = (typeof packagesMessages)["de-DE"]["updates"];
+
+const MODES = ["automatic", "manual"] as const;
+/** The selected option for the chosen mode. */
+const SELECTED = {
+  none: null,
+  automatic: "automatic",
+  manual: "manual",
+} as const;
 
 const DONE = { kind: "glyph", glyph: glyphs.check } as const;
 const CURRENT = { kind: "glyph", glyph: glyphs.clock } as const;
@@ -143,6 +182,12 @@ type Props = {
   onInstall: () => void;
   onInstallConfirm: () => void;
   onInstallCancel: () => void;
+  modeEditor: ModeEditor;
+  toast: UpdatesToast;
+  onModeOpen: () => void;
+  onModeClose: () => void;
+  onModeChange: (mode: string) => void;
+  onModeSave: () => void;
   /** The address of the updates in the technical log. */
   logHref: string;
 };
@@ -150,7 +195,8 @@ type Props = {
 /**
  * The Updates page (PRD 003): the status of the updates, then the facts
  * of the installation with links to its source code, its licence, and
- * the technical log.
+ * the technical log, and whether updates start by themselves, which a
+ * dialog changes, except during an update.
  */
 export function UpdatesView(props: Props): ReactElement {
   const messages = useMessages(packagesMessages).updates;
@@ -158,7 +204,13 @@ export function UpdatesView(props: Props): ReactElement {
   return (
     <TemplateProfile
       header={{ title: messages.title }}
-      sections={sections(props, messages, format)}
+      sections={
+        <>
+          {sections(props, messages, format)}
+          {modeDialog(props, messages)}
+          <AtomToast state={toastState(props.toast, messages)} />
+        </>
+      }
     />
   );
 }
@@ -178,6 +230,12 @@ function sections(props: Props, messages: Messages, format: Format): ReactNode {
             state={state.retry}
             onPress={props.onRetry}
           />
+          <OrgDataSection
+            title={messages.mode.title}
+            description={messages.mode.unknown}
+            rows={[]}
+            action={{ label: messages.mode.edit, onPress: props.onModeOpen }}
+          />
         </>
       );
     case "loaded":
@@ -185,6 +243,7 @@ function sections(props: Props, messages: Messages, format: Format): ReactNode {
         <>
           {notice(state, messages)}
           {pageSections(state, props, messages, format)}
+          {modeSection(state.page, props, messages)}
         </>
       );
   }
@@ -236,6 +295,110 @@ function pageSections(
           <OrgDataSection title={messages.installation} {...facts} />
         </>
       );
+  }
+}
+
+/** The mode, which stays as it is while an update is under way. */
+function modeSection(
+  page: UpdatesPage,
+  props: Props,
+  messages: Messages,
+): ReactElement {
+  const texts = messages.mode;
+  const section = {
+    title: texts.title,
+    rows: [{ label: texts.names[page.mode], value: texts.texts[page.mode] }],
+  };
+  switch (page.status.kind) {
+    case "installing":
+      return <OrgDataSection {...section} />;
+    case "upToDate":
+    case "neverChecked":
+    case "checkFailed":
+    case "development":
+    case "available":
+    case "failed":
+    case "unsuitable":
+      return (
+        <OrgDataSection
+          {...section}
+          action={{ label: texts.edit, onPress: props.onModeOpen }}
+        />
+      );
+  }
+}
+
+function modeDialog(props: Props, messages: Messages): ReactNode {
+  const editor = props.modeEditor;
+  const texts = messages.mode;
+  switch (editor.kind) {
+    case "closed":
+      return null;
+    case "open":
+      return (
+        <OrgEditDialog
+          isOpen={true}
+          title={texts.title}
+          notice={modeFailure(editor.error, messages)}
+          fields={
+            <>
+              <MolRadioGroup
+                label={texts.question}
+                options={MODES.map((mode) => ({
+                  value: mode,
+                  label: texts.names[mode],
+                  description: texts.texts[mode],
+                }))}
+                value={SELECTED[editor.chosen]}
+                onChange={props.onModeChange}
+              />
+              {modeEffect(editor.effect, messages)}
+            </>
+          }
+          submitLabel={texts.save}
+          cancelLabel={texts.cancel}
+          submitState={editor.save}
+          onSubmit={props.onModeSave}
+          onClose={props.onModeClose}
+        />
+      );
+  }
+}
+
+function modeFailure(error: "none" | "failed", messages: Messages): ReactNode {
+  switch (error) {
+    case "none":
+      return undefined;
+    case "failed":
+      return <MolNotice tone="danger" text={messages.mode.failed} />;
+  }
+}
+
+function modeEffect(effect: ModeEffect, messages: Messages): ReactNode {
+  switch (effect.kind) {
+    case "none":
+      return null;
+    case "installs":
+    case "retries":
+      return (
+        <MolNotice
+          tone="info"
+          text={messages.mode[effect.kind](effect.version)}
+        />
+      );
+  }
+}
+
+function toastState(toast: UpdatesToast, messages: Messages): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "saved":
+      return {
+        status: "shown",
+        key: String(toast.key),
+        message: messages.mode.saved,
+      };
   }
 }
 
@@ -498,7 +661,6 @@ function installationFacts(
         label: messages.installed,
         value: installed(page.installed, messages),
       },
-      { label: messages.mode, value: messages.modes[page.mode] },
       {
         label: messages.lastCheck,
         value: lastCheck(page.lastCheck, messages, format),

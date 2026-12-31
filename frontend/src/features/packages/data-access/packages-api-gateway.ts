@@ -1,6 +1,7 @@
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   InstallOutcome,
+  ModeSaveOutcome,
   UpdateProgress,
   UpdatesCheckOutcome,
   UpdatesOverview,
@@ -104,6 +105,14 @@ export function createPackagesApiGateway(rpc: RpcClient): PackagesGateway {
         }
       }
       return result;
+    },
+    async saveMode(mode): Promise<ModeSaveOutcome> {
+      const body: Body<"v1/packages.updates.mode.save"> = { mode };
+      const result = await rpc.call<unknown>(
+        "v1/packages.updates.mode.save",
+        body,
+      );
+      return result.kind === "success" ? { kind: "saved" } : result;
     },
   };
 }

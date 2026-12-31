@@ -91,10 +91,28 @@ export const packagesMessages = defineCatalog({
       installation: "Installation",
       installed: "Installierte Version",
       development: "Entwicklungsversion",
-      mode: "Updates installieren",
-      modes: {
-        automatic: "Automatisch",
-        manual: "Manuell",
+      mode: {
+        title: "Updates installieren",
+        unknown: "Die aktuelle Einstellung ist nicht bekannt.",
+        edit: "Ändern",
+        question: "Wie sollen Updates installiert werden?",
+        names: {
+          automatic: "Automatisch",
+          manual: "Manuell",
+        },
+        texts: {
+          automatic: "KCMS installiert neue Versionen von selbst.",
+          manual:
+            "Updates warten, bis du sie installierst. Das gilt auch für Sicherheitsupdates.",
+        },
+        installs: (version: string): string =>
+          `Version ${version} wartet. Nach dem Speichern installiert KCMS sie in Kürze von selbst.`,
+        retries: (version: string): string =>
+          `Nach dem Speichern versucht KCMS Version ${version} von selbst erneut, außer nach drei Fehlversuchen.`,
+        save: "Speichern",
+        cancel: "Abbrechen",
+        saved: "Die Einstellung ist gespeichert.",
+        failed: "Das Speichern hat nicht geklappt. Bitte versuche es erneut.",
       },
       lastCheck: "Letzte Suche",
       lastCheckFailed: (time: string): string => `${time}, fehlgeschlagen`,
