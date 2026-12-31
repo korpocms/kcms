@@ -32,6 +32,9 @@ use Kcms\Features\Chargieren\Domain\PublicApi\ForgetMemberUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
 use Kcms\Features\Chargieren\Domain\PublicApi\IsHostDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\IsHostUnavailable;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
 use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantUnavailable;
@@ -72,7 +75,18 @@ final class ChargierenFacadeTest extends TestCase
             }
         }
 
-        self::assertEqualsCanonicalizing(['date', 'visits', 'isHost', 'signUp', 'signOff', ...array_keys(iterator_to_array(self::managingCalls()))], $protected);
+        self::assertEqualsCanonicalizing(['list', 'date', 'visits', 'isHost', 'signUp', 'signOff', ...array_keys(iterator_to_array(self::managingCalls()))], $protected);
+    }
+
+    public function testListingNeedsThePermissionToSeeAndAValidRange(): void
+    {
+        self::assertEquals(new ListDenied(false), self::facade([])->list('2027-05-01', '2027-06-01'));
+        self::assertEquals(new ListDenied(true), self::facadeFor(new Security(new NullLogger()))->list('2027-05-01', '2027-06-01'));
+
+        $facade = self::facade([ChargierenPermission::View]);
+        self::assertSame(ListRefused::InvalidRange, $facade->list('2027-05-02', '2027-05-01'));
+        self::assertSame(ListRefused::InvalidRange, $facade->list('2027-01-01', '2028-02-06'), '401 days.');
+        self::assertSame(ListUnavailable::DatabaseFailed, $facade->list('2027-01-01', '2028-02-05'), '400 days are allowed.');
     }
 
     public function testEveryDateIsHiddenFromUsersWithoutThePermission(): void

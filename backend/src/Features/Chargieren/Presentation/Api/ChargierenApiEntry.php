@@ -12,6 +12,7 @@ use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenAddParticipa
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenChoicesController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenDeleteController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenGetController;
+use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenListController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenRemoveParticipantController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenSaveController;
 use Kcms\Features\Chargieren\Presentation\Api\Controllers\ChargierenSignOffController;
@@ -27,6 +28,7 @@ final readonly class ChargierenApiEntry implements ApiRoutes
 
     public function registerRoutes(OperationRegistry $operations): void
     {
+        $operations->register('v1/chargieren.list', fn (): OperationHandler => new ChargierenListController($this->chargieren));
         $operations->register('v1/chargieren.get', fn (): OperationHandler => new ChargierenGetController($this->chargieren));
         $operations->register('v1/chargieren.save', fn (): OperationHandler => new ChargierenSaveController($this->chargieren));
         $operations->register('v1/chargieren.delete', fn (): OperationHandler => new ChargierenDeleteController($this->chargieren));

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Features\Chargieren\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure as StoreAddParticipantsFailure;
@@ -17,9 +19,11 @@ use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure as StoreIsHostFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ListDatesFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure as StoreParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure as StoreRemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
+use Kcms\Features\Chargieren\Domain\Ports\SpanFailure as StoreSpanFailure;
 use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure as StoreVisitsFailure;
 
 /**
@@ -59,6 +63,57 @@ final readonly class DateService
         $participants = $this->store->participants($id);
 
         return $participants instanceof StoreParticipantsFailure ? ParticipantsFailure::DatabaseFailed : $participants;
+    }
+
+    /**
+     * The dates from the day $from to before the day $to, both in the form
+     * YYYY-MM-DD in the instance's time zone, by start.
+     *
+     * @param null|string $memberId the member asking, for whom each date says whether they take part
+     *
+     * @return DatesFailure|list<ListedDate>
+     */
+    #[\NoDiscard]
+    public function dates(string $from, string $to, ?string $memberId): array|DatesFailure
+    {
+        // All-day dates are stored without a zone, so their days differ.
+        $utc = new \DateTimeZone('UTC');
+        $zone = InstanceTimeZone::zone();
+        $dates = $this->store->listDates(Calendar::midnight($from, $zone), Calendar::midnight($to, $zone), Calendar::midnight($from, $utc), Calendar::midnight($to, $utc), $memberId);
+        if ($dates instanceof ListDatesFailure) {
+            return DatesFailure::DatabaseFailed;
+        }
+        usort($dates, static fn (ListedDate $a, ListedDate $b): int => [Calendar::startsAt($a->date), $a->date->name, $a->date->id] <=> [Calendar::startsAt($b->date), $b->date->name, $b->date->id]);
+
+        return $dates;
+    }
+
+    /**
+     * The days of the first and the last of all dates, in the form
+     * YYYY-MM-DD; none without any.
+     *
+     * @return list<string>|SpanFailure
+     */
+    #[\NoDiscard]
+    public function span(): array|SpanFailure
+    {
+        $span = $this->store->span();
+        if ($span instanceof StoreSpanFailure) {
+            return SpanFailure::DatabaseFailed;
+        }
+        $days = [];
+        foreach ([$span->firstTimed, $span->lastTimed] as $time) {
+            if (null !== $time) {
+                $days[] = Calendar::dayOf($time);
+            }
+        }
+        foreach ([$span->firstAllDay, $span->lastAllDay] as $day) {
+            if (null !== $day) {
+                $days[] = $day->format('Y-m-d');
+            }
+        }
+
+        return [] === $days ? [] : [min($days), max($days)];
     }
 
     /**

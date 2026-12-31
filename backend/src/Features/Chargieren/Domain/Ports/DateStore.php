@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Chargieren\Domain\Ports;
 
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateSpan;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 
 /**
@@ -25,6 +27,19 @@ interface DateStore
      */
     #[\NoDiscard]
     public function participants(string $id): array|ParticipantsFailure;
+
+    /**
+     * The timed dates that start from $from to before $to, and the all-day
+     * dates whose day, at midnight UTC, is from $firstDay to before
+     * $endDay, in no particular order. Without a member, nobody is asking.
+     *
+     * @return list<ListedDate>|ListDatesFailure
+     */
+    #[\NoDiscard]
+    public function listDates(\DateTimeImmutable $from, \DateTimeImmutable $to, \DateTimeImmutable $firstDay, \DateTimeImmutable $endDay, ?string $memberId): array|ListDatesFailure;
+
+    #[\NoDiscard]
+    public function span(): DateSpan|SpanFailure;
 
     #[\NoDiscard]
     public function slugTaken(string $slug): bool|SlugTakenFailure;

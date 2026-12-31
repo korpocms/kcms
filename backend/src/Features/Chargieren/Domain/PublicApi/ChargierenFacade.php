@@ -18,6 +18,7 @@ use Kcms\Features\Chargieren\Domain\Internal\AddParticipantsFailure as ServiceAd
 use Kcms\Features\Chargieren\Domain\Internal\Assembly\ChargierenAssembly;
 use Kcms\Features\Chargieren\Domain\Internal\Calendar;
 use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
+use Kcms\Features\Chargieren\Domain\Internal\DatesFailure;
 use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure as ServiceDeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Internal\ForgetFailure;
 use Kcms\Features\Chargieren\Domain\Internal\IsHostFailure as ServiceIsHostFailure;
@@ -25,10 +26,12 @@ use Kcms\Features\Chargieren\Domain\Internal\OwnMember;
 use Kcms\Features\Chargieren\Domain\Internal\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Internal\RemoveParticipantFailure as ServiceRemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure as ServiceSaveDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\SpanFailure;
 use Kcms\Features\Chargieren\Domain\Internal\ViewFailure;
 use Kcms\Features\Chargieren\Domain\Internal\VisitsFailure as ServiceVisitsFailure;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Psr\Log\LoggerInterface;
 
@@ -41,6 +44,9 @@ use Psr\Log\LoggerInterface;
  */
 final class ChargierenFacade
 {
+    /** The longest range list() answers. */
+    private const int MAX_RANGE_DAYS = 400;
+
     private ?ChargierenAssembly $assembly = null;
 
     public function __construct(
@@ -51,6 +57,65 @@ final class ChargierenFacade
         private readonly MemberDirectory $members,
         private readonly HostDirectory $hosts,
     ) {}
+
+    /**
+     * The dates of a range of days in the instance's time zone, cancelled
+     * ones included.
+     *
+     * @param string $from the first day, in the form YYYY-MM-DD
+     * @param string $to   the day after the last day, in the form YYYY-MM-DD, at most 400 days later
+     */
+    #[\NoDiscard]
+    public function list(string $from, string $to): DateSelection|ListFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return new ListDenied($denied->principalIsAnonymous);
+        }
+        $utc = new \DateTimeZone('UTC');
+        $days = Calendar::midnight($from, $utc)->diff(Calendar::midnight($to, $utc));
+        if (1 === $days->invert || $days->days > self::MAX_RANGE_DAYS) {
+            return ListRefused::InvalidRange;
+        }
+        $principal = $this->security->principal();
+        $dates = $this->assembly()->dates()->dates($from, $to, OwnMember::of($principal));
+        $span = $this->assembly()->dates()->span();
+        if ($dates instanceof DatesFailure || $span instanceof SpanFailure) {
+            return ListUnavailable::DatabaseFailed;
+        }
+        // Without a host, the register need not be readable.
+        $hasHosts = array_any($dates, static fn (ListedDate $listed): bool => null !== $listed->date->hostId);
+        $hosts = $hasHosts ? $this->hosts->hosts() : [];
+        if ($hosts instanceof HostsFailure) {
+            return ListUnavailable::HostsUnavailable;
+        }
+        $hostsById = [];
+        foreach ($hosts as $host) {
+            $hostsById[$host->id] = new HostView($host->id, $host->name);
+        }
+
+        return new DateSelection(
+            array_map(static fn (ListedDate $listed): ListedDateView => new ListedDateView(
+                $listed->date->id,
+                $listed->date->slug,
+                Calendar::day($listed->date),
+                $listed->date->name,
+                Calendar::startsAt($listed->date),
+                Calendar::endsAt($listed->date),
+                $listed->date->isAllDay,
+                $listed->date->location,
+                $listed->date->dressCode,
+                $hostsById[$listed->date->hostId ?? ''] ?? null,
+                null !== $listed->date->cancelledAt,
+                $listed->participantCount,
+                $listed->isParticipant,
+            ), $dates),
+            InstanceTimeZone::NAME,
+            $span[0] ?? null,
+            $span[1] ?? null,
+            $principal->holds(ChargierenPermission::Manage),
+        );
+    }
 
     /**
      * The date with the slug. For a user without chargieren.view every

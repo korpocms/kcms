@@ -1,6 +1,38 @@
 # Operations and business error codes of the Chargieren feature: the
 # Chargiertermine with their hosts and participants (PRD 016).
 paths:
+  /v1/chargieren.list:
+    post:
+      operationId: v1/chargieren.list
+      summary: List the Chargiertermine of a range of days.
+      description: >-
+        Every Chargiertermin from from to before to in the instance time zone, ordered by start. The range spans at most 400 days. Needs chargieren.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDayRange"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode InvalidRange: to is before from, or the range spans more than 400 days.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/chargieren.get:
     post:
       operationId: v1/chargieren.get
@@ -309,6 +341,7 @@ components:
         - 4
         - 5
         - 6
+        - 7
       x-enum-varnames:
         - UnknownDate
         - NameMissing
@@ -316,9 +349,127 @@ components:
         - NoMember
         - UnknownMember
         - Cancelled
+        - InvalidRange
     ChargierenDone:
       type: object
       description: The operation succeeded.
+      additionalProperties: false
+    ChargierenDayRange:
+      type: object
+      description: The days from from to before to, in the instance time zone.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+      required:
+        - from
+        - to
+      additionalProperties: false
+    ChargierenDateList:
+      type: object
+      description: The Chargiertermine of a range of days.
+      properties:
+        dates:
+          type: array
+          description: By start, cancelled ones included.
+          items:
+            $ref: "#/components/schemas/ChargierenListedDate"
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin, in which dates are shown.
+        firstDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day of the first of all Chargiertermine, so the page ends there; null without any.
+        lastDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day of the last of all Chargiertermine; null without any.
+        canManage:
+          type: boolean
+          description: Whether the caller holds chargieren.manage.
+      required:
+        - dates
+        - timeZone
+        - firstDay
+        - lastDay
+        - canManage
+      additionalProperties: false
+    ChargierenListedDate:
+      type: object
+      description: >-
+        A Chargiertermin in a list, with how many take part instead of who.
+        Its times are as in ChargierenDate.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last segment of the page address.
+        date:
+          type: string
+          format: date
+          description: The day in timeZone.
+        name:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        isAllDay:
+          type: boolean
+        location:
+          type: string
+          description: Empty for none.
+        dressCode:
+          type: string
+          description: Empty for none.
+        host:
+          type:
+            - object
+            - "null"
+          description: The organization that hosts it, or null for none.
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              description: With type and city, such as KStV Askania-Burgundia Bonn.
+          required:
+            - id
+            - name
+          additionalProperties: false
+        isCancelled:
+          type: boolean
+        participantCount:
+          type: integer
+          description: How many members take part.
+        isParticipant:
+          type: boolean
+          description: Whether the member linked to the caller's account takes part.
+      required:
+        - id
+        - slug
+        - date
+        - name
+        - startsAt
+        - endsAt
+        - isAllDay
+        - location
+        - dressCode
+        - host
+        - isCancelled
+        - participantCount
+        - isParticipant
       additionalProperties: false
     ChargierenDateReference:
       type: object

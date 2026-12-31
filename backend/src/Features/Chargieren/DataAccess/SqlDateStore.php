@@ -9,6 +9,8 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateSpan;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
@@ -19,9 +21,11 @@ use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ListDatesFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
+use Kcms\Features\Chargieren\Domain\Ports\SpanFailure;
 use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure;
 use Psr\Log\LoggerInterface;
 
@@ -71,6 +75,58 @@ final readonly class SqlDateStore implements DateStore
         $rows = $this->fetchAll('Participants not read', 'SELECT member_id FROM chargieren_participant WHERE date_id = ? ORDER BY member_id', [$id]);
 
         return null === $rows ? ParticipantsFailure::DatabaseFailed : array_map(static fn (array $row): string => self::string($row, 'member_id'), $rows);
+    }
+
+    #[\NoDiscard]
+    public function listDates(\DateTimeImmutable $from, \DateTimeImmutable $to, \DateTimeImmutable $firstDay, \DateTimeImmutable $endDay, ?string $memberId): array|ListDatesFailure
+    {
+        $rows = $this->fetchAll(
+            'Chargiertermine not read',
+            'SELECT d.*,
+                (SELECT COUNT(*) FROM chargieren_participant p WHERE p.date_id = d.id) AS participant_count,
+                EXISTS (SELECT 1 FROM chargieren_participant o WHERE o.date_id = d.id AND o.member_id = ?) AS is_participant
+            FROM chargieren_date d
+            WHERE (d.all_day = 0 AND d.starts_at >= ? AND d.starts_at < ?) OR (d.all_day = 1 AND d.starts_at >= ? AND d.starts_at < ?)',
+            // No member has an empty ID.
+            [$memberId ?? '', ...array_map(static fn (\DateTimeImmutable $time): string => $time->format(self::DATE_TIME), [$from, $to, $firstDay, $endDay])],
+        );
+        if (null === $rows) {
+            return ListDatesFailure::DatabaseFailed;
+        }
+        $dates = [];
+        foreach ($rows as $row) {
+            $date = $this->dateOf($row);
+            if (null === $date) {
+                return ListDatesFailure::DatabaseFailed;
+            }
+            $dates[] = new ListedDate($date, (int) self::string($row, 'participant_count'), '1' === self::string($row, 'is_participant'));
+        }
+
+        return $dates;
+    }
+
+    #[\NoDiscard]
+    public function span(): DateSpan|SpanFailure
+    {
+        $rows = $this->fetchAll('Span of the Chargiertermine not read', 'SELECT all_day, MIN(starts_at) AS first_start, MAX(starts_at) AS last_start FROM chargieren_date GROUP BY all_day');
+        if (null === $rows) {
+            return SpanFailure::DatabaseFailed;
+        }
+        $spans = [];
+        foreach ($rows as $row) {
+            $first = $this->dateTime($row, 'first_start');
+            $last = $this->dateTime($row, 'last_start');
+            if (null === $first || null === $last) {
+                $this->logger->error('Span of the Chargiertermine corrupt');
+
+                return SpanFailure::DatabaseFailed;
+            }
+            $spans[(int) self::string($row, 'all_day')] = [$first, $last];
+        }
+        [$firstTimed, $lastTimed] = $spans[0] ?? [null, null];
+        [$firstAllDay, $lastAllDay] = $spans[1] ?? [null, null];
+
+        return new DateSpan($firstTimed, $lastTimed, $firstAllDay, $lastAllDay);
     }
 
     #[\NoDiscard]

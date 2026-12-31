@@ -13,6 +13,7 @@ use Kcms\Features\Chargieren\Domain\Internal\RemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure as StoreAddParticipantsFailure;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Chargieren\Fakes\InMemoryDateStore;
@@ -164,6 +165,40 @@ final class DateServiceTest extends TestCase
 
         self::assertNull($this->dates->forget('m-1'));
         self::assertSame([['m-2'], ['m-2']], [$this->dates->participants($first->id), $this->dates->participants($second->id)]);
+    }
+
+    public function testARangeHoldsTheDatesOfItsDaysInTheInstanceTimeZone(): void
+    {
+        // In May, midnight in Berlin is 22:00 UTC of the day before.
+        $this->saved(self::draft(name: 'before', startsAt: '2027-04-30 21:59:59'));
+        $this->saved(self::draft(name: 'last evening', startsAt: '2027-05-31 21:59:00'));
+        $this->saved(self::draft(name: 'first minute', startsAt: '2027-04-30 22:00:00'));
+        $this->saved(self::draft(name: 'after', startsAt: '2027-05-31 22:00:00'));
+        $this->saved(self::draft(name: 'all day before', startsAt: '2027-04-29 22:00:00', isAllDay: true));
+        $this->saved(self::draft(name: 'all day last', startsAt: '2027-05-30 22:00:00', isAllDay: true));
+        $this->saved(self::draft(name: 'all day first', startsAt: '2027-04-30 22:00:00', isAllDay: true));
+        $this->saved(self::draft(name: 'all day after', startsAt: '2027-05-31 22:00:00', isAllDay: true));
+
+        $dates = $this->dates->dates('2027-05-01', '2027-06-01', null);
+
+        self::assertIsArray($dates);
+        self::assertSame(
+            [['2027-05-01', 'all day first'], ['2027-05-01', 'first minute'], ['2027-05-31', 'all day last'], ['2027-05-31', 'last evening']],
+            array_map(static fn (ListedDate $listed): array => [Calendar::day($listed->date), $listed->date->name], $dates),
+            'By start, an all-day date before the times of its day.',
+        );
+        self::assertSame([], $this->dates->dates('2027-05-01', '2027-05-01', null), 'The last day is not included.');
+    }
+
+    public function testTheSpanIsInDaysOfTheInstanceTimeZone(): void
+    {
+        self::assertSame([], $this->dates->span());
+
+        $this->saved(self::draft(startsAt: '2027-04-30 22:00:00'));
+        self::assertSame(['2027-05-01', '2027-05-01'], $this->dates->span());
+
+        $this->saved(self::draft(startsAt: '2027-06-04 22:00:00', isAllDay: true));
+        self::assertSame(['2027-05-01', '2027-06-05'], $this->dates->span());
     }
 
     /**

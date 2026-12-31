@@ -21,8 +21,11 @@ use Kcms\Features\Chargieren\DataAccess\SqlDateStore;
 use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateSelection;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListedDateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
 use Kcms\Features\Chargieren\Domain\PublicApi\SignOffRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\SignUpRefused;
@@ -104,6 +107,7 @@ final class ChargierenApiTest extends DatabaseTestCase
 
     public function testEveryOperationNeedsASession(): void
     {
+        self::assertSame(401, $this->call('v1/chargieren.list', ['from' => '2027-05-01', 'to' => '2027-06-01'])->status);
         self::assertSame(401, $this->call('v1/chargieren.get', ['slug' => 'unknown'])->status);
         self::assertSame(401, $this->call('v1/chargieren.save', self::fields())->status);
         self::assertSame(401, $this->call('v1/chargieren.delete', ['id' => 'unknown'])->status);
@@ -322,6 +326,75 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertSame(AddParticipantsFailure::UnknownDate, $store->addParticipants('deleted', ['m-1']), 'A date deleted meanwhile is unknown.');
     }
 
+    public function testTheListHoldsTheDatesOfARangeOfDays(): void
+    {
+        $this->host();
+        // In May, midnight in Berlin is 22:00 UTC of the day before.
+        $this->saved(['name' => 'Testtermin davor', 'startsAt' => '2191-04-30T21:59:59Z']);
+        $this->saved(['name' => 'Testtermin danach', 'startsAt' => '2191-05-31T22:00:00Z']);
+        $this->saved(['name' => 'Testtermin ganztägig davor', 'startsAt' => '2191-04-29T22:00:00Z', 'isAllDay' => true]);
+        $this->saved(['name' => 'Testtermin ganztägig danach', 'startsAt' => '2191-05-31T22:00:00Z', 'isAllDay' => true]);
+        $last = $this->saved(['name' => 'Testtermin abends', 'startsAt' => '2191-05-31T21:59:00Z', 'hostId' => self::HOST, 'location' => 'Festsaal', 'dressCode' => 'Vollwichs']);
+        $lastAllDay = $this->saved(['name' => 'Testtermin ganztägig zuletzt', 'startsAt' => '2191-05-30T22:00:00Z', 'isAllDay' => true, 'isCancelled' => true]);
+        $first = $this->saved(['name' => 'Testtermin nachts', 'startsAt' => '2191-04-30T22:00:00Z']);
+        $firstAllDay = $this->saved(['name' => 'Testtermin ganztägig zuerst', 'startsAt' => '2191-04-30T22:00:00Z', 'isAllDay' => true]);
+
+        $list = self::body($this->listed('2191-05-01', '2191-06-01'));
+
+        $dates = (array) ($list['dates'] ?? null);
+        self::assertSame(
+            [[$firstAllDay, '2191-05-01'], [$first, '2191-05-01'], [$lastAllDay, '2191-05-31'], [$last, '2191-05-31']],
+            array_map(static fn (mixed $date): array => [self::list($date)['id'] ?? null, self::list($date)['date'] ?? null], $dates),
+        );
+        self::assertSame([
+            'id' => $last,
+            'slug' => '2191-05-31-testtermin-abends',
+            'date' => '2191-05-31',
+            'name' => 'Testtermin abends',
+            'startsAt' => '2191-05-31T21:59:00Z',
+            'endsAt' => '2191-05-31T21:59:59Z',
+            'isAllDay' => false,
+            'location' => 'Festsaal',
+            'dressCode' => 'Vollwichs',
+            'host' => ['id' => self::HOST, 'name' => 'KStV Testkorporation Bonn'],
+            'isCancelled' => false,
+            'participantCount' => 0,
+            'isParticipant' => false,
+        ], $dates[3] ?? null);
+        self::assertTrue(self::list($dates[2] ?? null)['isCancelled'] ?? null, 'A cancelled date is listed.');
+        self::assertSame(['Europe/Berlin', '2191-06-01', true], [$list['timeZone'] ?? null, $list['lastDay'] ?? null, $list['canManage'] ?? null]);
+
+        self::assertRefused(7, $this->listed('2191-06-01', '2191-05-01'));
+        self::assertRefused(7, $this->listed('2191-01-01', '2192-02-06'));
+        self::assertSame(400, $this->listed('2191-02-30', '2191-03-01')->status);
+    }
+
+    public function testTheListSaysWhereTheCallerTakesPart(): void
+    {
+        $this->host();
+        $own = $this->member('Fritz', 'Fux');
+        $other = $this->member('Bernd', 'Bursch');
+        $both = $this->saved(['startsAt' => '1911-05-15T17:00:00Z', 'hostId' => self::HOST]);
+        $others = $this->saved(['startsAt' => '1911-05-16T17:00:00Z']);
+        $nobody = $this->saved(['startsAt' => '1911-05-17T17:00:00Z']);
+        foreach ([[$both, $own], [$both, $other], [$others, $other]] as $participant) {
+            $this->persistence->connection()->executeStatement('INSERT INTO chargieren_participant (date_id, member_id) VALUES (?, ?)', $participant);
+        }
+
+        $list = $this->facade(['chargieren.view'], $own)->list('1911-05-01', '1911-06-01');
+
+        self::assertInstanceOf(DateSelection::class, $list);
+        self::assertSame([[$both, 2, true], [$others, 1, false], [$nobody, 0, false]], self::participation($list));
+        self::assertEquals(new HostView(self::HOST, 'KStV Testkorporation Bonn'), $list->dates[0]->host ?? null, 'Named without organizations.view.');
+        self::assertSame(['1911-05-15', false], [$list->firstDay, $list->canManage]);
+
+        $withoutMember = $this->facade(['chargieren.view'])->list('1911-05-01', '1911-06-01');
+        self::assertInstanceOf(DateSelection::class, $withoutMember);
+        self::assertSame([[$both, 2, false], [$others, 1, false], [$nobody, 0, false]], self::participation($withoutMember));
+
+        self::assertEquals(new ListDenied(false), $this->facade([], $own)->list('1911-05-01', '1911-06-01'), 'Taking part does not allow seeing.');
+    }
+
     /**
      * The register as the kernel wires it, for a user who holds only the
      * permissions.
@@ -336,6 +409,14 @@ final class ChargierenApiTest extends DatabaseTestCase
         $chargieren = new ChargierenFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $directories, $directories);
 
         return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new ChargierenOrganizationReferences($chargieren, $security));
+    }
+
+    /**
+     * @return list<array{string, int, bool}>
+     */
+    private static function participation(DateSelection $list): array
+    {
+        return array_map(static fn (ListedDateView $date): array => [$date->id, $date->participantCount, $date->isParticipant], $list->dates);
     }
 
     /**
@@ -420,6 +501,24 @@ final class ChargierenApiTest extends DatabaseTestCase
     private function get(string $slug): Response
     {
         return $this->call('v1/chargieren.get', ['slug' => $slug], $this->token);
+    }
+
+    private function listed(string $from, string $to): Response
+    {
+        return $this->call('v1/chargieren.list', ['from' => $from, 'to' => $to], $this->token);
+    }
+
+    /**
+     * Saves a date and returns its ID.
+     *
+     * @param array<string, mixed> $fields the fields that differ from fields()
+     */
+    private function saved(array $fields): string
+    {
+        $id = self::body($this->save($fields))['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
     }
 
     /**

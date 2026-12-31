@@ -17,4 +17,5 @@ enum ChargierenErrorCode: int
     case NoMember = 4;
     case UnknownMember = 5;
     case Cancelled = 6;
+    case InvalidRange = 7;
 }

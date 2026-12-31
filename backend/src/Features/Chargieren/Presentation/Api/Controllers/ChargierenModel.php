@@ -6,16 +6,21 @@ namespace Kcms\Features\Chargieren\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChoicesView;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateSelection;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
+use Kcms\Features\Chargieren\Domain\PublicApi\ListedDateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsView;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitView;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenChoices;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDate;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDateHost;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDateList;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenErrorCode;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenHost;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenListedDate;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenListedDateHost;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenMember;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenVisit;
 use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenVisits;
@@ -48,6 +53,17 @@ final class ChargierenModel
             array_map(self::member(...), $date->participants),
             $date->ownMemberId,
             $date->canManage,
+        );
+    }
+
+    public static function dates(DateSelection $selection): ChargierenDateList
+    {
+        return new ChargierenDateList(
+            array_map(self::listedDate(...), $selection->dates),
+            $selection->timeZone,
+            $selection->firstDay,
+            $selection->lastDay,
+            $selection->canManage,
         );
     }
 
@@ -114,6 +130,32 @@ final class ChargierenModel
     public static function cancelled(): Problem
     {
         return Problem::businessError(ChargierenErrorCode::Cancelled->value, 'The Chargiertermin is cancelled, so nobody can be added.');
+    }
+
+    public static function invalidRange(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::InvalidRange->value, 'The range ends before it starts or is too long.');
+    }
+
+    private static function listedDate(ListedDateView $date): ChargierenListedDate
+    {
+        $host = $date->host;
+
+        return new ChargierenListedDate(
+            $date->id,
+            $date->slug,
+            $date->date,
+            $date->name,
+            self::timestamp($date->startsAt),
+            self::timestamp($date->endsAt),
+            $date->isAllDay,
+            $date->location,
+            $date->dressCode,
+            null === $host ? null : new ChargierenListedDateHost($host->id, $host->name),
+            $date->isCancelled,
+            $date->participantCount,
+            $date->isParticipant,
+        );
     }
 
     private static function member(MemberView $member): ChargierenMember

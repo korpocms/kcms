@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Chargieren\Fakes;
 
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateSpan;
+use Kcms\Features\Chargieren\Domain\Model\ListedDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
@@ -40,6 +42,27 @@ final class InMemoryDateStore implements DateStore
     public function participants(string $id): array
     {
         return $this->participants[$id] ?? [];
+    }
+
+    public function listDates(\DateTimeImmutable $from, \DateTimeImmutable $to, \DateTimeImmutable $firstDay, \DateTimeImmutable $endDay, ?string $memberId): array
+    {
+        $dates = array_filter($this->dates, static fn (ChargierenDate $date): bool => $date->isAllDay
+            ? $date->startsAt >= $firstDay && $date->startsAt < $endDay
+            : $date->startsAt >= $from && $date->startsAt < $to);
+
+        return array_values(array_map(static fn (ChargierenDate $date): ListedDate => new ListedDate($date, 0, false), $dates));
+    }
+
+    public function span(): DateSpan
+    {
+        $starts = fn (bool $isAllDay): array => array_values(array_map(
+            static fn (ChargierenDate $date): \DateTimeImmutable => $date->startsAt,
+            array_filter($this->dates, static fn (ChargierenDate $date): bool => $date->isAllDay === $isAllDay),
+        ));
+        $timed = $starts(false);
+        $allDay = $starts(true);
+
+        return new DateSpan([] === $timed ? null : min($timed), [] === $timed ? null : max($timed), [] === $allDay ? null : min($allDay), [] === $allDay ? null : max($allDay));
     }
 
     public function slugTaken(string $slug): bool
