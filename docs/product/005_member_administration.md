@@ -470,6 +470,10 @@ Tasks by permission, each only for those who may act on it:
 - **Veranstaltungen ohne Fotos:** events that have begun and have no
   photos, for those who manage all photos; it opens the upload panel.
   Uploaders see the card on the Fotos page instead (PRD 013).
+- **Update installieren / Update fehlgeschlagen:** an update of KCMS
+  waits for an administrator or failed, with its version, for those who
+  manage updates; it opens the Updates page
+  ([PRD 003](003_software_and_plugin_updates.md#administrators-see-the-state-of-updates-in-one-place)).
 
 Each address and the e-mail address keep the day they were last
 confirmed. Changing one counts as confirming it; an unchanged one keeps

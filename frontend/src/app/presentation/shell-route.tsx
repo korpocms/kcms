@@ -12,6 +12,7 @@ import { useAssociationName } from "../../features/association/presentation/entr
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
 import { PhotosUploadProgress } from "../../features/photos/presentation/entry/upload-progress";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
+import { useUpdatesAttention } from "../../features/packages/presentation/entry/use-updates-attention";
 import { useGlobalSearch, withoutGlobalSearch } from "./global-search";
 import { appMessages } from "./messages/app-messages";
 import {
@@ -46,6 +47,7 @@ export function ShellRoute(): ReactElement {
   const ownMember = useOwnMember(user.displayName);
   const brandName = useAssociationName(messages.shell.productName);
   const openRegistrations = useOpenRequestCount(user.managesRegistrations);
+  const update = useUpdatesAttention(user.managesUpdates);
   const search = useGlobalSearch(shell.useSearch().suche, () => {
     void navigate({
       to: ".",
@@ -69,7 +71,8 @@ export function ShellRoute(): ReactElement {
         photoUrl={ownMember.photoUrl}
         menuBadgeLabel={menuBadgeLabel(
           openRegistrations,
-          messages.shell.menuOpen,
+          update,
+          messages.shell,
         )}
         navigation={appNavigation(
           messages.navigation,
@@ -78,6 +81,7 @@ export function ShellRoute(): ReactElement {
           messages.system,
           isCurrent,
           openRegistrations,
+          update,
           (path) => showsPage(user, path),
         )}
         onProfile={() => {

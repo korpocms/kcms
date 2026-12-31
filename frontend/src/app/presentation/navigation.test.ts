@@ -5,6 +5,7 @@ import {
   appNavigation,
   filesSearchHref,
   globalSearchHrefOver,
+  menuBadgeLabel,
   type NavigationUser,
   resultHref,
   searchViewHref,
@@ -180,6 +181,7 @@ describe("appNavigation", () => {
       labels.system,
       () => false,
       undefined,
+      undefined,
       (path) => showsPage(user, path),
     ).map((entry) => entry.label);
 
@@ -200,6 +202,7 @@ describe("appNavigation", () => {
         labels.system,
         () => false,
         undefined,
+        undefined,
         (path) => showsPage(user, path),
       ).flatMap((entry) =>
         "items" in entry ? entry.items.map((item) => item.label) : [],
@@ -217,6 +220,7 @@ describe("appNavigation", () => {
       labels.system,
       (path) => path === "/chargieren/$slug",
       undefined,
+      undefined,
       (path) => showsPage(MEMBER, path),
     ).filter((entry) => "isCurrent" in entry && entry.isCurrent);
     expect(current.map((entry) => entry.label)).toEqual(["Veranstaltungen"]);
@@ -229,6 +233,7 @@ describe("appNavigation", () => {
       labels.configure,
       labels.system,
       () => false,
+      undefined,
       undefined,
       (path) => showsPage(user, path),
     ).flatMap((entry) =>
@@ -275,6 +280,75 @@ describe("technicalLogHref", () => {
   it("opens every entry of a request in the log", () => {
     expect(technicalLogHref("abc")).toBe(
       "/app/system/log?correlation=abc&minLevel=debug&range=all",
+    );
+  });
+});
+
+describe("the badges of the navigation", () => {
+  const labels = appMessages["de-DE"];
+  const AVAILABLE = { kind: "available", version: "1.1.0" } as const;
+  const FAILED = { kind: "failed", version: "1.1.0" } as const;
+  const badges = (
+    user: NavigationUser,
+    openRegistrations: number | undefined,
+    update: Parameters<typeof appNavigation>[6],
+  ) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      labels.system,
+      () => false,
+      openRegistrations,
+      update,
+      (path) => showsPage(user, path),
+    )
+      .flatMap((entry) =>
+        "items" in entry ? [entry, ...entry.items] : [entry],
+      )
+      .flatMap(({ badge, badgeLabel }) =>
+        badge === undefined ? [] : [[badge, badgeLabel]],
+      );
+
+  it("shows an update that needs an administrator", () => {
+    expect(badges(ADMINISTRATOR, undefined, AVAILABLE)).toEqual([
+      [1, "System, Update verfügbar"],
+      [1, "Updates, Update verfügbar"],
+    ]);
+    expect(badges(ADMINISTRATOR, undefined, FAILED)).toEqual([
+      [1, "System, Update fehlgeschlagen"],
+      [1, "Updates, Update fehlgeschlagen"],
+    ]);
+  });
+
+  it("shows none while no update needs an administrator", () => {
+    expect(badges(ADMINISTRATOR, undefined, undefined)).toEqual([]);
+  });
+
+  it("shows open registrations beside an update", () => {
+    const user = { ...ADMINISTRATOR, managesRegistrations: true };
+    expect(badges(user, 3, AVAILABLE)).toEqual([
+      [3, "Verwaltung, 3 offene Registrierungen"],
+      [3, "Registrierungen, 3 offen"],
+      [1, "System, Update verfügbar"],
+      [1, "Updates, Update verfügbar"],
+    ]);
+  });
+
+  it("shows none to users who may not manage updates", () => {
+    expect(badges(LOG_READER, undefined, AVAILABLE)).toEqual([]);
+    expect(badges(MEMBER, undefined, AVAILABLE)).toEqual([]);
+  });
+
+  it("names everything open on the menu button", () => {
+    const label = (open: number | undefined, update?: typeof AVAILABLE) =>
+      menuBadgeLabel(open, update, labels.shell);
+    expect(label(undefined)).toBeUndefined();
+    expect(label(0)).toBeUndefined();
+    expect(label(1)).toBe("Menü, 1 offene Registrierung");
+    expect(label(0, AVAILABLE)).toBe("Menü, Update verfügbar");
+    expect(label(3, AVAILABLE)).toBe(
+      "Menü, 3 offene Registrierungen, Update verfügbar",
     );
   });
 });

@@ -4,6 +4,7 @@ import type {
   OmnisearchKind,
   ResultTarget,
 } from "../../features/omnisearch/presentation/entry/omnibox";
+import type { UpdatesAttention } from "../../features/packages/presentation/entry/use-updates-attention";
 import type {
   NavigationListGroup,
   NavigationListItem,
@@ -311,14 +312,42 @@ export function withBadge<
     : { ...item, badge: count, badgeLabel: badgeLabel(count) };
 }
 
-/** The menu button's name while requests are open; undefined otherwise. */
+/** The texts of an update that needs an administrator, by why it does. */
+type UpdateLabels = Readonly<Record<UpdatesAttention["kind"], string>>;
+
+/** The entry with a badge while an update needs an administrator. */
+function withUpdateBadge<
+  Entry extends NavigationListItem | NavigationListGroup,
+>(
+  item: Entry,
+  update: UpdatesAttention | undefined,
+  labels: UpdateLabels,
+): Entry {
+  return update === undefined
+    ? item
+    : withBadge(item, 1, () => labels[update.kind]);
+}
+
+/**
+ * The menu button's name while requests are open or an update needs an
+ * administrator, with each of them; undefined otherwise.
+ */
 export function menuBadgeLabel(
   openRegistrations: number | undefined,
-  label: (count: number) => string,
+  update: UpdatesAttention | undefined,
+  labels: {
+    readonly menuOpen: (open: readonly string[]) => string;
+    readonly openRegistrations: (count: number) => string;
+    readonly openUpdate: UpdateLabels;
+  },
 ): string | undefined {
-  return openRegistrations === undefined || openRegistrations === 0
-    ? undefined
-    : label(openRegistrations);
+  const open = [
+    ...(openRegistrations === undefined || openRegistrations === 0
+      ? []
+      : [labels.openRegistrations(openRegistrations)]),
+    ...(update === undefined ? [] : [labels.openUpdate[update.kind]]),
+  ];
+  return open.length === 0 ? undefined : labels.menuOpen(open);
 }
 
 /**
@@ -328,7 +357,8 @@ export function menuBadgeLabel(
  * what is set up once, the system what keeps the installation running;
  * each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. shows tells whether the
+ * management entry and the registrations show, update the one that needs
+ * an administrator, which the system entry and the updates show. shows tells whether the
  * user may use a page; a group without such a page is left out. The
  * entries at the top carry the icon of their area, the pages of a group
  * none. Every signed-in user sees the Dateiablage, which lists only
@@ -350,6 +380,7 @@ export function appNavigation(
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
     readonly system: string;
+    readonly systemOpen: UpdateLabels;
   },
   manageLabels: {
     readonly members: string;
@@ -369,12 +400,14 @@ export function appNavigation(
     readonly log: string;
     readonly health: string;
     readonly updates: string;
+    readonly updatesOpen: UpdateLabels;
   },
   isCurrent: (
     path: NavigationPath | SubpagePath,
     includingSubpages: boolean,
   ) => boolean,
   openRegistrations: number | undefined,
+  update: UpdatesAttention | undefined,
   shows: (path: NavigationPath) => boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem[] =>
@@ -396,10 +429,14 @@ export function appNavigation(
     ...page(configureLabels.positions, "/configuration/positions"),
     ...page(configureLabels.obligations, "/configuration/obligations"),
   ];
+  // The group gets no badge for a page it does not lead to.
+  const shownUpdate = shows("/system/updates") ? update : undefined;
   const systemItems = [
     ...page(systemLabels.log, "/system/log"),
     ...page(systemLabels.health, "/system/health"),
-    ...page(systemLabels.updates, "/system/updates"),
+    ...page(systemLabels.updates, "/system/updates").map((item) =>
+      withUpdateBadge(item, shownUpdate, systemLabels.updatesOpen),
+    ),
   ];
   return [
     {
@@ -469,11 +506,15 @@ export function appNavigation(
     ...(systemItems.length === 0
       ? []
       : [
-          {
-            label: labels.system,
-            glyph: glyphs.server,
-            items: systemItems,
-          },
+          withUpdateBadge(
+            {
+              label: labels.system,
+              glyph: glyphs.server,
+              items: systemItems,
+            },
+            shownUpdate,
+            labels.systemOpen,
+          ),
         ]),
   ];
 }

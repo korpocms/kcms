@@ -5,22 +5,30 @@ import type {
   ConfirmTask,
   MemberProfileTask,
 } from "../../features/members/presentation/entry/use-profile-tasks";
+import type { UpdatesAttention } from "../../features/packages/presentation/entry/use-updates-attention";
 import type { SemesterTasks } from "../../features/semesters/presentation/entry/use-semester-tasks";
 import type { appMessages } from "./messages/app-messages";
 
 const OWN_PROFILE = "/app/profile";
+
+const UPDATE_GLYPHS = {
+  available: glyphs.download,
+  failed: glyphs.alertCircle,
+} as const satisfies Record<UpdatesAttention["kind"], TaskListItem["glyph"]>;
 
 type Messages = (typeof appMessages)["de-DE"]["home"];
 
 /**
  * What the start page knows is left to do, each source with only what
  * the user may act on: the server counts or refuses the rest. requests
- * and missingPhotos are 0 for users who may not act on them.
+ * and missingPhotos are 0 for users who may not act on them, and update
+ * is undefined for them and while none needs an administrator.
  */
 export type TaskSources = {
   readonly requests: number;
   readonly semesters: SemesterTasks;
   readonly missingPhotos: number;
+  readonly update: UpdatesAttention | undefined;
   readonly profile: readonly MemberProfileTask[];
   readonly bierfamilie: readonly BierfamilieTaskView[];
 };
@@ -98,12 +106,29 @@ export function taskItemsOf(
           },
         ]
       : [],
+    sources.update === undefined ? [] : [updateTask(sources.update, messages)],
     sources.profile.map((task) => profileTask(task, actions.confirm, messages)),
     sources.bierfamilie.map((task) =>
       missing(task.kind, glyphs.people, messages.leibburschMissing),
     ),
   ];
   return groups.flat();
+}
+
+/** An update to install, or one that failed; the page says what to do. */
+function updateTask(
+  update: UpdatesAttention,
+  messages: Messages,
+): TaskListItem {
+  const label = messages.updateTask[update.kind];
+  return {
+    id: "update",
+    glyph: UPDATE_GLYPHS[update.kind],
+    label,
+    accessibleLabel: messages.taskWithDetail(label, update.version),
+    detail: update.version,
+    action: { href: "/app/system/updates" },
+  };
 }
 
 /**

@@ -68,6 +68,11 @@ licence, and the technical log. For now it only shows the state:
 starting an update, checking on demand, and changing the mode are not
 built yet, so every installation runs in automatic mode.
 
+An update that waits for an administrator, because of manual mode or
+because KCMS stopped trying, shows as a badge on "Updates" in the menu
+and as a task in "Zu erledigen" on the start page. This is the only
+notice.
+
 ### Updates are recorded in the general activity log
 
 Administrators can review update history, including the package,
@@ -95,8 +100,9 @@ administrators one e-mail with a broad explanation and what to do next.
 If the previous state cannot be restored, the product explains the
 recovery options instead of promising a full rollback.
 
-The e-mail is not built yet. Until then, only the Updates page and the
-technical log show that KCMS stopped trying.
+The e-mail is not built yet. Until then, only the Updates page, its
+badge, the task on the start page, and the technical log show that KCMS
+stopped trying.
 
 ## Alternative Solutions Considered
 
