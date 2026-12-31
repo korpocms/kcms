@@ -13,6 +13,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Features\Packages\DataAccess\DatabaseCoreMigrations;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
+use Kcms\Features\Packages\DataAccess\FileUpdateModeStore;
 use Kcms\Features\Packages\DataAccess\NetworkRepositoryClient;
 use Kcms\Features\Packages\DataAccess\PathsFileInstallation;
 use Kcms\Features\Packages\DataAccess\SnapshotDatabaseBackup;
@@ -20,6 +21,7 @@ use Kcms\Features\Packages\DataAccess\SqlSourceStore;
 use Kcms\Features\Packages\DataAccess\SqlUpdateStore;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRecovery;
+use Kcms\Features\Packages\Domain\Internal\UpdateRequests;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
 use Kcms\Features\Packages\Domain\Internal\UpdateVerification;
 use Psr\Log\LoggerInterface;
@@ -52,6 +54,17 @@ final class PackagesAssembly
             new NetworkRepositoryClient($this->http),
             $this->installation(),
             $this->clock,
+            $this->logger,
+        );
+    }
+
+    public function updateRequests(): UpdateRequests
+    {
+        return new UpdateRequests(
+            $this->updates(),
+            $this->sources(),
+            new FileUpdateModeStore($this->configurationStore(), $this->logger),
+            $this->installation(),
             $this->logger,
         );
     }
@@ -96,7 +109,12 @@ final class PackagesAssembly
 
     private function sources(): SqlSourceStore
     {
-        return $this->sources ??= new SqlSourceStore($this->persistence, new ConfigurationStore($this->configuration->paths->configDirectory()), $this->logger);
+        return $this->sources ??= new SqlSourceStore($this->persistence, $this->configurationStore(), $this->logger);
+    }
+
+    private function configurationStore(): ConfigurationStore
+    {
+        return new ConfigurationStore($this->configuration->paths->configDirectory());
     }
 
     private function workspace(): FilesystemPackageWorkspace

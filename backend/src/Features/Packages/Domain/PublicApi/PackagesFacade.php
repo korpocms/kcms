@@ -9,15 +9,17 @@ use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Scheduler\PublicApi\Job;
+use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Packages\Domain\Internal\Assembly\PackagesAssembly;
+use Kcms\Features\Packages\Domain\Internal\OverviewFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
 use Psr\Log\LoggerInterface;
 
 /**
  * The updates of the core (ADR 017, ADR 018). Updates run as scheduled
- * work without a caller.
+ * work without a caller; administrators read their state (PRD 003).
  */
 final class PackagesFacade
 {
@@ -28,6 +30,7 @@ final class PackagesFacade
      */
     public function __construct(
         private readonly Persistence $persistence,
+        private readonly Security $security,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
         private readonly InstallationConfiguration $configuration,
@@ -50,6 +53,28 @@ final class PackagesFacade
             new UpdateCheckJob(fn (): UpdateCheck => $this->assembly()->updateCheck(), $this->logger),
             new UpdateRunJob(fn (): UpdateRunner => $this->assembly()->updateRunner(), $this->logger),
         ];
+    }
+
+    /**
+     * The installed version and the state of the updates.
+     */
+    #[\NoDiscard]
+    public function updates(): UpdatesFailure|UpdatesOverview
+    {
+        $denied = $this->security->require(PackagesPermission::ManageUpdates);
+        if (null !== $denied) {
+            return new UpdatesDenied($denied->principalIsAnonymous);
+        }
+        $overview = $this->assembly()->updateRequests()->overview();
+        if ($overview instanceof OverviewFailure) {
+            return match ($overview) {
+                OverviewFailure::ModeUnreadable => UpdatesUnreadable::ModeUnreadable,
+                OverviewFailure::SourcesUnavailable => UpdatesUnreadable::SourcesUnreadable,
+                OverviewFailure::UpdatesUnavailable => UpdatesUnreadable::UpdatesUnreadable,
+            };
+        }
+
+        return UpdatesOverviewMapper::overview($overview);
     }
 
     /**

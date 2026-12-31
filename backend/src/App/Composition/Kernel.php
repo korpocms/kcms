@@ -172,6 +172,8 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsPermission;
 use Kcms\Features\Organizations\Presentation\Api\OrganizationsApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Packages\Domain\PublicApi\PackagesPermission;
+use Kcms\Features\Packages\Presentation\Api\PackagesApiEntry;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
 use Kcms\Features\Photos\Domain\PublicApi\PhotosPermission;
 use Kcms\Features\Photos\Presentation\Api\PhotosApiEntry;
@@ -1261,6 +1263,7 @@ final class Kernel implements Entry
             $persistence = $this->persistence();
             $this->packages = null === $persistence ? null : new PackagesFacade(
                 $persistence,
+                $this->security(),
                 $this->clock(),
                 $this->log()->channel('packages'),
                 $this->configuration(),
@@ -1457,7 +1460,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AffiliationsPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AffiliationsPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...PackagesPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1823,6 +1826,10 @@ final class Kernel implements Entry
         $system = $installed ? $this->system() : null;
         if (null !== $system) {
             $entries[] = new SystemApiEntry($system);
+        }
+        $packages = $installed ? $this->packages() : null;
+        if (null !== $packages) {
+            $entries[] = new PackagesApiEntry($packages);
         }
         $association = $installed ? $this->association() : null;
         if (null !== $association) {

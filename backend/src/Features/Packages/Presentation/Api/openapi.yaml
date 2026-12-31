@@ -1,0 +1,183 @@
+# Operations of the Packages feature: the state of the updates of KCMS
+# (PRD 003, ADR 018).
+paths:
+  /v1/packages.updates.get:
+    post:
+      operationId: v1/packages.updates.get
+      summary: Read the state of the updates.
+      description: >-
+        The installed version, the update mode, the last check, the last
+        completed update, and the update that is available, under way, or
+        failed. Needs packages.updates.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The state of the updates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdatesOverview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission packages.updates.manage.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    UpdatesOverview:
+      type: object
+      description: The state of the updates of KCMS.
+      properties:
+        installedVersion:
+          type: string
+          description: >-
+            The installed version, or "development" for the development
+            release, which no update replaces.
+        mode:
+          type: string
+          description: >-
+            automatic: a found update starts by itself. manual: it waits
+            for an administrator.
+          enum:
+            - automatic
+            - manual
+        lastCheck:
+          type:
+            - object
+            - "null"
+          description: The last check for updates, or null before the first one.
+          properties:
+            at:
+              type: string
+              format: date-time
+              description: When it ran (UTC).
+            failed:
+              type: boolean
+              description: Whether the source was unreachable or its index was rejected.
+          required:
+            - at
+            - failed
+          additionalProperties: false
+        lastCompleted:
+          type:
+            - object
+            - "null"
+          description: The last completed update, or null before the first one.
+          properties:
+            version:
+              type: string
+            at:
+              type: string
+              format: date-time
+              description: When it was completed (UTC).
+          required:
+            - version
+            - at
+          additionalProperties: false
+        update:
+          type:
+            - object
+            - "null"
+          description: The update to a newer version, or null while KCMS is up to date.
+          properties:
+            id:
+              type: string
+            version:
+              type: string
+            changesUrl:
+              type: string
+              description: The page that lists the changes since the installed version.
+            state:
+              type: string
+              description: >-
+                available: it starts by itself soon in automatic mode, or
+                can be installed in manual mode. waiting: it was requested
+                and has not started yet. preparing: it is under way.
+                failed: the last attempt failed, and the site runs on the
+                previous version. unsuitable: this server does not run the
+                PHP version it needs, so it never starts.
+              enum:
+                - available
+                - waiting
+                - preparing
+                - failed
+                - unsuitable
+            requiredPhp:
+              type: string
+              description: The PHP version constraint of an unsuitable update, such as >=8.6.
+            failure:
+              $ref: "#/components/schemas/UpdateFailure"
+          required:
+            - id
+            - version
+            - changesUrl
+            - state
+          additionalProperties: false
+      required:
+        - installedVersion
+        - mode
+        - lastCheck
+        - lastCompleted
+        - update
+      additionalProperties: false
+    UpdateFailure:
+      type: object
+      description: The last failed attempt of a failed update.
+      properties:
+        step:
+          type: string
+          description: The step of the update run that failed (ADR 018).
+          enum:
+            - download
+            - extract
+            - check
+            - place
+            - pause
+            - snapshot
+            - migrate
+            - activate
+            - verify
+        detail:
+          type: string
+          description: The technical text, in English.
+        at:
+          type: string
+          format: date-time
+          description: When it failed (UTC).
+        retryAt:
+          type: string
+          format: date-time
+          description: When KCMS tries again by itself (UTC); absent if it does not.
+      required:
+        - step
+        - detail
+        - at
+      additionalProperties: false

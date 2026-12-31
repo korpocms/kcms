@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Packages\Presentation\Api;
+
+use Kcms\Core\Http\PublicApi\ApiRoutes;
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\OperationRegistry;
+use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesGetController;
+
+/**
+ * The API operations of the Packages feature (Presentation/Api/openapi.yaml).
+ */
+final readonly class PackagesApiEntry implements ApiRoutes
+{
+    public function __construct(private PackagesFacade $packages) {}
+
+    public function registerRoutes(OperationRegistry $operations): void
+    {
+        $operations->register('v1/packages.updates.get', fn (): OperationHandler => new UpdatesGetController($this->packages));
+    }
+}
