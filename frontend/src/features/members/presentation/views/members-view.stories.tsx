@@ -200,8 +200,15 @@ export const NothingSelected = meta.story({
       await screen.findByRole("button", { name: "nur Bursch" }),
     );
     await expect(onStatusChange).toHaveBeenLastCalledWith(["s-2"]);
+    // Typing waits until the filter has closed and given the focus back;
+    // until then it would take the letter.
     await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "nur Bursch" })).toBeNull(),
+    );
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(filter).toHaveFocus());
     const [field] = canvas.getAllByRole("combobox", {
       name: "Mitglieder durchsuchen",
     });
