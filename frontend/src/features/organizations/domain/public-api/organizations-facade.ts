@@ -136,7 +136,7 @@ export type OrganizationsFacade = {
     id: string | null,
     organization: OrganizationInputEntry,
   ): Promise<OrganizationSaveOutcome>;
-  /** Deletes the organization unless another refers to it. */
+  /** Deletes the organization unless another record refers to it. */
   delete(id: string): Promise<OrganizationDeleteOutcome>;
   /** Every colour of the palette with its spellings and usage, by name. */
   colours(

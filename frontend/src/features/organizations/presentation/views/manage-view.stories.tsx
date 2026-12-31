@@ -582,13 +582,13 @@ export const DeleteConfirm = meta.story({
   },
 });
 
-/** Deleting was refused, as another organization refers to it. */
+/** Deleting was refused, as another record refers to it. */
 export const DeleteRefused = meta.story({
   args: { state: { ...selected, notice: "still-referenced" } },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(
-        topmost(canvasElement).getByText(/Sie ist Mutter einer anderen/),
+        topmost(canvasElement).getByText(/Andere Einträge verweisen auf sie/),
       ).toBeVisible(),
     );
   },
