@@ -1350,7 +1350,7 @@ components:
           type: string
         semesterCount:
           type: integer
-          minimum: 10
+          minimum: 5
       required:
         - memberId
         - name
