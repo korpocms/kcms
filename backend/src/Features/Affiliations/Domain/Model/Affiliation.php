@@ -11,9 +11,21 @@ namespace Kcms\Features\Affiliations\Domain\Model;
  */
 final readonly class Affiliation
 {
+    public const int MAX_STEPS = 50;
+
+    /** @var list<Step> by semester; those of the same semester in the order given */
+    public array $steps;
+
+    /**
+     * @param list<Step> $steps none if only the membership itself is known
+     */
     public function __construct(
         public string $id,
         public string $memberId,
         public string $organizationId,
-    ) {}
+        array $steps = [],
+    ) {
+        usort($steps, static fn (Step $a, Step $b): int => $a->semester->isAfter($b->semester) <=> $b->semester->isAfter($a->semester));
+        $this->steps = $steps;
+    }
 }

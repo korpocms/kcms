@@ -19,6 +19,8 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Affiliations\DataAccess\SqlAffiliationStore;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\Step;
+use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsPermission;
@@ -114,7 +116,7 @@ final class AffiliationsApiTest extends DatabaseTestCase
     public function testEveryOperationNeedsASession(): void
     {
         self::assertSame(401, $this->call('v1/affiliations.profile.get', ['memberId' => 'unknown'])->status);
-        self::assertSame(401, $this->call('v1/affiliations.save', ['memberId' => 'unknown', 'organizationId' => self::ALANIA])->status);
+        self::assertSame(401, $this->call('v1/affiliations.save', ['memberId' => 'unknown', 'organizationId' => self::ALANIA, 'steps' => []])->status);
         self::assertSame(401, $this->call('v1/affiliations.choices', [])->status);
     }
 
@@ -161,6 +163,63 @@ final class AffiliationsApiTest extends DatabaseTestCase
         self::assertCount(1, self::list(self::body($this->profile($member))['affiliations'] ?? null));
     }
 
+    public function testTheStepsOfAMembershipAreKeptBySemester(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        self::assertSame(200, $this->save($member, self::KLEEBLATT, [self::step('2021S', 'Beitritt')])->status);
+
+        $saved = self::body($this->save($member, self::ALANIA, [
+            self::step('2016W', ' Consenior ', ' Im Jubiläumssemester '),
+            self::step('2016S', 'Burschung', '  '),
+            self::step('2016S', 'Bandverleihung'),
+            self::step('2014W', 'Rezeption'),
+        ]));
+
+        self::assertSame(
+            [
+                [self::step('2014W', 'Rezeption'), self::step('2016S', 'Burschung'), self::step('2016S', 'Bandverleihung'), self::step('2016W', 'Consenior', 'Im Jubiläumssemester')],
+                [self::step('2021S', 'Beitritt')],
+            ],
+            array_column(self::list($saved['affiliations'] ?? null), 'steps'),
+            'Those of the same semester stay in the order entered, and each membership has its own.',
+        );
+        self::assertSame($saved, self::body($this->profile($member)));
+    }
+
+    public function testTheLimitsOfTheStepsCountCharacters(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        $longest = self::step('1945S', str_repeat('ä', 100), str_repeat('ö', 500));
+
+        $saved = self::body($this->save($member, self::ALANIA, array_fill(0, 50, $longest)));
+
+        self::assertSame([array_fill(0, 50, $longest)], array_column(self::list($saved['affiliations'] ?? null), 'steps'));
+    }
+
+    public function testInvalidStepsAreRefused(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        $valid = self::step('2014W', 'Rezeption');
+
+        foreach ([
+            '/steps/1/semester' => [$valid, self::step('2014', 'Rezeption')],
+            '/steps/0/semester' => [self::step('1944W', 'Rezeption')],
+            '/steps/0/title' => [self::step('2014W', ' ')],
+            '/steps/1/title' => [$valid, self::step('2014W', str_repeat('ä', 101))],
+            '/steps/0/note' => [self::step('2014W', 'Rezeption', str_repeat('ä', 501))],
+            '/steps' => array_fill(0, 51, $valid),
+        ] as $pointer => $steps) {
+            $response = $this->save($member, self::ALANIA, $steps);
+            self::assertSame(400, $response->status, $response->body);
+            $errors = self::list(self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['errors'] ?? null);
+            self::assertSame([$pointer], array_column($errors, 'pointer'));
+        }
+        self::assertSame(0, $this->storedFor($member), 'What is refused changes nothing.');
+    }
+
     public function testTheChoicesAreTheRegister(): void
     {
         $this->organizations();
@@ -191,7 +250,7 @@ final class AffiliationsApiTest extends DatabaseTestCase
             } else {
                 self::assertEquals(new ProfileDenied(false), $profile);
             }
-            $saved = $facade->save($member, self::ALANIA);
+            $saved = $facade->save($member, self::ALANIA, []);
             if ($changes) {
                 self::assertInstanceOf(AffiliationsView::class, $saved);
                 self::assertCount(1, $saved->affiliations);
@@ -241,9 +300,9 @@ final class AffiliationsApiTest extends DatabaseTestCase
         $manager = $this->facade(self::with(AffiliationsPermission::AllManage));
 
         self::assertSame(ProfileRefused::UnknownMember, $manager->profile($member), 'Who died needs members.view.');
-        self::assertSame(SaveRefused::UnknownMember, $manager->save($member, self::ALANIA));
+        self::assertSame(SaveRefused::UnknownMember, $manager->save($member, self::ALANIA, []));
         self::assertSame(0, $this->storedFor($member));
-        self::assertInstanceOf(AffiliationsView::class, $this->facade([...self::with(AffiliationsPermission::AllManage), 'members.view'])->save($member, self::ALANIA));
+        self::assertInstanceOf(AffiliationsView::class, $this->facade([...self::with(AffiliationsPermission::AllManage), 'members.view'])->save($member, self::ALANIA, []));
     }
 
     public function testAnOrganizationThatNoLongerExistsIsLeftOut(): void
@@ -275,14 +334,37 @@ final class AffiliationsApiTest extends DatabaseTestCase
     {
         $member = $this->member('Fritz', 'Fux');
         $store = new SqlAffiliationStore($this->persistence, new NullLogger());
-        $first = new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA);
-        $second = new Affiliation('e0e00000-0000-4000-8000-000000000302', $member, self::KLEEBLATT);
+        $first = new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA, [self::parsed('2014W', 'Rezeption', 'In Bonn'), self::parsed('2016S', 'Burschung')]);
+        $second = new Affiliation('e0e00000-0000-4000-8000-000000000302', $member, self::KLEEBLATT, [self::parsed('2021S', 'Beitritt')]);
         self::assertNull($store->replace($first));
         self::assertNull($store->replace($second));
 
         self::assertNull($store->replace($first), 'Saving it unchanged is fine.');
         self::assertSame(ReplaceFailure::AlreadyAffiliated, $store->replace(new Affiliation($first->id, $member, self::KLEEBLATT)));
         self::assertEqualsCanonicalizing([$first, $second], $store->ofMember($member), 'A refused one is not lost.');
+
+        $changed = new Affiliation($first->id, $member, self::ALANIA, [self::parsed('2016S', 'Burschung')]);
+        self::assertNull($store->replace($changed));
+        self::assertEqualsCanonicalizing([$changed, $second], $store->ofMember($member), 'The former steps are gone.');
+    }
+
+    public function testACorruptStepIsAFailure(): void
+    {
+        $member = $this->member('Fritz', 'Fux');
+        $store = new SqlAffiliationStore($this->persistence, new NullLogger());
+        $affiliation = new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA, [self::parsed('2014W', 'Rezeption')]);
+        self::assertNull($store->replace($affiliation));
+        $this->persistence->connection()->executeStatement("UPDATE affiliations_step SET semester = '2014X' WHERE affiliation_id = ?", [$affiliation->id]);
+
+        self::assertSame(OfMemberFailure::CorruptRecord, $store->ofMember($member));
+    }
+
+    private static function parsed(string $semester, string $title, ?string $note = null): Step
+    {
+        $step = Step::parse($semester, $title, $note);
+        self::assertInstanceOf(Step::class, $step);
+
+        return $step;
     }
 
     /**
@@ -382,9 +464,20 @@ final class AffiliationsApiTest extends DatabaseTestCase
         return $this->call('v1/affiliations.profile.get', ['memberId' => $member], $this->token);
     }
 
-    private function save(string $member, string $organization): Response
+    /**
+     * @param list<array{semester: string, title: string, note: ?string}> $steps
+     */
+    private function save(string $member, string $organization, array $steps = []): Response
     {
-        return $this->call('v1/affiliations.save', ['memberId' => $member, 'organizationId' => $organization], $this->token);
+        return $this->call('v1/affiliations.save', ['memberId' => $member, 'organizationId' => $organization, 'steps' => $steps], $this->token);
+    }
+
+    /**
+     * @return array{semester: string, title: string, note: ?string}
+     */
+    private static function step(string $semester, string $title, ?string $note = null): array
+    {
+        return ['semester' => $semester, 'title' => $title, 'note' => $note];
     }
 
     private static function assertRefused(int $code, Response $response): void

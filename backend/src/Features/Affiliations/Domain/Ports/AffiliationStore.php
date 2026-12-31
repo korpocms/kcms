@@ -15,7 +15,7 @@ interface AffiliationStore
     public function ofMember(string $memberId): array|OfMemberFailure;
 
     /**
-     * Writes the affiliation in place of the one with the same ID, if
+     * Writes the affiliation with its steps in place of the one with the same ID, if
      * there is one, all or nothing.
      */
     #[\NoDiscard]

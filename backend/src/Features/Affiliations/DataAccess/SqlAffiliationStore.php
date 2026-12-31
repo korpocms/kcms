@@ -11,6 +11,8 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\ParseStepFailure;
+use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
@@ -44,7 +46,12 @@ final readonly class SqlAffiliationStore implements AffiliationStore
             return OfMemberFailure::DatabaseFailed;
         }
 
-        return array_map(self::affiliationOf(...), $rows);
+        $steps = $this->stepsOfMember($memberId);
+        if ($steps instanceof OfMemberFailure) {
+            return $steps;
+        }
+
+        return array_map(static fn (array $row): Affiliation => self::affiliationOf($row, $steps), $rows);
     }
 
     #[\NoDiscard]
@@ -68,6 +75,14 @@ final readonly class SqlAffiliationStore implements AffiliationStore
                     'INSERT INTO affiliations_affiliation (id, member_id, organization_id) VALUES (?, ?, ?)',
                     [$affiliation->id, $affiliation->memberId, $affiliation->organizationId],
                 );
+            }
+            foreach ($affiliation->steps as $position => $step) {
+                if (!$written instanceof ExecuteStatementFailure) {
+                    $written = $this->persistence->executeStatement(
+                        'INSERT INTO affiliations_step (affiliation_id, position, semester, title, note) VALUES (?, ?, ?, ?, ?)',
+                        [$affiliation->id, $position, $step->semester->value, $step->title, $step->note],
+                    );
+                }
             }
             if ($written instanceof ExecuteStatementFailure) {
                 if (self::DUPLICATE_KEY === $written->errorCode) {
@@ -119,6 +134,47 @@ final readonly class SqlAffiliationStore implements AffiliationStore
         return [] !== $rows;
     }
 
+    /**
+     * The steps of every affiliation of the member in one query, by the
+     * ID of the affiliation, for ofMember().
+     *
+     * @return array<string, list<Step>>|OfMemberFailure
+     */
+    #[\NoDiscard]
+    private function stepsOfMember(string $memberId): array|OfMemberFailure
+    {
+        $rows = $this->persistence->fetchAll(
+            'SELECT s.affiliation_id, s.semester, s.title, s.note FROM affiliations_step s
+                JOIN affiliations_affiliation a ON a.id = s.affiliation_id
+                WHERE a.member_id = ? ORDER BY s.affiliation_id, s.position',
+            [$memberId],
+        );
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Steps of the affiliations of a member not read', ['failure' => $rows]);
+
+            return OfMemberFailure::DatabaseFailed;
+        }
+        $steps = [];
+        foreach ($rows as $row) {
+            $affiliationId = $row['affiliation_id'] ?? null;
+            $semester = $row['semester'] ?? null;
+            $title = $row['title'] ?? null;
+            $note = $row['note'] ?? null;
+            if (!is_string($affiliationId) || !is_string($semester) || !is_string($title) || (null !== $note && !is_string($note))) {
+                throw new Unrecoverable('the selected columns of affiliations_step are strings: the query selects them and the schema declares all but the note NOT NULL');
+            }
+            $step = Step::parse($semester, $title, $note);
+            if ($step instanceof ParseStepFailure) {
+                $this->logger->error('Step of an affiliation is corrupt', ['failure' => $step, 'affiliation' => $affiliationId]);
+
+                return OfMemberFailure::CorruptRecord;
+            }
+            $steps[$affiliationId][] = $step;
+        }
+
+        return $steps;
+    }
+
     private function rollBack(Connection $connection): void
     {
         try {
@@ -129,9 +185,10 @@ final readonly class SqlAffiliationStore implements AffiliationStore
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<string, mixed>      $row
+     * @param array<string, list<Step>> $steps by the ID of the affiliation
      */
-    private static function affiliationOf(array $row): Affiliation
+    private static function affiliationOf(array $row, array $steps): Affiliation
     {
         $id = $row['id'] ?? null;
         $memberId = $row['member_id'] ?? null;
@@ -140,6 +197,6 @@ final readonly class SqlAffiliationStore implements AffiliationStore
             throw new Unrecoverable('the selected columns of affiliations_affiliation are strings: the query selects them and the schema declares them NOT NULL');
         }
 
-        return new Affiliation($id, $memberId, $organizationId);
+        return new Affiliation($id, $memberId, $organizationId, $steps[$id] ?? []);
     }
 }

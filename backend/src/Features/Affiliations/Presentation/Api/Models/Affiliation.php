@@ -11,9 +11,13 @@ namespace Kcms\Features\Affiliations\Presentation\Api\Models;
  */
 final readonly class Affiliation implements \JsonSerializable
 {
+    /**
+     * @param list<AffiliationStep> $steps
+     */
     public function __construct(
         public string $id,
         public AffiliationOrganization $organization,
+        public array $steps,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +25,7 @@ final readonly class Affiliation implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->organization = $this->organization;
+        $data->steps = $this->steps;
 
         return $data;
     }

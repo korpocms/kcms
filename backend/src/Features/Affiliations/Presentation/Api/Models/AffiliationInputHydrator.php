@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class AffiliationInputHydrator
 {
-    private const array PROPERTIES = ['memberId', 'organizationId'];
+    private const array PROPERTIES = ['memberId', 'organizationId', 'steps'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -95,6 +95,33 @@ final class AffiliationInputHydrator
             $valid = false;
         }
 
+        $stepsValue = null;
+        if (array_key_exists('steps', $input)) {
+            if (is_array($input['steps']) && array_is_list($input['steps'])) {
+                $stepsValue = [];
+                foreach ($input['steps'] as $index1 => $item1) {
+                    $element1 = null;
+                    $element1 = AffiliationStepHydrator::hydrateAt($item1, $pointer.'/steps/'.$index1, $violations);
+                    if (null === $element1) {
+                        $valid = false;
+                    }
+                    if (null !== $element1) {
+                        $stepsValue[] = $element1;
+                    }
+                }
+                if (count($input['steps']) > 50) {
+                    $violations[] = new RequestViolation($pointer.'/steps', 'must contain at most 50 items');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/steps', 'must be an array');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/steps', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -102,6 +129,7 @@ final class AffiliationInputHydrator
         return new AffiliationInput(
             memberId: $memberIdValue,
             organizationId: $organizationIdValue,
+            steps: $stepsValue,
         );
     }
 }

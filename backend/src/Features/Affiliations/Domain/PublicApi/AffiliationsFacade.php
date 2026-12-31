@@ -19,6 +19,9 @@ use Kcms\Features\Affiliations\Domain\Internal\Assembly\AffiliationsAssembly;
 use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
 use Kcms\Features\Affiliations\Domain\Internal\OwnMember;
 use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure as ServiceRefersToFailure;
+use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\ParseStepFailure;
+use Kcms\Features\Affiliations\Domain\Model\Step;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -66,11 +69,13 @@ final class AffiliationsFacade
     }
 
     /**
-     * Records that the member belongs to the organization, and returns
-     * the section with it.
+     * Records that the member belongs to the organization, with the steps
+     * of the membership in any order, and returns the section with it.
+     *
+     * @param list<StepView> $steps
      */
     #[\NoDiscard]
-    public function save(string $memberId, string $organizationId): AffiliationsView|SaveFailure
+    public function save(string $memberId, string $organizationId, array $steps): AffiliationsView|SaveFailure
     {
         $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage));
         if (null !== $denied) {
@@ -87,10 +92,15 @@ final class AffiliationsFacade
         if (!array_any($organizations, static fn (DirectoryOrganization $organization): bool => $organization->id === $organizationId)) {
             return SaveRefused::UnknownOrganization;
         }
-        $refused = $this->assembly()->affiliations()->add($memberId, $organizationId);
+        $parsedSteps = self::parseSteps($steps);
+        if ($parsedSteps instanceof StepRefused) {
+            return $parsedSteps;
+        }
+        $refused = $this->assembly()->affiliations()->add($memberId, $organizationId, $parsedSteps);
         if (null !== $refused) {
             return match ($refused) {
                 AddFailure::AlreadyAffiliated => SaveRefused::AlreadyAffiliated,
+                AddFailure::TooManySteps => SaveRefused::TooManySteps,
                 AddFailure::DatabaseFailed => SaveUnavailable::DatabaseFailed,
                 AddFailure::RandomnessFailed => SaveUnavailable::RandomnessFailed,
             };
@@ -167,14 +177,12 @@ final class AffiliationsFacade
         if ($affiliations instanceof AffiliationsOfFailure) {
             return $affiliations;
         }
-        $ids = [];
-        foreach ($affiliations as $affiliation) {
-            $ids[$affiliation->organizationId] = $affiliation->id;
-        }
+        $byOrganization = array_column($affiliations, null, 'organizationId');
         $views = [];
         foreach ($organizations as $organization) {
-            if (isset($ids[$organization->id])) {
-                $views[] = new AffiliationView($ids[$organization->id], self::organization($organization));
+            $affiliation = $byOrganization[$organization->id] ?? null;
+            if (null !== $affiliation) {
+                $views[] = new AffiliationView($affiliation->id, self::organization($organization), self::steps($affiliation));
             }
         }
         $principal = $this->security->principal();
@@ -183,6 +191,40 @@ final class AffiliationsFacade
             $views,
             $principal->holds(OwnMember::required($principal, $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage)),
         );
+    }
+
+    /**
+     * The steps for save(), or the first one that breaks the rules.
+     *
+     * @param list<StepView> $steps
+     *
+     * @return list<Step>|StepRefused
+     */
+    #[\NoDiscard]
+    private static function parseSteps(array $steps): array|StepRefused
+    {
+        $parsed = [];
+        foreach ($steps as $index => $view) {
+            $step = Step::parse($view->semester, $view->title, $view->note);
+            if ($step instanceof ParseStepFailure) {
+                return new StepRefused($index, match ($step) {
+                    ParseStepFailure::SemesterInvalid => StepRejection::SemesterInvalid,
+                    ParseStepFailure::TitleMissing, ParseStepFailure::TitleTooLong => StepRejection::TitleInvalid,
+                    ParseStepFailure::NoteTooLong => StepRejection::NoteTooLong,
+                });
+            }
+            $parsed[] = $step;
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * @return list<StepView>
+     */
+    private static function steps(Affiliation $affiliation): array
+    {
+        return array_map(static fn (Step $step): StepView => new StepView($step->semester->value, $step->title, $step->note), $affiliation->steps);
     }
 
     private static function organization(DirectoryOrganization $organization): OrganizationView

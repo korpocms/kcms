@@ -14,6 +14,7 @@ use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveFailure;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveRefused;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveUnavailable;
+use Kcms\Features\Affiliations\Domain\PublicApi\StepRefused;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationInputHydrator;
 use Kcms\Features\Affiliations\Presentation\Api\Models\HydrateAffiliationInputFailure;
 
@@ -35,7 +36,7 @@ final readonly class SaveController implements OperationHandler
         if ($input instanceof HydrateAffiliationInputFailure) {
             return Problem::fromViolations($input->violations)->toResponse();
         }
-        $profile = $this->affiliations->save($input->memberId, $input->organizationId);
+        $profile = $this->affiliations->save($input->memberId, $input->organizationId, AffiliationsModel::steps($input->steps));
         if ($profile instanceof SaveFailure) {
             $problem = match (true) {
                 $profile instanceof SaveDenied => Problem::permissionDenied($profile->principalIsAnonymous),
@@ -43,7 +44,9 @@ final readonly class SaveController implements OperationHandler
                     SaveRefused::UnknownMember => AffiliationsModel::unknownMember(),
                     SaveRefused::UnknownOrganization => AffiliationsModel::unknownOrganization(),
                     SaveRefused::AlreadyAffiliated => AffiliationsModel::alreadyAffiliated(),
+                    SaveRefused::TooManySteps => AffiliationsModel::tooManySteps(),
                 },
+                $profile instanceof StepRefused => AffiliationsModel::stepRefused($profile),
                 $profile instanceof SaveUnavailable => Problem::internalError(),
             };
 

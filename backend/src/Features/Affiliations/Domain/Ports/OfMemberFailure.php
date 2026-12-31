@@ -10,4 +10,7 @@ enum OfMemberFailure implements Failure
 {
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
+
+    /** A stored step breaks the rules of the model; the details are logged. */
+    case CorruptRecord;
 }

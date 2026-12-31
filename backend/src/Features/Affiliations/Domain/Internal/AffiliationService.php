@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Affiliations\Domain\Internal;
 
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure as StoreRefersToFailure;
@@ -30,15 +31,21 @@ final readonly class AffiliationService
         return $affiliations instanceof OfMemberFailure ? AffiliationsOfFailure::DatabaseFailed : $affiliations;
     }
 
+    /**
+     * @param list<Step> $steps
+     */
     #[\NoDiscard]
-    public function add(string $memberId, string $organizationId): ?AddFailure
+    public function add(string $memberId, string $organizationId, array $steps): ?AddFailure
     {
+        if (count($steps) > Affiliation::MAX_STEPS) {
+            return AddFailure::TooManySteps;
+        }
         $id = Uuid::generate();
         if ($id instanceof GenerateUuidFailure) {
             return AddFailure::RandomnessFailed;
         }
 
-        return match ($this->store->replace(new Affiliation($id, $memberId, $organizationId))) {
+        return match ($this->store->replace(new Affiliation($id, $memberId, $organizationId, $steps))) {
             null => null,
             ReplaceFailure::AlreadyAffiliated => AddFailure::AlreadyAffiliated,
             ReplaceFailure::DatabaseFailed => AddFailure::DatabaseFailed,

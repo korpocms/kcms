@@ -38,7 +38,7 @@ paths:
       operationId: v1/affiliations.save
       summary: Record a member's membership in another association.
       description: >-
-        Records that the member belongs to the organization. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+        Records that the member belongs to the organization, with the steps of the membership, which are kept by semester. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
       requestBody:
         required: true
         content:
@@ -149,9 +149,16 @@ components:
           description: The organization of the register.
           minLength: 1
           maxLength: 36
+        steps:
+          type: array
+          description: The steps of the membership in any order; those of the same semester keep theirs.
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/AffiliationStep"
       required:
         - memberId
         - organizationId
+        - steps
       additionalProperties: false
     AffiliationsProfile:
       type: object
@@ -177,9 +184,38 @@ components:
           type: string
         organization:
           $ref: "#/components/schemas/AffiliationOrganization"
+        steps:
+          type: array
+          description: By semester; those of the same semester in the order they were entered.
+          items:
+            $ref: "#/components/schemas/AffiliationStep"
       required:
         - id
         - organization
+        - steps
+      additionalProperties: false
+    AffiliationStep:
+      type: object
+      description: What happened in a membership in one semester.
+      properties:
+        semester:
+          type: string
+          description: The semester of the calendar, as its year and S for summer or W for winter, such as 2014W for WS 2014/15.
+          pattern: "^[0-9]{4}[SW]$"
+        title:
+          type: string
+          description: In the member's own words, such as Rezeption.
+          minLength: 1
+          maxLength: 100
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+      required:
+        - semester
+        - title
+        - note
       additionalProperties: false
     AffiliationsChoices:
       type: object

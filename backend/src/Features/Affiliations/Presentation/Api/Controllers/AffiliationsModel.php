@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Kcms\Features\Affiliations\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsView;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ColoursView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ColourView;
 use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationView;
+use Kcms\Features\Affiliations\Domain\PublicApi\StepRefused;
+use Kcms\Features\Affiliations\Domain\PublicApi\StepRejection;
+use Kcms\Features\Affiliations\Domain\PublicApi\StepView;
 use Kcms\Features\Affiliations\Presentation\Api\Models\Affiliation;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationColour;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganization;
@@ -19,6 +23,7 @@ use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganizationCo
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganizationColoursPercussionTop;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationsErrorCode;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationsProfile;
+use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationStep;
 
 /**
  * Maps affiliations, organizations, and refusals to the API (ADR 032).
@@ -31,11 +36,25 @@ final class AffiliationsModel
     {
         return new AffiliationsProfile(
             array_map(
-                static fn (AffiliationView $affiliation): Affiliation => new Affiliation($affiliation->id, self::organization($affiliation->organization)),
+                static fn (AffiliationView $affiliation): Affiliation => new Affiliation(
+                    $affiliation->id,
+                    self::organization($affiliation->organization),
+                    array_map(static fn (StepView $step): AffiliationStep => new AffiliationStep($step->semester, $step->title, $step->note), $affiliation->steps),
+                ),
                 $view->affiliations,
             ),
             $view->canEdit,
         );
+    }
+
+    /**
+     * @param list<AffiliationStep> $steps
+     *
+     * @return list<StepView>
+     */
+    public static function steps(array $steps): array
+    {
+        return array_map(static fn (AffiliationStep $step): StepView => new StepView($step->semester, $step->title, $step->note), $steps);
     }
 
     public static function organization(OrganizationView $organization): AffiliationOrganization
@@ -56,6 +75,22 @@ final class AffiliationsModel
     public static function alreadyAffiliated(): Problem
     {
         return Problem::businessError(AffiliationsErrorCode::AlreadyAffiliated->value, 'The member already has a membership in this organization.');
+    }
+
+    public static function tooManySteps(): Problem
+    {
+        return Problem::fromViolations([new RequestViolation('/steps', 'A membership has at most 50 steps.')]);
+    }
+
+    public static function stepRefused(StepRefused $refused): Problem
+    {
+        $step = "/steps/{$refused->index}";
+
+        return Problem::fromViolations([match ($refused->reason) {
+            StepRejection::SemesterInvalid => new RequestViolation("{$step}/semester", 'The semester is a year from 1945 on and S or W, such as 2014W.'),
+            StepRejection::TitleInvalid => new RequestViolation("{$step}/title", 'The title has 1 to 100 characters and is not blank.'),
+            StepRejection::NoteTooLong => new RequestViolation("{$step}/note", 'The note has at most 500 characters.'),
+        }]);
     }
 
     private static function colours(ColoursView $colours): AffiliationOrganizationColours

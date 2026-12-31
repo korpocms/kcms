@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Record a member's membership in another association.
-     * @description Records that the member belongs to the organization. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+     * @description Records that the member belongs to the organization, with the steps of the membership, which are kept by semester. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
      */
     readonly post: operations["v1/affiliations.save"];
     readonly delete?: never;
@@ -69,6 +69,8 @@ export interface components {
     readonly Affiliation: {
       readonly id: string;
       readonly organization: components["schemas"]["AffiliationOrganization"];
+      /** @description By semester; those of the same semester in the order they were entered. */
+      readonly steps: readonly components["schemas"]["AffiliationStep"][];
     };
     /** @description A colour of the palette as an organization's colours use it. */
     readonly AffiliationColour: {
@@ -87,6 +89,8 @@ export interface components {
       readonly memberId: string;
       /** @description The organization of the register. */
       readonly organizationId: string;
+      /** @description The steps of the membership in any order; those of the same semester keep theirs. */
+      readonly steps: readonly components["schemas"]["AffiliationStep"][];
     };
     /** @description An organization of the register. */
     readonly AffiliationOrganization: {
@@ -134,6 +138,14 @@ export interface components {
           readonly drawing: string | null;
         } | null;
       } | null;
+    };
+    /** @description What happened in a membership in one semester. */
+    readonly AffiliationStep: {
+      /** @description The semester of the calendar, as its year and S for summer or W for winter, such as 2014W for WS 2014/15. */
+      readonly semester: string;
+      /** @description In the member's own words, such as Rezeption. */
+      readonly title: string;
+      readonly note: string | null;
     };
     /** @description The organizations a member can belong to. */
     readonly AffiliationsChoices: {

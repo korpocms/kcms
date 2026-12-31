@@ -10,6 +10,7 @@ use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
 use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
 use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Tests\Unit\Features\Affiliations\Fakes\InMemoryAffiliationStore;
 use PHPUnit\Framework\TestCase;
 
@@ -25,9 +26,9 @@ final class AffiliationServiceTest extends TestCase
         $store = new InMemoryAffiliationStore();
         $service = new AffiliationService($store);
 
-        self::assertNull($service->add('m-1', 'o-1'));
-        self::assertNull($service->add('m-1', 'o-2'));
-        self::assertNull($service->add('m-2', 'o-1'), 'Several members can belong to one organization.');
+        self::assertNull($service->add('m-1', 'o-1', []));
+        self::assertNull($service->add('m-1', 'o-2', []));
+        self::assertNull($service->add('m-2', 'o-1', []), 'Several members can belong to one organization.');
 
         $affiliations = $service->affiliationsOf('m-1');
         self::assertIsArray($affiliations);
@@ -41,8 +42,8 @@ final class AffiliationServiceTest extends TestCase
         $store = new InMemoryAffiliationStore();
         $service = new AffiliationService($store);
 
-        self::assertNull($service->add('m-1', 'o-1'));
-        self::assertSame(AddFailure::AlreadyAffiliated, $service->add('m-1', 'o-1'));
+        self::assertNull($service->add('m-1', 'o-1', []));
+        self::assertSame(AddFailure::AlreadyAffiliated, $service->add('m-1', 'o-1', []));
         self::assertCount(1, $store->affiliations);
     }
 
@@ -51,7 +52,7 @@ final class AffiliationServiceTest extends TestCase
         $store = new InMemoryAffiliationStore();
         $service = new AffiliationService($store);
         foreach ([['m-1', 'o-1'], ['m-1', 'o-2'], ['m-2', 'o-1']] as [$member, $organization]) {
-            self::assertNull($service->add($member, $organization));
+            self::assertNull($service->add($member, $organization, []));
         }
         self::assertTrue($service->refersTo('o-2'));
 
@@ -63,13 +64,28 @@ final class AffiliationServiceTest extends TestCase
         self::assertFalse($service->refersTo('o-2'));
     }
 
+    public function testAnAffiliationHasAtMostFiftySteps(): void
+    {
+        $store = new InMemoryAffiliationStore();
+        $service = new AffiliationService($store);
+        $step = Step::parse('2014W', 'Rezeption', null);
+        self::assertInstanceOf(Step::class, $step);
+
+        self::assertSame(AddFailure::TooManySteps, $service->add('m-2', 'o-1', array_fill(0, 51, $step)));
+        self::assertSame([], $service->affiliationsOf('m-2'));
+        self::assertNull($service->add('m-1', 'o-1', array_fill(0, 50, $step)));
+        $affiliations = $service->affiliationsOf('m-1');
+        self::assertIsArray($affiliations);
+        self::assertSame([50], array_map(static fn (Affiliation $affiliation): int => count($affiliation->steps), $affiliations));
+    }
+
     public function testAnUnreachableDatabaseIsAFailure(): void
     {
         $store = new InMemoryAffiliationStore();
         $store->isUnavailable = true;
         $service = new AffiliationService($store);
 
-        self::assertSame(AddFailure::DatabaseFailed, $service->add('m-1', 'o-1'));
+        self::assertSame(AddFailure::DatabaseFailed, $service->add('m-1', 'o-1', []));
         self::assertSame(AffiliationsOfFailure::DatabaseFailed, $service->affiliationsOf('m-1'));
         self::assertSame(ForgetFailure::DatabaseFailed, $service->forget('m-1'));
         self::assertSame(RefersToFailure::DatabaseFailed, $service->refersTo('o-1'));

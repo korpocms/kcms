@@ -14,4 +14,7 @@ enum SaveRefused implements SaveFailure
 
     /** The member already has a membership in the organization. */
     case AlreadyAffiliated;
+
+    /** The membership has more steps than one can have. */
+    case TooManySteps;
 }
