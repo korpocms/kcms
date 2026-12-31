@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\PublicApi;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -18,6 +19,9 @@ use Kcms\Features\Packages\Domain\PublicApi\InstallUpdateDenied;
 use Kcms\Features\Packages\Domain\PublicApi\InstallUpdateRefused;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesPermission;
+use Kcms\Features\Packages\Domain\PublicApi\SaveUpdateModeDenied;
+use Kcms\Features\Packages\Domain\PublicApi\SaveUpdateModeRefused;
+use Kcms\Features\Packages\Domain\PublicApi\UpdateMode;
 use Kcms\Features\Packages\Domain\PublicApi\UpdatesDenied;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
@@ -83,6 +87,8 @@ final class PackagesFacadeTest extends TestCase
         yield 'checkForUpdates' => [static fn (PackagesFacade $facade): ?bool => ($denied = $facade->checkForUpdates()) instanceof CheckForUpdatesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'installUpdate' => [static fn (PackagesFacade $facade): ?bool => ($denied = $facade->installUpdate('u-1')) instanceof InstallUpdateDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveUpdateMode' => [static fn (PackagesFacade $facade): ?bool => ($denied = $facade->saveUpdateMode(UpdateMode::Manual)) instanceof SaveUpdateModeDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testWithoutADatabaseNothingIsCheckedOrInstalled(): void
@@ -91,6 +97,27 @@ final class PackagesFacadeTest extends TestCase
 
         self::assertSame(CheckForUpdatesRefused::CheckFailed, $facade->checkForUpdates());
         self::assertSame(InstallUpdateRefused::UpdatesUnavailable, $facade->installUpdate('u-1'));
+    }
+
+    public function testTheModeIsStored(): void
+    {
+        $facade = $this->facade([PackagesPermission::ManageUpdates->value]);
+        $configuration = new ConfigurationStore($this->temporary->path.'/data/config');
+
+        self::assertNull($facade->saveUpdateMode(UpdateMode::Manual));
+        self::assertEquals(new ConfigurationLookup(['mode' => 'manual']), $configuration->read('updates'));
+
+        self::assertNull($facade->saveUpdateMode(UpdateMode::Automatic));
+        self::assertEquals(new ConfigurationLookup(['mode' => 'automatic']), $configuration->read('updates'));
+    }
+
+    public function testAModeThatCannotBeStoredIsRefused(): void
+    {
+        // A file where the configuration directory belongs.
+        mkdir($this->temporary->path.'/data', 0o700, true);
+        file_put_contents($this->temporary->path.'/data/config', '');
+
+        self::assertSame(SaveUpdateModeRefused::StorageFailed, $this->facade([PackagesPermission::ManageUpdates->value])->saveUpdateMode(UpdateMode::Manual));
     }
 
     /**

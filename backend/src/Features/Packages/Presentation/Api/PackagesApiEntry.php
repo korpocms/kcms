@@ -11,6 +11,7 @@ use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesCheckController;
 use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesGetController;
 use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesInstallController;
+use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesModeSaveController;
 
 /**
  * The API operations of the Packages feature (Presentation/Api/openapi.yaml).
@@ -24,5 +25,6 @@ final readonly class PackagesApiEntry implements ApiRoutes
         $operations->register('v1/packages.updates.get', fn (): OperationHandler => new UpdatesGetController($this->packages));
         $operations->register('v1/packages.updates.check', fn (): OperationHandler => new UpdatesCheckController($this->packages));
         $operations->register('v1/packages.updates.install', fn (): OperationHandler => new UpdatesInstallController($this->packages));
+        $operations->register('v1/packages.updates.mode.save', fn (): OperationHandler => new UpdatesModeSaveController($this->packages));
     }
 }

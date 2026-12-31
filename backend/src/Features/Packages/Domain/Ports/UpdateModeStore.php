@@ -16,4 +16,10 @@ interface UpdateModeStore
      */
     #[\NoDiscard]
     public function read(): ReadUpdateModeFailure|UpdateMode;
+
+    /**
+     * Stores the mode, also in place of one that cannot be read.
+     */
+    #[\NoDiscard]
+    public function save(UpdateMode $mode): ?SaveUpdateModeStoreFailure;
 }

@@ -20,16 +20,19 @@ use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Packages\Domain\Internal\Assembly\PackagesAssembly;
+use Kcms\Features\Packages\Domain\Internal\ChangeUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Internal\InstallFailure;
 use Kcms\Features\Packages\Domain\Internal\OverviewFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
+use Kcms\Features\Packages\Domain\Model\UpdateMode as ModelUpdateMode;
 use Psr\Log\LoggerInterface;
 
 /**
  * The updates of the core (ADR 017, ADR 018). Updates run as scheduled
  * work without a caller; administrators read their state, look for new
- * ones, and install them (PRD 003).
+ * ones, install them, and choose whether they start by themselves
+ * (PRD 003).
  */
 final class PackagesFacade
 {
@@ -143,6 +146,34 @@ final class PackagesFacade
         $report = $this->runJob(UpdateRunJob::ID, TimeBudget::of($this->clock, self::INSTALL_BUDGET_SECONDS));
         if ([] === $report->jobs) {
             // Other work holds the lock, or the scheduler failed.
+            $this->scheduler()->runSoon(UpdateRunJob::ID);
+        }
+
+        return null;
+    }
+
+    /**
+     * Chooses whether found updates start by themselves. In automatic mode
+     * an update that waits starts with the next trigger of the scheduler,
+     * unless its next attempt is due later or KCMS gave up on it.
+     */
+    #[\NoDiscard]
+    public function saveUpdateMode(UpdateMode $mode): ?SaveUpdateModeFailure
+    {
+        $denied = $this->security->require(PackagesPermission::ManageUpdates);
+        if (null !== $denied) {
+            return new SaveUpdateModeDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->updateRequests()->changeMode(match ($mode) {
+            UpdateMode::Automatic => ModelUpdateMode::Automatic,
+            UpdateMode::Manual => ModelUpdateMode::Manual,
+        });
+        if (null !== $failure) {
+            return match ($failure) {
+                ChangeUpdateModeFailure::StorageFailed => SaveUpdateModeRefused::StorageFailed,
+            };
+        }
+        if (UpdateMode::Automatic === $mode) {
             $this->scheduler()->runSoon(UpdateRunJob::ID);
         }
 

@@ -1,5 +1,6 @@
 # Operations of the Packages feature: the state of the updates of KCMS,
-# looking for updates, and installing one (PRD 003, ADR 018).
+# looking for updates, installing one, and whether they start by
+# themselves (PRD 003, ADR 018).
 paths:
   /v1/packages.updates.get:
     post:
@@ -107,6 +108,37 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/packages.updates.mode.save:
+    post:
+      operationId: v1/packages.updates.mode.save
+      summary: Choose whether found updates start by themselves.
+      description: >-
+        Stores the update mode. After a change to automatic, an update
+        that waits starts by itself soon, or at the time of its next
+        attempt; one that KCMS gave up on still waits for
+        v1/packages.updates.install. A change to manual does not stop an
+        update that is requested or under way. Needs
+        packages.updates.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateModeSetting"
+      responses:
+        "200":
+          description: The mode is stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/UpdatesForbidden"
 components:
   responses:
     BadRequest:
@@ -151,6 +183,20 @@ components:
           description: The id of the update that v1/packages.updates.get shows.
       required:
         - updateId
+      additionalProperties: false
+    UpdateModeSetting:
+      type: object
+      properties:
+        mode:
+          type: string
+          description: >-
+            automatic: a found update starts by itself. manual: it waits
+            for an administrator.
+          enum:
+            - automatic
+            - manual
+      required:
+        - mode
       additionalProperties: false
     UpdatesOverview:
       type: object

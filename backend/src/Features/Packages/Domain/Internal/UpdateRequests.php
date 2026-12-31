@@ -17,6 +17,7 @@ use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
 use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
 use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Ports\RequestUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\SaveUpdateModeStoreFailure;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 use Kcms\Features\Packages\Domain\Ports\UpdateModeStore;
 use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
@@ -25,7 +26,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * What administrators ask of the updates (PRD 003): the state of the
- * core's updates, and to install the one that is shown.
+ * core's updates, to install the one that is shown, and whether found
+ * ones start by themselves.
  */
 final readonly class UpdateRequests
 {
@@ -106,6 +108,25 @@ final readonly class UpdateRequests
         $now = $this->updates->find($id);
 
         return $now instanceof PackageUpdate && UpdateStatus::Superseded === $now->status ? InstallFailure::Superseded : InstallFailure::AlreadyRunning;
+    }
+
+    /**
+     * Changes the mode. It decides only whether an update that waits
+     * starts by itself: one that is requested or under way goes on, and
+     * failed attempts still count.
+     */
+    #[\NoDiscard]
+    public function changeMode(UpdateMode $mode): ?ChangeUpdateModeFailure
+    {
+        $failure = $this->mode->save($mode);
+        if (null !== $failure) {
+            return match ($failure) {
+                SaveUpdateModeStoreFailure::FileNotWritten => ChangeUpdateModeFailure::StorageFailed,
+            };
+        }
+        $this->logger->info('Update mode changed', ['mode' => $mode->value]);
+
+        return null;
     }
 
     private static function isUnderWay(PackageUpdate $update): bool

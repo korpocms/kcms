@@ -61,6 +61,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/packages.updates.mode.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Choose whether found updates start by themselves.
+     * @description Stores the update mode. After a change to automatic, an update that waits starts by itself soon, or at the time of its next attempt; one that KCMS gave up on still waits for v1/packages.updates.install. A change to manual does not stop an update that is requested or under way. Needs packages.updates.manage.
+     */
+    readonly post: operations["v1/packages.updates.mode.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -117,6 +137,13 @@ export interface components {
     readonly UpdateInstall: {
       /** @description The id of the update that v1/packages.updates.get shows. */
       readonly updateId: string;
+    };
+    readonly UpdateModeSetting: {
+      /**
+       * @description automatic: a found update starts by itself. manual: it waits for an administrator.
+       * @enum {string}
+       */
+      readonly mode: "automatic" | "manual";
     };
     /** @description The state of the updates of KCMS. */
     readonly UpdatesOverview: {
@@ -301,6 +328,33 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+    };
+  };
+  readonly "v1/packages.updates.mode.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["UpdateModeSetting"];
+      };
+    };
+    readonly responses: {
+      /** @description The mode is stored. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["UpdatesForbidden"];
     };
   };
 }

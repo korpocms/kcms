@@ -10,11 +10,12 @@ use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
 use Kcms\Features\Packages\Domain\Model\UpdateMode;
 use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
+use Kcms\Features\Packages\Domain\Ports\SaveUpdateModeStoreFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateModeStore;
 use Psr\Log\LoggerInterface;
 
 /**
- * Reads the update mode from config/updates.php (ADR 019), such as
+ * Keeps the update mode in config/updates.php (ADR 019), such as
  * ['mode' => 'manual']. Without the file, updates are automatic.
  */
 final readonly class FileUpdateModeStore implements UpdateModeStore
@@ -52,5 +53,18 @@ final readonly class FileUpdateModeStore implements UpdateModeStore
         }
 
         return $mode;
+    }
+
+    #[\NoDiscard]
+    public function save(UpdateMode $mode): ?SaveUpdateModeStoreFailure
+    {
+        $written = $this->store->write(self::NAME, [self::KEY => $mode->value]);
+        if (null !== $written) {
+            $this->logger->error('Update mode not written', ['failure' => $written]);
+
+            return SaveUpdateModeStoreFailure::FileNotWritten;
+        }
+
+        return null;
     }
 }

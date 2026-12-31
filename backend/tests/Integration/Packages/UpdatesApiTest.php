@@ -9,6 +9,7 @@ use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Scheduler\PublicApi\Trigger;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -206,6 +207,82 @@ final class UpdatesApiTest extends DatabaseTestCase
         self::assertSame(400, $this->call('v1/packages.updates.install', [], $token)->status);
     }
 
+    public function testAnAdministratorChoosesTheMode(): void
+    {
+        $token = $this->login();
+
+        self::assertSame([], self::body($this->call('v1/packages.updates.mode.save', ['mode' => 'manual'], $token)));
+        self::assertSame('manual', self::body($this->call('v1/packages.updates.get', token: $token))['mode']);
+
+        self::assertSame(400, $this->call('v1/packages.updates.mode.save', ['mode' => 'sometimes'], $token)->status);
+        self::assertSame('manual', self::body($this->call('v1/packages.updates.get', token: $token))['mode']);
+    }
+
+    public function testTheDevelopmentReleaseStoresTheModeToo(): void
+    {
+        $this->release = InstallationPaths::DEVELOPMENT_RELEASE;
+        $token = $this->login();
+
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'manual'], $token)->status);
+
+        self::assertSame('manual', self::body($this->call('v1/packages.updates.get', token: $token))['mode']);
+    }
+
+    public function testSavingRepairsAModeThatCannotBeRead(): void
+    {
+        self::assertNull($this->configuration->write('updates', ['mode' => 'sometimes']));
+        $token = $this->login();
+
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'automatic'], $token)->status);
+
+        self::assertSame('automatic', self::body($this->call('v1/packages.updates.get', token: $token))['mode']);
+    }
+
+    public function testAFoundUpdateWaitsInManualModeUntilTheModeIsAutomatic(): void
+    {
+        $token = $this->login();
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'manual'], $token)->status);
+        $this->insertUpdate('u-1', '0.1.1', 'pending', null, [], null, '2026-12-31 11:00:00');
+        for ($i = 0; $i < 3; ++$i) {
+            $this->persistence->connection()->executeStatement('DELETE FROM core_scheduler_job');
+            self::assertSame(200, $this->call('v1/system.tick')->status);
+        }
+        self::assertSame('available', $this->state($token));
+
+        // Cron ran a moment ago, so the ticks leave work that is due to it.
+        $kernel = $this->kernel();
+        self::assertNotNull($kernel->scheduler());
+        $kernel->scheduler()->runDueWork(Trigger::Cron);
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'automatic'], $token)->status);
+        self::assertSame('available', $this->state($token), 'Saving itself installs nothing.');
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+
+        self::assertSame('failed', $this->state($token), 'It started, and the source does not answer.');
+        self::assertEquals(1, $this->persistence->connection()->fetchOne('SELECT attempts FROM packages_update WHERE id = ?', ['u-1']));
+    }
+
+    public function testAnUpdateThatKcmsGaveUpOnWaitsInAutomaticMode(): void
+    {
+        $this->insertUpdate('u-1', '0.1.1', 'abandoned', 'migrate: No.', ['failedStep' => 'migrate', 'failedAt' => '2026-12-31T11:00:00+00:00'], null, '2026-12-31 11:00:00');
+        $token = $this->login();
+
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'automatic'], $token)->status);
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+
+        self::assertSame('abandoned', $this->persistence->connection()->fetchOne('SELECT status FROM packages_update WHERE id = ?', ['u-1']));
+    }
+
+    public function testManualModeDoesNotStopARequestedUpdate(): void
+    {
+        $this->insertUpdate('u-1', '0.1.1', 'requested', null, [], null, '2026-12-31 11:00:00');
+        $token = $this->login();
+
+        self::assertSame(200, $this->call('v1/packages.updates.mode.save', ['mode' => 'manual'], $token)->status);
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+
+        self::assertSame('failed', $this->state($token), 'It started, and the source does not answer.');
+    }
+
     /**
      * @param array<string, string> $body
      */
@@ -230,6 +307,8 @@ final class UpdatesApiTest extends DatabaseTestCase
         yield 'check' => ['v1/packages.updates.check', []];
 
         yield 'install' => ['v1/packages.updates.install', ['updateId' => 'u-1']];
+
+        yield 'mode.save' => ['v1/packages.updates.mode.save', ['mode' => 'manual']];
     }
 
     /**
