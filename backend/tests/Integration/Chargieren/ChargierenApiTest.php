@@ -60,6 +60,8 @@ final class ChargierenApiTest extends DatabaseTestCase
 
     private const string HOST = 'e0e00000-0000-4000-8000-000000000101';
 
+    private const string NAMESAKE = 'e0e00000-0000-4000-8000-000000000102';
+
     /** The names of the dates the test saves all start with this. */
     private const string NAME_PREFIX = 'Testtermin';
 
@@ -184,6 +186,21 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertContains(['id' => self::HOST, 'name' => 'KStV Testkorporation Bonn'], (array) ($choices['hosts'] ?? null));
         self::assertContains(['memberId' => $member, 'name' => 'Bernd Bursch'], (array) ($choices['members'] ?? null));
         self::assertNotContains(['memberId' => $former, 'name' => 'Otto Ausgetreten'], (array) ($choices['members'] ?? null), 'Who left cannot be chosen.');
+    }
+
+    public function testHostsOfTheSameNameSayWhoIsNoLongerActive(): void
+    {
+        $this->host();
+        $this->host(self::NAMESAKE, 'dissolved');
+
+        $choices = self::body($this->call('v1/chargieren.choices', [], $this->token));
+
+        self::assertContains(['id' => self::HOST, 'name' => 'KStV Testkorporation Bonn'], (array) ($choices['hosts'] ?? null));
+        self::assertContains(['id' => self::NAMESAKE, 'name' => 'KStV Testkorporation Bonn (aufgelöst)'], (array) ($choices['hosts'] ?? null));
+
+        $this->persistence->connection()->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::HOST]);
+        $alone = self::body($this->call('v1/chargieren.choices', [], $this->token));
+        self::assertContains(['id' => self::NAMESAKE, 'name' => 'KStV Testkorporation Bonn'], (array) ($alone['hosts'] ?? null), 'A name of its own stays as it is.');
     }
 
     public function testAViewerSeesTheNamesWithoutTheirPermissions(): void
@@ -469,11 +486,11 @@ final class ChargierenApiTest extends DatabaseTestCase
         return $sequence;
     }
 
-    private function host(): void
+    private function host(string $id = self::HOST, string $status = 'active'): void
     {
         $this->persistence->connection()->executeStatement(
             'INSERT INTO organizations_organization (id, slug, type, name, city, status) VALUES (?, ?, ?, ?, ?, ?)',
-            [self::HOST, 'testkorporation-chargieren', 'KStV', 'Testkorporation', 'Bonn', 'active'],
+            [$id, 'testkorporation-chargieren-'.$status, 'KStV', 'Testkorporation', 'Bonn', $status],
         );
     }
 
@@ -492,7 +509,7 @@ final class ChargierenApiTest extends DatabaseTestCase
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM chargieren_date WHERE name LIKE ?', [self::NAME_PREFIX.'%']);
-        $connection->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::HOST]);
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE id IN (?, ?)', [self::HOST, self::NAMESAKE]);
         foreach ($this->memberIds as $id) {
             $connection->executeStatement('DELETE FROM members_member WHERE id = ?', [$id]);
         }
