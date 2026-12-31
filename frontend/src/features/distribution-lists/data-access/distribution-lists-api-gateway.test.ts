@@ -49,6 +49,7 @@ const details = {
       subjectName: "Fuchsmajor",
     },
   ],
+  candidates: [{ memberRef: "m-2", name: "Karl Kunz", statusName: null }],
 };
 
 describe("the section of a profile", () => {
@@ -209,6 +210,39 @@ describe("changing the Verteiler", () => {
       await expect(gateway.save("l-1", input)).resolves.toBe(failure);
     }
   });
+
+  it.each([
+    ["addEntry", "v1/distributionLists.entries.add"],
+    ["removeEntry", "v1/distributionLists.entries.remove"],
+  ] as const)(
+    "%s names the refusals and passes failures on",
+    async (change, operation) => {
+      const { call, gateway } = gatewayFor({ kind: "success", data: details });
+      await expect(gateway[change]("l-1", "m-2")).resolves.toEqual({
+        kind: "saved",
+        details,
+      });
+      expect(call).toHaveBeenCalledWith(operation, {
+        listId: "l-1",
+        memberRef: "m-2",
+      });
+      for (const [code, kind] of [
+        [1, "unknown-list"],
+        [4, "unknown-member"],
+        [6, "not-by-hand"],
+        [7, "unknown-member"],
+      ] as const) {
+        await expect(
+          gatewayFor(refused(422, code)).gateway[change]("l-1", "m-2"),
+        ).resolves.toEqual({ kind });
+      }
+      for (const failure of [refused(422, 99), refused(403, null)]) {
+        await expect(
+          gatewayFor(failure).gateway[change]("l-1", "m-2"),
+        ).resolves.toBe(failure);
+      }
+    },
+  );
 
   it("deletes a Verteiler, tells when it is gone, and passes failures on", async () => {
     const { call, gateway } = gatewayFor({ kind: "success", data: {} });

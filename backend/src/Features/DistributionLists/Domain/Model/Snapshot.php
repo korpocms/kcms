@@ -32,6 +32,21 @@ final readonly class Snapshot
         return new self($this->lists, $choices, $this->entries);
     }
 
+    /**
+     * The same with the member added to the list by hand, or no longer.
+     */
+    public function withEntry(string $listId, string $memberRef, bool $isEntered): self
+    {
+        $entries = $this->entries;
+        if ($isEntered) {
+            $entries[$listId][$memberRef] = true;
+        } else {
+            unset($entries[$listId][$memberRef]);
+        }
+
+        return new self($this->lists, $this->choices, $entries);
+    }
+
     public function find(string $listId): ?DistributionList
     {
         return array_find($this->lists, static fn (DistributionList $list): bool => $list->id === $listId);

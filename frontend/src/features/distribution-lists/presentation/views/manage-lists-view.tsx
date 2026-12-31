@@ -13,13 +13,19 @@ import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx"
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
+import { MolCheckboxGroup } from "../../../../design-system/molecules/checkbox-group/mol-checkbox-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolSearchField } from "../../../../design-system/molecules/search-field/mol-search-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import {
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import {
   OrgRecordPanel,
   type RecordPanelMenu,
@@ -102,12 +108,16 @@ export type MemberReason =
   | { readonly kind: "status" | "position"; readonly name: string }
   | { readonly kind: "own_choice" | "by_hand" };
 
+/** Whether the user can remove a member, and whether a change is running. */
+export type MemberRemoval = "none" | "offered" | "busy";
+
 /** A member on the chosen Verteiler. */
 export type ManageListsMember = {
   readonly id: string;
   readonly name: string;
   readonly status: MaybeText;
   readonly reason: MemberReason;
+  readonly removal: MemberRemoval;
 };
 
 /** The members on the chosen Verteiler, a long list only in part. */
@@ -118,6 +128,25 @@ export type ManageListsMembers =
       readonly rows: readonly ManageListsMember[];
       readonly more: "none" | "available";
     };
+
+/**
+ * Whether the user can add members by hand: not allowed to, or not
+ * possible because no status or position has the rule "Von Hand", because
+ * it applies to nobody, or because everyone with it is on the Verteiler.
+ */
+export type AddingOffer =
+  | "hidden"
+  | "offered"
+  | "no-rule"
+  | "nobody-with-rule"
+  | "nobody-left";
+
+/** A member who can be added by hand. */
+export type AddCandidate = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: MaybeText;
+};
 
 /** The chosen Verteiler with its settings, rules, and members. */
 export type ManageListsRecord = {
@@ -130,6 +159,7 @@ export type ManageListsRecord = {
   /** The positions that can have a rule. */
   readonly positions: readonly PositionOption[];
   readonly members: ManageListsMembers;
+  readonly adding: AddingOffer;
 };
 
 /** The record panel: closed, loading, failed, gone, or the Verteiler. */
@@ -155,7 +185,8 @@ export type ListSettingsProblems = {
 
 /**
  * The popup that is open: none, the editor of the settings, for a new
- * Verteiler too, the editor of the rules, or the question before deleting.
+ * Verteiler too, the editor of the rules, the choice of members to add by
+ * hand, or the question before deleting.
  */
 export type ManageListsDialog =
   | { readonly kind: "none" }
@@ -173,13 +204,27 @@ export type ManageListsDialog =
       readonly positions: readonly PositionOption[];
     }
   | {
+      readonly kind: "add";
+      readonly name: string;
+      readonly query: string;
+      /** Those the query finds. */
+      readonly candidates: readonly AddCandidate[];
+      /** The chosen members, also those the query does not find. */
+      readonly chosen: readonly string[];
+    }
+  | {
       readonly kind: "delete";
       readonly name: string;
       readonly memberCount: number;
     };
 
 /** A change that went wrong and stays until the next one. */
-export type ManageListsNotice = "none" | "gone" | "failed";
+export type ManageListsNotice =
+  | "none"
+  | "gone"
+  | "not-by-hand"
+  | "unknown-member"
+  | "failed";
 
 /** The success toast of the last change: what it did, and a new key. */
 export type ManageListsToast =
@@ -209,6 +254,10 @@ type Props = {
   onEditSettings: () => void;
   onEditRules: () => void;
   onDelete: () => void;
+  onAddMembers: () => void;
+  onAddQueryChange: (query: string) => void;
+  onAddChosenChange: (chosen: readonly string[]) => void;
+  onRemoveMember: (memberId: string) => void;
   onSettingsChange: (change: Partial<ListSettingsForm>) => void;
   onRuleChange: (statusId: string, rule: RuleChoice) => void;
   onPositionRuleAdd: () => void;
@@ -235,7 +284,8 @@ const RULES: readonly RuleChoice[] = [...POSITION_RULES, "never"];
  * The Verteiler (PRD 014): every one with its description, number of
  * members, and a mark while it is missing from the profiles. The chosen
  * one opens beside the list with its settings, its rules per status and
- * position, and who is on it and why. Whoever may only see them gets no actions.
+ * position, and who is on it and why. Whoever may only see them gets no actions;
+ * adding members by hand and removing them is allowed separately.
  */
 export function ManageListsView(props: Props): ReactElement {
   const messages = useMessages(distributionListsMessages).manage;
@@ -421,7 +471,7 @@ function panel(props: Props, messages: Messages): ReactNode {
           />
           {rulesSection(record, props, messages)}
           {positionRulesSection(record, props, messages)}
-          {membersSection(record.members, props, messages)}
+          {membersSection(record, props, messages)}
         </OrgRecordPanel>
       );
     }
@@ -493,17 +543,20 @@ function positionRulesDescription(
 }
 
 function membersSection(
-  members: ManageListsMembers,
+  record: ManageListsRecord,
   props: Props,
   messages: Messages,
 ): ReactNode {
   const texts = messages.memberList;
+  const members = record.members;
+  const action = addAction(record.adding, props, messages);
   switch (members.kind) {
     case "empty":
       return (
         <OrgDataSection
           title={texts.title}
-          description={texts.none}
+          description={emptyText(record.adding, messages)}
+          action={action}
           rows={[]}
         />
       );
@@ -511,22 +564,19 @@ function membersSection(
       return (
         <OrgDataSection
           title={texts.title}
+          description={addingClosed(record.adding, messages)}
+          action={action}
           rows={[]}
           content={
             <>
-              <OrgDataTable
-                state="loaded"
+              <OrgItemList
                 label={texts.title}
-                loadingLabel={texts.loading}
-                empty={null}
-                columns={memberColumns(messages)}
-                rows={members.rows.map((member) => ({
+                emptyText={texts.none}
+                items={members.rows.map((member) => ({
                   id: member.id,
-                  cells: [
-                    member.name,
-                    maybeText(member.status, messages),
-                    reasonText(member.reason, messages),
-                  ],
+                  label: member.name,
+                  detail: memberDetail(member, messages),
+                  actions: memberActions(member, props, messages),
                 }))}
               />
               {moreMembers(members.more, props, messages)}
@@ -537,13 +587,97 @@ function membersSection(
   }
 }
 
-function memberColumns(messages: Messages): readonly TableColumn[] {
-  const labels = messages.memberList.columns;
-  return [
-    { id: "name", label: labels.name, isRowHeader: true },
-    { id: "status", label: labels.status },
-    { id: "reason", label: labels.reason },
-  ];
+function addAction(
+  adding: AddingOffer,
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (adding) {
+    case "offered":
+      return { label: messages.memberList.add, onPress: props.onAddMembers };
+    case "hidden":
+    case "no-rule":
+    case "nobody-left":
+      return undefined;
+  }
+}
+
+/** Why nobody can be added, if so. */
+function addingClosed(
+  adding: AddingOffer,
+  messages: Messages,
+): string | undefined {
+  switch (adding) {
+    case "hidden":
+    case "offered":
+      return undefined;
+    case "no-rule":
+    case "nobody-with-rule":
+    case "nobody-left":
+      return messages.memberList.closed[adding];
+  }
+}
+
+/** That nobody is on the Verteiler, and why nobody can be added, if so. */
+function emptyText(adding: AddingOffer, messages: Messages): string {
+  const texts = messages.memberList;
+  switch (adding) {
+    case "hidden":
+    case "offered":
+      return texts.none;
+    case "no-rule":
+    case "nobody-with-rule":
+    case "nobody-left":
+      return texts.noneAnd(texts.closed[adding]);
+  }
+}
+
+/**
+ * The status and why the member is on the Verteiler. A reason that names
+ * the status stands alone.
+ */
+function memberDetail(member: ManageListsMember, messages: Messages): string {
+  const reason = reasonText(member.reason, messages);
+  switch (member.reason.kind) {
+    case "status":
+      return reason;
+    case "position":
+    case "own_choice":
+    case "by_hand":
+      switch (member.status.kind) {
+        case "empty":
+          return reason;
+        case "text":
+          return messages.memberList.detail(member.status.text, reason);
+      }
+  }
+}
+
+/** Removing, for a member who was added by hand. */
+function memberActions(
+  member: ManageListsMember,
+  props: Props,
+  messages: Messages,
+): ItemListItem["actions"] {
+  switch (member.removal) {
+    case "none":
+      return undefined;
+    case "offered":
+    case "busy":
+      return {
+        label: messages.actions(member.name),
+        groups: [
+          [
+            {
+              id: "remove",
+              label: messages.memberList.remove,
+              isDisabled: member.removal === "busy",
+              onAction: () => props.onRemoveMember(member.id),
+            },
+          ],
+        ],
+      };
+  }
 }
 
 function reasonText(reason: MemberReason, messages: Messages): string {
@@ -651,6 +785,27 @@ function dialog(props: Props, messages: Messages): ReactNode {
           }
         />
       );
+    case "add":
+      return (
+        <OrgEditDialog
+          {...editor}
+          key={state.dialog.kind}
+          title={messages.adding.title}
+          description={state.dialog.name}
+          submitLabel={messages.adding.submit(state.dialog.chosen.length)}
+          submitState={addSubmitState(state.busy, state.dialog.chosen)}
+          fields={
+            <>
+              <MolSearchField
+                label={messages.adding.search}
+                value={state.dialog.query}
+                onChange={props.onAddQueryChange}
+              />
+              {candidateChoices(state.dialog, props, messages)}
+            </>
+          }
+        />
+      );
     case "delete":
       return (
         <OrgConfirmDialog
@@ -665,6 +820,49 @@ function dialog(props: Props, messages: Messages): ReactNode {
           confirmState={state.busy}
           onConfirm={props.onDialogSubmit}
           onClose={props.onDialogClose}
+        />
+      );
+  }
+}
+
+function addSubmitState(
+  busy: ButtonState,
+  chosen: readonly string[],
+): ButtonState {
+  switch (chosen.length === 0) {
+    case true:
+      return "disabled";
+    case false:
+      return busy;
+  }
+}
+
+function candidateChoices(
+  dialog: Extract<ManageListsDialog, { kind: "add" }>,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (dialog.candidates.length === 0) {
+    case true:
+      return (
+        <AtomText
+          text={messages.adding.nobodyFound}
+          font="body"
+          color="muted"
+          element="p"
+        />
+      );
+    case false:
+      return (
+        <MolCheckboxGroup
+          label={messages.adding.members}
+          options={dialog.candidates.map((member) => ({
+            value: member.id,
+            label: member.name,
+            detail: maybeText(member.status, messages),
+          }))}
+          value={dialog.chosen}
+          onChange={props.onAddChosenChange}
         />
       );
   }
@@ -855,8 +1053,8 @@ function descriptionError(
 }
 
 /**
- * Failures of the editors appear in them; that of deleting, whose question
- * closes, in the record panel, or above the list while none is chosen.
+ * Failures of the editors appear in them; those of deleting, whose question
+ * closes, and of removing a member in the record panel, or above the list while none is chosen.
  */
 function pageNotice(state: ManageListsState, messages: Messages): ReactNode {
   switch (state.detail.kind) {
@@ -874,6 +1072,7 @@ function panelNotice(state: ManageListsState, messages: Messages): ReactNode {
   switch (state.dialog.kind) {
     case "settings":
     case "rules":
+    case "add":
       return null;
     case "none":
     case "delete":
@@ -889,9 +1088,10 @@ function changeNotice(
     case "none":
       return null;
     case "gone":
-      return <MolNotice tone="danger" text={messages.notices.gone} />;
+    case "not-by-hand":
+    case "unknown-member":
     case "failed":
-      return <MolNotice tone="danger" text={messages.notices.failed} />;
+      return <MolNotice tone="danger" text={messages.notices[notice]} />;
   }
 }
 

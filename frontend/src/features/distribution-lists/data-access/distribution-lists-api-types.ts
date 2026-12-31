@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get a distribution list with its rules and members.
-     * @description The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, and the current members on it. Needs distributionLists.view.
+     * @description The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, the current members on it, and, for callers with distributionLists.members.manage, who can be added by hand. Needs distributionLists.view.
      */
     readonly post: operations["v1/distributionLists.get"];
     readonly delete?: never;
@@ -75,6 +75,46 @@ export interface paths {
      * @description Deletes the list with its rules, the choices of its members, and who was added by hand. Needs distributionLists.manage.
      */
     readonly post: operations["v1/distributionLists.delete"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/distributionLists.entries.add": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Add a member to a distribution list by hand.
+     * @description Adds the member; adding someone who was added before changes nothing. Needs distributionLists.members.manage, and the member's rule for the list, the firmest of those for their status and positions, must be by_hand at that moment.
+     */
+    readonly post: operations["v1/distributionLists.entries.add"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/distributionLists.entries.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Remove a member who was added by hand from a distribution list.
+     * @description Removes the member; removing someone who was not added changes nothing. Needs distributionLists.members.manage, and the member's rule for the list, the firmest of those for their status and positions, must be by_hand at that moment.
+     */
+    readonly post: operations["v1/distributionLists.entries.remove"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -125,6 +165,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description A current member who can be added to a distribution list by hand. */
+    readonly DistributionListCandidate: {
+      readonly memberRef: string;
+      /** @description The first and last name. */
+      readonly name: string;
+      /** @description The status of the member today, or null without one. */
+      readonly statusName: string | null;
+    };
     /** @description A distribution list with its rules and members. */
     readonly DistributionListDetails: {
       readonly list: components["schemas"]["DistributionListSummary"];
@@ -136,6 +184,13 @@ export interface components {
       readonly positions: readonly components["schemas"]["DistributionListPosition"][];
       /** @description The current members on the list, by last and first name. */
       readonly members: readonly components["schemas"]["DistributionListMember"][];
+      /** @description The current members who can be added by hand, by last and first name: their rule is by_hand and they are not on the list. Empty for callers without distributionLists.members.manage. */
+      readonly candidates: readonly components["schemas"]["DistributionListCandidate"][];
+    };
+    /** @description Names a distribution list and the member to add or remove by hand. */
+    readonly DistributionListEntryReference: {
+      readonly listId: string;
+      readonly memberRef: string;
     };
     /** @description The distribution list to create or change. */
     readonly DistributionListInput: {
@@ -443,6 +498,78 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
       /** @description DistributionListsErrorCode UnknownList: no list has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/distributionLists.entries.add": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DistributionListEntryReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The list with the member. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DistributionListDetails"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
+      /** @description DistributionListsErrorCode UnknownList: no list has this ID. UnknownMember: no member has this ID, or the caller may not see the member. FormerMember: the member left or died. EntryNotAllowed: the member's rule is not by_hand. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/distributionLists.entries.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DistributionListEntryReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The list without the member. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DistributionListDetails"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
+      /** @description DistributionListsErrorCode UnknownList: no list has this ID. UnknownMember: no member has this ID, or the caller may not see the member. FormerMember: the member left or died. EntryNotAllowed: the member's rule is not by_hand. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

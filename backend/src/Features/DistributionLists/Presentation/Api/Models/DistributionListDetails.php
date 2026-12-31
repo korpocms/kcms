@@ -16,6 +16,7 @@ final readonly class DistributionListDetails implements \JsonSerializable
      * @param list<DistributionListPositionRule> $positionRules
      * @param list<DistributionListPosition>     $positions
      * @param list<DistributionListMember>       $members
+     * @param list<DistributionListCandidate>    $candidates
      */
     public function __construct(
         public DistributionListSummary $list,
@@ -23,6 +24,7 @@ final readonly class DistributionListDetails implements \JsonSerializable
         public array $positionRules,
         public array $positions,
         public array $members,
+        public array $candidates,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -33,6 +35,7 @@ final readonly class DistributionListDetails implements \JsonSerializable
         $data->positionRules = $this->positionRules;
         $data->positions = $this->positions;
         $data->members = $this->members;
+        $data->candidates = $this->candidates;
 
         return $data;
     }

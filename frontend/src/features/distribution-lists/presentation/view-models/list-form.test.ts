@@ -31,6 +31,7 @@ const details: ListDetailsEntry = {
     { id: "p-fm", name: "Fuchsmajor" },
   ],
   members: [],
+  candidates: [],
 };
 
 describe("settingsProblems", () => {

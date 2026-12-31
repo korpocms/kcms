@@ -9,6 +9,8 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
+use Kcms\Features\DistributionLists\Domain\PublicApi\AddEntryDenied;
+use Kcms\Features\DistributionLists\Domain\PublicApi\AddEntryRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\DeleteDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\DeleteRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsFacade;
@@ -26,6 +28,8 @@ use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\DistributionLists\Domain\PublicApi\RemoveEntryDenied;
+use Kcms\Features\DistributionLists\Domain\PublicApi\RemoveEntryRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\SaveChoiceDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\SaveChoiceRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\SaveDenied;
@@ -85,6 +89,10 @@ final class DistributionListsFacadeTest extends TestCase
 
         yield 'delete' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->delete('l-1')) instanceof DeleteDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'addEntry' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->addEntry('l-1', 'm-1')) instanceof AddEntryDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'removeEntry' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->removeEntry('l-1', 'm-1')) instanceof RemoveEntryDenied ? $denied->principalIsAnonymous : null];
+
         yield 'forgetStatus' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->forgetStatus('s-1')) instanceof ForgetStatusDenied ? $denied->principalIsAnonymous : null];
 
         yield 'profile' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->profile('m-1')) instanceof ProfileDenied ? $denied->principalIsAnonymous : null];
@@ -128,6 +136,19 @@ final class DistributionListsFacadeTest extends TestCase
         self::assertSame(ProfileRefused::DatabaseFailed, $manager->profile('m-2'));
         self::assertInstanceOf(SaveChoiceDenied::class, $manager->saveChoice('m-2', 'l-1', true), 'Nobody chooses for others.');
         self::assertSame(ForgetMemberUnavailable::DatabaseFailed, $manager->forgetMember('m-2'));
+    }
+
+    public function testAddingByHandAndSettingTheListsUpAreSeparate(): void
+    {
+        $members = self::facade(['distributionLists.members.manage', 'distributionLists.view']);
+        self::assertSame(AddEntryRefused::DatabaseFailed, $members->addEntry('l-1', 'm-1'), 'The permission check passed.');
+        self::assertSame(RemoveEntryRefused::DatabaseFailed, $members->removeEntry('l-1', 'm-1'));
+        self::assertInstanceOf(SaveDenied::class, $members->save(null, self::input('Füchse')));
+        self::assertInstanceOf(DeleteDenied::class, $members->delete('l-1'));
+
+        $lists = self::facade(['distributionLists.manage', 'distributionLists.view']);
+        self::assertInstanceOf(AddEntryDenied::class, $lists->addEntry('l-1', 'm-1'));
+        self::assertInstanceOf(RemoveEntryDenied::class, $lists->removeEntry('l-1', 'm-1'));
     }
 
     public function testAVisitorIsDeniedAsAnonymous(): void

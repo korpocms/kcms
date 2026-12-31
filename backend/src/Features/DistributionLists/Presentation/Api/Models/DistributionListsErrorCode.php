@@ -16,4 +16,6 @@ enum DistributionListsErrorCode: int
     case NameTaken = 3;
     case UnknownMember = 4;
     case ChoiceNotAllowed = 5;
+    case EntryNotAllowed = 6;
+    case FormerMember = 7;
 }

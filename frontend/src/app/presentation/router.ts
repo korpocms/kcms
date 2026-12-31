@@ -107,6 +107,11 @@ export type AppUser = {
   readonly seesDistributionLists: boolean;
   /** Whether they may change the Verteiler: distributionLists.manage. */
   readonly managesDistributionLists: boolean;
+  /**
+   * Whether they may add members to the Verteiler by hand:
+   * distributionLists.members.manage.
+   */
+  readonly managesDistributionListMembers: boolean;
   /** Whether they may sync contacts to their devices: members.contacts.sync. */
   readonly syncsContacts: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */

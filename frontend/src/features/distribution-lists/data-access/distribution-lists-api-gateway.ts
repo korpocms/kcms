@@ -3,6 +3,7 @@ import type { RequestResult } from "../../../core/result/public-api/request-resu
 import type {
   ChoiceOutcome,
   DeleteOutcome,
+  EntryOutcome,
   ListDetails,
   ListSummary,
   ListsProfileOutcome,
@@ -38,6 +39,20 @@ const CHOICE_REFUSALS: ReadonlyMap<
   [5, "not-allowed"],
 ]);
 
+/**
+ * The DistributionListsErrorCode of adding and removing by hand, by code.
+ * Whoever left or died (7) can be on a list as little as whom nobody knows.
+ */
+const ENTRY_REFUSALS: ReadonlyMap<
+  number,
+  "unknown-list" | "unknown-member" | "not-by-hand"
+> = new Map([
+  [UNKNOWN_LIST, "unknown-list"],
+  [4, "unknown-member"],
+  [6, "not-by-hand"],
+  [7, "unknown-member"],
+]);
+
 /** Sent once: a repetition would find the name taken by the first. */
 const ONCE = { retries: 0 };
 
@@ -49,6 +64,27 @@ const ONCE = { retries: 0 };
 export function createDistributionListsApiGateway(
   rpc: RpcClient,
 ): DistributionListsGateway {
+  const saveEntry = async (
+    operation:
+      | "v1/distributionLists.entries.add"
+      | "v1/distributionLists.entries.remove",
+    listId: string,
+    memberId: string,
+  ): Promise<EntryOutcome> => {
+    const body: Body<typeof operation> = { listId, memberRef: memberId };
+    const result = await rpc.call<Schemas["DistributionListDetails"]>(
+      operation,
+      body,
+    );
+    if (result.kind === "success") {
+      return { kind: "saved", details: result.data };
+    }
+    const refusal =
+      result.kind === "serverError" && result.status === UNPROCESSABLE
+        ? ENTRY_REFUSALS.get(result.code ?? 0)
+        : undefined;
+    return refusal === undefined ? result : { kind: refusal };
+  };
   return {
     async lists(signal): Promise<RequestResult<readonly ListSummary[]>> {
       const body: Body<"v1/distributionLists.list"> = {};
@@ -110,6 +146,10 @@ export function createDistributionListsApiGateway(
       }
       return isUnknownList(result) ? { kind: "unknown-list" } : result;
     },
+    addEntry: (listId, memberId) =>
+      saveEntry("v1/distributionLists.entries.add", listId, memberId),
+    removeEntry: (listId, memberId) =>
+      saveEntry("v1/distributionLists.entries.remove", listId, memberId),
     async profile(
       memberId,
       signal,

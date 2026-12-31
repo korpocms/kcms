@@ -2,6 +2,7 @@ import type { RequestResult } from "../../../../core/result/public-api/request-r
 import type {
   ChoiceOutcome,
   DeleteOutcome,
+  EntryOutcome,
   ListDetails,
   ListInput,
   ListSummary,
@@ -28,6 +29,10 @@ export type DistributionListsGateway = {
   save(id: string | null, list: ListInput): Promise<SaveOutcome>;
   /** Deletes the Verteiler with its rules and everyone's choices. */
   delete(id: string): Promise<DeleteOutcome>;
+  /** Adds the member by hand, if their rule allows it. */
+  addEntry(listId: string, memberId: string): Promise<EntryOutcome>;
+  /** Removes the member who was added by hand. */
+  removeEntry(listId: string, memberId: string): Promise<EntryOutcome>;
   /** The Verteiler on the member's profile, hidden without permission. */
   profile(
     memberId: string,

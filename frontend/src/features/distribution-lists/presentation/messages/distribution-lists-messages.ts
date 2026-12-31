@@ -99,14 +99,25 @@ export const distributionListsMessages = defineCatalog({
       memberList: {
         title: "Mitglieder",
         none: "Niemand ist auf diesem Verteiler.",
-        loading: "Mitglieder werden geladen …",
+        noneAnd: (reason: string) =>
+          `Niemand ist auf diesem Verteiler. ${reason}`,
         more: "Weitere anzeigen",
-        columns: { name: "Name", status: "Status", reason: "Grund" },
+        detail: (status: string, reason: string) => `${status} · ${reason}`,
         reasons: {
           status: (name: string) => `Status ${name}`,
           position: (name: string) => `Amt ${name}`,
           own_choice: "Selbst angemeldet",
           by_hand: "Von Hand hinzugefügt",
+        },
+        add: "Hinzufügen",
+        remove: "Entfernen",
+        closed: {
+          "no-rule":
+            "Von Hand hinzufügen geht nur, wenn ein Status oder Amt die Regel „Von Hand“ hat.",
+          "nobody-with-rule":
+            "Von Hand hinzufügen geht gerade nicht, weil für niemanden die Regel „Von Hand“ gilt.",
+          "nobody-left":
+            "Alle, die von Hand hinzugefügt werden können, sind schon auf diesem Verteiler.",
         },
       },
       editors: {
@@ -115,6 +126,14 @@ export const distributionListsMessages = defineCatalog({
         rules: (name: string) => `Regeln für ${name}`,
         rulesHint:
           "Immer: alle. Abmeldbar: alle, die sich nicht abgemeldet haben. Anmeldbar: nur wer sich angemeldet hat. Von Hand: nur wer von Hand hinzugefügt wurde. Nie: niemand. Treffen auf jemanden mehrere Regeln zu, durch den Status und durch Ämter, zählt die festeste in dieser Reihenfolge.",
+      },
+      adding: {
+        title: "Mitglieder hinzufügen",
+        search: "Name suchen",
+        members: "Mitglieder",
+        nobodyFound: "Niemand gefunden.",
+        submit: (count: number) =>
+          count === 0 ? "Hinzufügen" : `${count} hinzufügen`,
       },
       fields: {
         name: "Name",
@@ -136,6 +155,10 @@ export const distributionListsMessages = defineCatalog({
         `„${name}“ hat ${members(count)}. Mit dem Verteiler wird auch gelöscht, wer sich an- oder abgemeldet hat und wer von Hand hinzugefügt wurde. Das lässt sich nicht rückgängig machen.`,
       notices: {
         gone: "Diesen Verteiler gibt es nicht mehr.",
+        "not-by-hand":
+          "Die Regeln haben sich inzwischen geändert, und nicht mehr alle können von Hand hinzugefügt oder entfernt werden. Hier siehst du den aktuellen Stand.",
+        "unknown-member":
+          "Eine der Personen gibt es nicht mehr oder sie ist ausgetreten. Hier siehst du den aktuellen Stand.",
         failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       },
     },

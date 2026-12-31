@@ -7,6 +7,7 @@ namespace Kcms\Features\DistributionLists\Domain\PublicApi;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListStatus;
 use Kcms\Features\DistributionLists\Domain\Extensions\MemberFacts;
@@ -24,6 +25,7 @@ use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OwnMember;
 use Kcms\Features\DistributionLists\Domain\Internal\ProfileFailure as ServiceProfileFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveChoiceFailure as ServiceSaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Internal\SaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure as ServiceSaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
 use Kcms\Features\DistributionLists\Domain\Model\Reason;
@@ -36,11 +38,11 @@ use Psr\Log\LoggerInterface;
 /**
  * The Verteiler: named lists of people whose members follow from a rule
  * per status and position (PRD 014). Seeing them needs
- * distributionLists.view, changing them distributionLists.manage. On the
- * own profile everyone sees their lists and chooses with
- * distributionLists.own.manage; those of others need
- * distributionLists.members.manage. Members, statuses, and positions are
- * references to the features that own them.
+ * distributionLists.view, changing them distributionLists.manage, and
+ * adding members by hand distributionLists.members.manage, as does seeing
+ * the lists on the profiles of others. On the own profile everyone sees
+ * their lists and chooses with distributionLists.own.manage. Members,
+ * statuses, and positions are references to the features that own them.
  */
 final class DistributionListsFacade
 {
@@ -77,7 +79,8 @@ final class DistributionListsFacade
     }
 
     /**
-     * The Verteiler with its rules and the current members on it.
+     * The Verteiler with its rules, the current members on it, and, for
+     * whoever may add them, those who can be added by hand.
      */
     #[\NoDiscard]
     public function list(string $id): ListFailure|ListView
@@ -95,7 +98,7 @@ final class DistributionListsFacade
             };
         }
 
-        return self::view($details);
+        return $this->view($details);
     }
 
     /**
@@ -148,7 +151,7 @@ final class DistributionListsFacade
             };
         }
 
-        return self::view($saved);
+        return $this->view($saved);
     }
 
     /**
@@ -168,6 +171,58 @@ final class DistributionListsFacade
             ServiceDeleteFailure::UnknownList => DeleteRefused::UnknownList,
             ServiceDeleteFailure::DatabaseFailed => DeleteRefused::DatabaseFailed,
         };
+    }
+
+    /**
+     * Adds the member to the Verteiler by hand, if the member's rule is
+     * "Von Hand" at this moment. Adding someone twice changes nothing.
+     */
+    #[\NoDiscard]
+    public function addEntry(string $listId, string $memberRef): AddEntryFailure|ListView
+    {
+        $denied = $this->security->require(DistributionListsPermission::MembersManage);
+        if (null !== $denied) {
+            return new AddEntryDenied($denied->principalIsAnonymous);
+        }
+        $details = $this->assembly()->lists()->saveEntry($listId, $memberRef, true);
+        if ($details instanceof SaveEntryFailure) {
+            return match ($details) {
+                SaveEntryFailure::UnknownMember => AddEntryRefused::UnknownMember,
+                SaveEntryFailure::FormerMember => AddEntryRefused::FormerMember,
+                SaveEntryFailure::UnknownList => AddEntryRefused::UnknownList,
+                SaveEntryFailure::EntryNotAllowed => AddEntryRefused::EntryNotAllowed,
+                SaveEntryFailure::DatabaseFailed => AddEntryRefused::DatabaseFailed,
+                SaveEntryFailure::MembersUnavailable => AddEntryRefused::MembersUnavailable,
+            };
+        }
+
+        return $this->view($details);
+    }
+
+    /**
+     * Removes the member who was added by hand, if the member's rule is
+     * "Von Hand" at this moment. Whoever was not added stays off the list.
+     */
+    #[\NoDiscard]
+    public function removeEntry(string $listId, string $memberRef): ListView|RemoveEntryFailure
+    {
+        $denied = $this->security->require(DistributionListsPermission::MembersManage);
+        if (null !== $denied) {
+            return new RemoveEntryDenied($denied->principalIsAnonymous);
+        }
+        $details = $this->assembly()->lists()->saveEntry($listId, $memberRef, false);
+        if ($details instanceof SaveEntryFailure) {
+            return match ($details) {
+                SaveEntryFailure::UnknownMember => RemoveEntryRefused::UnknownMember,
+                SaveEntryFailure::FormerMember => RemoveEntryRefused::FormerMember,
+                SaveEntryFailure::UnknownList => RemoveEntryRefused::UnknownList,
+                SaveEntryFailure::EntryNotAllowed => RemoveEntryRefused::EntryNotAllowed,
+                SaveEntryFailure::DatabaseFailed => RemoveEntryRefused::DatabaseFailed,
+                SaveEntryFailure::MembersUnavailable => RemoveEntryRefused::MembersUnavailable,
+            };
+        }
+
+        return $this->view($details);
     }
 
     /**
@@ -286,7 +341,7 @@ final class DistributionListsFacade
         return new ListSummary($list->id, $list->name, $list->description, $list->hidden, $counted->memberCount);
     }
 
-    private static function view(ListDetails $details): ListView
+    private function view(ListDetails $details): ListView
     {
         $list = $details->list;
         $positionRules = [];
@@ -309,6 +364,9 @@ final class DistributionListsFacade
             $positionRules,
             $choices,
             array_map(static fn (ListedMember $listed): ListMemberView => self::memberView($listed, $statusNames, $positionNames), $details->members),
+            $this->security->principal()->holds(DistributionListsPermission::MembersManage)
+                ? array_map(static fn (ListMember $member): ListCandidateView => new ListCandidateView($member->memberRef, $member->name, self::statusName($member, $statusNames)), $details->candidates)
+                : [],
         );
     }
 
@@ -333,7 +391,15 @@ final class DistributionListsFacade
             Reason::NoRule => throw new Unrecoverable('nobody is on a Verteiler without a rule'),
         };
 
-        return new ListMemberView($member->memberRef, $member->name, null === $member->statusId ? null : $statusNames[$member->statusId] ?? null, $reason, $decidedBy);
+        return new ListMemberView($member->memberRef, $member->name, self::statusName($member, $statusNames), $reason, $decidedBy);
+    }
+
+    /**
+     * @param array<string, string> $statusNames by ID
+     */
+    private static function statusName(ListMember $member, array $statusNames): ?string
+    {
+        return null === $member->statusId ? null : $statusNames[$member->statusId] ?? null;
     }
 
     private static function rule(ListRule $rule): Rule

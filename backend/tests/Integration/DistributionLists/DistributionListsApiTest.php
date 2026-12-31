@@ -16,7 +16,7 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 /**
  * The Verteiler through the kernel against the database (PRD 014):
  * creating, changing, and deleting one, which current members are on it
- * and why, who may do what, the section on a member's profile, and what a
+ * and why, adding them by hand, who may do what, the section on a member's profile, and what a
  * deleted status or member leaves behind. Every response is checked against
  * the bundled spec.
  *
@@ -199,12 +199,14 @@ final class DistributionListsApiTest extends DatabaseTestCase
     {
         $this->insertPositions();
         $admin = $this->login(self::ADMIN);
-        $rules = ['statusRules' => [['statusId' => self::BURSCH, 'rule' => 'always']], 'positionRules' => [['positionId' => self::FUCHSMAJOR, 'rule' => 'always']]];
+        $rules = ['statusRules' => [['statusId' => self::BURSCH, 'rule' => 'always'], ['statusId' => self::FUX, 'rule' => 'by_hand']], 'positionRules' => [['positionId' => self::FUCHSMAJOR, 'rule' => 'always']]];
         $id = self::mapOf(self::body($this->save($admin, ['name' => 'Verteilertest 0', ...$rules]))['list'] ?? null)['id'] ?? null;
         $before = [$this->selects('v1/distributionLists.get', ['id' => $id], $admin), $this->selects('v1/distributionLists.list', [], $admin)];
 
         foreach (range(1, 5) as $number) {
             $this->assign($this->member('Bursch'.$number, self::BURSCH), self::FUCHSMAJOR);
+            $this->member('Fux'.$number, self::FUX);
+            self::assertSame(200, $this->enter('add', $admin, $id, $this->member('Fax'.$number, self::FUX))->status);
             self::assertSame(200, $this->save($admin, ['name' => 'Verteilertest '.$number, ...$rules])->status);
         }
 
@@ -353,6 +355,75 @@ final class DistributionListsApiTest extends DatabaseTestCase
         self::assertSame([], self::body($this->call($get, ['memberRef' => $former], $admin))['lists'] ?? null);
     }
 
+    public function testMembersAreAddedAndRemovedByHand(): void
+    {
+        $this->insertPositions();
+        $admin = $this->login(self::ADMIN);
+        $alfred = $this->member('Alfred', self::ALTER_HERR);
+        $anton = $this->member('Anton', self::ALTER_HERR);
+        $fritz = $this->member('Fritz', self::FUX);
+        $bernd = $this->member('Bernd', self::BURSCH);
+        $kassenwart = $this->member('Karl', self::BURSCH);
+        $former = $this->member('Linus', self::ALTER_HERR, leftAt: '2021-01-01');
+        $this->assign($kassenwart, self::KASSENWART);
+        $created = self::body($this->save($admin, [
+            'name' => 'Verteilertest Bierkasse',
+            'statusRules' => [['statusId' => self::ALTER_HERR, 'rule' => 'by_hand'], ['statusId' => self::FUX, 'rule' => 'always']],
+            'positionRules' => [['positionId' => self::KASSENWART, 'rule' => 'by_hand']],
+        ]));
+        $id = self::mapOf($created['list'] ?? null)['id'] ?? null;
+        self::assertSame([['Alfred Verteilertest', 'Alter Herr'], ['Anton Verteilertest', 'Alter Herr'], ['Karl Verteilertest', 'Bursch']], self::candidates($created));
+
+        foreach ([1, 2] as $attempt) {
+            $added = self::body($this->enter('add', $admin, $id, $alfred));
+            self::assertSame([['Alfred Verteilertest', 'Alter Herr', 'by_hand', null], ['Fritz Verteilertest', 'Fux', 'status', 'Fux']], self::members($added), 'Attempt '.$attempt);
+            self::assertSame(2, self::mapOf($added['list'] ?? null)['memberCount'] ?? null);
+            self::assertSame($added, self::body($this->call('v1/distributionLists.get', ['id' => $id], $admin)), 'The answer is the list as it is read again.');
+        }
+        self::assertSame([['Alfred Verteilertest'], ['Fritz Verteilertest'], ['Karl Verteilertest']], array_map(static fn (array $member): array => [$member[0]], self::members(self::body($this->enter('add', $admin, $id, $kassenwart)))), 'The position allows what the status does not.');
+        foreach ([$alfred, $alfred, $anton] as $member) {
+            $removed = self::body($this->enter('remove', $admin, $id, $member));
+            self::assertSame(['Fritz Verteilertest', 'Karl Verteilertest'], array_column(self::members($removed), 0));
+        }
+
+        foreach (['add', 'remove'] as $change) {
+            self::assertSame(6, self::body($this->enter($change, $admin, $id, $fritz))['code'] ?? null, 'Immer');
+            self::assertSame(6, self::body($this->enter($change, $admin, $id, $bernd))['code'] ?? null, 'Nie');
+            self::assertSame(7, self::body($this->enter($change, $admin, $id, $former))['code'] ?? null);
+            self::assertSame(4, self::body($this->enter($change, $admin, $id, 'no-such-member'))['code'] ?? null);
+            self::assertSame(1, self::body($this->enter($change, $admin, 'no-such-list', $alfred))['code'] ?? null);
+        }
+        self::assertSame([$kassenwart], $this->persistence->connection()->fetchFirstColumn('SELECT member_ref FROM distribution_list_entry WHERE list_id = ?', [$id]));
+    }
+
+    public function testOnlyWhoManagesTheMembersAddsThemAndSeesWhoCanBe(): void
+    {
+        $admin = $this->login(self::ADMIN);
+        $member = $this->memberWithAccount();
+        $other = $this->member('Alfred', self::ALTER_HERR);
+        $list = ['name' => 'Verteilertest Bierkasse', 'statusRules' => [['statusId' => self::ALTER_HERR, 'rule' => 'by_hand']]];
+        $id = self::mapOf(self::body($this->save($admin, $list))['list'] ?? null)['id'] ?? null;
+        self::assertSame(401, $this->call('v1/distributionLists.entries.add', ['listId' => $id, 'memberRef' => $other])->status);
+        self::assertSame(401, $this->call('v1/distributionLists.entries.remove', ['listId' => $id, 'memberRef' => $other])->status);
+        $fuchs = $this->login(self::MEMBER);
+
+        $this->grant($admin, $member, ['distributionLists.manage']);
+        self::assertSame([], self::candidates(self::body($this->call('v1/distributionLists.get', ['id' => $id], $fuchs))));
+        self::assertSame([], self::candidates(self::body($this->save($fuchs, ['id' => $id, ...$list]))));
+        foreach (['add', 'remove'] as $change) {
+            self::assertSame(403, $this->enter($change, $fuchs, $id, $other)->status);
+        }
+
+        $this->grant($admin, $member, ['distributionLists.members.manage']);
+        self::assertSame([['Alfred Verteilertest', 'Alter Herr']], self::candidates(self::body($this->call('v1/distributionLists.get', ['id' => $id], $fuchs))));
+        foreach (['add' => 1, 'remove' => 0] as $change => $count) {
+            self::assertCount($count, self::members(self::body($this->enter($change, $fuchs, $id, $other))));
+        }
+        self::assertSame(403, $this->save($fuchs, ['id' => $id, ...$list])->status);
+        self::assertSame(403, $this->call('v1/distributionLists.delete', ['id' => $id], $fuchs)->status);
+        self::assertSame(403, $this->call('v1/members.list', [], $fuchs)->status);
+    }
+
     public function testADeletedMemberLeavesNoChoicesOrEntries(): void
     {
         $admin = $this->login(self::ADMIN);
@@ -389,6 +460,11 @@ final class DistributionListsApiTest extends DatabaseTestCase
         self::assertIsString($id);
 
         return $id;
+    }
+
+    private function enter(string $change, string $token, mixed $listId, string $memberRef): Response
+    {
+        return $this->call('v1/distributionLists.entries.'.$change, ['listId' => $listId, 'memberRef' => $memberRef], $token);
     }
 
     private function choose(string $token, string $memberRef, string $listId, bool $on): Response
@@ -605,6 +681,19 @@ final class DistributionListsApiTest extends DatabaseTestCase
     private static function members(array $details): array
     {
         return array_map(static fn (array $member): array => [$member['name'] ?? null, $member['statusName'] ?? null, $member['reason'] ?? null, $member['subjectName'] ?? null], self::listOf($details['members'] ?? null));
+    }
+
+    /**
+     * Those of the test's members who can be added by hand: name and
+     * status.
+     *
+     * @param array<mixed> $details
+     *
+     * @return list<list<mixed>>
+     */
+    private static function candidates(array $details): array
+    {
+        return array_map(static fn (array $member): array => [$member['name'] ?? null, $member['statusName'] ?? null], self::listOf($details['candidates'] ?? null));
     }
 
     /**

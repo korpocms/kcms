@@ -21,6 +21,7 @@ use Kcms\Features\DistributionLists\Domain\Internal\MemberRefsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ProfileFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Internal\SaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\DistributionList;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
@@ -30,6 +31,7 @@ use Kcms\Features\DistributionLists\Domain\Model\RuleSubject;
 use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure as StoreSaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveEntryFailure as StoreSaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 use Kcms\Tests\Unit\Features\DistributionLists\Fakes\FakeListStore;
@@ -306,6 +308,117 @@ final class DistributionListsTest extends TestCase
         }
     }
 
+    public function testOnlyThoseNotYetAddedByHandAreCandidates(): void
+    {
+        $list = new DistributionList('l-3', 'Bierkasse', null, false, [
+            new SubjectRule(RuleSubject::status('fux'), Rule::ByHand),
+            new SubjectRule(RuleSubject::status('bursch'), Rule::ByHand),
+            new SubjectRule(RuleSubject::position('fm'), Rule::OptIn),
+        ]);
+
+        $details = new DistributionLists(new FakeListStore(new Snapshot([$list], [], ['l-3' => ['m-1' => true]])), self::facts())->details('l-3');
+
+        self::assertInstanceOf(ListDetails::class, $details);
+        self::assertSame(['m-1'], self::refs($details));
+        self::assertSame(['m-3'], self::candidates($details), 'm-2 may join himself as Fuchsmajor, and m-4 has the rule "Nie".');
+    }
+
+    public function testAMemberIsAddedAndRemovedByHand(): void
+    {
+        $store = new FakeListStore(self::everyRule());
+        $added = new DistributionLists($store, self::facts())->saveEntry('l-by_hand', 'm-1', true);
+
+        self::assertInstanceOf(ListDetails::class, $added);
+        self::assertSame([['m-1'], []], [self::refs($added), self::candidates($added)]);
+        self::assertSame(Reason::ByHand, $added->members[0]->standing->reason);
+
+        $entered = new Snapshot(self::everyRule()->lists, [], ['l-by_hand' => ['m-1' => true]]);
+        $removed = new DistributionLists(new FakeListStore($entered), self::facts())->saveEntry('l-by_hand', 'm-1', false);
+
+        self::assertInstanceOf(ListDetails::class, $removed);
+        self::assertSame([[], ['m-1']], [self::refs($removed), self::candidates($removed)]);
+        self::assertSame([['l-by_hand', 'm-1', true]], $store->entries);
+    }
+
+    public function testAddingTwiceAndRemovingWhoIsNotAddedAreFine(): void
+    {
+        $entered = new Snapshot(self::everyRule()->lists, [], ['l-by_hand' => ['m-1' => true]]);
+
+        $again = new DistributionLists(new FakeListStore($entered), self::facts())->saveEntry('l-by_hand', 'm-1', true);
+        $nobody = new DistributionLists(new FakeListStore(self::everyRule()), self::facts())->saveEntry('l-by_hand', 'm-1', false);
+
+        self::assertInstanceOf(ListDetails::class, $again);
+        self::assertSame(['m-1'], self::refs($again));
+        self::assertInstanceOf(ListDetails::class, $nobody);
+        self::assertSame([], self::refs($nobody));
+    }
+
+    #[DataProvider('rulesWithoutEntries')]
+    public function testNoOtherRuleAllowsAddingOrRemovingByHand(string $listId): void
+    {
+        // An entry kept from an earlier status changes nothing.
+        $store = new FakeListStore(new Snapshot(self::everyRule()->lists, [], [$listId => ['m-1' => true]]));
+        $lists = new DistributionLists($store, self::facts());
+
+        self::assertSame(SaveEntryFailure::EntryNotAllowed, $lists->saveEntry($listId, 'm-1', true));
+        self::assertSame(SaveEntryFailure::EntryNotAllowed, $lists->saveEntry($listId, 'm-1', false));
+        self::assertSame([], $store->entries);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function rulesWithoutEntries(): iterable
+    {
+        foreach ([Rule::Always, Rule::OptOut, Rule::OptIn, Rule::Never] as $rule) {
+            yield $rule->value => ['l-'.$rule->value];
+        }
+    }
+
+    public function testAPositionDecidesWhoIsAddedByHand(): void
+    {
+        $list = new DistributionList('l-1', 'Bierkasse', null, false, [
+            new SubjectRule(RuleSubject::status('fux'), Rule::ByHand),
+            new SubjectRule(RuleSubject::position('kw'), Rule::ByHand),
+            new SubjectRule(RuleSubject::position('fm'), Rule::Always),
+        ]);
+        $lists = new DistributionLists(new FakeListStore(new Snapshot([$list], [], [])), self::facts());
+
+        $added = $lists->saveEntry('l-1', 'm-3', true);
+
+        self::assertInstanceOf(ListDetails::class, $added, 'The status of m-3 has the rule "Nie", the position "Von Hand".');
+        self::assertSame(['m-2', 'm-3'], self::refs($added));
+        self::assertSame(SaveEntryFailure::EntryNotAllowed, $lists->saveEntry('l-1', 'm-2', false), 'As Fuchsmajor m-2 is always on it.');
+    }
+
+    public function testRefusedEntriesSayWhy(): void
+    {
+        $store = new FakeListStore(self::everyRule());
+        $former = new DistributionLists($store, new FakeMemberFacts(missingMember: MemberFailure::Former));
+        $lists = new DistributionLists($store, self::facts());
+
+        foreach ([true, false] as $isEntered) {
+            self::assertSame(SaveEntryFailure::UnknownList, $lists->saveEntry('l-9', 'm-1', $isEntered));
+            self::assertSame(SaveEntryFailure::UnknownMember, $lists->saveEntry('l-by_hand', 'm-9', $isEntered));
+            self::assertSame(SaveEntryFailure::FormerMember, $former->saveEntry('l-by_hand', 'm-1', $isEntered));
+        }
+        self::assertSame([], $store->entries);
+    }
+
+    public function testFailuresOfSavingAnEntryAreMapped(): void
+    {
+        $broken = new DistributionLists(new FakeListStore(SnapshotFailure::DatabaseFailed), self::facts());
+        self::assertSame(SaveEntryFailure::DatabaseFailed, $broken->saveEntry('l-by_hand', 'm-1', true));
+        foreach ([new FakeMemberFacts(MembersFailure::Failed), new FakeMemberFacts([], StatusesFailure::Failed), new FakeMemberFacts([], [], PositionsFailure::Failed), new FakeMemberFacts(missingMember: MemberFailure::Failed)] as $facts) {
+            self::assertSame(SaveEntryFailure::MembersUnavailable, new DistributionLists(new FakeListStore(self::everyRule()), $facts)->saveEntry('l-by_hand', 'm-1', true));
+        }
+        foreach (StoreSaveEntryFailure::cases() as $failure) {
+            $refused = new DistributionLists(new FakeListStore(self::everyRule(), entryFailure: $failure), self::facts())->saveEntry('l-by_hand', 'm-1', true);
+            self::assertInstanceOf(SaveEntryFailure::class, $refused);
+            self::assertSame($failure->name, $refused->name);
+        }
+    }
+
     /**
      * One list per rule for a Fux, and a hidden one he could join.
      */
@@ -351,6 +464,14 @@ final class DistributionListsTest extends TestCase
     private static function refs(ListDetails $details): array
     {
         return array_map(static fn (ListedMember $listed): string => $listed->member->memberRef, $details->members);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function candidates(ListDetails $details): array
+    {
+        return array_map(static fn (ListMember $member): string => $member->memberRef, $details->candidates);
     }
 
     private static function facts(): FakeMemberFacts

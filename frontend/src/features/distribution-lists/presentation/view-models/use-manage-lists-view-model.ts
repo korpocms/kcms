@@ -19,6 +19,7 @@ import type {
   ListSettingsProblems,
   ManageListsDetail,
   ManageListsDialog,
+  MemberRemoval,
   ManageListsList,
   ManageListsMember,
   ManageListsMembers,
@@ -34,6 +35,12 @@ import {
   listRead,
   listsRead,
 } from "./distribution-list-queries";
+import {
+  addEach,
+  addingOffer,
+  foundCandidates,
+  stillAddable,
+} from "./list-entries";
 import {
   EMPTY_SETTINGS_FORM,
   hasSettingsProblems,
@@ -70,20 +77,42 @@ type Dialog =
       /** How many rows were added, for the key of the next one. */
       readonly added: number;
     }
+  | {
+      readonly kind: "add";
+      readonly listId: string;
+      readonly query: string;
+      readonly chosen: readonly string[];
+    }
   | { readonly kind: "delete"; readonly list: ListSummaryEntry };
+
+/** What the user may change: the Verteiler themselves, and who is added by hand. */
+export type ManageListsPermissions = {
+  readonly lists: boolean;
+  readonly members: boolean;
+};
+
+/** Members to add to the Verteiler by hand, or one to remove. */
+type EntryChange = {
+  readonly listId: string;
+} & (
+  | { readonly kind: "add"; readonly memberIds: readonly [string, ...string[]] }
+  | { readonly kind: "remove"; readonly memberId: string }
+);
 
 type RulesDialog = Extract<Dialog, { kind: "rules" }>;
 
 /**
  * The state and actions of the management of the Verteiler (PRD 014): the
  * list, the chosen one beside it, the editors of its settings and of its
- * rules, and deleting it after asking. Creating one goes on to its rules,
- * as a new one has "Nie" for every status.
+ * rules, adding and removing members by hand, and deleting it after
+ * asking. Creating one goes on to its rules, as a new one has "Nie" for
+ * every status.
  */
 export function useManageListsViewModel(
   facade: DistributionListsFacade,
-  canManage: boolean,
+  permissions: ManageListsPermissions,
 ) {
+  const canManage = permissions.lists;
   const cache = useReadCache();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [shownMembers, setShownMembers] = useState(MEMBERS_PAGE_SIZE);
@@ -176,7 +205,50 @@ export function useManageListsViewModel(
     },
     onSettled: () => cache.invalidate(DISTRIBUTION_LISTS_KEY),
   });
-  const busy = save.isRunning || remove.isRunning;
+  const entries = useChange({
+    run: (change: EntryChange) =>
+      change.kind === "add"
+        ? addEach(change.memberIds, (memberId) =>
+            facade.addEntry(change.listId, memberId),
+          )
+        : facade.removeEntry(change.listId, change.memberId),
+    onOutcome: (outcome) => {
+      switch (outcome.kind) {
+        case "saved":
+          cache.set(listRead(facade, outcome.details.list.id), outcome.details);
+          setDialog({ kind: "none" });
+          setToast({ kind: "saved", key: nextKey() });
+          return;
+        case "unknown-list":
+          setDialog({ kind: "none" });
+          setNotice("gone");
+          return;
+        // The dialog stays open with who can still be added.
+        case "not-by-hand":
+        case "unknown-member":
+          setNotice(outcome.kind);
+          return;
+        case "serverError":
+        case "timeout":
+        case "unreachable":
+        case "invalidResponse":
+          setNotice("failed");
+          return;
+      }
+    },
+    // Also after a refusal: the rules changed, or some were added.
+    onSettled: () => cache.invalidate(DISTRIBUTION_LISTS_KEY),
+  });
+  const startEntryChange = (change: EntryChange) => {
+    setNotice("none");
+    entries.start(change);
+  };
+  const busy = save.isRunning || remove.isRunning || entries.isRunning;
+  const removal: MemberRemoval = !permissions.members
+    ? "none"
+    : busy
+      ? "busy"
+      : "offered";
   const open = (next: Dialog) => {
     if (canManage) {
       setNotice("none");
@@ -193,8 +265,8 @@ export function useManageListsViewModel(
     access: canManage ? "manage" : "view",
     list: listState(lists),
     selectedId,
-    detail: detailState(details, shownMembers),
-    dialog: dialogState(dialog),
+    detail: detailState(details, shownMembers, removal),
+    dialog: dialogState(dialog, loaded),
     notice,
     toast,
     busy: busy ? "pending" : "enabled",
@@ -235,6 +307,30 @@ export function useManageListsViewModel(
     onDelete: () => {
       if (loaded !== null) {
         open({ kind: "delete", list: loaded.list });
+      }
+    },
+    onAddMembers: () => {
+      if (permissions.members && loaded !== null) {
+        setNotice("none");
+        setDialog({
+          kind: "add",
+          listId: loaded.list.id,
+          query: "",
+          chosen: [],
+        });
+      }
+    },
+    onAddQueryChange: (query: string) =>
+      setDialog((current) =>
+        current.kind === "add" ? { ...current, query } : current,
+      ),
+    onAddChosenChange: (chosen: readonly string[]) =>
+      setDialog((current) =>
+        current.kind === "add" ? { ...current, chosen } : current,
+      ),
+    onRemoveMember: (memberId: string) => {
+      if (permissions.members && loaded !== null && !busy) {
+        startEntryChange({ kind: "remove", listId: loaded.list.id, memberId });
       }
     },
     onSettingsChange: (change: Partial<ListSettingsForm>) =>
@@ -302,6 +398,20 @@ export function useManageListsViewModel(
         case "delete":
           remove.start(dialog.list.id);
           return;
+        case "add": {
+          const [first, ...others] = stillAddable(
+            dialog.chosen,
+            loaded?.candidates ?? [],
+          );
+          if (first !== undefined) {
+            startEntryChange({
+              kind: "add",
+              listId: dialog.listId,
+              memberIds: [first, ...others],
+            });
+          }
+          return;
+        }
         case "rules":
           setNotice("none");
           save.start({
@@ -378,6 +488,7 @@ function listState(
 function detailState(
   details: ReadState<ListDetailsEntry | null>,
   shownMembers: number,
+  removal: MemberRemoval,
 ): ManageListsDetail {
   switch (details.kind) {
     case "idle":
@@ -399,7 +510,12 @@ function detailState(
               rules: details.data.statusRules,
               positionRules: details.data.positionRules,
               positions: details.data.positions,
-              members: membersState(details.data.members, shownMembers),
+              members: membersState(
+                details.data.members,
+                shownMembers,
+                removal,
+              ),
+              adding: addingOffer(details.data, removal !== "none"),
             },
           };
   }
@@ -408,17 +524,23 @@ function detailState(
 function membersState(
   members: readonly ListMemberEntry[],
   shown: number,
+  removal: MemberRemoval,
 ): ManageListsMembers {
   return members.length === 0
     ? { kind: "empty" }
     : {
         kind: "some",
-        rows: members.slice(0, shown).map(memberRow),
+        rows: members
+          .slice(0, shown)
+          .map((member) => memberRow(member, removal)),
         more: members.length > shown ? "available" : "none",
       };
 }
 
-function memberRow(member: ListMemberEntry): ManageListsMember {
+function memberRow(
+  member: ListMemberEntry,
+  removal: MemberRemoval,
+): ManageListsMember {
   const subject = member.subjectName ?? "";
   return {
     id: member.memberRef,
@@ -428,10 +550,14 @@ function memberRow(member: ListMemberEntry): ManageListsMember {
       member.reason === "status" || member.reason === "position"
         ? { kind: member.reason, name: subject }
         : { kind: member.reason },
+    removal: member.reason === "by_hand" ? removal : "none",
   };
 }
 
-function dialogState(dialog: Dialog): ManageListsDialog {
+function dialogState(
+  dialog: Dialog,
+  loaded: ListDetailsEntry | null,
+): ManageListsDialog {
   switch (dialog.kind) {
     case "none":
       return dialog;
@@ -450,6 +576,20 @@ function dialogState(dialog: Dialog): ManageListsDialog {
         positionRules: dialog.positionRules,
         positions: dialog.details.positions,
       };
+    case "add": {
+      const candidates = loaded?.candidates ?? [];
+      return {
+        kind: "add",
+        name: loaded?.list.name ?? "",
+        query: dialog.query,
+        candidates: foundCandidates(candidates, dialog.query).map((member) => ({
+          id: member.memberRef,
+          name: member.name,
+          status: maybe(member.statusName),
+        })),
+        chosen: stillAddable(dialog.chosen, candidates),
+      };
+    }
     case "delete":
       return {
         kind: "delete",

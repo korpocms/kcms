@@ -45,6 +45,14 @@ enum Rule: string
         };
     }
 
+    /**
+     * Whether others add and remove a member with the rule by hand.
+     */
+    public function allowsEntry(): bool
+    {
+        return self::ByHand === $this;
+    }
+
     private function firmness(): int
     {
         return match ($this) {

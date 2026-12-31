@@ -44,6 +44,13 @@ interface ListStore
     public function saveChoice(string $listId, string $memberRef, bool $onList): ?SaveChoiceFailure;
 
     /**
+     * Keeps whether the member was added to the Verteiler by hand; doing
+     * so again changes nothing.
+     */
+    #[\NoDiscard]
+    public function saveEntry(string $listId, string $memberRef, bool $isEntered): ?SaveEntryFailure;
+
+    /**
      * Removes the choices and entries of the member from every Verteiler.
      */
     #[\NoDiscard]

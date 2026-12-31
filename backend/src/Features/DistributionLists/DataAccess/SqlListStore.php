@@ -20,6 +20,7 @@ use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 use Psr\Log\LoggerInterface;
@@ -161,6 +162,27 @@ final readonly class SqlListStore implements ListStore
         $this->logger->error('Choice of a member not saved', ['failure' => $failure, 'list' => $listId, 'member' => $memberRef]);
 
         return SaveChoiceFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function saveEntry(string $listId, string $memberRef, bool $isEntered): ?SaveEntryFailure
+    {
+        // Adding someone again keeps the row, so two requests at once both succeed.
+        $failure = $this->execute(
+            $isEntered
+                ? 'INSERT INTO distribution_list_entry (list_id, member_ref) VALUES (?, ?) ON DUPLICATE KEY UPDATE member_ref = member_ref'
+                : 'DELETE FROM distribution_list_entry WHERE list_id = ? AND member_ref = ?',
+            [$listId, $memberRef],
+        );
+        if (null === $failure) {
+            return null;
+        }
+        if (self::NO_REFERENCED_ROW === $failure->errorCode) {
+            return SaveEntryFailure::UnknownList;
+        }
+        $this->logger->error('Member added by hand not saved', ['failure' => $failure, 'list' => $listId, 'member' => $memberRef]);
+
+        return SaveEntryFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]

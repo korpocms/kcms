@@ -6,6 +6,7 @@ namespace Kcms\Features\DistributionLists\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListCandidateView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListMemberView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListRule;
@@ -18,6 +19,7 @@ use Kcms\Features\DistributionLists\Domain\PublicApi\PositionRuleView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ProfileListView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\StatusRuleInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\StatusRuleView;
+use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListCandidate;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListDetails;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListInput;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListInputPositionRulesItem;
@@ -51,6 +53,7 @@ final class DistributionListsModel
             array_map(static fn (PositionRuleView $rule): DistributionListPositionRule => new DistributionListPositionRule($rule->positionId, $rule->positionName, $rule->rule->value), $list->positionRules),
             array_map(static fn (PositionChoice $position): DistributionListPosition => new DistributionListPosition($position->id, $position->name), $list->positions),
             array_map(static fn (ListMemberView $member): DistributionListMember => new DistributionListMember($member->memberRef, $member->name, $member->statusName, $member->reason->value, $member->subjectName), $list->members),
+            array_map(static fn (ListCandidateView $member): DistributionListCandidate => new DistributionListCandidate($member->memberRef, $member->name, $member->statusName), $list->candidates),
         );
     }
 
@@ -97,6 +100,16 @@ final class DistributionListsModel
     public static function choiceNotAllowed(): Problem
     {
         return Problem::businessError(DistributionListsErrorCode::ChoiceNotAllowed->value, 'The member cannot join or leave this distribution list.');
+    }
+
+    public static function entryNotAllowed(): Problem
+    {
+        return Problem::businessError(DistributionListsErrorCode::EntryNotAllowed->value, 'The rule of the member does not allow adding or removing them by hand.');
+    }
+
+    public static function formerMember(): Problem
+    {
+        return Problem::businessError(DistributionListsErrorCode::FormerMember->value, 'The member left or died.');
     }
 
     private static function rule(string $rule): ListRule

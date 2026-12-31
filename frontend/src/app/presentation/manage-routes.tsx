@@ -187,7 +187,12 @@ export function ManageOrganizationColoursRoute(): ReactElement {
  */
 export function ManageDistributionListsRoute(): ReactElement {
   const { user } = shell.useRouteContext();
-  return <ManageListsScreen canManage={user.managesDistributionLists} />;
+  return (
+    <ManageListsScreen
+      canManage={user.managesDistributionLists}
+      canManageMembers={user.managesDistributionListMembers}
+    />
+  );
 }
 
 /**

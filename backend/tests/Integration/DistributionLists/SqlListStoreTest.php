@@ -14,6 +14,7 @@ use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Kcms\Features\DistributionLists\Domain\Ports\DeleteListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -145,6 +146,20 @@ final class SqlListStoreTest extends DatabaseTestCase
             self::assertSame(['m-1' => $onList], $this->snapshot($store)->choices[self::id(1)] ?? null);
         }
         self::assertSame(SaveChoiceFailure::UnknownList, $store->saveChoice(self::id(9), 'm-1', true));
+    }
+
+    public function testAnEntryIsAddedAndRemovedAnyNumberOfTimes(): void
+    {
+        $store = $this->store();
+        self::assertNull($store->save(self::list(1, 'Teststore Bierkasse', []), true));
+        $this->enter(self::id(1), 'm-2');
+
+        foreach ([true, true, false, false] as $isEntered) {
+            self::assertNull($store->saveEntry(self::id(1), 'm-1', $isEntered), 'Saving the same again is no failure.');
+            self::assertEqualsCanonicalizing($isEntered ? ['m-1', 'm-2'] : ['m-2'], array_keys($this->snapshot($store)->entries[self::id(1)] ?? []));
+        }
+        self::assertSame(SaveEntryFailure::UnknownList, $store->saveEntry(self::id(9), 'm-1', true));
+        self::assertNull($store->saveEntry(self::id(9), 'm-1', false));
     }
 
     public function testAForgottenMemberLeavesEveryListAndOthersStay(): void

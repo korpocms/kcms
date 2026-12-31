@@ -1,6 +1,7 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  type AddCandidate,
   type ManageListsMember,
   type ManageListsRecord,
   type ManageListsRow,
@@ -63,24 +64,28 @@ const MEMBERS: readonly ManageListsMember[] = [
     name: "Bernd Bauer",
     status: text("Alter Herr"),
     reason: { kind: "own_choice" },
+    removal: "none",
   },
   {
     id: "m-moritz",
     name: "Moritz Fischer",
     status: text("Inaktiver"),
     reason: { kind: "position", name: "Fuchsmajor" },
+    removal: "none",
   },
   {
     id: "m-felix",
     name: "Felix Neumann",
     status: text("Fux"),
     reason: { kind: "status", name: "Fux" },
+    removal: "none",
   },
   {
     id: "m-karla",
     name: "Karla Seidel",
     status: text("Gattin"),
     reason: { kind: "by_hand" },
+    removal: "none",
   },
 ];
 
@@ -93,7 +98,29 @@ const AKTIVENPOST: ManageListsRecord = {
   positionRules: [{ positionId: "p-fm", name: "Fuchsmajor", rule: "always" }],
   positions: POSITIONS,
   members: { kind: "some", rows: MEMBERS, more: "none" },
+  adding: "hidden",
 };
+
+/** Aktivenpost for whoever adds members by hand. */
+const WITH_REMOVAL: ManageListsRecord = {
+  ...AKTIVENPOST,
+  members: {
+    kind: "some",
+    rows: MEMBERS.map((member) =>
+      member.reason.kind === "by_hand"
+        ? { ...member, removal: "offered" }
+        : member,
+    ),
+    more: "none",
+  },
+  adding: "offered",
+};
+
+const CANDIDATES: readonly AddCandidate[] = [
+  { id: "m-erika", name: "Erika Mustermann", status: text("Gattin") },
+  { id: "m-jose", name: "Josefine Groß", status: text("Gattin") },
+  { id: "m-ohne", name: "Karl Kunz", status: EMPTY },
+];
 
 const loaded: ManageListsState = {
   access: "manage",
@@ -127,6 +154,10 @@ const meta = preview.meta({
     onEditSettings: fn(),
     onEditRules: fn(),
     onDelete: fn(),
+    onAddMembers: fn(),
+    onAddQueryChange: fn(),
+    onAddChosenChange: fn(),
+    onRemoveMember: fn(),
     onSettingsChange: fn(),
     onRuleChange: fn(),
     onPositionRuleAdd: fn(),
@@ -180,14 +211,16 @@ export const Detail = meta.story({
     const [settings, rules] = panel.getAllByRole("button", {
       name: "Bearbeiten",
     });
-    const members = within(panel.getByRole("grid", { name: "Mitglieder" }));
+    const members = within(panel.getByRole("list", { name: "Mitglieder" }));
     for (const reason of [
       "Selbst angemeldet",
       "Amt Fuchsmajor",
       "Status Fux",
       "Von Hand hinzugefügt",
     ]) {
-      await expect(members.getByText(reason)).toBeInTheDocument();
+      await expect(
+        members.getByText(reason, { exact: false }),
+      ).toBeInTheDocument();
     }
     await userEvent.click(settings as HTMLElement);
     await expect(args.onEditSettings).toHaveBeenCalled();
@@ -222,6 +255,7 @@ export const DetailManyMembers = meta.story({
               name: `Bundesbruder ${index + 1}`,
               status: index === 0 ? EMPTY : text("Bursch"),
               reason: { kind: "status" as const, name: "Bursch" },
+              removal: "none",
             })),
           },
         },
@@ -275,10 +309,217 @@ export const ReadOnly = meta.story({
     await expect(
       panel.queryByRole("button", { name: "Bearbeiten" }),
     ).toBeNull();
+    await expect(
+      panel.queryByRole("button", { name: "Aktionen für Aktivenpost" }),
+    ).toBeNull();
+    await expect(
+      panel.queryByRole("button", { name: "Hinzufügen" }),
+    ).toBeNull();
     await expect(panel.queryByRole("button", { name: /^Aktionen/ })).toBeNull();
     await expect(
       canvas.queryByRole("button", { name: "Verteiler anlegen" }),
     ).toBeNull();
+  },
+});
+
+/**
+ * Whoever may only add members by hand does so, and removes those added,
+ * but changes nothing else.
+ */
+export const MembersOnly = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      access: "view",
+      detail: { kind: "loaded", record: WITH_REMOVAL },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    const panel = topmost(canvasElement);
+    await expect(
+      panel.queryByRole("button", { name: "Bearbeiten" }),
+    ).toBeNull();
+    await expect(
+      panel.queryByRole("button", { name: "Aktionen für Aktivenpost" }),
+    ).toBeNull();
+    await expect(
+      panel.getAllByRole("button", { name: /^Aktionen/ }),
+    ).toHaveLength(1);
+    await userEvent.click(
+      panel.getByRole("button", { name: "Aktionen für Karla Seidel" }),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Entfernen" }),
+    );
+    await expect(args.onRemoveMember).toHaveBeenCalledWith("m-karla");
+    await userEvent.click(panel.getByRole("button", { name: "Hinzufügen" }));
+    await expect(args.onAddMembers).toHaveBeenCalled();
+  },
+});
+
+/** No status and no position has the rule "Von Hand". */
+export const NobodyByHand = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: { kind: "loaded", record: { ...AKTIVENPOST, adding: "no-rule" } },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    const panel = topmost(canvasElement);
+    await expect(
+      panel.getByText(/nur, wenn ein Status oder Amt die Regel „Von Hand“ hat/),
+    ).toBeInTheDocument();
+    await expect(
+      panel.queryByRole("button", { name: "Hinzufügen" }),
+    ).toBeNull();
+  },
+});
+
+/** The rule "Von Hand" applies to nobody, and nobody is on the Verteiler. */
+export const NobodyWithRule = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: {
+        kind: "loaded",
+        record: {
+          ...AKTIVENPOST,
+          memberCount: 0,
+          members: { kind: "empty" },
+          adding: "nobody-with-rule",
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    await expect(
+      topmost(canvasElement).getByText(
+        /^Niemand ist auf diesem Verteiler\. .*für niemanden die Regel/,
+      ),
+    ).toBeInTheDocument();
+  },
+});
+
+/** Everyone with the rule "Von Hand" is on the Verteiler. */
+export const EverybodyAdded = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: {
+        kind: "loaded",
+        record: { ...WITH_REMOVAL, adding: "nobody-left" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    await expect(
+      topmost(canvasElement).getByText(/sind schon auf diesem Verteiler\./),
+    ).toBeInTheDocument();
+  },
+});
+
+/** Removing was refused because the rules changed; the list is current. */
+export const RemoveRefused = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: { kind: "loaded", record: WITH_REMOVAL },
+      notice: "not-by-hand",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    await expect(
+      topmost(canvasElement).getByText(/Regeln haben sich inzwischen geändert/),
+    ).toBeVisible();
+  },
+});
+
+/** The members who can be added, one of them chosen. */
+export const AddMembers = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: { kind: "loaded", record: WITH_REMOVAL },
+      dialog: {
+        kind: "add",
+        name: "Aktivenpost",
+        query: "",
+        candidates: CANDIDATES,
+        chosen: ["m-erika"],
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(
+      dialog.getByRole("heading", { name: "Mitglieder hinzufügen" }),
+    ).toBeVisible();
+    await userEvent.type(
+      dialog.getByRole("searchbox", { name: "Name suchen" }),
+      "k",
+    );
+    await expect(args.onAddQueryChange).toHaveBeenCalledWith("k");
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Karl Kunz" }));
+    await expect(args.onAddChosenChange).toHaveBeenCalledWith([
+      "m-erika",
+      "m-ohne",
+    ]);
+    await userEvent.click(dialog.getByRole("button", { name: "1 hinzufügen" }));
+    await expect(args.onDialogSubmit).toHaveBeenCalled();
+  },
+});
+
+/** Nobody fits the search, and nobody is chosen. */
+export const AddNobodyFound = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: { kind: "loaded", record: WITH_REMOVAL },
+      dialog: {
+        kind: "add",
+        name: "Aktivenpost",
+        query: "xyz",
+        candidates: [],
+        chosen: [],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    await expect(dialog.getByText("Niemand gefunden.")).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Hinzufügen" }),
+    ).toBeDisabled();
+  },
+});
+
+/** The rules changed while the dialog was open. */
+export const AddRefused = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: { kind: "loaded", record: WITH_REMOVAL },
+      dialog: {
+        kind: "add",
+        name: "Aktivenpost",
+        query: "",
+        candidates: CANDIDATES.slice(1),
+        chosen: [],
+      },
+      notice: "not-by-hand",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      topmost(canvasElement).getByText(/Regeln haben sich inzwischen geändert/),
+    ).toBeVisible();
   },
 });
 

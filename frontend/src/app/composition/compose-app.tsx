@@ -167,6 +167,9 @@ export function composeApp(): ReactElement {
             managesDistributionLists: session.permissions.includes(
               DistributionListsPermission.Manage,
             ),
+            managesDistributionListMembers: session.permissions.includes(
+              DistributionListsPermission.MembersManage,
+            ),
             syncsContacts: session.permissions.includes(
               MembersPermission.SyncContacts,
             ),

@@ -24,6 +24,7 @@ use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure as StoreFor
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure as StoreSaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveEntryFailure as StoreSaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 
@@ -74,7 +75,7 @@ final readonly class DistributionLists
             return DetailsFailure::MembersUnavailable;
         }
 
-        return new ListDetails($list, self::listed($list, $snapshot, $members), $statuses, $positions);
+        return self::detailsOf($list, $snapshot, $members, $statuses, $positions);
     }
 
     /**
@@ -136,7 +137,7 @@ final readonly class DistributionLists
         $list = new DistributionList($id, $name, '' === $description ? null : $description, $draft->hidden, self::effectiveRules($draft, $statuses, $positions));
 
         return match ($this->store->save($list, null === $listId)) {
-            null => new ListDetails($list, self::listed($list, $snapshot, $members), $statuses, $positions),
+            null => self::detailsOf($list, $snapshot, $members, $statuses, $positions),
             SaveListFailure::NameTaken => SaveFailure::NameTaken,
             SaveListFailure::DatabaseFailed => SaveFailure::DatabaseFailed,
         };
@@ -227,6 +228,49 @@ final readonly class DistributionLists
     }
 
     /**
+     * Adds the member to the Verteiler by hand or removes them, if their
+     * rule at this moment is "Von Hand". Doing so again changes nothing.
+     *
+     * @return ListDetails|SaveEntryFailure the Verteiler with the change
+     */
+    #[\NoDiscard]
+    public function saveEntry(string $listId, string $memberRef, bool $isEntered): ListDetails|SaveEntryFailure
+    {
+        $snapshot = $this->store->snapshot();
+        if ($snapshot instanceof SnapshotFailure) {
+            return SaveEntryFailure::DatabaseFailed;
+        }
+        $list = $snapshot->find($listId);
+        if (null === $list) {
+            return SaveEntryFailure::UnknownList;
+        }
+        $members = $this->facts->members();
+        $statuses = $this->facts->statuses();
+        $positions = $this->facts->positions();
+        if ($members instanceof MembersFailure || $statuses instanceof StatusesFailure || $positions instanceof PositionsFailure) {
+            return SaveEntryFailure::MembersUnavailable;
+        }
+        // Who is no current member is asked for once more, to say why.
+        $member = array_find($members, static fn (ListMember $member): bool => $member->memberRef === $memberRef) ?? $this->facts->member($memberRef);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::Former => SaveEntryFailure::FormerMember,
+                MemberFailure::UnknownMember => SaveEntryFailure::UnknownMember,
+                MemberFailure::Denied, MemberFailure::Failed => SaveEntryFailure::MembersUnavailable,
+            };
+        }
+        if (!Membership::of($list, $snapshot)->standing(self::person($member))->rule->allowsEntry()) {
+            return SaveEntryFailure::EntryNotAllowed;
+        }
+
+        return match ($this->store->saveEntry($listId, $memberRef, $isEntered)) {
+            null => self::detailsOf($list, $snapshot->withEntry($listId, $memberRef, $isEntered), $members, $statuses, $positions),
+            StoreSaveEntryFailure::UnknownList => SaveEntryFailure::UnknownList,
+            StoreSaveEntryFailure::DatabaseFailed => SaveEntryFailure::DatabaseFailed,
+        };
+    }
+
+    /**
      * Removes what a deleted member chose and where they were added by
      * hand.
      */
@@ -250,18 +294,28 @@ final readonly class DistributionLists
     }
 
     /**
-     * Those of the members who are on the list, in the same order.
+     * The Verteiler with who of the members is on it and who can be added
+     * by hand, both in the order of the members.
      *
-     * @param list<ListMember> $members
-     *
-     * @return list<ListedMember>
+     * @param list<ListMember>   $members
+     * @param list<ListStatus>   $statuses
+     * @param list<ListPosition> $positions
      */
-    private static function listed(DistributionList $list, Snapshot $snapshot, array $members): array
+    private static function detailsOf(DistributionList $list, Snapshot $snapshot, array $members, array $statuses, array $positions): ListDetails
     {
         $membership = Membership::of($list, $snapshot);
-        $standings = array_map(static fn (ListMember $member): ListedMember => new ListedMember($member, $membership->standing(self::person($member))), $members);
+        $listed = [];
+        $candidates = [];
+        foreach ($members as $member) {
+            $standing = $membership->standing(self::person($member));
+            if ($standing->isOnList) {
+                $listed[] = new ListedMember($member, $standing);
+            } elseif ($standing->rule->allowsEntry()) {
+                $candidates[] = $member;
+            }
+        }
 
-        return array_values(array_filter($standings, static fn (ListedMember $listed): bool => $listed->standing->isOnList));
+        return new ListDetails($list, $listed, $candidates, $statuses, $positions);
     }
 
     /**

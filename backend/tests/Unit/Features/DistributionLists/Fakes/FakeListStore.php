@@ -12,6 +12,7 @@ use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveEntryFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 
@@ -27,10 +28,14 @@ final class FakeListStore implements ListStore
     /** @var list<array{string, string, bool}> the list, the member, and whether they want to be on it */
     public array $choices = [];
 
+    /** @var list<array{string, string, bool}> the list, the member, and whether they are added by hand */
+    public array $entries = [];
+
     public function __construct(
         private readonly Snapshot|SnapshotFailure $snapshot,
         private readonly ?SaveListFailure $saveFailure = null,
         private readonly ?SaveChoiceFailure $choiceFailure = null,
+        private readonly ?SaveEntryFailure $entryFailure = null,
     ) {}
 
     public function snapshot(): Snapshot|SnapshotFailure
@@ -61,6 +66,13 @@ final class FakeListStore implements ListStore
         $this->choices[] = [$listId, $memberRef, $onList];
 
         return $this->choiceFailure;
+    }
+
+    public function saveEntry(string $listId, string $memberRef, bool $isEntered): ?SaveEntryFailure
+    {
+        $this->entries[] = [$listId, $memberRef, $isEntered];
+
+        return $this->entryFailure;
     }
 
     public function forgetMember(string $memberRef): ?ForgetMemberFailure

@@ -4,6 +4,8 @@ import { createDistributionListsAssembly } from "../internal/assembly/distributi
 import type {
   ChoiceOutcome,
   DeleteOutcome,
+  EntryOutcome,
+  ListCandidate,
   ListDetails,
   ListInput,
   ListMember,
@@ -40,7 +42,10 @@ export type PositionChoiceEntry = PositionChoice;
 /** A current member on a Verteiler and why. */
 export type ListMemberEntry = ListMember;
 
-/** A Verteiler with its rules and members. */
+/** A current member who can be added to a Verteiler by hand. */
+export type ListCandidateEntry = ListCandidate;
+
+/** A Verteiler with its rules, members, and who can be added by hand. */
 export type ListDetailsEntry = ListDetails;
 
 /** A Verteiler as it is saved. */
@@ -51,6 +56,9 @@ export type ListSaveOutcome = SaveOutcome;
 
 /** How deleting a Verteiler ended: deleted, already gone, or failed. */
 export type ListDeleteOutcome = DeleteOutcome;
+
+/** How adding or removing a member by hand ended: saved, refused, or failed. */
+export type ListEntryOutcome = EntryOutcome;
 
 /** A Verteiler on a member's profile. */
 export type ProfileListEntry = ProfileList;
@@ -85,6 +93,13 @@ export type DistributionListsFacade = {
   save(id: string | null, list: ListInputEntry): Promise<ListSaveOutcome>;
   /** Deletes the Verteiler with its rules and everyone's choices. */
   delete(id: string): Promise<ListDeleteOutcome>;
+  /**
+   * Adds the member by hand. Refused if their rule is not "Von Hand" at
+   * that moment; adding someone twice changes nothing.
+   */
+  addEntry(listId: string, memberId: string): Promise<ListEntryOutcome>;
+  /** Removes the member who was added by hand, under the same rule. */
+  removeEntry(listId: string, memberId: string): Promise<ListEntryOutcome>;
   /** The Verteiler on the member's profile, hidden without permission. */
   profile(
     memberId: string,
@@ -113,6 +128,10 @@ export function createDistributionListsFacade(
     list: (id, signal) => assembly.gateway().list(id, signal),
     save: (id, list) => assembly.gateway().save(id, list),
     delete: (id) => assembly.gateway().delete(id),
+    addEntry: (listId, memberId) =>
+      assembly.gateway().addEntry(listId, memberId),
+    removeEntry: (listId, memberId) =>
+      assembly.gateway().removeEntry(listId, memberId),
     profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
     saveChoice: (memberId, listId, on) =>
       assembly.gateway().saveChoice(memberId, listId, on),

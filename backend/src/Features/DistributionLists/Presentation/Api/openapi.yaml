@@ -31,7 +31,7 @@ paths:
       operationId: v1/distributionLists.get
       summary: Get a distribution list with its rules and members.
       description: >-
-        The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, and the current members on it. Needs distributionLists.view.
+        The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, the current members on it, and, for callers with distributionLists.members.manage, who can be added by hand. Needs distributionLists.view.
       requestBody:
         required: true
         content:
@@ -118,6 +118,70 @@ paths:
         "422":
           description: >-
             DistributionListsErrorCode UnknownList: no list has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.entries.add:
+    post:
+      operationId: v1/distributionLists.entries.add
+      summary: Add a member to a distribution list by hand.
+      description: >-
+        Adds the member; adding someone who was added before changes nothing. Needs distributionLists.members.manage, and the member's rule for the list, the firmest of those for their status and positions, must be by_hand at that moment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListEntryReference"
+      responses:
+        "200":
+          description: The list with the member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownList: no list has this ID. UnknownMember: no member has this ID, or the caller may not see the member. FormerMember: the member left or died. EntryNotAllowed: the member's rule is not by_hand.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.entries.remove:
+    post:
+      operationId: v1/distributionLists.entries.remove
+      summary: Remove a member who was added by hand from a distribution list.
+      description: >-
+        Removes the member; removing someone who was not added changes nothing. Needs distributionLists.members.manage, and the member's rule for the list, the firmest of those for their status and positions, must be by_hand at that moment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListEntryReference"
+      responses:
+        "200":
+          description: The list without the member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownList: no list has this ID. UnknownMember: no member has this ID, or the caller may not see the member. FormerMember: the member left or died. EntryNotAllowed: the member's rule is not by_hand.
           content:
             application/problem+json:
               schema:
@@ -218,12 +282,16 @@ components:
         - 3
         - 4
         - 5
+        - 6
+        - 7
       x-enum-varnames:
         - UnknownList
         - NameEmpty
         - NameTaken
         - UnknownMember
         - ChoiceNotAllowed
+        - EntryNotAllowed
+        - FormerMember
     DistributionListsRequest:
       type: object
       description: The list operation takes no input.
@@ -382,12 +450,21 @@ components:
           description: The current members on the list, by last and first name.
           items:
             $ref: "#/components/schemas/DistributionListMember"
+        candidates:
+          type: array
+          description: >-
+            The current members who can be added by hand, by last and first
+            name: their rule is by_hand and they are not on the list. Empty
+            for callers without distributionLists.members.manage.
+          items:
+            $ref: "#/components/schemas/DistributionListCandidate"
       required:
         - list
         - statusRules
         - positionRules
         - positions
         - members
+        - candidates
       additionalProperties: false
     DistributionListStatusRule:
       type: object
@@ -485,6 +562,41 @@ components:
         - statusName
         - reason
         - subjectName
+      additionalProperties: false
+    DistributionListCandidate:
+      type: object
+      description: A current member who can be added to a distribution list by hand.
+      properties:
+        memberRef:
+          type: string
+        name:
+          type: string
+          description: The first and last name.
+        statusName:
+          type:
+            - string
+            - "null"
+          description: The status of the member today, or null without one.
+      required:
+        - memberRef
+        - name
+        - statusName
+      additionalProperties: false
+    DistributionListEntryReference:
+      type: object
+      description: Names a distribution list and the member to add or remove by hand.
+      properties:
+        listId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberRef:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - listId
+        - memberRef
       additionalProperties: false
     DistributionListsProfileReference:
       type: object

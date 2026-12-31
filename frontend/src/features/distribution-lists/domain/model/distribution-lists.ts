@@ -52,10 +52,18 @@ export type ListMember = {
   readonly subjectName: string | null;
 };
 
+/** A current member who can be added to a Verteiler by hand. */
+export type ListCandidate = {
+  readonly memberRef: string;
+  readonly name: string;
+  readonly statusName: string | null;
+};
+
 /**
  * A Verteiler with its rule for every status, in the configured order, the
- * positions that have a rule, those that can have one, and its members by
- * last and first name.
+ * positions that have a rule, those that can have one, its members, and
+ * who can be added by hand, both by last and first name. Without the
+ * permission to add them there are no candidates.
  */
 export type ListDetails = {
   readonly list: ListSummary;
@@ -63,6 +71,7 @@ export type ListDetails = {
   readonly positionRules: readonly PositionRule[];
   readonly positions: readonly PositionChoice[];
   readonly members: readonly ListMember[];
+  readonly candidates: readonly ListCandidate[];
 };
 
 /**
@@ -130,6 +139,18 @@ export type ListsProfileOutcome =
 export type ChoiceOutcome =
   | { readonly kind: "saved"; readonly profile: ListsProfile }
   | { readonly kind: "not-allowed" }
+  | { readonly kind: "unknown-list" }
+  | { readonly kind: "unknown-member" }
+  | RequestFailure;
+
+/**
+ * How adding or removing a member by hand ended: saved; refused because
+ * the member's rule is not "Von Hand" at that moment, or because the list
+ * is gone or the member is gone, left, or died; or failed.
+ */
+export type EntryOutcome =
+  | { readonly kind: "saved"; readonly details: ListDetails }
+  | { readonly kind: "not-by-hand" }
   | { readonly kind: "unknown-list" }
   | { readonly kind: "unknown-member" }
   | RequestFailure;
