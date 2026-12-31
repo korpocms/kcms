@@ -68,6 +68,23 @@ export const chargierenMessages = defineCatalog({
       unknownMember:
         "Eine der gewählten Personen gibt es nicht mehr oder sie ist ausgetreten. Es wurde niemand hinzugefügt.",
     },
+    list: {
+      filter: "Anzeigen",
+      all: "Alle Termine",
+      eventsOnly: "Nur Veranstaltungen",
+      datesOnly: "Nur Chargiertermine",
+      empty: "Keine Chargiertermine.",
+      loadFailed: "Die Chargiertermine konnten nicht geladen werden.",
+      takesPart: "du chargierst mit",
+      tookPart: "du warst dabei",
+      nobody: "noch niemand",
+      participants: (count: number): string =>
+        count === 1 ? "1 Chargierter" : `${count} Chargierte`,
+    },
+    panel: {
+      close: "Schließen",
+      openPage: "Seite öffnen",
+    },
     editor: {
       newTitle: "Neuer Chargiertermin",
       editTitle: "Chargiertermin bearbeiten",

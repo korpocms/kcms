@@ -3,6 +3,8 @@ import type {
   ChargierenDate,
   Choices,
   DateInput,
+  DateList,
+  DayRange,
   DeleteOutcome,
   ParticipationOutcome,
   SaveOutcome,
@@ -14,6 +16,8 @@ import type {
  * implements.
  */
 export type ChargierenGateway = {
+  /** The Chargiertermine of a range of days, at most 400. */
+  list(range: DayRange, signal: AbortSignal): Promise<RequestResult<DateList>>;
   /**
    * The Chargiertermin with the slug, or null if there is none or the
    * user may not see it.

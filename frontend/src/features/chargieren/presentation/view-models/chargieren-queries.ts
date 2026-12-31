@@ -1,11 +1,34 @@
 import { defineRead } from "../../../../core/query/public-api/read";
-import type { ChargierenFacade } from "../../domain/public-api/chargieren-facade";
+import type {
+  ChargierenFacade,
+  DateListEntry,
+  DayRangeEntry,
+} from "../../domain/public-api/chargieren-facade";
 
 /**
  * Every read of Chargiertermine starts with this key, so a change can
  * invalidate them all at once.
  */
 export const CHARGIEREN_KEY = ["chargieren"] as const;
+
+/**
+ * The Chargiertermine of a range of days in the form a page beside them
+ * needs; the cache keeps that form.
+ */
+export const furtherDatesRead = <Data>(
+  facade: ChargierenFacade,
+  range: DayRangeEntry,
+  shown: (list: DateListEntry) => Data,
+) =>
+  defineRead({
+    key: [...CHARGIEREN_KEY, "further", range.from, range.to],
+    run: async (signal) => {
+      const result = await facade.list(range, signal);
+      return result.kind === "success"
+        ? { kind: "success" as const, data: shown(result.data) }
+        : result;
+    },
+  });
 
 export const dateRead = (facade: ChargierenFacade, slug: string) =>
   defineRead({

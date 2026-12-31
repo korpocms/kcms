@@ -134,7 +134,8 @@ function actions(
   }
 }
 
-function deleteNotice(
+/** Why deleting failed, on the page or in a panel. */
+export function deleteNotice(
   management: DateManagement,
   messages: Messages,
 ): ReactNode {

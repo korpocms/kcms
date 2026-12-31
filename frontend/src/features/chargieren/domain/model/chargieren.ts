@@ -56,6 +56,48 @@ export type Visits = {
   readonly visits: readonly Visit[];
 };
 
+/**
+ * Days from a first day up to, but not including, a last one, both
+ * YYYY-MM-DD in the instance time zone.
+ */
+export type DayRange = {
+  readonly from: string;
+  readonly to: string;
+};
+
+/**
+ * A Chargiertermin in a list, with how many members take part instead of
+ * who. Its times are as in ChargierenDate.
+ */
+export type ListedDate = {
+  readonly id: string;
+  readonly slug: string;
+  /** The day in the time zone of the list, YYYY-MM-DD. */
+  readonly date: string;
+  readonly name: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly isAllDay: boolean;
+  readonly location: string;
+  readonly dressCode: string;
+  readonly host: Host | null;
+  readonly isCancelled: boolean;
+  readonly participantCount: number;
+  /** Whether the member linked to the user's account takes part. */
+  readonly isParticipant: boolean;
+};
+
+/** The Chargiertermine of a range of days, by start. */
+export type DateList = {
+  readonly dates: readonly ListedDate[];
+  readonly timeZone: string;
+  /** The day of the first of all Chargiertermine, null without any. */
+  readonly firstDay: string | null;
+  /** The day of the last of all Chargiertermine, null without any. */
+  readonly lastDay: string | null;
+  readonly canManage: boolean;
+};
+
 /** Every field of a Chargiertermin as it is saved. */
 export type DateInput = {
   readonly name: string;

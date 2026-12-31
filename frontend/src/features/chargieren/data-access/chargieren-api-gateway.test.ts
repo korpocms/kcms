@@ -52,6 +52,17 @@ const input = {
   isCancelled: false,
 };
 
+describe("listing Chargiertermine", () => {
+  it("asks for the range of days", async () => {
+    const { signal } = new AbortController();
+    const range = { from: "2027-05-01", to: "2027-08-01" };
+    const list = { kind: "success" as const, data: { dates: [] } };
+    const { call, gateway } = gatewayFor(list);
+    expect(await gateway.list(range, signal)).toBe(list);
+    expect(call).toHaveBeenCalledWith("v1/chargieren.list", range, { signal });
+  });
+});
+
 describe("getting a Chargiertermin", () => {
   const { signal } = new AbortController();
 

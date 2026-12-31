@@ -6,6 +6,7 @@ import type {
 import type {
   ChargierenDate,
   Choices,
+  DateList,
   DeleteOutcome,
   ParticipationOutcome,
   ParticipationRefusal,
@@ -67,6 +68,14 @@ export function createChargierenApiGateway(rpc: RpcClient): ChargierenGateway {
     return refusal === undefined ? result : { kind: refusal };
   };
   return {
+    list(range, signal): Promise<RequestResult<DateList>> {
+      const body: Body<"v1/chargieren.list"> = range;
+      return rpc.call<Schemas["ChargierenDateList"]>(
+        "v1/chargieren.list",
+        body,
+        { signal },
+      );
+    },
     async date(slug, signal): Promise<RequestResult<ChargierenDate | null>> {
       const body: Body<"v1/chargieren.get"> = { slug };
       const result = await rpc.call<Schemas["ChargierenDate"]>(

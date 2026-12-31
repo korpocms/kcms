@@ -5,8 +5,11 @@ import type {
   ChargierenDate,
   Choices,
   DateInput,
+  DateList,
+  DayRange,
   DeleteOutcome,
   Host,
+  ListedDate,
   Participant,
   ParticipationOutcome,
   SaveOutcome,
@@ -16,6 +19,15 @@ import type {
 
 /** A Chargiertermin with its participants. */
 export type ChargierenDateEntry = ChargierenDate;
+
+/** The days a list covers, without its end. */
+export type DayRangeEntry = DayRange;
+
+/** A Chargiertermin in a list. */
+export type ListedDateEntry = ListedDate;
+
+/** The Chargiertermine of a range of days. */
+export type DateListEntry = DateList;
 
 /** Every field of a Chargiertermin as it is saved. */
 export type DateInputEntry = DateInput;
@@ -49,6 +61,11 @@ export type DateDeleteOutcome = DeleteOutcome;
  * every permission; canManage only decides what a page offers.
  */
 export type ChargierenFacade = {
+  /** The Chargiertermine of a range of days, at most 400. */
+  list(
+    range: DayRangeEntry,
+    signal: AbortSignal,
+  ): Promise<RequestResult<DateListEntry>>;
   /**
    * The Chargiertermin with the slug, or null if there is none or the
    * user may not see it.
@@ -93,6 +110,7 @@ export type ChargierenFacade = {
 export function createChargierenFacade(rpc: RpcClient): ChargierenFacade {
   const assembly = createChargierenAssembly(rpc);
   return {
+    list: (range, signal) => assembly.gateway().list(range, signal),
     date: (slug, signal) => assembly.gateway().date(slug, signal),
     save: (id, date) => assembly.gateway().save(id, date),
     delete: (id) => assembly.gateway().delete(id),
