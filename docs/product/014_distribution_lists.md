@@ -61,8 +61,11 @@ A Rundbrief goes either to one Verteiler or to a selection of statuses
 
 ### Rules per status and position decide who is on a Verteiler
 
-A Verteiler has a name and a rule for every status. The
-rule says whether a member of the status is on the list and who may
+A Verteiler has a name, an optional description of one line, such as
+"Semesterzeitung als PDF per Mail statt gedruckt per Post.", and a rule
+for every status. The description appears in profiles and when writing
+a Rundbrief, so members know what a list means before they switch it.
+The rule says whether a member of the status is on the list and who may
 change it:
 
 | Rule | On the list | The member may change it | Changed by hand |
@@ -118,9 +121,11 @@ later status or position allows "Von Hand".
 
 ### Members choose their Verteiler in their profile
 
-The profile has a section "Verteiler" (ADR 036). It lists every
-Verteiler whose rule for the member is not "Nie", except
-hidden ones:
+The profile has a section "Verteiler" (ADR 036). It appears on the
+member's own profile and, for whoever holds "Verteiler-Mitglieder
+verwalten", on every member's profile; nobody else sees which lists a
+member is on. It lists every Verteiler whose rule for the member is not
+"Nie", except hidden ones, each with its description:
 
 - "Abmeldbar" and "Anmeldbar" show a switch.
 - "Immer" shows "Du bist auf diesem Verteiler." without a switch.
@@ -136,11 +141,11 @@ regions does not return.
 
 ### Verteiler are set up in the management area
 
-"Verwaltung › Verteiler" lists the Verteiler with their
-number of members. Whoever holds "Verteiler einrichten" creates,
-renames, hides, and deletes Verteiler and sets their rules per status
-and position. A hidden
-Verteiler is missing from profiles only; Rundbriefe can still go to it.
+"Verwaltung › Verteiler" lists the Verteiler with their number of
+members, for whoever holds "Verteiler ansehen". Whoever holds "Verteiler
+einrichten" creates, renames, hides, and deletes Verteiler and sets
+their rules per status and position. A hidden Verteiler is missing from
+profiles only; Rundbriefe can still go to it.
 
 Deleting a Verteiler deletes the choices of its members and what was
 added by hand. It asks for confirmation with the number of members.
@@ -156,16 +161,21 @@ The permission applies to every Verteiler. An association that gives
 it to its Kassenwart for the Bierkasse lets him maintain every other
 Verteiler with rule "Von Hand" as well.
 
-### Three permissions
+### Four permissions
 
 | Permission | Allows |
 |---|---|
+| "Verteiler ansehen" (`distributionLists.view`) | Seeing the Verteiler, their rules, and who is on them |
 | "Verteiler einrichten" (`distributionLists.manage`) | Creating, renaming, hiding, and deleting Verteiler and setting their rules |
 | "Verteiler-Mitglieder verwalten" (`distributionLists.members.manage`) | Adding and removing people by hand on every Verteiler |
 | "Eigene Verteiler wählen" (`distributionLists.own.manage`) | Joining and leaving Verteiler in the own profile where the rule allows it |
 
+"Verteiler einrichten" and "Verteiler-Mitglieder verwalten" each
+include "Verteiler ansehen".
+
 Sending a Rundbrief to a Verteiler needs only "Rundbriefe senden"
-(PRD 010), for every Verteiler.
+(PRD 010), for every Verteiler: KCMS lends the writer "Verteiler
+ansehen" for reading the chosen list and its members (ADR 027).
 
 ## Alternative Solutions Considered
 
@@ -198,13 +208,16 @@ Sending a Rundbrief to a Verteiler needs only "Rundbriefe senden"
 ## Scope
 
 -   In scope: Verteiler with rules per status and position, hidden
-    Verteiler, the profile section, adding by hand, and the three
-    permissions.
+    Verteiler, descriptions, the profile section, adding by hand, and
+    the four permissions.
 -   Deferred:
     -   an address export of the members not on a Verteiler, such as
         the print run of the semester publication (follow-up PRD)
     -   personalized mails, such as a drinks bill per person
     -   Verteiler as groups for access to files (ADR 036)
+    -   an overview of the rules of all Verteiler in one table
+    -   adding people by hand from the member record in the
+        management area
 
 ## Deferred to TDD
 
