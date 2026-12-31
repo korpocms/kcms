@@ -21,9 +21,10 @@ export function useFurtherDates(dateHref: (slug: string) => string) {
   const facade = useChargierenFacade();
   const texts = useFurtherDateTexts();
   const [openSlug, setOpenSlug] = useState<string>();
+  const onClose = () => setOpenSlug(undefined);
   return {
     openSlug,
-    onClose: () => setOpenSlug(undefined),
+    onClose,
     dates: {
       read: (range: DayRangeEntry) =>
         furtherDatesRead(facade, range, (list) =>
@@ -34,7 +35,7 @@ export function useFurtherDates(dateHref: (slug: string) => string) {
       failedText: texts.failedText,
       openHref: openSlug === undefined ? undefined : dateHref(openSlug),
       onOpen: setOpenSlug,
-      onClose: () => setOpenSlug(undefined),
+      onClose,
     },
   };
 }
