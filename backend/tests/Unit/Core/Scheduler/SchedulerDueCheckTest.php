@@ -88,6 +88,23 @@ final class SchedulerDueCheckTest extends TestCase
         self::assertTrue($this->scheduler()->isDue());
     }
 
+    public function testBegunWorkContinuesWhileCronRuns(): void
+    {
+        $this->cache($this->now, cronSeenAt: $this->now, moreWork: true);
+        self::assertTrue($this->scheduler()->isDue());
+
+        $this->cache($this->now + 1, cronSeenAt: $this->now, moreWork: true);
+        self::assertFalse($this->scheduler()->isDue());
+    }
+
+    public function testARequestedJobMakesWorkDueAtOnce(): void
+    {
+        $this->cache($this->now + 60, cronSeenAt: $this->now);
+        $this->scheduler()->runSoon(ExpiryJob::ID);
+
+        self::assertTrue($this->scheduler()->isDue());
+    }
+
     public function testAnUnwritableDueFileFailsTheCronRunAndIsLogged(): void
     {
         // A file where the tmp directory belongs: the due file cannot be written.
@@ -136,12 +153,13 @@ final class SchedulerDueCheckTest extends TestCase
         );
     }
 
-    private function cache(int $nextDueAt, ?string $jobs = null, ?int $cronSeenAt = null): void
+    private function cache(int $nextDueAt, ?string $jobs = null, ?int $cronSeenAt = null, bool $moreWork = false): void
     {
         self::assertNull(new ConfigurationStore($this->temporary->path.'/tmp')->write('scheduler', [
             'nextDueAt' => $nextDueAt,
             'jobs' => $jobs ?? Schedule::fingerprint([ExpiryJob::ID => ExpiryJob::INTERVAL_SECONDS]),
             'cronSeenAt' => $cronSeenAt,
+            'moreWork' => $moreWork,
         ]));
     }
 }

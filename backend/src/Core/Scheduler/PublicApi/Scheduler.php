@@ -15,6 +15,7 @@ use Kcms\Core\Scheduler\Internal\DueFile;
 use Kcms\Core\Scheduler\Internal\JobState;
 use Kcms\Core\Scheduler\Internal\JobStateStore;
 use Kcms\Core\Scheduler\Internal\ReadJobStatesFailure;
+use Kcms\Core\Scheduler\Internal\RequestedJobs;
 use Kcms\Core\Scheduler\Internal\RetryDelay;
 use Kcms\Core\Scheduler\Internal\RunnerLock;
 use Kcms\Core\Scheduler\Internal\Schedule;
@@ -26,7 +27,7 @@ use Psr\Log\LoggerInterface;
  * v1/system.tick, and the cron script, call runDueWork(); the scheduler
  * decides whether anything is due, takes the lock, and runs the due jobs
  * within the time budget. runJobs() forces named jobs to run now, due or
- * not.
+ * not; runSoon() leaves a job to the next trigger.
  *
  * The due check of a request reads one cached timestamp from the data
  * directory and does nothing else while no job is due. The job states in
@@ -40,7 +41,7 @@ final class Scheduler
 
     /**
      * While cron has run within this time, request triggers leave the
-     * work to it.
+     * work to it, except work that was begun or requested.
      */
     public const int CRON_BACKOFF_SECONDS = 3600;
 
@@ -60,6 +61,8 @@ final class Scheduler
     private readonly array $jobs;
 
     private readonly DueFile $dueFile;
+
+    private readonly RequestedJobs $requested;
 
     private readonly JobStateStore $states;
 
@@ -90,7 +93,9 @@ final class Scheduler
             $ids[$job->id()] = true;
         }
         $this->jobs = $jobs;
-        $this->dueFile = new DueFile(new ConfigurationStore($paths->tmpDirectory()));
+        $files = new ConfigurationStore($paths->tmpDirectory());
+        $this->dueFile = new DueFile($files);
+        $this->requested = new RequestedJobs($files, $logger);
         $this->states = new JobStateStore($persistence, $logger);
         $this->lock = new RunnerLock($persistence, $logger);
     }
@@ -98,16 +103,21 @@ final class Scheduler
     /**
      * Whether a request trigger should run work: a job is due, the
      * registered jobs changed since the last run, or nothing is known yet.
-     * While cron runs, request triggers back off.
+     * While cron runs, request triggers back off, unless a job stopped
+     * with more work or was requested: an update must not wait for the
+     * next cron run in the middle of its pause (ADR 018).
      */
     public function isDue(): bool
     {
+        if ($this->requested->exist()) {
+            return true;
+        }
         $due = $this->dueFile->read();
         if (null === $due || Schedule::fingerprint($this->intervals()) !== $due['jobs']) {
             return true;
         }
         $now = $this->now();
-        if (null !== $due['cronSeenAt'] && $now - $due['cronSeenAt'] < self::CRON_BACKOFF_SECONDS) {
+        if (!$due['moreWork'] && null !== $due['cronSeenAt'] && $now - $due['cronSeenAt'] < self::CRON_BACKOFF_SECONDS) {
             return false;
         }
 
@@ -130,8 +140,8 @@ final class Scheduler
             $now = $this->now();
             $due = $this->dueFile->read();
             $fingerprint = Schedule::fingerprint($this->intervals());
-            $isDue = null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
-            $failure = $this->dueFile->write($isDue ? $now : $due['nextDueAt'], $fingerprint, $now);
+            $isDue = $this->requested->exist() || null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
+            $failure = $this->dueFile->write($isDue ? $now : $due['nextDueAt'], $fingerprint, $now, $due['moreWork'] ?? false);
             if (null !== $failure) {
                 return $this->failed($trigger, false, $failure);
             }
@@ -142,7 +152,7 @@ final class Scheduler
             return new RunReport(RunStatus::NotDue);
         }
 
-        return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states));
+        return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states, $this->requested->take()));
     }
 
     /**
@@ -175,6 +185,17 @@ final class Scheduler
         }
 
         return $this->run($budget ?? $this->defaultBudget(), Trigger::Manual, static fn (): array => $selected, forced: true);
+    }
+
+    /**
+     * Leaves the job to the next trigger, which runs it due or not, also
+     * while cron runs. For work that cannot wait for its interval when
+     * runJobs() finds the lock taken: the run that holds it may have
+     * passed the job already.
+     */
+    public function runSoon(string $jobId): void
+    {
+        $this->requested->add($jobId);
     }
 
     /**
@@ -226,7 +247,12 @@ final class Scheduler
                 return $this->failed($trigger, $forced, $failure);
             }
         }
-        $failure = $this->dueFile->write(Schedule::nextDueAt($this->intervals(), $states, $this->now()), Schedule::fingerprint($this->intervals()), $this->dueFile->read()['cronSeenAt'] ?? null);
+        $now = $this->now();
+        $nextDueAt = Schedule::nextDueAt($this->intervals(), $states, $now);
+        $due = $this->dueFile->read();
+        // A job this run did not reach may still have more work.
+        $moreWork = array_any($runs, static fn (JobRun $run): bool => JobOutcome::MoreWork === $run->outcome) || (($due['moreWork'] ?? false) && $nextDueAt <= $now);
+        $failure = $this->dueFile->write($nextDueAt, Schedule::fingerprint($this->intervals()), $due['cronSeenAt'] ?? null, $moreWork);
         if (null !== $failure) {
             return $this->failed($trigger, $forced, $failure);
         }
@@ -288,12 +314,13 @@ final class Scheduler
 
     /**
      * @param array<string, JobState> $states
+     * @param list<string>            $requested the IDs of the jobs to run although they are not due
      *
      * @return list<Job>
      */
-    private function dueJobs(array $states): array
+    private function dueJobs(array $states, array $requested): array
     {
-        $due = Schedule::dueJobIds($this->intervals(), $states, $this->now());
+        $due = [...Schedule::dueJobIds($this->intervals(), $states, $this->now()), ...$requested];
 
         return array_values(array_filter($this->jobs, static fn (Job $job): bool => in_array($job->id(), $due, true)));
     }
@@ -355,7 +382,7 @@ final class Scheduler
     private function pauseAfterFailure(): void
     {
         $due = $this->dueFile->read();
-        $failure = $this->dueFile->write($this->now() + self::FAILURE_PAUSE_SECONDS, Schedule::fingerprint($this->intervals()), $due['cronSeenAt'] ?? null);
+        $failure = $this->dueFile->write($this->now() + self::FAILURE_PAUSE_SECONDS, Schedule::fingerprint($this->intervals()), $due['cronSeenAt'] ?? null, $due['moreWork'] ?? false);
         if (null !== $failure) {
             $this->logger->error('Scheduler due time not written', ['failure' => $failure]);
         }

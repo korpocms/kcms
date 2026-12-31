@@ -208,7 +208,15 @@ Proposed overnight, pending review:
     due jobs still run. A bug, an `Unrecoverable`, is not caught by the
     scheduler: it ends the run after the lock is released.
 -   **Cron back-off:** while cron has run within the last hour, request
-    triggers leave the work to it.
+    triggers leave the work to it. This does not hold for begun work and
+    requested jobs: otherwise an update would stand still between two
+    cron runs, even during its pause.
+-   **Requested jobs:** `runSoon()` makes a job due at the next trigger,
+    whatever its interval, for example when an administrator starts an
+    update while another run holds the lock. The IDs are in
+    `tmp/scheduler-requested.php`, apart from the due time, because a
+    run writes the due time at its end and would forget a job requested
+    meanwhile. The due check reads this second small file too.
 -   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
     batches of 500. Declared tables: `core_log` (ADR 035),
     `core_mail_send_log` (ADR 031), `access_session`,
@@ -270,6 +278,10 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Run requested jobs at   Project stakeholders
+                          the next trigger;
+                          continue begun work
+                          while cron runs
   2026-12-29              Declare the messages    Project stakeholders
                           of the contact form as
                           expiring table
