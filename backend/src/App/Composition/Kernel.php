@@ -14,6 +14,7 @@ use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
+use Kcms\App\Workflows\AnyOrganizationReferences;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieContactRelations;
@@ -905,8 +906,10 @@ final class Kernel implements Entry
             $this->clock(),
             $this->security(),
             $this->log()->channel('organizations'),
-            // Lazy: building Chargieren needs this facade for its host directory.
-            new ChargierenOrganizationReferences($this->lazyChargieren(), $this->security()),
+            new AnyOrganizationReferences([
+                // Lazy: building Chargieren needs this facade for its host directory.
+                new ChargierenOrganizationReferences($this->lazyChargieren(), $this->security()),
+            ]),
         );
     }
 
