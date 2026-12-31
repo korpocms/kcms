@@ -10,6 +10,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Affiliations\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Affiliations\Domain\Extensions\MembersFailure;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
@@ -55,10 +56,29 @@ final class AffiliationsDirectoriesTest extends TestCase
     {
         $denials = new RecordingLogger();
         $security = self::security(['affiliations.all.view', 'affiliations.own.view'], $denials);
-        $members = new MembersAffiliationsDirectory(new MembersFacade(self::persistence(), new FrozenClock(), $security, new NullLogger()));
+        $members = self::members($security);
 
         self::assertSame(IsVisibleFailure::Failed, $members->isVisible('m-1'), 'The database cannot be reached.');
         self::assertNotContains('Permissions delegated', array_column($denials->records, 'message'));
+    }
+
+    public function testSeeingEveryMembershipLendsReadingTheNames(): void
+    {
+        $denials = new RecordingLogger();
+        $security = self::security(['affiliations.all.view'], $denials);
+
+        self::assertSame(MembersFailure::Failed, self::members($security)->members(), 'The database cannot be reached.');
+        self::assertSame(['Permissions delegated'], array_column($denials->records, 'message'), 'No permission was denied.');
+        self::assertSame(['affiliations.all.view'], $security->principal()->permissionNames, 'The loan ends with the call.');
+    }
+
+    public function testSeeingTheOwnMembershipsLendsNoNames(): void
+    {
+        $denials = new RecordingLogger();
+        $security = self::security(['affiliations.own.view', 'members.view'], $denials);
+
+        self::assertSame(MembersFailure::Failed, self::members($security)->members());
+        self::assertSame(['Permission denied'], array_column($denials->records, 'message'));
     }
 
     /**
@@ -70,6 +90,11 @@ final class AffiliationsDirectoriesTest extends TestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
 
         return $security;
+    }
+
+    private static function members(Security $security): MembersAffiliationsDirectory
+    {
+        return new MembersAffiliationsDirectory(new MembersFacade(self::persistence(), new FrozenClock(), $security, new NullLogger()), $security);
     }
 
     private static function organizations(Security $security): OrganizationsAffiliationsDirectory

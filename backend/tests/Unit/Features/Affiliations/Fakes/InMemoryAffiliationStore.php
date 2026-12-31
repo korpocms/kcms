@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Features\Affiliations\Fakes;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
@@ -24,6 +25,13 @@ final class InMemoryAffiliationStore implements AffiliationStore
         return $this->isUnavailable
             ? OfMemberFailure::DatabaseFailed
             : array_values(array_filter($this->affiliations, static fn (Affiliation $affiliation): bool => $affiliation->memberId === $memberId));
+    }
+
+    public function ofOrganization(string $organizationId): array|OfOrganizationFailure
+    {
+        return $this->isUnavailable
+            ? OfOrganizationFailure::DatabaseFailed
+            : array_values(array_filter($this->affiliations, static fn (Affiliation $affiliation): bool => $affiliation->organizationId === $organizationId));
     }
 
     public function replace(Affiliation $affiliation): ?ReplaceFailure

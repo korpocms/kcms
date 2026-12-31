@@ -17,13 +17,15 @@ final readonly class Affiliation
     public array $steps;
 
     /**
-     * @param list<Step> $steps none if only the membership itself is known
+     * @param list<Step> $steps   none if only the membership itself is known
+     * @param ?Semester  $endedIn the semester it ended in, or null while it lasts
      */
     public function __construct(
         public string $id,
         public string $memberId,
         public string $organizationId,
         array $steps = [],
+        public ?Semester $endedIn = null,
     ) {
         usort($steps, static fn (Step $a, Step $b): int => $a->semester->isAfter($b->semester) <=> $b->semester->isAfter($a->semester));
         $this->steps = $steps;

@@ -91,6 +91,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/AffiliationsForbiddenOrNotPermitted"
+  /v1/affiliations.organization.members:
+    post:
+      operationId: v1/affiliations.organization.members
+      summary: List the members who belong to an organization.
+      description: >-
+        The members with a membership in the organization, first those it lasts for, then those it ended for, each by name; none for an unknown organization. The members are named without needing members.view, but those who left or died are listed only for callers who hold it. Needs affiliations.all.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliationsOrganizationReference"
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliationsOrganizationMembers"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AffiliationsForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -228,6 +253,55 @@ components:
             $ref: "#/components/schemas/AffiliationOrganization"
       required:
         - organizations
+      additionalProperties: false
+    AffiliationsOrganizationReference:
+      type: object
+      description: Whose members to list.
+      properties:
+        organizationId:
+          type: string
+          description: The organization of the register.
+          minLength: 1
+          maxLength: 36
+      required:
+        - organizationId
+      additionalProperties: false
+    AffiliationsOrganizationMembers:
+      type: object
+      description: The members who belong, or belonged, to an organization.
+      properties:
+        members:
+          type: array
+          description: First those whose membership lasts, then those whose ended, each by name.
+          items:
+            $ref: "#/components/schemas/AffiliationsOrganizationMember"
+      required:
+        - members
+      additionalProperties: false
+    AffiliationsOrganizationMember:
+      type: object
+      description: A member who belongs, or belonged, to an organization.
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+        steps:
+          type: array
+          description: By semester; those of the same semester in the order they were entered.
+          items:
+            $ref: "#/components/schemas/AffiliationStep"
+        endedIn:
+          type:
+            - string
+            - "null"
+          description: The semester the membership ended in, such as 2014W for WS 2014/15, or null while it lasts.
+          pattern: "^[0-9]{4}[SW]$"
+      required:
+        - memberId
+        - name
+        - steps
+        - endedIn
       additionalProperties: false
     AffiliationOrganization:
       type: object

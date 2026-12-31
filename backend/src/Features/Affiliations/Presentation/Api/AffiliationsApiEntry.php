@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Affiliations\Presentation\Api\Controllers\ChoicesController;
+use Kcms\Features\Affiliations\Presentation\Api\Controllers\OrganizationMembersController;
 use Kcms\Features\Affiliations\Presentation\Api\Controllers\ProfileGetController;
 use Kcms\Features\Affiliations\Presentation\Api\Controllers\SaveController;
 
@@ -25,5 +26,6 @@ final readonly class AffiliationsApiEntry implements ApiRoutes
         $operations->register('v1/affiliations.profile.get', fn (): OperationHandler => new ProfileGetController($this->affiliations));
         $operations->register('v1/affiliations.save', fn (): OperationHandler => new SaveController($this->affiliations));
         $operations->register('v1/affiliations.choices', fn (): OperationHandler => new ChoicesController($this->affiliations));
+        $operations->register('v1/affiliations.organization.members', fn (): OperationHandler => new OrganizationMembersController($this->affiliations));
     }
 }

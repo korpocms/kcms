@@ -8,6 +8,7 @@ use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure as StoreRefersToFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
@@ -29,6 +30,19 @@ final readonly class AffiliationService
         $affiliations = $this->store->ofMember($memberId);
 
         return $affiliations instanceof OfMemberFailure ? AffiliationsOfFailure::DatabaseFailed : $affiliations;
+    }
+
+    /**
+     * The affiliations of every member with the organization.
+     *
+     * @return AffiliationsInFailure|list<Affiliation>
+     */
+    #[\NoDiscard]
+    public function affiliationsIn(string $organizationId): AffiliationsInFailure|array
+    {
+        $affiliations = $this->store->ofOrganization($organizationId);
+
+        return $affiliations instanceof OfOrganizationFailure ? AffiliationsInFailure::DatabaseFailed : $affiliations;
     }
 
     /**

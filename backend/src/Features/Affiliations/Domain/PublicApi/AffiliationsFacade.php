@@ -11,9 +11,11 @@ use Kcms\Features\Affiliations\Domain\Extensions\DirectoryColours;
 use Kcms\Features\Affiliations\Domain\Extensions\DirectoryOrganization;
 use Kcms\Features\Affiliations\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Affiliations\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Affiliations\Domain\Extensions\MembersFailure;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationDirectory;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
+use Kcms\Features\Affiliations\Domain\Internal\AffiliationsInFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
 use Kcms\Features\Affiliations\Domain\Internal\Assembly\AffiliationsAssembly;
 use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
@@ -126,6 +128,48 @@ final class AffiliationsFacade
         $organizations = $this->organizations->organizations();
 
         return $organizations instanceof OrganizationsFailure ? ChoicesUnavailable::OrganizationsUnavailable : array_map(self::organization(...), $organizations);
+    }
+
+    /**
+     * The members who belong to the organization, then those who belonged
+     * to it, each by name; none for an unknown organization. Members the
+     * directory does not name are left out, such as those who left or
+     * died for a caller who may not see them. Needs affiliations.all.view.
+     *
+     * @return list<OrganizationMemberView>|MembersOfFailure
+     */
+    #[\NoDiscard]
+    public function membersOf(string $organizationId): array|MembersOfFailure
+    {
+        $denied = $this->security->require(AffiliationsPermission::AllView);
+        if (null !== $denied) {
+            return new MembersOfDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return MembersOfUnavailable::MembersUnavailable;
+        }
+        $affiliations = $this->assembly()->affiliations()->affiliationsIn($organizationId);
+        if ($affiliations instanceof AffiliationsInFailure) {
+            return MembersOfUnavailable::DatabaseFailed;
+        }
+        $byMember = array_column($affiliations, null, 'memberId');
+        $current = [];
+        $ended = [];
+        foreach ($members as $member) {
+            $affiliation = $byMember[$member->id] ?? null;
+            if (null === $affiliation) {
+                continue;
+            }
+            $view = new OrganizationMemberView($member->id, $member->name, self::steps($affiliation), $affiliation->endedIn?->value);
+            if (null === $affiliation->endedIn) {
+                $current[] = $view;
+            } else {
+                $ended[] = $view;
+            }
+        }
+
+        return [...$current, ...$ended];
     }
 
     /**

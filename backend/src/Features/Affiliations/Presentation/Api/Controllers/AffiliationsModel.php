@@ -10,6 +10,7 @@ use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsView;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ColoursView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ColourView;
+use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationMemberView;
 use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationView;
 use Kcms\Features\Affiliations\Domain\PublicApi\StepRefused;
 use Kcms\Features\Affiliations\Domain\PublicApi\StepRejection;
@@ -22,6 +23,7 @@ use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganizationCo
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganizationColoursPercussionBottom;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationOrganizationColoursPercussionTop;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationsErrorCode;
+use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationsOrganizationMember;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationsProfile;
 use Kcms\Features\Affiliations\Presentation\Api\Models\AffiliationStep;
 
@@ -39,7 +41,7 @@ final class AffiliationsModel
                 static fn (AffiliationView $affiliation): Affiliation => new Affiliation(
                     $affiliation->id,
                     self::organization($affiliation->organization),
-                    array_map(static fn (StepView $step): AffiliationStep => new AffiliationStep($step->semester, $step->title, $step->note), $affiliation->steps),
+                    self::stepModels($affiliation->steps),
                 ),
                 $view->affiliations,
             ),
@@ -60,6 +62,16 @@ final class AffiliationsModel
     public static function organization(OrganizationView $organization): AffiliationOrganization
     {
         return new AffiliationOrganization($organization->id, $organization->name, null === $organization->colours ? null : self::colours($organization->colours));
+    }
+
+    public static function member(OrganizationMemberView $member): AffiliationsOrganizationMember
+    {
+        return new AffiliationsOrganizationMember(
+            $member->memberId,
+            $member->name,
+            self::stepModels($member->steps),
+            $member->endedIn,
+        );
     }
 
     public static function unknownMember(): Problem
@@ -91,6 +103,16 @@ final class AffiliationsModel
             StepRejection::TitleInvalid => new RequestViolation("{$step}/title", 'The title has 1 to 100 characters and is not blank.'),
             StepRejection::NoteTooLong => new RequestViolation("{$step}/note", 'The note has at most 500 characters.'),
         }]);
+    }
+
+    /**
+     * @param list<StepView> $steps
+     *
+     * @return list<AffiliationStep>
+     */
+    private static function stepModels(array $steps): array
+    {
+        return array_map(static fn (StepView $step): AffiliationStep => new AffiliationStep($step->semester, $step->title, $step->note), $steps);
     }
 
     private static function colours(ColoursView $colours): AffiliationOrganizationColours

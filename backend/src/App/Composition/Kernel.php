@@ -964,8 +964,9 @@ final class Kernel implements Entry
 
     /**
      * The Affiliations facade, or null while no database is configured. It
-     * asks the Members feature whether a member exists and gets the names
-     * and colours of the organizations from the Organizations feature.
+     * asks the Members feature whether a member exists and for the names of
+     * members, and gets the names and colours of the organizations from the
+     * Organizations feature.
      */
     public function affiliations(): ?AffiliationsFacade
     {
@@ -977,7 +978,7 @@ final class Kernel implements Entry
             $persistence,
             $this->security(),
             $this->log()->channel('affiliations'),
-            new MembersAffiliationsDirectory($members),
+            new MembersAffiliationsDirectory($members, $this->security()),
             new OrganizationsAffiliationsDirectory($organizations, $this->security()),
         );
     }

@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Features\Affiliations\Domain\Internal;
 
 use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationService;
+use Kcms\Features\Affiliations\Domain\Internal\AffiliationsInFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
 use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
 use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure;
@@ -34,6 +35,9 @@ final class AffiliationServiceTest extends TestCase
         self::assertIsArray($affiliations);
         self::assertSame(['o-1', 'o-2'], array_map(static fn (Affiliation $affiliation): string => $affiliation->organizationId, $affiliations));
         self::assertCount(3, $store->affiliations);
+        $members = $service->affiliationsIn('o-1');
+        self::assertIsArray($members);
+        self::assertSame(['m-1', 'm-2'], array_map(static fn (Affiliation $affiliation): string => $affiliation->memberId, $members));
         self::assertMatchesRegularExpression('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/', $affiliations[0]->id);
     }
 
@@ -87,6 +91,7 @@ final class AffiliationServiceTest extends TestCase
 
         self::assertSame(AddFailure::DatabaseFailed, $service->add('m-1', 'o-1', []));
         self::assertSame(AffiliationsOfFailure::DatabaseFailed, $service->affiliationsOf('m-1'));
+        self::assertSame(AffiliationsInFailure::DatabaseFailed, $service->affiliationsIn('o-1'));
         self::assertSame(ForgetFailure::DatabaseFailed, $service->forget('m-1'));
         self::assertSame(RefersToFailure::DatabaseFailed, $service->refersTo('o-1'));
     }

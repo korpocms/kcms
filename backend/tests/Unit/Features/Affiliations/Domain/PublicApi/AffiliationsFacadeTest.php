@@ -10,12 +10,15 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Affiliations\Domain\Extensions\DirectoryOrganization;
 use Kcms\Features\Affiliations\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Affiliations\Domain\Extensions\MembersFailure;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesUnavailable;
 use Kcms\Features\Affiliations\Domain\PublicApi\ForgetMemberDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\ForgetMemberUnavailable;
+use Kcms\Features\Affiliations\Domain\PublicApi\MembersOfDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\MembersOfUnavailable;
 use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\ProfileRefused;
@@ -80,6 +83,8 @@ final class AffiliationsFacadeTest extends TestCase
 
         yield 'choices' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'membersOf' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->membersOf('o-1')) instanceof MembersOfDenied ? $denied->principalIsAnonymous : null];
+
         yield 'forgetMember' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->forgetMember('m-1')) instanceof ForgetMemberDenied ? $denied->principalIsAnonymous : null];
 
         yield 'refersTo' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->refersTo('o-1')) instanceof RefersToDenied ? $denied->principalIsAnonymous : null];
@@ -105,11 +110,12 @@ final class AffiliationsFacadeTest extends TestCase
         self::assertEquals([new OrganizationView('o-1', 'AV Alania Bonn', null)], $facade->choices());
     }
 
-    public function testForgettingAndReferringNeedThePermissionForEveryMember(): void
+    public function testWhatConcernsEveryMemberNeedsThePermissionForEveryMember(): void
     {
         $own = self::facade(['affiliations.own.manage', 'affiliations.own.view'], new StubDirectories());
 
         self::assertEquals(new ForgetMemberDenied(false), $own->forgetMember('m-1'));
+        self::assertEquals(new MembersOfDenied(false), $own->membersOf('o-1'));
         self::assertEquals(new RefersToDenied(false), $own->refersTo('o-1'));
         self::assertEquals(new ForgetMemberDenied(false), self::facade(['affiliations.all.view'], new StubDirectories())->forgetMember('m-1'));
     }
@@ -135,6 +141,7 @@ final class AffiliationsFacadeTest extends TestCase
         $facade = self::facade(self::ALL, $directories);
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
         self::assertSame(SaveUnavailable::DatabaseFailed, $facade->save('m-1', 'o-1', []));
+        self::assertSame(MembersOfUnavailable::DatabaseFailed, $facade->membersOf('o-1'));
         self::assertSame(ForgetMemberUnavailable::DatabaseFailed, $facade->forgetMember('m-1'));
         self::assertSame(RefersToUnavailable::DatabaseFailed, $facade->refersTo('o-1'));
 
@@ -142,6 +149,9 @@ final class AffiliationsFacadeTest extends TestCase
         self::assertSame(ProfileUnavailable::OrganizationsUnavailable, $facade->profile('m-1'));
         self::assertSame(SaveUnavailable::OrganizationsUnavailable, $facade->save('m-1', 'o-1', []));
         self::assertSame(ChoicesUnavailable::OrganizationsUnavailable, $facade->choices());
+
+        $directories->members = MembersFailure::Failed;
+        self::assertSame(MembersOfUnavailable::MembersUnavailable, $facade->membersOf('o-1'));
 
         $directories->isVisible = IsVisibleFailure::Failed;
         self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-1'));

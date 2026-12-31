@@ -21,12 +21,15 @@ use Kcms\Features\Affiliations\DataAccess\SqlAffiliationStore;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsPermission;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\ColoursView;
+use Kcms\Features\Affiliations\Domain\PublicApi\MembersOfDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationMemberView;
 use Kcms\Features\Affiliations\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
@@ -118,6 +121,7 @@ final class AffiliationsApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/affiliations.profile.get', ['memberId' => 'unknown'])->status);
         self::assertSame(401, $this->call('v1/affiliations.save', ['memberId' => 'unknown', 'organizationId' => self::ALANIA, 'steps' => []])->status);
         self::assertSame(401, $this->call('v1/affiliations.choices', [])->status);
+        self::assertSame(401, $this->call('v1/affiliations.organization.members', ['organizationId' => self::ALANIA])->status);
     }
 
     public function testAMembershipIsRecordedAndShown(): void
@@ -260,6 +264,7 @@ final class AffiliationsApiTest extends DatabaseTestCase
             self::assertSame($changes ? 1 : 0, $this->storedFor($member), 'What is denied changes nothing.');
         }
         self::assertSame($own[1], !$facade->choices() instanceof ChoicesDenied);
+        self::assertSame($other[0], !$facade->membersOf(self::ALANIA) instanceof MembersOfDenied, 'The list shows every member.');
     }
 
     /**
@@ -276,6 +281,49 @@ final class AffiliationsApiTest extends DatabaseTestCase
         yield 'all.view' => [AffiliationsPermission::AllView, [true, false], [true, false]];
 
         yield 'all.manage' => [AffiliationsPermission::AllManage, [true, true], [true, true]];
+    }
+
+    public function testAnOrganizationListsItsMembers(): void
+    {
+        $this->organizations();
+        $ended = $this->member('Anton', 'Alt');
+        $second = $this->member('Fritz', 'Fux');
+        $first = $this->member('Zeno', 'Bursch');
+        foreach ([$ended, $second, $first] as $member) {
+            self::assertSame(200, $this->save($member, self::ALANIA, [self::step('2016S', 'Burschung'), self::step('2014W', 'Rezeption', 'In Bonn')])->status);
+        }
+        self::assertSame(200, $this->save($this->member('Otto', 'Orts'), self::KLEEBLATT)->status);
+        $this->end($ended, '2017S');
+
+        $steps = [self::step('2014W', 'Rezeption', 'In Bonn'), self::step('2016S', 'Burschung')];
+        self::assertSame(
+            ['members' => [
+                ['memberId' => $first, 'name' => 'Zeno Bursch', 'steps' => $steps, 'endedIn' => null],
+                ['memberId' => $second, 'name' => 'Fritz Fux', 'steps' => $steps, 'endedIn' => null],
+                ['memberId' => $ended, 'name' => 'Anton Alt', 'steps' => $steps, 'endedIn' => '2017S'],
+            ]],
+            self::body($this->members(self::ALANIA)),
+            'By last name, ended memberships last.',
+        );
+        self::assertSame(['members' => []], self::body($this->members('unknown')));
+        self::assertSame(400, $this->members('')->status);
+    }
+
+    public function testFormerMembersAreListedOnlyForWhoMaySeeThem(): void
+    {
+        $this->organizations();
+        $current = $this->member('Fritz', 'Fux');
+        $left = $this->member('Emil', 'Ehemalig');
+        $died = $this->member('Otto', 'Verstorben');
+        foreach ([$current, $left, $died] as $member) {
+            self::assertSame(200, $this->save($member, self::ALANIA)->status);
+        }
+        self::assertSame(200, $this->call('v1/members.dates.save', ['memberId' => $left, 'leftAt' => '2020-01-01', 'diedAt' => null], $this->token)->status);
+        self::assertSame(200, $this->call('v1/members.dates.save', ['memberId' => $died, 'leftAt' => null, 'diedAt' => '2020-01-01'], $this->token)->status);
+        $viewer = self::with(AffiliationsPermission::AllView);
+
+        self::assertSame([$current], self::memberIds($this->facade($viewer)), 'The lent members.view does not show them.');
+        self::assertSame([$left, $current, $died], self::memberIds($this->facade([...$viewer, 'members.view'])));
     }
 
     public function testTheOrganizationIsShownWithoutTheRightToSeeTheRegister(): void
@@ -357,6 +405,37 @@ final class AffiliationsApiTest extends DatabaseTestCase
         $this->persistence->connection()->executeStatement("UPDATE affiliations_step SET semester = '2014X' WHERE affiliation_id = ?", [$affiliation->id]);
 
         self::assertSame(OfMemberFailure::CorruptRecord, $store->ofMember($member));
+        self::assertSame(OfOrganizationFailure::CorruptRecord, $store->ofOrganization(self::ALANIA));
+    }
+
+    public function testACorruptEndIsAFailure(): void
+    {
+        $member = $this->member('Fritz', 'Fux');
+        $store = new SqlAffiliationStore($this->persistence, new NullLogger());
+        self::assertNull($store->replace(new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA)));
+        $this->end($member, '2014X');
+
+        self::assertSame(OfMemberFailure::CorruptRecord, $store->ofMember($member));
+        self::assertSame(OfOrganizationFailure::CorruptRecord, $store->ofOrganization(self::ALANIA));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function memberIds(AffiliationsFacade $facade): array
+    {
+        $members = $facade->membersOf(self::ALANIA);
+        self::assertIsArray($members);
+
+        return array_map(static fn (OrganizationMemberView $member): string => $member->memberId, $members);
+    }
+
+    /**
+     * Ends every membership of the member in the semester.
+     */
+    private function end(string $member, string $semester): void
+    {
+        $this->persistence->connection()->executeStatement('UPDATE affiliations_affiliation SET ended_in = ? WHERE member_id = ?', [$semester, $member]);
     }
 
     private static function parsed(string $semester, string $title, ?string $note = null): Step
@@ -392,7 +471,7 @@ final class AffiliationsApiTest extends DatabaseTestCase
             $this->persistence,
             $security,
             new NullLogger(),
-            new MembersAffiliationsDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())),
+            new MembersAffiliationsDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
             new OrganizationsAffiliationsDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences()), $security),
         );
     }
@@ -462,6 +541,11 @@ final class AffiliationsApiTest extends DatabaseTestCase
     private function profile(string $member): Response
     {
         return $this->call('v1/affiliations.profile.get', ['memberId' => $member], $this->token);
+    }
+
+    private function members(string $organization): Response
+    {
+        return $this->call('v1/affiliations.organization.members', ['organizationId' => $organization], $this->token);
     }
 
     /**

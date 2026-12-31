@@ -61,6 +61,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/affiliations.organization.members": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the members who belong to an organization.
+     * @description The members with a membership in the organization, first those it lasts for, then those it ended for, each by name; none for an unknown organization. The members are named without needing members.view, but those who left or died are listed only for callers who hold it. Needs affiliations.all.view.
+     */
+    readonly post: operations["v1/affiliations.organization.members"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -151,6 +171,25 @@ export interface components {
     readonly AffiliationsChoices: {
       /** @description Every organization of the register, by name. */
       readonly organizations: readonly components["schemas"]["AffiliationOrganization"][];
+    };
+    /** @description A member who belongs, or belonged, to an organization. */
+    readonly AffiliationsOrganizationMember: {
+      readonly memberId: string;
+      readonly name: string;
+      /** @description By semester; those of the same semester in the order they were entered. */
+      readonly steps: readonly components["schemas"]["AffiliationStep"][];
+      /** @description The semester the membership ended in, such as 2014W for WS 2014/15, or null while it lasts. */
+      readonly endedIn: string | null;
+    };
+    /** @description The members who belong, or belonged, to an organization. */
+    readonly AffiliationsOrganizationMembers: {
+      /** @description First those whose membership lasts, then those whose ended, each by name. */
+      readonly members: readonly components["schemas"]["AffiliationsOrganizationMember"][];
+    };
+    /** @description Whose members to list. */
+    readonly AffiliationsOrganizationReference: {
+      /** @description The organization of the register. */
+      readonly organizationId: string;
     };
     /** @description The memberships in other associations on a member's profile. */
     readonly AffiliationsProfile: {
@@ -312,6 +351,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["AffiliationsChoices"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AffiliationsForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/affiliations.organization.members": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AffiliationsOrganizationReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The members. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AffiliationsOrganizationMembers"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

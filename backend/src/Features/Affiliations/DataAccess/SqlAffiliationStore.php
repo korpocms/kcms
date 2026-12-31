@@ -11,10 +11,13 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\ParseSemesterFailure;
 use Kcms\Features\Affiliations\Domain\Model\ParseStepFailure;
+use Kcms\Features\Affiliations\Domain\Model\Semester;
 use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
@@ -39,19 +42,19 @@ final readonly class SqlAffiliationStore implements AffiliationStore
     #[\NoDiscard]
     public function ofMember(string $memberId): array|OfMemberFailure
     {
-        $rows = $this->persistence->fetchAll('SELECT id, member_id, organization_id FROM affiliations_affiliation WHERE member_id = ?', [$memberId]);
-        if ($rows instanceof FetchAllFailure) {
-            $this->logger->error('Affiliations of a member not read', ['failure' => $rows]);
+        return $this->affiliationsBy('member_id', $memberId);
+    }
 
-            return OfMemberFailure::DatabaseFailed;
-        }
+    #[\NoDiscard]
+    public function ofOrganization(string $organizationId): array|OfOrganizationFailure
+    {
+        $affiliations = $this->affiliationsBy('organization_id', $organizationId);
 
-        $steps = $this->stepsOfMember($memberId);
-        if ($steps instanceof OfMemberFailure) {
-            return $steps;
-        }
-
-        return array_map(static fn (array $row): Affiliation => self::affiliationOf($row, $steps), $rows);
+        return match ($affiliations) {
+            OfMemberFailure::DatabaseFailed => OfOrganizationFailure::DatabaseFailed,
+            OfMemberFailure::CorruptRecord => OfOrganizationFailure::CorruptRecord,
+            default => $affiliations,
+        };
     }
 
     #[\NoDiscard]
@@ -135,22 +138,57 @@ final readonly class SqlAffiliationStore implements AffiliationStore
     }
 
     /**
-     * The steps of every affiliation of the member in one query, by the
-     * ID of the affiliation, for ofMember().
+     * The affiliations whose column holds the ID, each with its steps, in
+     * two queries.
+     *
+     * @param 'member_id'|'organization_id' $column
+     *
+     * @return list<Affiliation>|OfMemberFailure
+     */
+    #[\NoDiscard]
+    private function affiliationsBy(string $column, string $id): array|OfMemberFailure
+    {
+        $rows = $this->persistence->fetchAll("SELECT id, member_id, organization_id, ended_in FROM affiliations_affiliation WHERE {$column} = ?", [$id]);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Affiliations not read', ['failure' => $rows, 'by' => $column]);
+
+            return OfMemberFailure::DatabaseFailed;
+        }
+        $steps = $this->stepsBy($column, $id);
+        if ($steps instanceof OfMemberFailure) {
+            return $steps;
+        }
+        $affiliations = [];
+        foreach ($rows as $row) {
+            $affiliation = $this->affiliationOf($row, $steps);
+            if ($affiliation instanceof OfMemberFailure) {
+                return $affiliation;
+            }
+            $affiliations[] = $affiliation;
+        }
+
+        return $affiliations;
+    }
+
+    /**
+     * The steps of those affiliations in one query, by the ID of the
+     * affiliation.
+     *
+     * @param 'member_id'|'organization_id' $column
      *
      * @return array<string, list<Step>>|OfMemberFailure
      */
     #[\NoDiscard]
-    private function stepsOfMember(string $memberId): array|OfMemberFailure
+    private function stepsBy(string $column, string $id): array|OfMemberFailure
     {
         $rows = $this->persistence->fetchAll(
-            'SELECT s.affiliation_id, s.semester, s.title, s.note FROM affiliations_step s
+            "SELECT s.affiliation_id, s.semester, s.title, s.note FROM affiliations_step s
                 JOIN affiliations_affiliation a ON a.id = s.affiliation_id
-                WHERE a.member_id = ? ORDER BY s.affiliation_id, s.position',
-            [$memberId],
+                WHERE a.{$column} = ? ORDER BY s.affiliation_id, s.position",
+            [$id],
         );
         if ($rows instanceof FetchAllFailure) {
-            $this->logger->error('Steps of the affiliations of a member not read', ['failure' => $rows]);
+            $this->logger->error('Steps of affiliations not read', ['failure' => $rows, 'by' => $column]);
 
             return OfMemberFailure::DatabaseFailed;
         }
@@ -188,15 +226,23 @@ final readonly class SqlAffiliationStore implements AffiliationStore
      * @param array<string, mixed>      $row
      * @param array<string, list<Step>> $steps by the ID of the affiliation
      */
-    private static function affiliationOf(array $row, array $steps): Affiliation
+    #[\NoDiscard]
+    private function affiliationOf(array $row, array $steps): Affiliation|OfMemberFailure
     {
         $id = $row['id'] ?? null;
         $memberId = $row['member_id'] ?? null;
         $organizationId = $row['organization_id'] ?? null;
-        if (!is_string($id) || !is_string($memberId) || !is_string($organizationId)) {
-            throw new Unrecoverable('the selected columns of affiliations_affiliation are strings: the query selects them and the schema declares them NOT NULL');
+        $endedIn = $row['ended_in'] ?? null;
+        if (!is_string($id) || !is_string($memberId) || !is_string($organizationId) || (null !== $endedIn && !is_string($endedIn))) {
+            throw new Unrecoverable('the selected columns of affiliations_affiliation are strings: the query selects them and the schema declares all but the end NOT NULL');
+        }
+        $end = null === $endedIn ? null : Semester::parse($endedIn);
+        if ($end instanceof ParseSemesterFailure) {
+            $this->logger->error('End of an affiliation is corrupt', ['failure' => $end, 'affiliation' => $id]);
+
+            return OfMemberFailure::CorruptRecord;
         }
 
-        return new Affiliation($id, $memberId, $organizationId, $steps[$id] ?? []);
+        return new Affiliation($id, $memberId, $organizationId, $steps[$id] ?? [], $end);
     }
 }
