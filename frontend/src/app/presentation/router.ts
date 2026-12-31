@@ -100,6 +100,8 @@ export type AppUser = {
   readonly syncsContacts: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */
   readonly managesFiles: boolean;
+  /** Whether their devices may open the Dateiablage: files.webdav. */
+  readonly mountsFiles: boolean;
   /** Whether they may see the albums of events: photos.view. */
   readonly seesPhotos: boolean;
   /** Whether they may see the Korporationsverzeichnis: organizations.view. */

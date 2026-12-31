@@ -58,6 +58,8 @@ export const appMessages = defineCatalog({
           "Deine Termine in der Kalender-App deiner Geräte. Änderungen kommen beim nächsten Abgleich an.",
         contactsAndCalendar:
           "Deine Termine in der Kalender-App deiner Geräte, dazu Namen, Telefonnummern, E-Mail-Adressen und Anschriften der Mitglieder in der Kontakte-App. Änderungen kommen beim nächsten Abgleich an.",
+        files:
+          "Alle deine Geräte, auch die schon eingerichteten, können außerdem die Dateien der Dateiablage öffnen, die du lesen darfst. Ein neues Gerät brauchst du dafür nur, wenn du das Gerätepasswort nicht mehr kennst.",
       },
     },
     manage: {

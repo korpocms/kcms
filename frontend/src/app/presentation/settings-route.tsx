@@ -14,10 +14,13 @@ import { appMessages } from "./messages/app-messages";
 
 const shell = getRouteApi("/shell");
 
+type DevicesMessages = (typeof appMessages)["de-DE"]["settings"]["devices"];
+
 /**
  * The settings of the signed-in user at /app/settings: the theme, which
  * this browser keeps, their personal calendar subscription, and the devices
- * that sync their calendar and, for those who may, the contacts.
+ * that sync their calendar and, for those who may, the contacts or open the
+ * Dateiablage.
  */
 export function SettingsRoute(): ReactElement {
   const { colorScheme, user } = shell.useRouteContext();
@@ -48,18 +51,36 @@ export function SettingsRoute(): ReactElement {
         },
         {
           title: messages.devices.title,
-          description: devicesDescription(user.syncsContacts, messages.devices),
-          fields: <DevicesSection syncsContacts={user.syncsContacts} />,
+          description: devicesDescription(user, messages.devices),
+          fields: (
+            <DevicesSection
+              syncsContacts={user.syncsContacts}
+              mountsFiles={user.mountsFiles}
+            />
+          ),
         },
       ]}
     />
   );
 }
 
-/** What the devices sync: contacts only for those who may. */
+/** What the devices get: contacts and files only for those who may. */
 function devicesDescription(
+  user: { readonly syncsContacts: boolean; readonly mountsFiles: boolean },
+  messages: DevicesMessages,
+): string {
+  const synced = syncDescription(user.syncsContacts, messages);
+  switch (user.mountsFiles) {
+    case true:
+      return `${synced} ${messages.files}`;
+    case false:
+      return synced;
+  }
+}
+
+function syncDescription(
   syncsContacts: boolean,
-  messages: { calendar: string; contactsAndCalendar: string },
+  messages: DevicesMessages,
 ): string {
   switch (syncsContacts) {
     case true:

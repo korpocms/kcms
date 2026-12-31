@@ -61,6 +61,7 @@ export type DevicesDialog =
       readonly username: string;
       readonly password: string;
       readonly davx5Link: string;
+      readonly filesAddress: string;
     }
   | {
       readonly kind: "revoking";
@@ -93,6 +94,8 @@ type Props = {
   state: DevicesState;
   /** Whether the devices get the contacts too, not only the calendar. */
   syncsContacts: boolean;
+  /** Whether the devices may open the Dateiablage too. */
+  mountsFiles: boolean;
   onAdd: () => void;
   onNameChange: (name: string) => void;
   onCreate: () => void;
@@ -102,9 +105,9 @@ type Props = {
 };
 
 /**
- * The devices that sync the calendar and, for those who may, the contacts,
- * each with a password of its own, as a section of the host's screen
- * (ADR 046).
+ * The devices that sync the calendar and, for those who may, the contacts
+ * (ADR 046) or open the Dateiablage (ADR 052), each with a password of its
+ * own, as a section of the host's screen.
  */
 export function DevicesView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).devices;
@@ -189,7 +192,7 @@ function overlay(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           isOpen={true}
           title={messages.addTitle}
-          description={messages.addDescription}
+          description={addDescription(props.mountsFiles, messages)}
           notice={creationNotice(dialog.problem, messages)}
           fields={
             <MolTextField
@@ -216,11 +219,7 @@ function overlay(props: Props, messages: Messages): ReactNode {
         <OrgConfirmDialog
           isOpen={true}
           title={messages.removeTitle(dialog.name)}
-          description={removeDescription(
-            dialog.notice,
-            props.syncsContacts,
-            messages,
-          )}
+          description={removeDescription(dialog.notice, props, messages)}
           confirmLabel={messages.remove}
           cancelLabel={messages.cancel}
           confirmState={props.state.busy}
@@ -266,6 +265,7 @@ function createdDialog(
           },
         ]}
       />
+      {syncTitle(props, messages)}
       {separateAccounts(props.syncsContacts, messages)}
       <OrgDescriptionList
         rows={[
@@ -286,8 +286,64 @@ function createdDialog(
           },
         ]}
       />
+      {filesSetup(dialog.filesAddress, props.mountsFiles, messages)}
     </AtomModal>
   );
+}
+
+/** Tells the sync from the drive, and so only shows next to it. */
+function syncTitle(props: Props, messages: Messages): ReactNode {
+  switch (props.mountsFiles) {
+    case true:
+      return (
+        <AtomText
+          text={whatSyncs(props.syncsContacts, messages)}
+          font="title"
+          element="h3"
+        />
+      );
+    case false:
+      return null;
+  }
+}
+
+function whatSyncs(syncsContacts: boolean, messages: Messages): string {
+  switch (syncsContacts) {
+    case true:
+      return messages.syncContactsAndCalendar;
+    case false:
+      return messages.syncCalendar;
+  }
+}
+
+/** Opening the Dateiablage as a drive, with the login shown above. */
+function filesSetup(
+  address: string,
+  mountsFiles: boolean,
+  messages: Messages,
+): ReactNode {
+  switch (mountsFiles) {
+    case true:
+      return (
+        <>
+          <AtomText text={messages.files} font="title" element="h3" />
+          <MolNotice tone="info" text={messages.filesReadOnly} />
+          <OrgDescriptionList
+            rows={[
+              {
+                label: messages.filesAddress,
+                value: copyable(address, messages.copyFilesAddress, messages),
+              },
+              steps(messages.filesMac, messages.filesMacSteps),
+              steps(messages.filesWindows, messages.filesWindowsSteps),
+              steps(messages.filesAndroid, messages.filesAndroidSteps),
+            ]}
+          />
+        </>
+      );
+    case false:
+      return null;
+  }
 }
 
 /** Apple devices need an account each for the contacts and the calendar. */
@@ -377,16 +433,35 @@ function creationNotice(problem: NameProblem, messages: Messages): ReactNode {
   }
 }
 
+function addDescription(mountsFiles: boolean, messages: Messages): string {
+  switch (mountsFiles) {
+    case true:
+      return messages.addDescriptionWithFiles;
+    case false:
+      return messages.addDescription;
+  }
+}
+
 function removeDescription(
   notice: "none" | "failed",
-  syncsContacts: boolean,
+  props: Props,
   messages: Messages,
 ): string {
   switch (notice) {
     case "none":
-      return whatDisappears(syncsContacts, messages);
+      return whatEnds(props, messages);
     case "failed":
       return messages.failed;
+  }
+}
+
+function whatEnds(props: Props, messages: Messages): string {
+  const disappears = whatDisappears(props.syncsContacts, messages);
+  switch (props.mountsFiles) {
+    case true:
+      return `${disappears} ${messages.removeFiles}`;
+    case false:
+      return disappears;
   }
 }
 

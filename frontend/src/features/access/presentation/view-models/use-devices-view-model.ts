@@ -17,6 +17,7 @@ import type {
   DevicesState,
 } from "../views/devices-view";
 import { davx5Link } from "./davx5-link";
+import { filesAddress } from "./files-address";
 
 /** The most devices of an account; the server enforces it (ADR 046). */
 const MAX_DEVICES = 10;
@@ -229,6 +230,7 @@ function shown(dialog: OpenDialog): DevicesDialog {
         username,
         password,
         davx5Link: davx5Link({ username, password, host }),
+        filesAddress: filesAddress(host),
       };
     }
     case "revoking":

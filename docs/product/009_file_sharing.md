@@ -236,6 +236,12 @@ Finder or DAVx5, with the address `/dav/files/` of the instance and a
 device password (ADR 046). They see the folders and files they may read
 in the app and can open and copy them. Changes are made in the app only.
 
+For these members, "Geräte" in the settings says that their devices can
+open the Dateiablage. After "Gerät hinzufügen", the dialog with the
+login also shows the address and the steps for Finder, Windows Explorer,
+and DAVx⁵, and confirming "Entfernen" says that the device loses the
+files too.
+
 The permission is granted to nobody at first and is not part of
 "Dateiablage verwalten"; administrators hold it. Every device password
 of a holder opens the files, also one that was added for contacts. When

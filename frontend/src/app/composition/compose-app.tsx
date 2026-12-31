@@ -150,6 +150,7 @@ export function composeApp(): ReactElement {
               MembersPermission.SyncContacts,
             ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
+            mountsFiles: session.permissions.includes(FilesPermission.Mount),
             seesPhotos: session.permissions.includes(PhotosPermission.View),
             seesChargieren: session.permissions.includes(
               ChargierenPermission.View,
