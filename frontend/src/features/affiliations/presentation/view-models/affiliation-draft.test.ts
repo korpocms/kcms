@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   type AffiliationDraft,
   checkDraft,
+  draftOf,
+  endState,
   hasRoomForStep,
   NEW_AFFILIATION,
   stepRow,
@@ -11,7 +13,7 @@ import {
 } from "./affiliation-draft";
 
 /** A draft of an organization with the Stationen filled in. */
-function draftOf(
+function typed(
   ...steps: readonly { semester?: string; title?: string; note?: string }[]
 ): AffiliationDraft {
   const empty = { ...NEW_AFFILIATION, organizationId: "o-1", steps: [] };
@@ -53,7 +55,7 @@ describe("the rows", () => {
   });
 
   it("keep their key and content when one in the middle is removed", () => {
-    const draft = draftOf(
+    const draft = typed(
       { semester: "2014W", title: "Rezeption" },
       { semester: "2016S", title: "Burschung" },
       { semester: "2016W", title: "Consenior", note: "Im Jubiläumssemester" },
@@ -68,7 +70,7 @@ describe("the rows", () => {
 
   it("are called by their title, or their position without one", () => {
     expect(
-      rows(draftOf({ title: " Rezeption " }, { semester: "2014W" })).map(
+      rows(typed({ title: " Rezeption " }, { semester: "2014W" })).map(
         ({ name }) => name,
       ),
     ).toEqual([
@@ -78,8 +80,8 @@ describe("the rows", () => {
   });
 
   it("are at most fifty", () => {
-    expect(hasRoomForStep(draftOf(...Array(49).fill({})))).toBe(true);
-    expect(hasRoomForStep(draftOf(...Array(50).fill({})))).toBe(false);
+    expect(hasRoomForStep(typed(...Array(49).fill({})))).toBe(true);
+    expect(hasRoomForStep(typed(...Array(50).fill({})))).toBe(false);
   });
 });
 
@@ -87,7 +89,7 @@ describe("checking a draft", () => {
   it("drops empty rows and trims the others", () => {
     expect(
       checkDraft(
-        draftOf(
+        typed(
           {},
           { semester: "2016W", title: " Consenior ", note: " Im Jubiläum " },
           { title: " ", note: " " },
@@ -98,6 +100,7 @@ describe("checking a draft", () => {
       kind: "valid",
       input: {
         organizationId: "o-1",
+        endedIn: null,
         steps: [
           { semester: "2016W", title: "Consenior", note: "Im Jubiläum" },
           { semester: "2014W", title: "Rezeption", note: null },
@@ -107,7 +110,7 @@ describe("checking a draft", () => {
   });
 
   it("needs an organization, and no Station", () => {
-    expect(checkDraft(draftOf()).kind).toBe("valid");
+    expect(checkDraft(typed()).kind).toBe("valid");
     expect(checkDraft(NEW_AFFILIATION)).toEqual({
       kind: "invalid",
       draft: { ...NEW_AFFILIATION, isChecked: true },
@@ -116,7 +119,7 @@ describe("checking a draft", () => {
 
   it("shows what a half-filled row misses", () => {
     const [blank, untitled, undated, noted] = refusedRows(
-      draftOf({}, { semester: "2014W" }, { title: "Senior" }, { note: "x" }),
+      typed({}, { semester: "2014W" }, { title: "Senior" }, { note: "x" }),
     );
     expect(blank).toMatchObject({
       semesterProblem: "none",
@@ -142,10 +145,10 @@ describe("checking a draft", () => {
       title: "🎓".repeat(100),
       note: "ä".repeat(500),
     };
-    expect(checkDraft(draftOf(longest)).kind).toBe("valid");
+    expect(checkDraft(typed(longest)).kind).toBe("valid");
     expect(
       refusedRows(
-        draftOf(
+        typed(
           { ...longest, title: "a".repeat(101) },
           { ...longest, note: "a".repeat(501) },
         ),
@@ -157,7 +160,7 @@ describe("checking a draft", () => {
   });
 
   it("no longer complains once a row is complete, nor about a new one", () => {
-    const checked = checkDraft(draftOf({ semester: "2014W" }));
+    const checked = checkDraft(typed({ semester: "2014W" }));
     if (checked.kind === "valid") {
       throw new Error("The draft is valid.");
     }
@@ -172,5 +175,80 @@ describe("checking a draft", () => {
       "none",
       "none",
     ]);
+  });
+});
+
+describe("a saved membership", () => {
+  const saved = {
+    id: "a-1",
+    organization: { id: "o-1", name: "AV Alania Bonn", colours: null },
+    endedIn: "2016W",
+    steps: [
+      { semester: "2014W", title: "Rezeption", note: null },
+      { semester: "2016W", title: "Consenior", note: "Im Jubiläum" },
+    ],
+  };
+
+  it("is saved as it was when nothing changes", () => {
+    const { organization, endedIn, steps } = saved;
+    expect(checkDraft(draftOf(saved))).toEqual({
+      kind: "valid",
+      input: { organizationId: organization.id, endedIn, steps },
+    });
+    expect(checkDraft(draftOf({ ...saved, endedIn: null }))).toMatchObject({
+      input: { endedIn: null },
+    });
+  });
+
+  it("shows the notes it has, and nothing wrong", () => {
+    expect(rows(draftOf(saved))).toMatchObject([
+      { semesterProblem: "none", note: { kind: "hidden" } },
+      { note: { kind: "shown", text: "Im Jubiläum" } },
+    ]);
+  });
+
+  it("gives a new row a key of its own", () => {
+    const keys = withNewStep(draftOf(saved)).steps.map(({ key }) => key);
+    expect(new Set(keys).size).toBe(3);
+  });
+});
+
+describe("the end", () => {
+  const steps = typed({ semester: "2016S", title: "Burschung" });
+
+  /** The end of the draft after a try to save it. */
+  function checkedEnd(draft: AffiliationDraft) {
+    const checked = checkDraft(draft);
+    return checked.kind === "valid"
+      ? checked.input.endedIn
+      : endState(checked.draft, false);
+  }
+
+  it("needs a semester, and says so only once it was tried", () => {
+    const draft = { ...steps, isEnded: true };
+    const ended = { kind: "ended", semesterId: "" };
+    expect(endState(draft, false)).toEqual({ ...ended, problem: "none" });
+    expect(checkedEnd(draft)).toEqual({ ...ended, problem: "missing" });
+  });
+
+  it("does not lie before a Station", () => {
+    expect(
+      checkedEnd({ ...steps, isEnded: true, endedIn: "2015W" }),
+    ).toMatchObject({ problem: "before-step" });
+    expect(checkedEnd({ ...steps, isEnded: true, endedIn: "2016S" })).toBe(
+      "2016S",
+    );
+  });
+
+  it("does not count while the membership lasts", () => {
+    const draft = { ...steps, isEnded: false, endedIn: "2015W" };
+    expect(checkedEnd(draft)).toBeNull();
+    expect(endState(draft, false)).toEqual({ kind: "lasting" });
+  });
+
+  it("shows what the server refused", () => {
+    expect(
+      endState({ ...steps, isEnded: true, endedIn: "2016S" }, true),
+    ).toMatchObject({ problem: "before-step" });
   });
 });

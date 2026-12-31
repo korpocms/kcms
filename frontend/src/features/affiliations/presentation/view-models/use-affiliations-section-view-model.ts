@@ -10,6 +10,7 @@ import { useSearchQuery } from "../../../../core/search-query/public-api/search-
 import type {
   AffiliationEntry,
   AffiliationOrganizationEntry,
+  AffiliationRemoveResult,
   AffiliationSaveResult,
   AffiliationsFacade,
   AffiliationToSave,
@@ -28,6 +29,8 @@ import type {
 import {
   type AffiliationDraft,
   checkDraft,
+  draftOf,
+  endState,
   hasRoomForStep,
   NEW_AFFILIATION,
   stepRow,
@@ -42,29 +45,53 @@ import {
   profileRead,
 } from "./affiliations-queries";
 
-/** Why the last save was not done. */
+/** Why the last change was not done. */
 type Refusal =
   | "none"
   | "unknown-organization"
   | "already-affiliated"
+  | "unknown-affiliation"
+  | "step-after-end"
   | "unknown-member"
   | "failed";
 
+/**
+ * The panel with the affiliation it changes, null for a new one, or the
+ * question before that affiliation is deleted, which keeps the draft in
+ * case the answer is no.
+ */
 type Dialog =
   | { readonly kind: "closed" }
   | {
       readonly kind: "open";
+      readonly affiliation: AffiliationEntry | null;
       readonly draft: AffiliationDraft;
       readonly refusal: Refusal;
+    }
+  | {
+      readonly kind: "removing";
+      readonly affiliation: AffiliationEntry;
+      readonly draft: AffiliationDraft;
     };
+
+type SaveInput = {
+  readonly input: AffiliationToSave;
+  readonly affiliation: AffiliationEntry | null;
+  readonly draft: AffiliationDraft;
+};
+
+type RemoveInput = {
+  readonly affiliation: AffiliationEntry;
+  readonly draft: AffiliationDraft;
+};
 
 const CLOSED: Dialog = { kind: "closed" };
 
 /**
  * The state and actions of the section "Weitere Mitgliedschaften" on a
- * member's profile. It offers to add a membership if the API allows the
- * caller to, and loads the organizations to choose from once the panel
- * opens.
+ * member's profile. It offers to add, change, and delete memberships if
+ * the API allows the caller to, and loads the organizations to choose
+ * from once the panel opens.
  */
 export function useAffiliationsSectionViewModel(
   facade: AffiliationsFacade,
@@ -80,30 +107,55 @@ export function useAffiliationsSectionViewModel(
     kind: "none",
   });
   const profile = useRead(profileRead(facade, memberId));
-  const choices = useRead(dialog.kind === "open" ? choicesRead(facade) : null);
+  const choices = useRead(
+    dialog.kind === "closed" ? null : choicesRead(facade),
+  );
   const data = latestData(profile);
   const affiliations =
     data?.kind === "visible" ? data.profile.affiliations : [];
   const marks = useMarks(affiliations.map(({ organization }) => organization));
 
+  const finish = ({
+    kind,
+    profile: next,
+  }: Extract<
+    AffiliationSaveResult | AffiliationRemoveResult,
+    { kind: "saved" | "removed" }
+  >) => {
+    cache.set(profileRead(facade, memberId), {
+      kind: "visible",
+      profile: next,
+    });
+    setToast((last) => ({
+      kind,
+      key: last.kind === "none" ? 1 : last.key + 1,
+    }));
+    setDialog(CLOSED);
+  };
+
   const save = useChange({
-    run: ({ input }: { input: AffiliationToSave; draft: AffiliationDraft }) =>
-      facade.save(memberId, input),
-    onOutcome: (outcome, { draft }) => {
+    run: ({ input, affiliation }: SaveInput) =>
+      facade.save(memberId, affiliation?.id ?? null, input),
+    onOutcome: (outcome, { affiliation, draft }) => {
       if (outcome.kind !== "saved") {
-        setDialog({ kind: "open", ...refused(outcome, draft) });
+        setDialog({ kind: "open", affiliation, ...refused(outcome, draft) });
         // What is shown and offered was out of date if it was refused.
         return cache.invalidate(AFFILIATIONS_QUERY_KEY);
       }
-      cache.set(profileRead(facade, memberId), {
-        kind: "visible",
-        profile: outcome.profile,
-      });
-      setToast((last) => ({
-        kind: "saved",
-        key: last.kind === "saved" ? last.key + 1 : 1,
-      }));
-      setDialog(CLOSED);
+      finish(outcome);
+    },
+  });
+
+  const remove = useChange({
+    run: ({ affiliation }: RemoveInput) =>
+      facade.remove(memberId, affiliation.id),
+    onOutcome: (outcome, { affiliation, draft }) => {
+      if (outcome.kind !== "removed") {
+        // The question cannot say why it failed; the panel can.
+        setDialog({ kind: "open", affiliation, ...refused(outcome, draft) });
+        return cache.invalidate(AFFILIATIONS_QUERY_KEY);
+      }
+      finish(outcome);
     },
   });
 
@@ -127,7 +179,9 @@ export function useAffiliationsSectionViewModel(
     }
   })();
 
-  const choicesState = ((): AffiliationEditorState["choices"] => {
+  const choicesState = (
+    current: AffiliationEntry | null,
+  ): AffiliationEditorState["choices"] => {
     switch (choices.kind) {
       case "idle":
       case "loading":
@@ -137,48 +191,66 @@ export function useAffiliationsSectionViewModel(
       case "loaded":
         return {
           kind: "loaded",
-          organizations: offeredOrganizations(choices.data, affiliations),
+          organizations: offeredOrganizations(
+            choices.data,
+            affiliations,
+            current,
+          ),
         };
     }
-  })();
+  };
 
   const submitState = (): AffiliationEditorState["submitState"] => {
     if (save.isRunning) {
       return "pending";
     }
-    return choicesState.kind === "loaded" ? "enabled" : "disabled";
+    return choices.kind === "loaded" ? "enabled" : "disabled";
   };
 
-  const editor = (
-    draft: AffiliationDraft,
-    refusal: Refusal,
-  ): AffiliationEditorState => ({
+  const editor = ({
+    affiliation,
+    draft,
+    refusal,
+  }: Extract<Dialog, { kind: "open" }>): AffiliationEditorState => ({
+    mode: affiliation === null ? "new" : "edit",
     organizationId: draft.organizationId,
     organizationProblem: organizationProblem(draft, refusal),
-    choices: choicesState,
+    choices: choicesState(affiliation),
     semesters: facade
       .semesterChoices(today)
       .map((id) => ({ id, name: facade.semesterLabel(id) })),
     steps: draft.steps.map((step, index) => stepRow(step, index + 1)),
     addStepState: hasRoomForStep(draft) ? "enabled" : "disabled",
-    notice:
-      refusal === "unknown-member" || refusal === "failed" ? refusal : "none",
+    end: endState(draft, refusal === "step-after-end"),
+    notice: noticeOf(refusal),
     submitState: submitState(),
   });
 
+  const dialogState = (): AffiliationsSectionState["dialog"] => {
+    switch (dialog.kind) {
+      case "closed":
+        return { kind: "closed" };
+      case "open":
+        return { kind: "open", editor: editor(dialog) };
+      case "removing":
+        return {
+          kind: "removing",
+          organization: dialog.affiliation.organization.name,
+          confirmState: remove.isRunning ? "pending" : "enabled",
+        };
+    }
+  };
+
   const state: AffiliationsSectionState = {
     section,
-    dialog:
-      dialog.kind === "closed"
-        ? { kind: "closed" }
-        : { kind: "open", editor: editor(dialog.draft, dialog.refusal) },
+    dialog: dialogState(),
     toast,
   };
 
   const edit = (change: (draft: AffiliationDraft) => AffiliationDraft) =>
     setDialog((current) =>
       current.kind === "open"
-        ? { kind: "open", draft: change(current.draft), refusal: "none" }
+        ? { ...current, draft: change(current.draft), refusal: "none" }
         : current,
     );
 
@@ -191,16 +263,25 @@ export function useAffiliationsSectionViewModel(
       edit((draft) => withStep(draft, key, { isNoteShown: true })),
     onStepAdd: () => edit(withNewStep),
     onStepRemove: (key) => edit((draft) => withoutStep(draft, key)),
+    onEndedChange: (isEnded) => edit((draft) => ({ ...draft, isEnded })),
+    onEndChange: (endedIn) => edit((draft) => ({ ...draft, endedIn })),
     onSubmit: () => {
       if (dialog.kind !== "open" || submitState() !== "enabled") {
         return;
       }
       const checked = checkDraft(dialog.draft);
       if (checked.kind === "invalid") {
-        setDialog({ kind: "open", draft: checked.draft, refusal: "none" });
+        setDialog({ ...dialog, draft: checked.draft, refusal: "none" });
         return;
       }
-      save.start({ input: checked.input, draft: dialog.draft });
+      const { affiliation, draft } = dialog;
+      save.start({ input: checked.input, affiliation, draft });
+    },
+    onRemove: () => {
+      if (dialog.kind === "open" && dialog.affiliation !== null) {
+        const { affiliation, draft } = dialog;
+        setDialog({ kind: "removing", affiliation, draft });
+      }
     },
     onClose: () => setDialog(CLOSED),
   };
@@ -208,18 +289,48 @@ export function useAffiliationsSectionViewModel(
   return {
     state,
     onAdd: () =>
-      setDialog({ kind: "open", draft: NEW_AFFILIATION, refusal: "none" }),
+      setDialog({
+        kind: "open",
+        affiliation: null,
+        draft: NEW_AFFILIATION,
+        refusal: "none",
+      }),
+    onEdit: (id: string) => {
+      const affiliation = affiliations.find((entry) => entry.id === id);
+      if (affiliation !== undefined) {
+        const draft = draftOf(affiliation);
+        setDialog({ kind: "open", affiliation, draft, refusal: "none" });
+      }
+    },
     editorActions,
+    onRemoveConfirm: () => {
+      if (dialog.kind === "removing" && !remove.isRunning) {
+        const { affiliation, draft } = dialog;
+        remove.start({ affiliation, draft });
+      }
+    },
+    /** Back to the panel, with what was typed there. */
+    onRemoveCancel: () => {
+      if (dialog.kind === "removing" && !remove.isRunning) {
+        setDialog({ ...dialog, kind: "open", refusal: "none" });
+      }
+    },
   };
 }
 
-/** The organizations the member does not belong to yet. */
+/**
+ * The organizations the member does not belong to yet, and the one of the
+ * membership that is changed.
+ */
 export function offeredOrganizations(
   organizations: readonly AffiliationOrganizationEntry[],
   affiliations: readonly AffiliationEntry[],
+  current: AffiliationEntry | null,
 ): readonly Choice[] {
   const taken = new Set(
-    affiliations.map(({ organization }) => organization.id),
+    affiliations
+      .filter(({ id }) => id !== current?.id)
+      .map(({ organization }) => organization.id),
   );
   return organizations
     .filter(({ id }) => !taken.has(id))
@@ -236,7 +347,8 @@ export function affiliationItem(
   return {
     id: affiliation.id,
     name,
-    period: affiliationPeriod(affiliation.steps, null, labelOf),
+    period: affiliationPeriod(affiliation.steps, affiliation.endedIn, labelOf),
+    status: affiliation.endedIn === null ? "current" : "former",
     mark: marks.get(id) ?? { kind: "colourless" },
     steps: affiliation.steps.map(({ semester, title, note }) => ({
       semester: labelOf(semester),
@@ -244,6 +356,21 @@ export function affiliationItem(
       note: note ?? undefined,
     })),
   };
+}
+
+/** What the panel says about a refusal that no field shows. */
+function noticeOf(refusal: Refusal): AffiliationEditorState["notice"] {
+  switch (refusal) {
+    case "unknown-affiliation":
+    case "unknown-member":
+    case "failed":
+      return refusal;
+    case "none":
+    case "unknown-organization":
+    case "already-affiliated":
+    case "step-after-end":
+      return "none";
+  }
 }
 
 function organizationProblem(
@@ -256,6 +383,8 @@ function organizationProblem(
     case "already-affiliated":
       return refusal;
     case "none":
+    case "unknown-affiliation":
+    case "step-after-end":
     case "unknown-member":
     case "failed":
       return draft.isChecked && draft.organizationId === ""
@@ -265,17 +394,22 @@ function organizationProblem(
 }
 
 /**
- * The panel after a save that was not done. An organization that can no
+ * The panel after a change that was not done. An organization that can no
  * longer be chosen is taken back; the Stationen stay.
  */
 function refused(
-  outcome: Exclude<ReportedOutcome<AffiliationSaveResult>, { kind: "saved" }>,
+  outcome: Exclude<
+    ReportedOutcome<AffiliationSaveResult | AffiliationRemoveResult>,
+    { kind: "saved" | "removed" }
+  >,
   draft: AffiliationDraft,
 ): { draft: AffiliationDraft; refusal: Refusal } {
   switch (outcome.kind) {
     case "unknown-organization":
     case "already-affiliated":
       return { draft: { ...draft, organizationId: "" }, refusal: outcome.kind };
+    case "step-after-end":
+    case "unknown-affiliation":
     case "unknown-member":
       return { draft, refusal: outcome.kind };
     case "serverError":

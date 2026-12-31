@@ -5,6 +5,7 @@ import type {
   Affiliation,
   AffiliationInput,
   AffiliationOrganization,
+  AffiliationRemoveOutcome,
   AffiliationSaveOutcome,
   AffiliationStep,
   AffiliationsProfileOutcome,
@@ -12,7 +13,10 @@ import type {
 } from "../model/affiliations";
 import { semesterChoices, semesterLabel } from "../model/semester";
 
-/** A member's membership in another association, its steps by semester. */
+/**
+ * A member's membership in another association, its steps by semester.
+ * endedIn is the semester it ended in, or null while it lasts.
+ */
 export type AffiliationEntry = Affiliation;
 
 /**
@@ -43,6 +47,9 @@ export type AffiliationsProfileResult = AffiliationsProfileOutcome;
 /** How saving an affiliation ended: saved, refused, or failed. */
 export type AffiliationSaveResult = AffiliationSaveOutcome;
 
+/** How deleting an affiliation ended: deleted, refused, or failed. */
+export type AffiliationRemoveResult = AffiliationRemoveOutcome;
+
 /**
  * The Affiliations feature for the rest of the frontend: the memberships
  * of members in other associations (PRD 017). A plain object;
@@ -54,11 +61,17 @@ export type AffiliationsFacade = {
     memberId: string,
     signal: AbortSignal,
   ): Promise<RequestResult<AffiliationsProfileResult>>;
-  /** Records that the member belongs to the organization. */
+  /**
+   * Records that the member belongs to an organization, or changes the
+   * member's affiliation with the ID.
+   */
   save(
     memberId: string,
+    id: string | null,
     input: AffiliationToSave,
   ): Promise<AffiliationSaveResult>;
+  /** Deletes the member's affiliation with its steps. */
+  remove(memberId: string, id: string): Promise<AffiliationRemoveResult>;
   /** The organizations a member can belong to, by name. */
   choices(
     signal: AbortSignal,
@@ -87,7 +100,8 @@ export function createAffiliationsFacade(rpc: RpcClient): AffiliationsFacade {
   const assembly = createAffiliationsAssembly(rpc);
   return {
     profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
-    save: (memberId, input) => assembly.gateway().save(memberId, input),
+    save: (memberId, id, input) => assembly.gateway().save(memberId, id, input),
+    remove: (memberId, id) => assembly.gateway().remove(memberId, id),
     choices: (signal) => assembly.gateway().choices(signal),
     membersOf: (organizationId, signal) =>
       assembly.gateway().membersOf(organizationId, signal),

@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolSearchSelect } from "../../../../design-system/molecules/search-select/mol-search-select.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
@@ -54,8 +55,22 @@ export type OrganizationProblem =
   | "unknown"
   | "already-affiliated";
 
+/**
+ * Whether the membership is over, and the semester it ended in, empty
+ * while none is chosen. before-step says that a Station lies after it.
+ */
+export type EndState =
+  | { readonly kind: "lasting" }
+  | {
+      readonly kind: "ended";
+      readonly semesterId: string;
+      readonly problem: "none" | "missing" | "before-step";
+    };
+
 /** The panel with a membership as it is typed. */
 export type AffiliationEditorState = {
+  /** Whether it adds a membership or changes one, which it can delete. */
+  readonly mode: "new" | "edit";
   /** The chosen organization, or empty for none. */
   readonly organizationId: string;
   readonly organizationProblem: OrganizationProblem;
@@ -63,13 +78,14 @@ export type AffiliationEditorState = {
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
     | { readonly kind: "loaded"; readonly organizations: readonly Choice[] };
-  /** The semesters a Station can have, newest first. */
+  /** The semesters a Station and the end can have, newest first. */
   readonly semesters: readonly Choice[];
   readonly steps: readonly StepRow[];
   /** Disabled once the membership has as many Stationen as it can. */
   readonly addStepState: ButtonState;
-  /** Why the last save was not done, unless a field shows it. */
-  readonly notice: "none" | "unknown-member" | "failed";
+  readonly end: EndState;
+  /** Why the last change was not done, unless a field shows it. */
+  readonly notice: "none" | "unknown-affiliation" | "unknown-member" | "failed";
   readonly submitState: ButtonState;
 };
 
@@ -80,6 +96,10 @@ export type AffiliationEditorActions = {
   readonly onNoteShow: (key: string) => void;
   readonly onStepAdd: () => void;
   readonly onStepRemove: (key: string) => void;
+  readonly onEndedChange: (isEnded: boolean) => void;
+  readonly onEndChange: (semesterId: string) => void;
+  /** Asks before the membership is deleted. */
+  readonly onRemove: () => void;
   readonly onSubmit: () => void;
   readonly onClose: () => void;
 };
@@ -92,17 +112,16 @@ type Props = {
 };
 
 /**
- * The side panel that adds a membership in another association with its
- * Stationen (PRD 017).
+ * The side panel that adds or changes a membership in another association
+ * with its Stationen and its end (PRD 017).
  */
 export function AffiliationEditorView(props: Props): ReactElement {
   const messages = useMessages(affiliationsMessages).dialog;
   const { state, actions } = props;
   return (
     <OrgEditDialog
+      {...modeProps(props, messages)}
       isOpen={true}
-      title={messages.title}
-      description={messages.hint}
       presentation="side-panel"
       notice={notice(state.notice, messages)}
       fields={
@@ -117,15 +136,75 @@ export function AffiliationEditorView(props: Props): ReactElement {
               onPress: actions.onStepAdd,
             }}
           />
+          <MolCheckboxField
+            label={messages.ended}
+            isSelected={isEnded(state.end)}
+            onChange={actions.onEndedChange}
+          />
+          {endField(props, messages)}
         </>
       }
-      submitLabel={messages.submit}
       cancelLabel={messages.cancel}
       submitState={state.submitState}
       onSubmit={actions.onSubmit}
       onClose={actions.onClose}
     />
   );
+}
+
+/** What differs between adding a membership and changing one. */
+function modeProps(
+  { state, actions }: Props,
+  messages: Messages,
+): Pick<
+  Parameters<typeof OrgEditDialog>[0],
+  "title" | "description" | "submitLabel" | "deleteAction"
+> {
+  switch (state.mode) {
+    case "new":
+      return {
+        title: messages.newTitle,
+        description: messages.newHint,
+        submitLabel: messages.add,
+      };
+    case "edit":
+      return {
+        title: messages.editTitle,
+        description: messages.editHint,
+        submitLabel: messages.save,
+        deleteAction: { label: messages.delete, onPress: actions.onRemove },
+      };
+  }
+}
+
+function isEnded(end: EndState): boolean {
+  switch (end.kind) {
+    case "lasting":
+      return false;
+    case "ended":
+      return true;
+  }
+}
+
+/** The semester the membership ended in, once it is over. */
+function endField({ state, actions }: Props, messages: Messages): ReactNode {
+  switch (state.end.kind) {
+    case "lasting":
+      return null;
+    case "ended":
+      return (
+        <MolSearchSelect
+          label={messages.endedIn}
+          value={nameOf(state.end.semesterId, state.semesters)}
+          options={state.semesters.map(({ name }) => name)}
+          isRequired={true}
+          error={endError(state.end.problem, messages)}
+          onChange={(semester) =>
+            actions.onEndChange(idOf(semester, state.semesters))
+          }
+        />
+      );
+  }
 }
 
 /** The organization, chosen by name. */
@@ -280,6 +359,20 @@ function semesterError(
   }
 }
 
+function endError(
+  problem: Extract<EndState, { kind: "ended" }>["problem"],
+  messages: Messages,
+): string | undefined {
+  switch (problem) {
+    case "none":
+      return undefined;
+    case "missing":
+      return messages.missingSemester;
+    case "before-step":
+      return messages.stepAfterEnd;
+  }
+}
+
 function titleError(
   problem: StepRow["titleProblem"],
   messages: Messages,
@@ -313,6 +406,8 @@ function notice(
   switch (problem) {
     case "none":
       return null;
+    case "unknown-affiliation":
+      return <MolNotice tone="danger" text={messages.unknownAffiliation} />;
     case "unknown-member":
       return <MolNotice tone="danger" text={messages.unknownMember} />;
     case "failed":

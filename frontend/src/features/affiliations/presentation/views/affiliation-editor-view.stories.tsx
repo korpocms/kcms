@@ -21,6 +21,7 @@ const step = (position: number, overrides: Partial<StepRow> = {}): StepRow => ({
 });
 
 const empty: AffiliationEditorState = {
+  mode: "new",
   organizationId: "",
   organizationProblem: "none",
   choices: {
@@ -31,6 +32,7 @@ const empty: AffiliationEditorState = {
     ],
   },
   semesters: [
+    { id: "2024S", name: "SoSe 2024" },
     { id: "2020S", name: "SoSe 2020" },
     { id: "2016W", name: "WS 2016/17" },
     { id: "2016S", name: "SoSe 2016" },
@@ -38,6 +40,7 @@ const empty: AffiliationEditorState = {
   ],
   steps: [step(1)],
   addStepState: "enabled",
+  end: { kind: "lasting" },
   notice: "none",
   submitState: "enabled",
 };
@@ -57,14 +60,23 @@ const filled: AffiliationEditorState = {
   ],
 };
 
+const editing: AffiliationEditorState = {
+  ...filled,
+  mode: "edit",
+  end: { kind: "ended", semesterId: "2024S", problem: "none" },
+};
+
 /**
  * The panel that takes input: the one of the dark copy, which opened
  * last.
  */
-const panelOf = (canvasElement: HTMLElement) =>
+const panelOf = (
+  canvasElement: HTMLElement,
+  name = "Mitgliedschaft hinzufügen",
+) =>
   within(
     within(canvasElement.ownerDocument.body)
-      .getAllByRole("dialog", { name: "Mitgliedschaft hinzufügen" })
+      .getAllByRole("dialog", { name })
       .at(-1) as HTMLElement,
   );
 
@@ -84,6 +96,9 @@ const meta = preview.meta({
       onNoteShow: fn(),
       onStepAdd: fn(),
       onStepRemove: fn(),
+      onEndedChange: fn(),
+      onEndChange: fn(),
+      onRemove: fn(),
       onSubmit: fn(),
       onClose: fn(),
     },
@@ -149,6 +164,84 @@ export const Filled = meta.story({
     await expect(args.actions.onStepAdd).toHaveBeenCalledTimes(1);
     add.blur();
     await userEvent.unhover(add);
+  },
+});
+
+export const Editing = meta.story({
+  args: { state: editing },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const panel = panelOf(canvasElement, "Mitgliedschaft bearbeiten");
+    await expect(
+      panel.getByRole("combobox", { name: /Korporation/ }),
+    ).toHaveValue("KStV Rheno-Palatia Köln");
+    const end = panel.getByRole("combobox", { name: /Beendet im/ });
+    await expect(end).toHaveValue("SoSe 2024");
+    await userEvent.click(end);
+    await userEvent.keyboard("{Control>}a{/Control}sose 20");
+    await userEvent.click(
+      await body.findByRole("option", { name: "SoSe 2020" }),
+    );
+    await expect(args.actions.onEndChange).toHaveBeenCalledWith("2020S");
+    // Leaving the field closes its list, which hides the rest of the panel.
+    await userEvent.tab();
+    const ended = panel.getByRole("checkbox", {
+      name: "Mitgliedschaft ist beendet",
+    });
+    await expect(ended).toBeChecked();
+    await userEvent.click(ended);
+    await expect(args.actions.onEndedChange).toHaveBeenCalledWith(false);
+    await userEvent.click(panel.getByRole("button", { name: "Löschen" }));
+    await expect(args.actions.onRemove).toHaveBeenCalledTimes(1);
+    await userEvent.click(panel.getByRole("button", { name: "Speichern" }));
+    await expect(args.actions.onSubmit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const EndMissing = meta.story({
+  args: {
+    state: {
+      ...editing,
+      end: { kind: "ended", semesterId: "", problem: "missing" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      panelOf(canvasElement, "Mitgliedschaft bearbeiten").getByRole(
+        "combobox",
+        { name: /Beendet im/ },
+      ),
+    ).toHaveAccessibleDescription("Bitte wähle ein Semester.");
+  },
+});
+
+export const StepAfterEnd = meta.story({
+  args: {
+    state: {
+      ...editing,
+      end: { kind: "ended", semesterId: "2016S", problem: "before-step" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      panelOf(canvasElement, "Mitgliedschaft bearbeiten").getByRole(
+        "combobox",
+        { name: /Beendet im/ },
+      ),
+    ).toHaveAccessibleDescription(
+      "Mindestens eine Station liegt nach diesem Semester. Bitte prüfe beides.",
+    );
+  },
+});
+
+export const UnknownAffiliation = meta.story({
+  args: { state: { ...editing, notice: "unknown-affiliation" } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      panelOf(canvasElement, "Mitgliedschaft bearbeiten").getByText(
+        "Diese Mitgliedschaft gibt es nicht mehr.",
+      ),
+    ).toBeVisible();
   },
 });
 

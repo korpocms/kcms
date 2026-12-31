@@ -4,8 +4,10 @@ import type { BandSegment } from "../../../../design-system/atoms/colour-band/at
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
+import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type HistoryEntry,
   OrgHistorySection,
@@ -42,20 +44,23 @@ export type AffiliationItemStep = {
 
 /**
  * A membership as the section shows it: the organization's name and
- * mark, the time it covers, and its Stationen by semester.
+ * mark, the time it covers, whether it is over, and its Stationen by
+ * semester.
  */
 export type AffiliationItem = {
   readonly id: string;
   readonly name: string;
   readonly period: AffiliationPeriod;
+  readonly status: "current" | "former";
   readonly mark: AffiliationMark;
   readonly steps: readonly AffiliationItemStep[];
 };
 
 /**
  * What the section "Weitere Mitgliedschaften" shows: the section, hidden
- * when the caller may not see it, the panel that adds a membership, and
- * the toast of the last save, which stays after the panel closed.
+ * when the caller may not see it, the panel that adds or changes a
+ * membership or the question before one is deleted, and the toast of the
+ * last change, which stays after the panel closed.
  */
 export type AffiliationsSectionState = {
   readonly section:
@@ -69,10 +74,15 @@ export type AffiliationsSectionState = {
       };
   readonly dialog:
     | { readonly kind: "closed" }
-    | { readonly kind: "open"; readonly editor: AffiliationEditorState };
+    | { readonly kind: "open"; readonly editor: AffiliationEditorState }
+    | {
+        readonly kind: "removing";
+        readonly organization: string;
+        readonly confirmState: ButtonState;
+      };
   readonly toast:
     | { readonly kind: "none" }
-    | { readonly kind: "saved"; readonly key: number };
+    | { readonly kind: "saved" | "removed"; readonly key: number };
 };
 
 type Messages = (typeof affiliationsMessages)["de-DE"];
@@ -80,19 +90,22 @@ type Messages = (typeof affiliationsMessages)["de-DE"];
 type Props = {
   state: AffiliationsSectionState;
   onAdd: () => void;
+  onEdit: (id: string) => void;
   editorActions: AffiliationEditorActions;
+  onRemoveConfirm: () => void;
+  onRemoveCancel: () => void;
 };
 
 /**
  * The member's memberships in other associations on the profile page
- * (PRD 017), and the panel that adds one.
+ * (PRD 017), and the panel that adds or changes one.
  */
 export function AffiliationsSectionView(props: Props): ReactElement {
   const messages = useMessages(affiliationsMessages);
   return (
     <TemplateEmbedded
       content={section(props, messages)}
-      overlay={dialog(props)}
+      overlay={dialog(props, messages)}
       toast={<AtomToast state={toastState(props.state.toast, messages)} />}
     />
   );
@@ -112,16 +125,21 @@ function section(props: Props, messages: Messages): ReactNode {
         <OrgHistorySection
           title={messages.section.title}
           entries={state.affiliations.map((affiliation) =>
-            entry(affiliation, messages),
+            entry(affiliation, state.isEditable, props, messages),
           )}
           emptyText={messages.section.empty}
-          action={action(state.isEditable, props, messages)}
+          action={action(state.isEditable, messages.section.add, props.onAdd)}
         />
       );
   }
 }
 
-function entry(affiliation: AffiliationItem, messages: Messages): HistoryEntry {
+function entry(
+  affiliation: AffiliationItem,
+  isEditable: boolean,
+  props: Props,
+  messages: Messages,
+): HistoryEntry {
   return {
     id: affiliation.id,
     record: {
@@ -130,12 +148,28 @@ function entry(affiliation: AffiliationItem, messages: Messages): HistoryEntry {
       mark: recordMark(affiliation.mark),
     },
     period: periodText(affiliation.period, messages),
+    badge: badge(affiliation.status, messages),
     steps: affiliation.steps.map(({ semester, title, note }) => ({
       date: semester,
       title,
       note,
     })),
+    action: action(isEditable, messages.section.edit, () =>
+      props.onEdit(affiliation.id),
+    ),
   };
+}
+
+function badge(
+  status: AffiliationItem["status"],
+  messages: Messages,
+): string | undefined {
+  switch (status) {
+    case "current":
+      return undefined;
+    case "former":
+      return messages.section.former;
+  }
 }
 
 // Without colours the handshake of the register stands in for the band.
@@ -150,18 +184,18 @@ function recordMark(mark: AffiliationMark): HistoryEntry["record"]["mark"] {
 
 function action(
   isEditable: boolean,
-  props: Props,
-  messages: Messages,
+  label: string,
+  onPress: () => void,
 ): { label: string; onPress: () => void } | undefined {
   switch (isEditable) {
     case false:
       return undefined;
     case true:
-      return { label: messages.section.add, onPress: props.onAdd };
+      return { label, onPress };
   }
 }
 
-function dialog(props: Props): ReactNode {
+function dialog(props: Props, messages: Messages): ReactNode {
   const state = props.state.dialog;
   switch (state.kind) {
     case "closed":
@@ -171,6 +205,19 @@ function dialog(props: Props): ReactNode {
         <AffiliationEditorView
           state={state.editor}
           actions={props.editorActions}
+        />
+      );
+    case "removing":
+      return (
+        <OrgConfirmDialog
+          isOpen={true}
+          title={messages.removal.title}
+          description={messages.removal.description(state.organization)}
+          confirmLabel={messages.removal.confirm}
+          cancelLabel={messages.removal.cancel}
+          confirmState={state.confirmState}
+          onConfirm={props.onRemoveConfirm}
+          onClose={props.onRemoveCancel}
         />
       );
   }
@@ -184,10 +231,12 @@ function toastState(
     case "none":
       return { status: "none" };
     case "saved":
-      return {
-        status: "shown",
-        key: String(toast.key),
-        message: messages.saved,
-      };
+      return shown(toast.key, messages.saved);
+    case "removed":
+      return shown(toast.key, messages.removed);
   }
+}
+
+function shown(key: number, message: string): ToastState {
+  return { status: "shown", key: String(key), message };
 }

@@ -31,12 +31,14 @@ const { signal } = new AbortController();
 
 const reception = { semester: "2014W", title: "Rezeption", note: null };
 
-const input = { organizationId: "o-1", steps: [reception] };
+const input = { organizationId: "o-1", endedIn: "2016S", steps: [reception] };
 
 const alania = { id: "o-1", name: "AV Alania Bonn", colours: null };
 
 const profile = {
-  affiliations: [{ id: "a-1", organization: alania, steps: [reception] }],
+  affiliations: [
+    { id: "a-1", organization: alania, endedIn: null, steps: [reception] },
+  ],
   canEdit: true,
 };
 
@@ -71,13 +73,15 @@ describe("the section of a profile", () => {
 describe("saving an affiliation", () => {
   it("returns the section with it", async () => {
     const { call, gateway } = gatewayFor({ kind: "success", data: profile });
-    expect(await gateway.save("anna", input)).toEqual({
+    expect(await gateway.save("anna", "a-1", input)).toEqual({
       kind: "saved",
       profile,
     });
     expect(call).toHaveBeenCalledWith("v1/affiliations.save", {
+      id: "a-1",
       memberId: "anna",
       organizationId: "o-1",
+      endedIn: "2016S",
       steps: [reception],
     });
   });
@@ -87,15 +91,46 @@ describe("saving an affiliation", () => {
       [1, "unknown-member"],
       [2, "unknown-organization"],
       [3, "already-affiliated"],
+      [4, "unknown-affiliation"],
+      [5, "step-after-end"],
     ] as const) {
       const { gateway } = gatewayFor(serverError(422, code));
-      expect(await gateway.save("anna", input)).toEqual({ kind });
+      expect(await gateway.save("anna", null, input)).toEqual({ kind });
     }
   });
 
   it("passes other failures on", async () => {
     const { gateway } = gatewayFor(serverError(403));
-    expect(await gateway.save("anna", input)).toEqual(serverError(403));
+    expect(await gateway.save("anna", null, input)).toEqual(serverError(403));
+  });
+});
+
+describe("deleting an affiliation", () => {
+  it("returns the section without it", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: profile });
+    expect(await gateway.remove("anna", "a-1")).toEqual({
+      kind: "removed",
+      profile,
+    });
+    expect(call).toHaveBeenCalledWith("v1/affiliations.remove", {
+      memberId: "anna",
+      id: "a-1",
+    });
+  });
+
+  it("tells the refusals apart", async () => {
+    for (const [code, kind] of [
+      [1, "unknown-member"],
+      [4, "unknown-affiliation"],
+    ] as const) {
+      const { gateway } = gatewayFor(serverError(422, code));
+      expect(await gateway.remove("anna", "a-1")).toEqual({ kind });
+    }
+  });
+
+  it("passes other failures on", async () => {
+    const { gateway } = gatewayFor({ kind: "timeout" });
+    expect(await gateway.remove("anna", "a-1")).toEqual({ kind: "timeout" });
   });
 });
 

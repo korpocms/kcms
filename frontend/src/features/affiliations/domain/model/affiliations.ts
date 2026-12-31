@@ -42,10 +42,15 @@ export type AffiliationStep = {
   readonly note: string | null;
 };
 
-/** A member's membership in another association, its steps by semester. */
+/**
+ * A member's membership in another association, its steps by semester.
+ * endedIn is the semester it ended in, as in AffiliationStep, or null
+ * while it lasts.
+ */
 export type Affiliation = {
   readonly id: string;
   readonly organization: AffiliationOrganization;
+  readonly endedIn: string | null;
   readonly steps: readonly AffiliationStep[];
 };
 
@@ -63,6 +68,7 @@ export type OrganizationMember = {
 /** A membership to save, its steps in any order. */
 export type AffiliationInput = {
   readonly organizationId: string;
+  readonly endedIn: string | null;
   readonly steps: readonly AffiliationStep[];
 };
 
@@ -83,13 +89,26 @@ export type AffiliationsProfileOutcome =
   | { readonly kind: "hidden" };
 
 /**
- * How saving an affiliation ended: saved, refused because the member or
- * the organization does not exist or the member already belongs to it, or
- * a failed request.
+ * How saving an affiliation ended: saved, refused because the member, the
+ * organization, or the affiliation to change does not exist, the member
+ * already belongs to the organization, or a step lies after the end, or a
+ * failed request.
  */
 export type AffiliationSaveOutcome =
   | { readonly kind: "saved"; readonly profile: AffiliationsProfile }
   | { readonly kind: "unknown-member" }
   | { readonly kind: "unknown-organization" }
   | { readonly kind: "already-affiliated" }
+  | { readonly kind: "unknown-affiliation" }
+  | { readonly kind: "step-after-end" }
+  | RequestFailure;
+
+/**
+ * How deleting an affiliation ended: deleted, refused because the member
+ * does not exist or has no such affiliation, or a failed request.
+ */
+export type AffiliationRemoveOutcome =
+  | { readonly kind: "removed"; readonly profile: AffiliationsProfile }
+  | { readonly kind: "unknown-member" }
+  | { readonly kind: "unknown-affiliation" }
   | RequestFailure;

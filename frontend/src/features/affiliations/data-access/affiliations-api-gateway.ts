@@ -1,5 +1,8 @@
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
-import type { AffiliationSaveOutcome } from "../domain/model/affiliations";
+import type {
+  AffiliationRemoveOutcome,
+  AffiliationSaveOutcome,
+} from "../domain/model/affiliations";
 import type { AffiliationsGateway } from "../domain/ports/affiliations-gateway";
 import type { components, operations } from "./affiliations-api-types";
 
@@ -11,6 +14,8 @@ const FORBIDDEN = 403;
 const UNKNOWN_MEMBER = 1;
 const UNKNOWN_ORGANIZATION = 2;
 const ALREADY_AFFILIATED = 3;
+const UNKNOWN_AFFILIATION = 4;
+const STEP_AFTER_END = 5;
 
 /**
  * The AffiliationsGateway on the Affiliations operations of the API. A
@@ -39,10 +44,12 @@ export function createAffiliationsApiGateway(
       }
       return result;
     },
-    async save(memberId, input): Promise<AffiliationSaveOutcome> {
+    async save(memberId, id, input): Promise<AffiliationSaveOutcome> {
       const body: Body<"v1/affiliations.save"> = {
+        id,
         memberId,
         organizationId: input.organizationId,
+        endedIn: input.endedIn,
         steps: input.steps.map(({ semester, title, note }) => ({
           semester,
           title,
@@ -64,6 +71,29 @@ export function createAffiliationsApiGateway(
             return { kind: "unknown-organization" };
           case ALREADY_AFFILIATED:
             return { kind: "already-affiliated" };
+          case UNKNOWN_AFFILIATION:
+            return { kind: "unknown-affiliation" };
+          case STEP_AFTER_END:
+            return { kind: "step-after-end" };
+        }
+      }
+      return result;
+    },
+    async remove(memberId, id): Promise<AffiliationRemoveOutcome> {
+      const body: Body<"v1/affiliations.remove"> = { memberId, id };
+      const result = await rpc.call<Schemas["AffiliationsProfile"]>(
+        "v1/affiliations.remove",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "removed", profile: result.data };
+      }
+      if (result.kind === "serverError") {
+        switch (result.code) {
+          case UNKNOWN_MEMBER:
+            return { kind: "unknown-member" };
+          case UNKNOWN_AFFILIATION:
+            return { kind: "unknown-affiliation" };
         }
       }
       return result;

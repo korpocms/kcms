@@ -11,13 +11,25 @@ const kleeblatt = {
   name: "Ortszirkel Kleeblatt Bonn",
   colours: null,
 };
-const membership = { id: "a-1", organization: alania, steps: [] };
+const membership = {
+  id: "a-1",
+  organization: alania,
+  endedIn: null,
+  steps: [],
+};
 
 describe("offeredOrganizations", () => {
   it("leaves out those the member already belongs to", () => {
-    expect(offeredOrganizations([alania, kleeblatt], [membership])).toEqual([
-      { id: "o-2", name: "Ortszirkel Kleeblatt Bonn" },
-    ]);
+    expect(
+      offeredOrganizations([alania, kleeblatt], [membership], null),
+    ).toEqual([{ id: "o-2", name: "Ortszirkel Kleeblatt Bonn" }]);
+  });
+
+  it("keeps the one of the membership that is changed", () => {
+    const other = { ...membership, id: "a-2", organization: kleeblatt };
+    expect(
+      offeredOrganizations([alania, kleeblatt], [membership, other], other),
+    ).toEqual([{ id: "o-2", name: "Ortszirkel Kleeblatt Bonn" }]);
   });
 });
 
@@ -35,6 +47,7 @@ describe("affiliationItem", () => {
       id: "a-1",
       name: "AV Alania Bonn",
       period: { kind: "unknown" },
+      status: "current",
       mark,
       steps: [],
     });
@@ -45,6 +58,7 @@ describe("affiliationItem", () => {
       id: "a-1",
       name: "AV Alania Bonn",
       period: { kind: "unknown" },
+      status: "current",
       mark: { kind: "colourless" },
       steps: [],
     });
@@ -67,5 +81,17 @@ describe("affiliationItem", () => {
       { semester: "WS 2014/15", title: "Rezeption", note: undefined },
       { semester: "SoSe 2016", title: "Burschung", note: "In Bonn" },
     ]);
+  });
+
+  it("is former once it ended", () => {
+    const ended = { ...membership, endedIn: "2013S" };
+    const steps = [{ semester: "2010W", title: "Rezeption", note: null }];
+    expect(affiliationItem(ended, new Map(), semesterLabel)).toMatchObject({
+      status: "former",
+      period: { kind: "until", semester: "SoSe 2013" },
+    });
+    expect(
+      affiliationItem({ ...ended, steps }, new Map(), semesterLabel).period,
+    ).toEqual({ kind: "range", from: "WS 2010/11", to: "SoSe 2013" });
   });
 });

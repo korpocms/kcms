@@ -2,6 +2,7 @@ import type { RequestResult } from "../../../../core/result/public-api/request-r
 import type {
   AffiliationInput,
   AffiliationOrganization,
+  AffiliationRemoveOutcome,
   AffiliationSaveOutcome,
   AffiliationsProfileOutcome,
   OrganizationMember,
@@ -18,8 +19,10 @@ export type AffiliationsGateway = {
   ): Promise<RequestResult<AffiliationsProfileOutcome>>;
   save(
     memberId: string,
+    id: string | null,
     input: AffiliationInput,
   ): Promise<AffiliationSaveOutcome>;
+  remove(memberId: string, id: string): Promise<AffiliationRemoveOutcome>;
   choices(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly AffiliationOrganization[]>>;
