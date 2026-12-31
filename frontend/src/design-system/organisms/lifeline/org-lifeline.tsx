@@ -59,13 +59,15 @@ export type LifelineEntry = {
  * names the list for assistive technology, and the page places any
  * filter. With now, a marked row for today sits before the entry at its position,
  * such as between upcoming and past steps. emptyText shows while there
- * are no entries.
+ * are no entries. The notice, such as that some steps failed to load,
+ * sits above them.
  */
 export function OrgLifeline(props: {
   title: string;
   entries: readonly LifelineEntry[];
   emptyText: string;
   filter?: ReactNode;
+  notice?: ReactNode;
   now?: { readonly label: string; readonly position: number };
   appearance?: "card" | "plain";
 }): ReactElement {
@@ -86,6 +88,7 @@ export function OrgLifeline(props: {
           )}
         </div>
       )}
+      {props.notice}
       {props.entries.length === 0 ? (
         <AtomText text={props.emptyText} font="body" color="muted" />
       ) : (
