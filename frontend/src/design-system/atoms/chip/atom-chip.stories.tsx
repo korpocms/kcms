@@ -52,3 +52,60 @@ export const AllDay: Story = {
     await expect(canvas.getAllByText("Stiftungsfest")[0]).toBeVisible();
   },
 };
+
+/** A quiet entry, such as a date elsewhere, stays behind the tinted ones. */
+export const Quiet: Story = {
+  args: { isQuiet: true, href: "#stiftungsfest", label: "125. Stiftungsfest" },
+  render: (args) => (
+    <div>
+      <AtomChip label="Vortrag" meta="19:30 · Bibliothek" tone="primary" />
+      <AtomChip label="Stammtisch" meta="20 s.t. · Zum Löwen" />
+      <AtomChip {...args} />
+      <AtomChip {...args} isMuted={true} />
+      <AtomChip {...args} isMuted={true} isStruck={true} />
+      <AtomChip {...args} isAllDay={true} />
+      <AtomChip {...args} isSelected={true} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const [normal, past] = canvas.getAllByRole("link", {
+      name: "125. Stiftungsfest 20 c.t. · Kneipsaal",
+    });
+    await expect(normal).toHaveStyle({ borderStyle: "solid" });
+    await expect(past).toHaveStyle({ borderStyle: "dashed" });
+  },
+};
+
+/** The tick marks an entry the user takes part in, and says so. */
+export const Marked: Story = {
+  args: {
+    isMarked: true,
+    markLabel: "du chargierst mit",
+    href: "#kv-vv",
+    label: "KV-VV",
+    meta: "ganztägig",
+  },
+  render: (args) => (
+    <div>
+      <AtomChip {...args} isQuiet={true} />
+      <AtomChip {...args} isQuiet={true} isMuted={true} />
+      <AtomChip {...args} isQuiet={true} isMuted={true} isStruck={true} />
+      <AtomChip {...args} isQuiet={true} isAllDay={true} />
+      <AtomChip {...args} isQuiet={true} isSelected={true} />
+      <AtomChip {...args} tone="primary" />
+      <AtomChip {...args} tone="neutral" />
+      <AtomChip {...args} tone="danger" />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("img", { name: "du chargierst mit" }),
+    ).toHaveLength(16);
+    // The tick belongs to the name of the entry's link.
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "KV-VV ganztägig du chargierst mit",
+      }),
+    ).toHaveLength(14);
+  },
+};

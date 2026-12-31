@@ -4,7 +4,8 @@ import type { ChipToneRole } from "./roles/chip-tone-role.ts";
 
 export const chip = style({
   display: "flex",
-  flexDirection: "column",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
   minWidth: 0,
   paddingBlock: vars.space.stack.tight,
   paddingInline: vars.space.element.compact,
@@ -24,6 +25,21 @@ export const chip = style({
       outlineOffset: vars.focus.offset,
     },
     "&[data-hovered]": { borderColor: vars.color.outline },
+  },
+});
+
+// In a day too narrow for the text beside the tick, such as on a phone,
+// the tick moves below the text instead of squeezing it out.
+export const marked = style({ flexWrap: "wrap" });
+
+// The label above meta, taking the room the glyph and the tick leave.
+export const lines = style({
+  display: "flex",
+  flexDirection: "column",
+  flex: 1,
+  minWidth: 0,
+  selectors: {
+    [`${marked} > &`]: { flexBasis: vars.size.interaction.touch },
   },
 });
 
@@ -97,15 +113,19 @@ export const timed = styleVariants(tints, (tint, tone) => [
 // An all-day entry is a bar across the day, told apart by its glyph.
 export const allDay = styleVariants(tints, (tint) => [
   tint,
-  {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: vars.space.stack.tight,
-    borderRadius: vars.radius.m,
-  },
+  { borderRadius: vars.radius.m },
 ]);
 
 export const struck = style({ textDecorationLine: "line-through" });
+
+// A quiet entry gives up the tint and the stripe of its tone for a thin
+// outline on the plain surface, so the tinted entries keep the focus.
+export const quiet = style({
+  borderWidth: vars.border.width.regular,
+  borderColor: vars.color.outlineSubtle,
+  backgroundColor: vars.color.surface,
+  color: vars.color.onSurfaceMuted,
+});
 
 // Past and called-off entries fade: a dashed edge, stripe included, and
 // quiet text, still readable against the day.
@@ -132,6 +152,21 @@ export const selected = style({
       backgroundColor: "Highlight",
       color: "HighlightText",
       forcedColorAdjust: "none",
+    },
+  },
+});
+
+// The tick takes the colour of the text around it, which is readable on
+// every ground; on the plain ground of a quiet entry it stands out in the
+// primary colour.
+export const mark = style({
+  display: "block",
+  flexShrink: 0,
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  selectors: {
+    [`${quiet}:not(${muted}):not(${selected}) > &`]: {
+      color: vars.color.primary,
     },
   },
 });

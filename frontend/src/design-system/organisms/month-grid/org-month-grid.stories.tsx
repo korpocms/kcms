@@ -89,3 +89,86 @@ export const Selected: Story = {
     })),
   },
 };
+
+/**
+ * Dates elsewhere stay quiet beside the own entries; a tick marks those
+ * the user takes part in.
+ */
+export const Quiet: Story = {
+  args: {
+    days: [
+      {
+        date: "2026-12-05",
+        chips: [
+          {
+            id: "q1",
+            label: "Nikolauskommers",
+            meta: "20 c.t. · KStV Askania-Burgundia Bonn",
+            href: "#nikolauskommers",
+            tone: "neutral",
+            isQuiet: true,
+            isMuted: true,
+            isMarked: true,
+            markLabel: "du chargierst mit",
+          },
+        ],
+      },
+      ...meta.args.days,
+      {
+        date: "2026-12-29",
+        chips: [
+          {
+            id: "q2",
+            label: "125. Stiftungsfest",
+            meta: "19 s.t. · KStV Rheno-Palatia Köln",
+            href: "#stiftungsfest",
+            tone: "neutral",
+            isQuiet: true,
+          },
+          { id: "q3", label: "Stammtisch", meta: "20 s.t.", tone: "neutral" },
+        ],
+      },
+      {
+        date: "2026-12-30",
+        chips: [
+          {
+            id: "q4",
+            label: "KV-VV",
+            meta: "ganztägig",
+            href: "#kv-vv",
+            tone: "neutral",
+            isQuiet: true,
+            isMarked: true,
+            markLabel: "du chargierst mit",
+          },
+        ],
+      },
+      {
+        date: "2026-12-31",
+        chips: [
+          {
+            id: "q5",
+            label: "Silvesterkneipe",
+            meta: "20 c.t. · AV Frisia-Hercynia Hannover",
+            href: "#silvesterkneipe",
+            tone: "neutral",
+            isQuiet: true,
+            isMuted: true,
+            isStruck: true,
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "KV-VV ganztägig du chargierst mit",
+      })[0],
+    ).toHaveAttribute("href", "#kv-vv");
+    // Only the two dates the user takes part in carry the tick, per theme.
+    await expect(
+      canvas.getAllByRole("img", { name: "du chargierst mit" }),
+    ).toHaveLength(4);
+  },
+};
