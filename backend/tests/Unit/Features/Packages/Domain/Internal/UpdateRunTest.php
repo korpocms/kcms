@@ -245,6 +245,7 @@ final class UpdateRunTest extends TestCase
         (void) $this->runner()->run(static fn (): bool => true);
 
         self::assertSame('migrate: The core migrations failed: MigrationFailed.', $this->updates->get($update->id)->lastError);
+        self::assertSame(['failedStep' => 'migrate', 'failedAt' => $this->clock->now()->format(\DateTimeInterface::ATOM)], $this->updates->get($update->id)->progress);
         self::assertSame(['take', 'restore'], $this->backup->events);
         self::assertSame(['pause', 'unpause'], $this->installation->events);
         self::assertSame('0.1.0', $this->installation->release);

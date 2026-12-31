@@ -79,7 +79,7 @@ final class InMemoryUpdates implements UpdateStore
         if (null === $update || $update->status !== $expected) {
             return false;
         }
-        $this->updates[$id] = new PackageUpdate($update->id, $update->entry, $update->fromVersion, $update->sourceId, $next, $update->step, $update->attempts, $update->lastError, $update->progress, $now, $update->retryAt, $update->createdAt);
+        $this->updates[$id] = new PackageUpdate($update->id, $update->entry, $update->fromVersion, $update->sourceId, $next, $update->step, $update->attempts, $update->lastError, $update->progress, $now, $update->retryAt, $update->createdAt, $now);
 
         return true;
     }

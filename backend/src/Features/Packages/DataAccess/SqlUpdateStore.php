@@ -102,7 +102,7 @@ final readonly class SqlUpdateStore implements UpdateStore
         $affected = $this->persistence->executeStatement(
             'INSERT INTO '.self::TABLE.' (id, package_id, package_type, from_version, to_version, source_id, entry, status, step, attempts, last_error, progress, step_started_at, retry_at, created_at, updated_at)'
             .' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            .' ON DUPLICATE KEY UPDATE status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
+            .' ON DUPLICATE KEY UPDATE from_version = VALUES(from_version), source_id = VALUES(source_id), entry = VALUES(entry), status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
             .' progress = VALUES(progress), step_started_at = VALUES(step_started_at), retry_at = VALUES(retry_at), updated_at = VALUES(updated_at)',
             [
                 $update->id,
@@ -249,6 +249,10 @@ final readonly class SqlUpdateStore implements UpdateStore
         if (null === $createdAt || false === $createdAt) {
             return 'created_at';
         }
+        $changedAt = self::parseTime($row['updated_at'] ?? null);
+        if (null === $changedAt || false === $changedAt) {
+            return 'updated_at';
+        }
 
         return new PackageUpdate(
             $strings['id'],
@@ -272,6 +276,7 @@ final readonly class SqlUpdateStore implements UpdateStore
             $stepStartedAt,
             $retryAt,
             $createdAt,
+            $changedAt,
         );
     }
 
