@@ -33,6 +33,7 @@ import {
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
+import { MemberAffiliations } from "./member-affiliations";
 import { appMessages } from "./messages/app-messages";
 import { profileHref, technicalLogHref } from "./navigation";
 import { organizationHref } from "./organizations-route";
@@ -64,6 +65,7 @@ export function ManageMembersRoute(): ReactElement {
       selectedId={memberId}
       query={query}
       profileHref={profileHref}
+      sections={(id) => <MemberAffiliations memberId={id} />}
       onSelect={(id) => {
         void navigate({
           to: "/manage/members/$memberId",

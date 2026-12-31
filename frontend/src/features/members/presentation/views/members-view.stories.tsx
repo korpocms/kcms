@@ -8,6 +8,7 @@ import {
   within,
 } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import {
   type MemberDetailState,
   type MemberStatusSection,
@@ -153,6 +154,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     profileHref: (memberId: string) => `/app/profile/${memberId}`,
+    sections: () => null,
     onSelect: fn(),
     onDetailClose: fn(),
     onQueryChange: fn(),
@@ -205,6 +207,25 @@ export const NothingSelected = meta.story({
     });
     await userEvent.type(field as HTMLElement, "W");
     await expect(args.onQueryChange).toHaveBeenCalledWith("W");
+  },
+});
+
+/** The section of another feature stands below the data record. */
+export const WithSections = meta.story({
+  args: {
+    state: { ...loaded, selectedId: "m-1", detail: maxMuster },
+    sections: (memberId) => (
+      <OrgDataSection
+        title="Weitere Mitgliedschaften"
+        rows={[{ label: "Mitglied", value: memberId }]}
+      />
+    ),
+  },
+  play: async () => {
+    await expect(
+      (await screen.findAllByText("Weitere Mitgliedschaften"))[0],
+    ).toBeVisible();
+    await expect(screen.getAllByText("1")[0]).toBeVisible();
   },
 });
 

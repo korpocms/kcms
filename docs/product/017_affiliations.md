@@ -79,6 +79,9 @@ organization, the Stationen, and "Mitgliedschaft ist beendet".
 Organizations the member already belongs to are not offered. An existing
 membership can be deleted there, after a confirmation.
 
+The member administration shows the same section for the selected member,
+below the data record, with the same permissions as on the profile.
+
 ### The organization's page lists the own members
 
 The page of an organization in the register shows "Unsere Mitglieder"
@@ -130,7 +133,8 @@ membership names cannot be deleted from the register.
 ## Scope
 
 -   Memberships of members in organizations of the register, with
-    Stationen, an end, four permissions, the section of the profile, and
+    Stationen, an end, four permissions, the section of the profile and
+    the member administration, and
     the list on the organization's page.
 -   Not included: several memberships in the same organization,
     memberships in the global search, in the vCard, or on the public

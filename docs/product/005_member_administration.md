@@ -558,7 +558,9 @@ by feature, all in one place for those who manage members. Features
 describe their fields, such as the KV number as an optional text field;
 the page shows and saves them the same way for every feature. Whether a
 field must be filled is decided by the feature only for its own data,
-not as a rule for all members.
+not as a rule for all members. The memberships in other associations
+(PRD 017) are more than fields, so their section from the profile follows
+below, for those who may see them.
 
 ## Alternative Solutions Considered
 
