@@ -808,7 +808,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["OrganizationsForbiddenOrNotPermitted"];
-      /** @description OrganizationsErrorCode UnknownOrganization: no organization has this ID. StillReferenced: the organization is the mother of another, another merged into it, or another record refers to it, such as a date it hosts. */
+      /** @description OrganizationsErrorCode UnknownOrganization: no organization has this ID. StillReferenced: the organization is the mother of another, another merged into it, or another record refers to it, such as a date it hosts or a member's membership. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

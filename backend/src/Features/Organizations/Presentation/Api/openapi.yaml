@@ -124,7 +124,7 @@ paths:
         "422":
           description: >-
             OrganizationsErrorCode UnknownOrganization: no organization has this ID.
-            StillReferenced: the organization is the mother of another, another merged into it, or another record refers to it, such as a date it hosts.
+            StillReferenced: the organization is the mother of another, another merged into it, or another record refers to it, such as a date it hosts or a member's membership.
           content:
             application/problem+json:
               schema:
