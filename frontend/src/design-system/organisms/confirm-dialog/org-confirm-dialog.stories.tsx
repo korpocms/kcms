@@ -58,6 +58,33 @@ export const Pending: Story = {
   },
 };
 
+export const FactWithLink: Story = {
+  args: {
+    tone: "primary",
+    title: "Vorlage übernehmen?",
+    description: "Die Vorlage ersetzt den bisherigen Text.",
+    facts: [
+      { label: "Vorlage", value: "Einladung" },
+      { label: "Text", value: "Vorlage ansehen", href: "#template" },
+    ],
+    confirmLabel: "Übernehmen",
+  },
+  play: async ({ args, canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const body = within(document.body);
+    // Cancel has the focus, not the link before it.
+    const cancels = body.getAllByRole("button", { name: "Abbrechen" });
+    await waitFor(() => expect(cancels).toContain(document.activeElement));
+    const [link] = body.getAllByRole("link", { name: /Vorlage ansehen/ });
+    await expect(link).toHaveAttribute("href", "#template");
+    await expect(link).toHaveAttribute("target", "_blank");
+    // The click also hides the focus ring, whatever story ran before.
+    const [confirm] = body.getAllByRole("button", { name: "Übernehmen" });
+    await userEvent.click(confirm);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const Primary: Story = {
   args: {
     tone: "primary",
