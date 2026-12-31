@@ -209,8 +209,19 @@ It needs its own decision when repetitions get an API again.
 ### Dates of other features
 
 Chargiertermine (PRD 016) are a feature of their own, not a kind of
-event; the events feature does not know them. They join the events in
-two places, both through `App`:
+event; the events feature does not know them. The feature `Chargieren`
+has the permissions `chargieren.view` and `chargieren.manage`, which
+implies it and is needed for every change but signing oneself up or
+off; installation grants neither. Its tables are `chargieren_date` and
+`chargieren_participant`, and a Chargiertermin has its page at
+`/app/chargieren/<slug>`. The names of hosts and members come through
+two extension ports, `HostDirectory` and `MemberDirectory`, for which
+`App/Workflows` lends `organizations.view` and `members.view` to
+everyone who may see Chargiertermine. Hosts are chosen by name: where
+organizations share type, name, and city, those no longer active carry
+their status, such as "(aufgelöst)".
+
+They join the events in three places, all through `App`:
 
 -   **Personal feed:** the events feature declares the extension port
     `FurtherEntries` for the dates other features have for a principal,
@@ -238,6 +249,9 @@ two places, both through `App`:
     the button for a new event into a split button when the user may
     manage both. The filter is remembered through the core storage
     module.
+-   **The start page:** the card "Nächste Termine" and the Zeitstrahl
+    show the Chargiertermine the user takes part in among the events,
+    merged by the frontend `app` layer in the same way.
 
 A Chargiertermin refers to members and to an organization of the
 register by ID, without foreign keys. `App/Workflows` keeps these
@@ -390,6 +404,11 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Name the permissions,   Project stakeholders
+                          tables, page, and
+                          directories of the
+                          Chargieren feature; add
+                          the start page
   2026-12-31              Describe the port for   Project stakeholders
                           further entries, their
                           UIDs, and what a failed
