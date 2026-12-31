@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Affiliations\Domain\Internal;
+
+use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
+use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
+
+/**
+ * The affiliations of members. Whether the member and the organization
+ * exist is checked by the caller, who knows their directories.
+ */
+final readonly class AffiliationService
+{
+    public function __construct(private AffiliationStore $store) {}
+
+    /**
+     * @return AffiliationsOfFailure|list<Affiliation>
+     */
+    #[\NoDiscard]
+    public function affiliationsOf(string $memberId): AffiliationsOfFailure|array
+    {
+        $affiliations = $this->store->ofMember($memberId);
+
+        return $affiliations instanceof OfMemberFailure ? AffiliationsOfFailure::DatabaseFailed : $affiliations;
+    }
+
+    #[\NoDiscard]
+    public function add(string $memberId, string $organizationId): ?AddFailure
+    {
+        $id = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return AddFailure::RandomnessFailed;
+        }
+
+        return match ($this->store->replace(new Affiliation($id, $memberId, $organizationId))) {
+            null => null,
+            ReplaceFailure::AlreadyAffiliated => AddFailure::AlreadyAffiliated,
+            ReplaceFailure::DatabaseFailed => AddFailure::DatabaseFailed,
+        };
+    }
+}

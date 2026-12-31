@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Unit\Features\Affiliations\Domain\Internal;
+
+use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
+use Kcms\Features\Affiliations\Domain\Internal\AffiliationService;
+use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
+use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Tests\Unit\Features\Affiliations\Fakes\InMemoryAffiliationStore;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AffiliationServiceTest extends TestCase
+{
+    public function testAnAffiliationIsAddedWithAnIdOfItsOwn(): void
+    {
+        $store = new InMemoryAffiliationStore();
+        $service = new AffiliationService($store);
+
+        self::assertNull($service->add('m-1', 'o-1'));
+        self::assertNull($service->add('m-1', 'o-2'));
+        self::assertNull($service->add('m-2', 'o-1'), 'Several members can belong to one organization.');
+
+        $affiliations = $service->affiliationsOf('m-1');
+        self::assertIsArray($affiliations);
+        self::assertSame(['o-1', 'o-2'], array_map(static fn (Affiliation $affiliation): string => $affiliation->organizationId, $affiliations));
+        self::assertCount(3, $store->affiliations);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/', $affiliations[0]->id);
+    }
+
+    public function testAMemberBelongsToAnOrganizationOnce(): void
+    {
+        $store = new InMemoryAffiliationStore();
+        $service = new AffiliationService($store);
+
+        self::assertNull($service->add('m-1', 'o-1'));
+        self::assertSame(AddFailure::AlreadyAffiliated, $service->add('m-1', 'o-1'));
+        self::assertCount(1, $store->affiliations);
+    }
+
+    public function testAnUnreachableDatabaseIsAFailure(): void
+    {
+        $store = new InMemoryAffiliationStore();
+        $store->isUnavailable = true;
+        $service = new AffiliationService($store);
+
+        self::assertSame(AddFailure::DatabaseFailed, $service->add('m-1', 'o-1'));
+        self::assertSame(AffiliationsOfFailure::DatabaseFailed, $service->affiliationsOf('m-1'));
+    }
+}

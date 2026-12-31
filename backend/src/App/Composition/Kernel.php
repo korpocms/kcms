@@ -29,6 +29,7 @@ use Kcms\App\Workflows\FilesSearchSource;
 use Kcms\App\Workflows\FilesStatusDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
+use Kcms\App\Workflows\MembersAffiliationsDirectory;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersBirthdaysDirectory;
 use Kcms\App\Workflows\MembersChargierenDirectory;
@@ -40,6 +41,7 @@ use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\MembersSearchSource;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\OrganizationsAffiliationsDirectory;
 use Kcms\App\Workflows\OrganizationsHostDirectory;
 use Kcms\App\Workflows\PhotosEventDeletion;
 use Kcms\App\Workflows\PhotosPersonNames;
@@ -111,6 +113,9 @@ use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Presentation\Api\ActivityApiEntry;
 use Kcms\Features\Activity\Presentation\Content\ActivityContentEntry;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsPermission;
+use Kcms\Features\Affiliations\Presentation\Api\AffiliationsApiEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Domain\PublicApi\NameFailure;
@@ -241,6 +246,8 @@ final class Kernel implements Entry
     private ?ChargierenFacade $chargieren = null;
 
     private ?BierfamilieFacade $bierfamilie = null;
+
+    private ?AffiliationsFacade $affiliations = null;
 
     private ?NotfallkontakteFacade $notfallkontakte = null;
 
@@ -952,6 +959,26 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Affiliations facade, or null while no database is configured. It
+     * asks the Members feature whether a member exists and gets the names
+     * and colours of the organizations from the Organizations feature.
+     */
+    public function affiliations(): ?AffiliationsFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+        $organizations = $this->organizations();
+
+        return null === $persistence || null === $members || null === $organizations ? null : $this->affiliations ??= new AffiliationsFacade(
+            $persistence,
+            $this->security(),
+            $this->log()->channel('affiliations'),
+            new MembersAffiliationsDirectory($members),
+            new OrganizationsAffiliationsDirectory($organizations, $this->security()),
+        );
+    }
+
+    /**
      * The Birthdays facade, or null while no database is configured. It
      * gets the days of birth from the Members feature.
      */
@@ -1406,7 +1433,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AffiliationsPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1741,6 +1768,10 @@ final class Kernel implements Entry
         $bierfamilie = $installed ? $this->bierfamilie() : null;
         if (null !== $bierfamilie) {
             $entries[] = new BierfamilieApiEntry($bierfamilie);
+        }
+        $affiliations = $installed ? $this->affiliations() : null;
+        if (null !== $affiliations) {
+            $entries[] = new AffiliationsApiEntry($affiliations);
         }
         $birthdays = $installed ? $this->birthdays() : null;
         if (null !== $birthdays) {

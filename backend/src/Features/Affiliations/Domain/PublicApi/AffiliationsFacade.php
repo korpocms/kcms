@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Affiliations\Domain\PublicApi;
+
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Affiliations\Domain\Extensions\DirectoryColour;
+use Kcms\Features\Affiliations\Domain\Extensions\DirectoryColours;
+use Kcms\Features\Affiliations\Domain\Extensions\DirectoryOrganization;
+use Kcms\Features\Affiliations\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Affiliations\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Affiliations\Domain\Extensions\OrganizationDirectory;
+use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
+use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
+use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
+use Kcms\Features\Affiliations\Domain\Internal\Assembly\AffiliationsAssembly;
+use Kcms\Features\Affiliations\Domain\Internal\OwnMember;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The memberships of members in other associations (PRD 017). Members and
+ * organizations are references to the features that own them, which name
+ * them through the directories. Reading needs affiliations.all.view,
+ * changing affiliations.all.manage; for the caller's own member,
+ * affiliations.own.view and affiliations.own.manage suffice. A member the
+ * caller may not see answers as unknown (ADR 039).
+ */
+final class AffiliationsFacade
+{
+    private ?AffiliationsAssembly $assembly = null;
+
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly Security $security,
+        private readonly LoggerInterface $logger,
+        private readonly MemberDirectory $members,
+        private readonly OrganizationDirectory $organizations,
+    ) {}
+
+    /**
+     * The section of the member's profile, with whether the caller may
+     * change it.
+     */
+    #[\NoDiscard]
+    public function profile(string $memberId): AffiliationsView|ProfileFailure
+    {
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberId, AffiliationsPermission::OwnView, AffiliationsPermission::AllView));
+        if (null !== $denied) {
+            return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberId);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? ProfileUnavailable::MembersUnavailable : ProfileRefused::UnknownMember;
+        }
+        $organizations = $this->organizations->organizations();
+        if ($organizations instanceof OrganizationsFailure) {
+            return ProfileUnavailable::OrganizationsUnavailable;
+        }
+        $view = $this->view($memberId, $organizations);
+
+        return $view instanceof AffiliationsOfFailure ? ProfileUnavailable::DatabaseFailed : $view;
+    }
+
+    /**
+     * Records that the member belongs to the organization, and returns
+     * the section with it.
+     */
+    #[\NoDiscard]
+    public function save(string $memberId, string $organizationId): AffiliationsView|SaveFailure
+    {
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage));
+        if (null !== $denied) {
+            return new SaveDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberId);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? SaveUnavailable::MembersUnavailable : SaveRefused::UnknownMember;
+        }
+        $organizations = $this->organizations->organizations();
+        if ($organizations instanceof OrganizationsFailure) {
+            return SaveUnavailable::OrganizationsUnavailable;
+        }
+        if (!array_any($organizations, static fn (DirectoryOrganization $organization): bool => $organization->id === $organizationId)) {
+            return SaveRefused::UnknownOrganization;
+        }
+        $refused = $this->assembly()->affiliations()->add($memberId, $organizationId);
+        if (null !== $refused) {
+            return match ($refused) {
+                AddFailure::AlreadyAffiliated => SaveRefused::AlreadyAffiliated,
+                AddFailure::DatabaseFailed => SaveUnavailable::DatabaseFailed,
+                AddFailure::RandomnessFailed => SaveUnavailable::RandomnessFailed,
+            };
+        }
+        $view = $this->view($memberId, $organizations);
+
+        return $view instanceof AffiliationsOfFailure ? SaveUnavailable::DatabaseFailed : $view;
+    }
+
+    /**
+     * The organizations a member can belong to. Needs
+     * affiliations.own.manage, which affiliations.all.manage includes.
+     *
+     * @return ChoicesFailure|list<OrganizationView>
+     */
+    #[\NoDiscard]
+    public function choices(): array|ChoicesFailure
+    {
+        $denied = $this->security->require(AffiliationsPermission::OwnManage);
+        if (null !== $denied) {
+            return new ChoicesDenied($denied->principalIsAnonymous);
+        }
+        $organizations = $this->organizations->organizations();
+
+        return $organizations instanceof OrganizationsFailure ? ChoicesUnavailable::OrganizationsUnavailable : array_map(self::organization(...), $organizations);
+    }
+
+    /**
+     * The member's section with the organizations of the directory, in
+     * their order, for the public methods, which map the failure to their
+     * own. An organization the directory does not name is left out.
+     *
+     * @param list<DirectoryOrganization> $organizations
+     */
+    #[\NoDiscard]
+    private function view(string $memberId, array $organizations): AffiliationsOfFailure|AffiliationsView
+    {
+        $affiliations = $this->assembly()->affiliations()->affiliationsOf($memberId);
+        if ($affiliations instanceof AffiliationsOfFailure) {
+            return $affiliations;
+        }
+        $ids = [];
+        foreach ($affiliations as $affiliation) {
+            $ids[$affiliation->organizationId] = $affiliation->id;
+        }
+        $views = [];
+        foreach ($organizations as $organization) {
+            if (isset($ids[$organization->id])) {
+                $views[] = new AffiliationView($ids[$organization->id], self::organization($organization));
+            }
+        }
+        $principal = $this->security->principal();
+
+        return new AffiliationsView(
+            $views,
+            $principal->holds(OwnMember::required($principal, $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage)),
+        );
+    }
+
+    private static function organization(DirectoryOrganization $organization): OrganizationView
+    {
+        return new OrganizationView($organization->id, $organization->name, null === $organization->colours ? null : self::colours($organization->colours));
+    }
+
+    private static function colours(DirectoryColours $colours): ColoursView
+    {
+        return new ColoursView(
+            array_map(self::colour(...), $colours->stripes),
+            null === $colours->ground ? null : self::colour($colours->ground),
+            null === $colours->percussionTop ? null : self::colour($colours->percussionTop),
+            null === $colours->percussionBottom ? null : self::colour($colours->percussionBottom),
+        );
+    }
+
+    private static function colour(DirectoryColour $colour): ColourView
+    {
+        return new ColourView($colour->id, $colour->name, $colour->adjective, $colour->invariable, $colour->drawing);
+    }
+
+    private function assembly(): AffiliationsAssembly
+    {
+        return $this->assembly ??= new AffiliationsAssembly($this->persistence, $this->logger);
+    }
+}

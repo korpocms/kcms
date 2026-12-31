@@ -1,0 +1,407 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Integration\Affiliations;
+
+use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\MembersAffiliationsDirectory;
+use Kcms\App\Workflows\OrganizationsAffiliationsDirectory;
+use Kcms\Core\Clock\PublicApi\SystemClock;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Affiliations\DataAccess\SqlAffiliationStore;
+use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsPermission;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsView;
+use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\ColoursView;
+use Kcms\Features\Affiliations\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\SaveRefused;
+use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
+
+/**
+ * Memberships in other associations through the kernel against the
+ * database (PRD 017). Every API response is checked against the bundled
+ * spec. The test removes the rows it creates, so the development data
+ * survives.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AffiliationsApiTest extends DatabaseTestCase
+{
+    private const string EMAIL = 'admin@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
+
+    /** An organization with colours. */
+    private const string ALANIA = 'e0e00000-0000-4000-8000-000000000201';
+
+    /** An organization without colours, by name after the other. */
+    private const string KLEEBLATT = 'e0e00000-0000-4000-8000-000000000202';
+
+    /** Colours of the palette that the migrations ship. */
+    private const string WHITE = 'c0100000-0000-4000-8000-000000000001';
+
+    private const string OTHER_COLOUR = 'c0100000-0000-4000-8000-000000000005';
+
+    /** @var list<string> */
+    private array $memberIds = [];
+
+    private string $dataDirectory;
+
+    private string $token = '';
+
+    /** @var list<Kernel> */
+    private array $kernels = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeTestRows();
+        $this->setAsideAccessRows();
+        $this->dataDirectory = sys_get_temp_dir().'/kcms-affiliations-'.bin2hex(random_bytes(4));
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Admin', self::PASSWORD));
+        $login = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        preg_match('/^__Host-kcms-session=([^;]+);/', $login->header('Set-Cookie') ?? '', $match);
+        $this->token = $match[1] ?? '';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeTestRows();
+        $this->restoreAccessRows();
+        $connection = $this->persistence->connection();
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
+        }
+        @unlink($this->dataDirectory.'/config/installation.php');
+        @rmdir($this->dataDirectory.'/config');
+        @rmdir($this->dataDirectory);
+        parent::tearDown();
+    }
+
+    public function testEveryOperationNeedsASession(): void
+    {
+        self::assertSame(401, $this->call('v1/affiliations.profile.get', ['memberId' => 'unknown'])->status);
+        self::assertSame(401, $this->call('v1/affiliations.save', ['memberId' => 'unknown', 'organizationId' => self::ALANIA])->status);
+        self::assertSame(401, $this->call('v1/affiliations.choices', [])->status);
+    }
+
+    public function testAMembershipIsRecordedAndShown(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        self::assertSame(['affiliations' => [], 'canEdit' => true], self::body($this->profile($member)));
+
+        self::assertSame(200, $this->save($member, self::KLEEBLATT)->status);
+        $saved = self::body($this->save($member, self::ALANIA));
+
+        $affiliations = self::list($saved['affiliations'] ?? null);
+        self::assertSame(
+            [[self::ALANIA, 'AV Testalania Bonn'], [self::KLEEBLATT, 'Ortszirkel Testkleeblatt Bonn']],
+            array_map(static function (mixed $affiliation): array {
+                $organization = self::list(self::list($affiliation)['organization'] ?? null);
+
+                return [$organization['id'] ?? null, $organization['name'] ?? null];
+            }, $affiliations),
+            'By the name of the organization.',
+        );
+        $colours = self::list(self::list(self::list($affiliations[0] ?? null)['organization'] ?? null)['colours'] ?? null);
+        self::assertSame([self::WHITE, self::OTHER_COLOUR], array_column(self::list($colours['stripes'] ?? null), 'id'));
+        self::assertSame(self::WHITE, self::list($colours['ground'] ?? null)['id'] ?? null);
+        self::assertSame([null, null], [$colours['percussionTop'], $colours['percussionBottom']]);
+        self::assertNull(self::list(self::list($affiliations[1] ?? null)['organization'] ?? null)['colours']);
+        self::assertSame($saved, self::body($this->profile($member)), 'The answer is the section as get returns it.');
+        self::assertSame([], self::body($this->profile($this->member('Bernd', 'Bursch')))['affiliations'] ?? null, 'Only this member belongs to them.');
+    }
+
+    public function testInvalidMembershipsAreRefused(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+
+        self::assertRefused(1, $this->profile('unknown'));
+        self::assertRefused(1, $this->save('unknown', self::ALANIA));
+        self::assertRefused(2, $this->save($member, 'unknown'));
+        self::assertSame(200, $this->save($member, self::ALANIA)->status);
+        self::assertRefused(3, $this->save($member, self::ALANIA));
+        self::assertSame(400, $this->save($member, '')->status);
+        self::assertSame(400, $this->profile('')->status);
+        self::assertCount(1, self::list(self::body($this->profile($member))['affiliations'] ?? null));
+    }
+
+    public function testTheChoicesAreTheRegister(): void
+    {
+        $this->organizations();
+
+        $organizations = self::list(self::body($this->call('v1/affiliations.choices', [], $this->token))['organizations'] ?? null);
+
+        self::assertContains(['id' => self::KLEEBLATT, 'name' => 'Ortszirkel Testkleeblatt Bonn', 'colours' => null], $organizations);
+        self::assertContains('AV Testalania Bonn', array_column($organizations, 'name'));
+    }
+
+    /**
+     * @param array{bool, bool} $own   whether the caller sees and changes their own memberships
+     * @param array{bool, bool} $other the same for those of another member
+     */
+    #[DataProvider('permissions')]
+    public function testThePermissionsDecideAboutTheOwnAndOtherMembers(?AffiliationsPermission $granted, array $own, array $other): void
+    {
+        $this->organizations();
+        $ownMember = $this->member('Fritz', 'Fux');
+        $otherMember = $this->member('Bernd', 'Bursch');
+        $facade = $this->facade(self::with($granted), $ownMember);
+
+        foreach ([[$ownMember, $own], [$otherMember, $other]] as [$member, [$sees, $changes]]) {
+            $profile = $facade->profile($member);
+            if ($sees) {
+                self::assertInstanceOf(AffiliationsView::class, $profile);
+                self::assertSame($changes, $profile->canEdit);
+            } else {
+                self::assertEquals(new ProfileDenied(false), $profile);
+            }
+            $saved = $facade->save($member, self::ALANIA);
+            if ($changes) {
+                self::assertInstanceOf(AffiliationsView::class, $saved);
+                self::assertCount(1, $saved->affiliations);
+            } else {
+                self::assertEquals(new SaveDenied(false), $saved);
+            }
+            self::assertSame($changes ? 1 : 0, $this->storedFor($member), 'What is denied changes nothing.');
+        }
+        self::assertSame($own[1], !$facade->choices() instanceof ChoicesDenied);
+    }
+
+    /**
+     * @return iterable<string, array{?AffiliationsPermission, array{bool, bool}, array{bool, bool}}>
+     */
+    public static function permissions(): iterable
+    {
+        yield 'none' => [null, [false, false], [false, false]];
+
+        yield 'own.view' => [AffiliationsPermission::OwnView, [true, false], [false, false]];
+
+        yield 'own.manage' => [AffiliationsPermission::OwnManage, [true, true], [false, false]];
+
+        yield 'all.view' => [AffiliationsPermission::AllView, [true, false], [true, false]];
+
+        yield 'all.manage' => [AffiliationsPermission::AllManage, [true, true], [true, true]];
+    }
+
+    public function testTheOrganizationIsShownWithoutTheRightToSeeTheRegister(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        self::assertSame(200, $this->save($member, self::ALANIA)->status);
+
+        $profile = $this->facade(self::with(AffiliationsPermission::OwnView), $member)->profile($member);
+
+        self::assertInstanceOf(AffiliationsView::class, $profile);
+        self::assertCount(1, $profile->affiliations);
+        self::assertSame('AV Testalania Bonn', $profile->affiliations[0]->organization->name);
+        self::assertInstanceOf(ColoursView::class, $profile->affiliations[0]->organization->colours);
+    }
+
+    public function testAMemberTheCallerMayNotSeeIsUnknown(): void
+    {
+        $this->organizations();
+        $member = $this->member('Otto', 'Verstorben');
+        self::assertSame(200, $this->call('v1/members.dates.save', ['memberId' => $member, 'leftAt' => null, 'diedAt' => '2020-01-01'], $this->token)->status);
+        $manager = $this->facade(self::with(AffiliationsPermission::AllManage));
+
+        self::assertSame(ProfileRefused::UnknownMember, $manager->profile($member), 'Who died needs members.view.');
+        self::assertSame(SaveRefused::UnknownMember, $manager->save($member, self::ALANIA));
+        self::assertSame(0, $this->storedFor($member));
+        self::assertInstanceOf(AffiliationsView::class, $this->facade([...self::with(AffiliationsPermission::AllManage), 'members.view'])->save($member, self::ALANIA));
+    }
+
+    public function testAnOrganizationThatNoLongerExistsIsLeftOut(): void
+    {
+        $this->organizations();
+        $member = $this->member('Fritz', 'Fux');
+        self::assertSame(200, $this->save($member, self::ALANIA)->status);
+        $this->persistence->connection()->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::ALANIA]);
+
+        self::assertSame([], self::body($this->profile($member))['affiliations'] ?? null);
+    }
+
+    public function testTheStoreReplacesAnAffiliationOrKeepsItWhole(): void
+    {
+        $member = $this->member('Fritz', 'Fux');
+        $store = new SqlAffiliationStore($this->persistence, new NullLogger());
+        $first = new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA);
+        $second = new Affiliation('e0e00000-0000-4000-8000-000000000302', $member, self::KLEEBLATT);
+        self::assertNull($store->replace($first));
+        self::assertNull($store->replace($second));
+
+        self::assertNull($store->replace($first), 'Saving it unchanged is fine.');
+        self::assertSame(ReplaceFailure::AlreadyAffiliated, $store->replace(new Affiliation($first->id, $member, self::KLEEBLATT)));
+        self::assertEqualsCanonicalizing([$first, $second], $store->ofMember($member), 'A refused one is not lost.');
+    }
+
+    /**
+     * The permission with those it includes, as a session holds them.
+     *
+     * @return list<string>
+     */
+    private static function with(?AffiliationsPermission $granted): array
+    {
+        return null === $granted ? [] : array_map(static fn (AffiliationsPermission $permission): string => $permission->value, [$granted, ...$granted->implies()]);
+    }
+
+    /**
+     * The facade as the kernel wires it, for a user who holds only the
+     * permissions.
+     *
+     * @param list<string> $permissions
+     */
+    private function facade(array $permissions, ?string $ownMember = null): AffiliationsFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-affiliations'), $permissions, null === $ownMember ? [] : [MembersFacade::OWN_MEMBER_GROUP.$ownMember]));
+
+        return new AffiliationsFacade(
+            $this->persistence,
+            $security,
+            new NullLogger(),
+            new MembersAffiliationsDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())),
+            new OrganizationsAffiliationsDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences()), $security),
+        );
+    }
+
+    private function storedFor(string $member): int
+    {
+        $count = $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM affiliations_affiliation WHERE member_id = ?', [$member]);
+        self::assertIsInt($count);
+
+        return $count;
+    }
+
+    /**
+     * Adds the two organizations to the register.
+     */
+    private function organizations(): void
+    {
+        $connection = $this->persistence->connection();
+        foreach ([[self::ALANIA, 'testalania-affiliations', 'AV', 'Testalania', self::WHITE], [self::KLEEBLATT, 'testkleeblatt-affiliations', 'Ortszirkel', 'Testkleeblatt', null]] as [$id, $slug, $type, $name, $ground]) {
+            $connection->executeStatement(
+                "INSERT INTO organizations_organization (id, slug, type, name, city, status, ground_id) VALUES (?, ?, ?, ?, 'Bonn', 'active', ?)",
+                [$id, $slug, $type, $name, $ground],
+            );
+        }
+        foreach ([self::WHITE, self::OTHER_COLOUR] as $position => $colour) {
+            $connection->executeStatement('INSERT INTO organizations_stripe (organization_id, position, colour_id) VALUES (?, ?, ?)', [self::ALANIA, $position, $colour]);
+        }
+    }
+
+    private function member(string $firstName, string $lastName): string
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
+        $member = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveMember(null, $firstName, $lastName, $this->testStatus(), '2000-01-01');
+        self::assertInstanceOf(MemberDetails::class, $member);
+        $this->memberIds[] = $member->id;
+
+        return $member->id;
+    }
+
+    private function removeTestRows(): void
+    {
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE id IN (?, ?)', [self::ALANIA, self::KLEEBLATT]);
+        foreach ($this->memberIds as $id) {
+            $connection->executeStatement('DELETE FROM affiliations_affiliation WHERE member_id = ?', [$id]);
+            $connection->executeStatement('DELETE FROM members_member WHERE id = ?', [$id]);
+        }
+    }
+
+    private function profile(string $member): Response
+    {
+        return $this->call('v1/affiliations.profile.get', ['memberId' => $member], $this->token);
+    }
+
+    private function save(string $member, string $organization): Response
+    {
+        return $this->call('v1/affiliations.save', ['memberId' => $member, 'organizationId' => $organization], $this->token);
+    }
+
+    private static function assertRefused(int $code, Response $response): void
+    {
+        self::assertSame(422, $response->status, $response->body);
+        self::assertSame($code, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function body(Response $response): array
+    {
+        self::assertSame(200, $response->status, $response->body);
+
+        return self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function call(string $operation, array $body, ?string $token = null): Response
+    {
+        $headers = ['host' => 'kcms.test', 'origin' => 'https://kcms.test', 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $response = $this->kernel()->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));
+
+        ApiSpecification::bundled()->assertResponseMatches($operation, $response);
+
+        return $response;
+    }
+
+    private function kernel(): Kernel
+    {
+        $kernel = Kernel::open(
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
+            array_filter(getenv(), is_string(...)),
+        );
+        self::assertInstanceOf(Kernel::class, $kernel);
+        $this->kernels[] = $kernel;
+
+        return $kernel;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function list(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+}

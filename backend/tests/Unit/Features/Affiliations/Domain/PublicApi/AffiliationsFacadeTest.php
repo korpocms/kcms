@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Unit\Features\Affiliations\Domain\PublicApi;
+
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Affiliations\Domain\Extensions\DirectoryOrganization;
+use Kcms\Features\Affiliations\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
+use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\ChoicesUnavailable;
+use Kcms\Features\Affiliations\Domain\PublicApi\OrganizationView;
+use Kcms\Features\Affiliations\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\Affiliations\Domain\PublicApi\ProfileUnavailable;
+use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\SaveRefused;
+use Kcms\Features\Affiliations\Domain\PublicApi\SaveUnavailable;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Affiliations\Fakes\StubDirectories;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+
+/**
+ * The facade test of ARCH-17: every method is protected, and each returns
+ * its denied failure for a user without the feature's permissions, before
+ * it touches the database.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AffiliationsFacadeTest extends TestCase
+{
+    private const array ALL = ['affiliations.all.manage', 'affiliations.all.view', 'affiliations.own.manage', 'affiliations.own.view'];
+
+    public function testEveryMethodIsProtected(): void
+    {
+        $methods = [];
+        foreach (new \ReflectionClass(AffiliationsFacade::class)->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            if (!$method->isConstructor() && [] === $method->getAttributes(Unprotected::class)) {
+                $methods[] = $method->getName();
+            }
+        }
+
+        self::assertSame(array_keys(iterator_to_array(self::protectedCalls())), $methods);
+    }
+
+    /**
+     * @param \Closure(AffiliationsFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
+     */
+    #[DataProvider('protectedCalls')]
+    public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
+    {
+        self::assertFalse($call(self::facade([], new StubDirectories())));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AffiliationsFacade): ?bool}>
+     */
+    public static function protectedCalls(): iterable
+    {
+        yield 'profile' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->profile('m-1')) instanceof ProfileDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'save' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->save('m-1', 'o-1')) instanceof SaveDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'choices' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testAMemberTheCallerMayNotSeeIsUnknown(): void
+    {
+        $directories = new StubDirectories();
+        $directories->isVisible = false;
+        $facade = self::facade(self::ALL, $directories);
+
+        self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-1'));
+        self::assertSame(SaveRefused::UnknownMember, $facade->save('m-1', 'o-1'));
+    }
+
+    public function testOnlyOrganizationsOfTheRegisterAreAccepted(): void
+    {
+        $directories = new StubDirectories();
+        $directories->organizations = [new DirectoryOrganization('o-1', 'AV Alania Bonn', null)];
+        $facade = self::facade(self::ALL, $directories);
+
+        self::assertSame(SaveRefused::UnknownOrganization, $facade->save('m-1', 'o-2'));
+        self::assertEquals([new OrganizationView('o-1', 'AV Alania Bonn', null)], $facade->choices());
+    }
+
+    public function testWhatCannotBeReadIsAFailure(): void
+    {
+        $directories = new StubDirectories();
+        $directories->organizations = [new DirectoryOrganization('o-1', 'AV Alania Bonn', null)];
+        $facade = self::facade(self::ALL, $directories);
+        self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
+        self::assertSame(SaveUnavailable::DatabaseFailed, $facade->save('m-1', 'o-1'));
+
+        $directories->organizations = OrganizationsFailure::Failed;
+        self::assertSame(ProfileUnavailable::OrganizationsUnavailable, $facade->profile('m-1'));
+        self::assertSame(SaveUnavailable::OrganizationsUnavailable, $facade->save('m-1', 'o-1'));
+        self::assertSame(ChoicesUnavailable::OrganizationsUnavailable, $facade->choices());
+
+        $directories->isVisible = IsVisibleFailure::Failed;
+        self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-1'));
+        self::assertSame(SaveUnavailable::MembersUnavailable, $facade->save('m-1', 'o-1'));
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private static function facade(array $permissions, StubDirectories $directories): AffiliationsFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+
+        return new AffiliationsFacade($persistence, $security, new NullLogger(), $directories, $directories);
+    }
+}
