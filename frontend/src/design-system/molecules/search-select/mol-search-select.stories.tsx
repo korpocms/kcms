@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { type ComponentProps, type ReactElement, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { MolSearchSelect } from "./mol-search-select.tsx";
 
@@ -71,5 +72,39 @@ export const WithSwatches: Story = {
     await waitFor(() =>
       expect(screen.queryAllByRole("option")).toHaveLength(0),
     );
+  },
+};
+
+/** Holds the choice like a view model does. */
+function Stateful(props: ComponentProps<typeof MolSearchSelect>): ReactElement {
+  const [value, setValue] = useState(props.value);
+  return (
+    <MolSearchSelect
+      {...props}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        props.onChange(next);
+      }}
+    />
+  );
+}
+
+/** An optional choice: emptying the field takes the chosen option back. */
+export const Clearable: Story = {
+  args: { hint: "Leer lassen, wenn es keines gibt.", isClearable: true },
+  render: (args) => <Stateful {...args} />,
+  play: async ({ args, canvas }) => {
+    const [input] = canvas.getAllByRole("combobox");
+    await expect(input).toHaveAccessibleDescription(
+      "Leer lassen, wenn es keines gibt.",
+    );
+    await userEvent.clear(input);
+    await expect(args.onChange).toHaveBeenLastCalledWith("");
+    input.blur();
+    await waitFor(() =>
+      expect(screen.queryAllByRole("option")).toHaveLength(0),
+    );
+    await expect(input).toHaveValue("");
   },
 };

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { ComboBox } from "react-aria-components";
 import { AtomComboInput } from "../../atoms/combo-input/atom-combo-input.tsx";
 import { AtomFieldError } from "../../atoms/field-error/atom-field-error.tsx";
+import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
 import { AtomLabel } from "../../atoms/label/atom-label.tsx";
 import { field } from "./mol-search-select.css.ts";
 
@@ -11,7 +12,9 @@ import { field } from "./mol-search-select.css.ts";
  * appear in the option, ignoring case and accents. Only an option of the
  * list can be chosen; other text falls back to the chosen one when the
  * field loses focus. value is the chosen option; onChange receives the
- * new one. The field is invalid exactly while an error is set. swatches,
+ * new one. With isClearable, emptying the field chooses nothing and
+ * reports an empty value, for a choice that is optional. The field is
+ * invalid exactly while an error is set. swatches,
  * by option, lead options with the CSS colour they name, such as a
  * colour of a palette; null draws the swatch hatched, for a colour not
  * known, and an option missing from it shows no swatch.
@@ -21,7 +24,9 @@ export function MolSearchSelect(props: {
   value: string;
   options: readonly string[];
   onChange: (value: string) => void;
+  hint?: string;
   error?: string;
+  isClearable?: boolean;
   isRequired?: boolean;
   swatches?: ReadonlyMap<string, string | null>;
 }): ReactElement {
@@ -37,6 +42,8 @@ export function MolSearchSelect(props: {
       onSelectionChange={(key) => {
         if (key !== null) {
           props.onChange(String(key));
+        } else if (props.isClearable === true) {
+          props.onChange("");
         }
       }}
       defaultFilter={matches}
@@ -47,6 +54,7 @@ export function MolSearchSelect(props: {
     >
       <AtomLabel text={props.label} />
       <AtomComboInput />
+      <AtomFieldHint text={props.hint} />
       <AtomFieldError text={props.error} />
     </ComboBox>
   );
