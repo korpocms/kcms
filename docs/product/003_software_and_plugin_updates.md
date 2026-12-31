@@ -64,14 +64,33 @@ KCMS is up to date or where the update to a newer version stands:
   again. The technical text is folded away below.
 
 The page links to the changes of the new version, the source code, the
-licence, and the technical log. For now it only shows the state:
-starting an update, checking on demand, and changing the mode are not
-built yet, so every installation runs in automatic mode.
+licence, and the technical log. Administrators can look for updates at
+any time. Changing the mode is not built yet, so every installation runs
+in automatic mode.
 
 An update that waits for an administrator, because of manual mode or
 because KCMS stopped trying, shows as a badge on "Updates" in the menu
 and as a task in "Zu erledigen" on the start page. This is the only
 notice.
+
+### Administrators start an update and watch it
+
+Administrators can install the available version at once, in both modes,
+and start a failed update again without waiting for KCMS. Both ask first
+in the same dialog. It names the old and the new version, links to the
+changes, and says that the site is paused briefly.
+
+The page then shows how far the update is:
+
+- "Wird vorbereitet": the site works as usual.
+- "Website kurz pausiert": visitors see the short notice.
+- "Fertig": the page loads again in the new version.
+
+The update goes on when the page is closed, and the page shows the
+current stage when it is opened again. If the update fails, the page
+says why and offers to try again. If it cannot start, because a newer
+version replaced it, an update already runs, or the PHP version does not
+fit, the page says so and shows the current state.
 
 ### Updates are recorded in the general activity log
 
