@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { ListDetailsEntry } from "../../domain/public-api/distribution-lists-facade";
 import {
   EMPTY_SETTINGS_FORM,
+  freePositions,
   hasSettingsProblems,
   inputWithRules,
   inputWithSettings,
   NO_SETTINGS_PROBLEMS,
+  positionRowsOf,
   settingsFormOf,
   settingsProblems,
+  withPositionRow,
 } from "./list-form";
 
 const details: ListDetailsEntry = {
@@ -22,6 +25,12 @@ const details: ListDetailsEntry = {
     { statusId: "s-fux", name: "Fux", rule: "always" },
     { statusId: "s-ah", name: "Alter Herr", rule: "opt_in" },
   ],
+  positionRules: [{ positionId: "p-fm", name: "Fuchsmajor", rule: "opt_out" }],
+  positions: [
+    { id: "p-x", name: "Senior" },
+    { id: "p-fm", name: "Fuchsmajor" },
+  ],
+  members: [],
 };
 
 describe("settingsProblems", () => {
@@ -64,6 +73,7 @@ describe("the Verteiler to save", () => {
       description: null,
       hidden: false,
       statusRules: [],
+      positionRules: [],
     });
   });
 
@@ -75,6 +85,7 @@ describe("the Verteiler to save", () => {
       description: null,
       hidden: true,
       statusRules: details.statusRules,
+      positionRules: details.positionRules,
     });
   });
 
@@ -83,11 +94,37 @@ describe("the Verteiler to save", () => {
       { statusId: "s-fux", name: "Fux", rule: "never" as const },
       { statusId: "s-ah", name: "Alter Herr", rule: "opt_out" as const },
     ];
-    expect(inputWithRules(rules, details)).toEqual({
+    const positionRules = [
+      { key: "p-fm", positionId: "p-fm", rule: "by_hand" as const },
+    ];
+    expect(inputWithRules(rules, positionRules, details)).toEqual({
       name: "Aktivenpost",
       description: null,
       hidden: true,
       statusRules: rules,
+      positionRules,
     });
+  });
+});
+
+describe("the rules for positions in the editor", () => {
+  const rows = positionRowsOf(details);
+
+  it("start with the positions that have one", () => {
+    expect(rows).toEqual([
+      { key: "p-fm", positionId: "p-fm", rule: "opt_out" },
+    ]);
+    expect(freePositions(rows, details.positions)).toEqual([
+      { id: "p-x", name: "Senior" },
+    ]);
+  });
+
+  it("get Immer for the first free position until none is left", () => {
+    const more = withPositionRow(rows, details.positions, "added-0");
+    expect(more).toEqual([
+      ...rows,
+      { key: "added-0", positionId: "p-x", rule: "always" },
+    ]);
+    expect(withPositionRow(more, details.positions, "added-1")).toBe(more);
   });
 });

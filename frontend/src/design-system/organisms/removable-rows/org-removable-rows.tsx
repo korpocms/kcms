@@ -18,13 +18,14 @@ import {
  * such as a note, or the button that reveals it. The accessibleLabel of
  * that button starts with its label and names the row. id stays with the
  * row while others come and go, so its fields keep their input.
+ * Without further, the row is only its two fields.
  */
 export type RemovableRowItem = {
   readonly id: string;
   readonly short: ReactNode;
   readonly long: ReactNode;
   readonly remove: { readonly label: string; readonly onPress: () => void };
-  readonly further:
+  readonly further?:
     | {
         readonly kind: "button";
         readonly label: string;
@@ -81,7 +82,7 @@ export function OrgRemovableRows(props: {
                   },
                 }}
               />
-              <Further further={row.further} />
+              {row.further !== undefined && <Further further={row.further} />}
             </li>
           ))}
         </ul>
@@ -103,7 +104,7 @@ export function OrgRemovableRows(props: {
  * focus of the button it replaces, which would otherwise be lost.
  */
 function Further(props: {
-  further: RemovableRowItem["further"];
+  further: NonNullable<RemovableRowItem["further"]>;
 }): ReactElement {
   const { further } = props;
   const field = useRef<HTMLDivElement>(null);

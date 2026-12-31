@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\DistributionLists\Domain\PublicApi;
 
 /**
- * The rule of a Verteiler for a status (PRD 014): always on it, on it
+ * The rule of a Verteiler for a status or position (PRD 014): always on it, on it
  * unless the member left, only if the member joined, only if added by
  * hand, or never.
  */

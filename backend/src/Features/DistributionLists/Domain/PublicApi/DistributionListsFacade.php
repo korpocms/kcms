@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Kcms\Features\DistributionLists\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListStatus;
 use Kcms\Features\DistributionLists\Domain\Extensions\MemberFacts;
 use Kcms\Features\DistributionLists\Domain\Internal\Assembly\DistributionListsAssembly;
@@ -14,20 +16,23 @@ use Kcms\Features\DistributionLists\Domain\Internal\DeleteFailure as ServiceDele
 use Kcms\Features\DistributionLists\Domain\Internal\DetailsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ForgetStatusFailure as ServiceForgetStatusFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ListDetails;
+use Kcms\Features\DistributionLists\Domain\Internal\ListedMember;
 use Kcms\Features\DistributionLists\Domain\Internal\MemberRefsFailure as ServiceMemberRefsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure as ServiceSaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
+use Kcms\Features\DistributionLists\Domain\Model\Reason;
 use Kcms\Features\DistributionLists\Domain\Model\Rule;
 use Kcms\Features\DistributionLists\Domain\Model\RuleSubject;
+use Kcms\Features\DistributionLists\Domain\Model\SubjectKind;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Psr\Log\LoggerInterface;
 
 /**
  * The Verteiler: named lists of people whose members follow from a rule
- * per status (PRD 014). Seeing them needs distributionLists.view, changing
- * them distributionLists.manage. Members and statuses are references to
- * the feature that owns them.
+ * per status and position (PRD 014). Seeing them needs
+ * distributionLists.view, changing them distributionLists.manage. Members,
+ * statuses, and positions are references to the features that own them.
  */
 final class DistributionListsFacade
 {
@@ -64,7 +69,7 @@ final class DistributionListsFacade
     }
 
     /**
-     * The Verteiler with its rule for every status.
+     * The Verteiler with its rules and the current members on it.
      */
     #[\NoDiscard]
     public function list(string $id): ListFailure|ListView
@@ -120,10 +125,10 @@ final class DistributionListsFacade
         if (null !== $denied) {
             return new SaveDenied($denied->principalIsAnonymous);
         }
-        $saved = $this->assembly()->lists()->save($id, new ListDraft($input->name, $input->description, $input->hidden, array_map(
-            static fn (StatusRuleInput $rule): SubjectRule => new SubjectRule(RuleSubject::status($rule->statusId), self::rule($rule->rule)),
-            $input->statusRules,
-        )));
+        $saved = $this->assembly()->lists()->save($id, new ListDraft($input->name, $input->description, $input->hidden, [
+            ...array_map(static fn (StatusRuleInput $rule): SubjectRule => new SubjectRule(RuleSubject::status($rule->statusId), self::rule($rule->rule)), $input->statusRules),
+            ...array_map(static fn (PositionRuleInput $rule): SubjectRule => new SubjectRule(RuleSubject::position($rule->positionId), self::rule($rule->rule)), $input->positionRules),
+        ]));
         if ($saved instanceof ServiceSaveFailure) {
             return match ($saved) {
                 ServiceSaveFailure::NameEmpty => SaveRefused::NameEmpty,
@@ -184,12 +189,52 @@ final class DistributionListsFacade
 
     private static function view(ListDetails $details): ListView
     {
-        $list = $details->counted->list;
+        $list = $details->list;
+        $positionRules = [];
+        $choices = [];
+        foreach ($details->positions as $position) {
+            $rule = $list->ruleFor(RuleSubject::position($position->id));
+            if (Rule::Never !== $rule) {
+                $positionRules[] = new PositionRuleView($position->id, $position->name, self::listRule($rule));
+            }
+            if (Rule::Never !== $rule || !$position->isArchived) {
+                $choices[] = new PositionChoice($position->id, $position->name);
+            }
+        }
+        $statusNames = array_column(array_map(static fn (ListStatus $status): array => [$status->id, $status->name], $details->statuses), 1, 0);
+        $positionNames = array_column(array_map(static fn (ListPosition $position): array => [$position->id, $position->name], $details->positions), 1, 0);
 
         return new ListView(
-            self::summary($details->counted),
+            self::summary(new CountedList($list, count($details->members))),
             array_map(static fn (ListStatus $status): StatusRuleView => new StatusRuleView($status->id, $status->name, self::listRule($list->ruleFor(RuleSubject::status($status->id)))), $details->statuses),
+            $positionRules,
+            $choices,
+            array_map(static fn (ListedMember $listed): ListMemberView => self::memberView($listed, $statusNames, $positionNames), $details->members),
         );
+    }
+
+    /**
+     * @param array<string, string> $statusNames   by ID
+     * @param array<string, string> $positionNames by ID
+     */
+    private static function memberView(ListedMember $listed, array $statusNames, array $positionNames): ListMemberView
+    {
+        $member = $listed->member;
+        $subject = $listed->standing->subject;
+        $subjectName = match ($subject?->kind) {
+            SubjectKind::Status => $statusNames[$subject->ref] ?? null,
+            SubjectKind::Position => $positionNames[$subject->ref] ?? null,
+            null => null,
+        };
+        [$reason, $decidedBy] = match ($listed->standing->reason) {
+            Reason::StatusRule => [MemberReason::Status, $subjectName],
+            Reason::PositionRule => [MemberReason::Position, $subjectName],
+            Reason::OwnChoice => [MemberReason::OwnChoice, null],
+            Reason::ByHand => [MemberReason::ByHand, null],
+            Reason::NoRule => throw new Unrecoverable('nobody is on a Verteiler without a rule'),
+        };
+
+        return new ListMemberView($member->memberRef, $member->name, null === $member->statusId ? null : $statusNames[$member->statusId] ?? null, $reason, $decidedBy);
     }
 
     private static function rule(ListRule $rule): Rule

@@ -31,8 +31,8 @@ export interface paths {
     readonly get?: never;
     readonly put?: never;
     /**
-     * Get a distribution list with its rules.
-     * @description The list with its rule for every member status, in the configured order. Needs distributionLists.view.
+     * Get a distribution list with its rules and members.
+     * @description The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, and the current members on it. Needs distributionLists.view.
      */
     readonly post: operations["v1/distributionLists.get"];
     readonly delete?: never;
@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a distribution list.
-     * @description Creates a list when id is null, otherwise replaces its fields and rules; the choices of its members and those added by hand stay. The name and the description are trimmed, and an empty description is none. A status left out gets the rule never, and a rule for an unknown status is ignored. Needs distributionLists.manage.
+     * @description Creates a list when id is null, otherwise replaces its fields and rules; the choices of its members and those added by hand stay. The name and the description are trimmed, and an empty description is none. A status left out gets the rule never, a position left out has no rule, and a rule for an unknown status or position is ignored. Needs distributionLists.manage.
      */
     readonly post: operations["v1/distributionLists.save"];
     readonly delete?: never;
@@ -85,11 +85,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** @description A distribution list with its rules. */
+    /** @description A distribution list with its rules and members. */
     readonly DistributionListDetails: {
       readonly list: components["schemas"]["DistributionListSummary"];
       /** @description The rule for every member status, in the configured order. */
       readonly statusRules: readonly components["schemas"]["DistributionListStatusRule"][];
+      /** @description The rules for positions, in the configured order. A position without a rule is left out. */
+      readonly positionRules: readonly components["schemas"]["DistributionListPositionRule"][];
+      /** @description The positions a rule can be set for, in the configured order. An archived one is included only while it has a rule. */
+      readonly positions: readonly components["schemas"]["DistributionListPosition"][];
+      /** @description The current members on the list, by last and first name. */
+      readonly members: readonly components["schemas"]["DistributionListMember"][];
     };
     /** @description The distribution list to create or change. */
     readonly DistributionListInput: {
@@ -105,6 +111,43 @@ export interface components {
         /** @enum {string} */
         readonly rule: "always" | "opt_out" | "opt_in" | "by_hand" | "never";
       }[];
+      /** @description Rules on top of those for the statuses; of all rules of a member the firmest counts. */
+      readonly positionRules: readonly {
+        readonly positionId: string;
+        /** @enum {string} */
+        readonly rule: "always" | "opt_out" | "opt_in" | "by_hand";
+      }[];
+    };
+    /** @description A current member on a distribution list and why they are on it. */
+    readonly DistributionListMember: {
+      readonly memberRef: string;
+      /** @description The first and last name. */
+      readonly name: string;
+      /** @description The status of the member today, or null without one. */
+      readonly statusName: string | null;
+      /**
+       * @description status, position: the rule of the member's status or of a position they hold today. own_choice: the member joined. by_hand: someone added them.
+       * @enum {string}
+       */
+      readonly reason: "status" | "position" | "own_choice" | "by_hand";
+      /** @description The name of the status or position whose rule decided, or null for the other reasons. */
+      readonly subjectName: string | null;
+    };
+    /** @description A position a rule can be set for. */
+    readonly DistributionListPosition: {
+      readonly id: string;
+      readonly name: string;
+    };
+    /** @description The rule of a distribution list for the members who hold a position today. */
+    readonly DistributionListPositionRule: {
+      readonly positionId: string;
+      /** @description The name of the position. */
+      readonly name: string;
+      /**
+       * @description The same rules as for a status, without never.
+       * @enum {string}
+       */
+      readonly rule: "always" | "opt_out" | "opt_in" | "by_hand";
     };
     /** @description Names a distribution list. */
     readonly DistributionListReference: {

@@ -5,8 +5,12 @@ import type {
   DeleteOutcome,
   ListDetails,
   ListInput,
+  ListMember,
   ListRule,
   ListSummary,
+  PositionChoice,
+  PositionListRule,
+  PositionRule,
   SaveOutcome,
   StatusRule,
 } from "../model/distribution-lists";
@@ -20,7 +24,19 @@ export type ListSummaryEntry = ListSummary;
 /** The rule of a Verteiler for one status. */
 export type StatusRuleEntry = StatusRule;
 
-/** A Verteiler with its rule for every status. */
+/** The rule for a position, which only ever adds people. */
+export type PositionListRuleEntry = PositionListRule;
+
+/** The rule of a Verteiler for whoever holds a position today. */
+export type PositionRuleEntry = PositionRule;
+
+/** A position a Verteiler can be given a rule for. */
+export type PositionChoiceEntry = PositionChoice;
+
+/** A current member on a Verteiler and why. */
+export type ListMemberEntry = ListMember;
+
+/** A Verteiler with its rules and members. */
 export type ListDetailsEntry = ListDetails;
 
 /** A Verteiler as it is saved. */
@@ -41,7 +57,7 @@ export type DistributionListsFacade = {
   lists(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly ListSummaryEntry[]>>;
-  /** The Verteiler with its rules, or null if none has the ID. */
+  /** The Verteiler with its rules and members, or null if none has the ID. */
   list(
     id: string,
     signal: AbortSignal,

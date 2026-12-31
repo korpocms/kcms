@@ -14,7 +14,7 @@ import type {
 export type DistributionListsGateway = {
   /** Every Verteiler with its number of members, by name. */
   lists(signal: AbortSignal): Promise<RequestResult<readonly ListSummary[]>>;
-  /** The Verteiler with its rules, or null if none has the ID. */
+  /** The Verteiler with its rules and members, or null if none has the ID. */
   list(
     id: string,
     signal: AbortSignal,

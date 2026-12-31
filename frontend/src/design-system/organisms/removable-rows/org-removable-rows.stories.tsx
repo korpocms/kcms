@@ -88,6 +88,21 @@ export const Full: Story = {
   },
 };
 
+/** Rows of two fields only, with nothing more to add to them. */
+export const WithoutFurther: Story = {
+  args: {
+    rows: [
+      { ...row("WS 2014/15", "Rezeption"), further: undefined },
+      { ...row("WS 2016/17", "Consenior"), further: undefined },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryByRole("button", { name: /^Bemerkung hinzufügen/ }),
+    ).toBeNull();
+  },
+};
+
 export const Pending: Story = {
   args: {
     add: { label: "Station hinzufügen", state: "pending", onPress: fn() },

@@ -1,8 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import {
+  AtomSelect,
+  type SelectOption,
+} from "../../../../design-system/atoms/select/atom-select.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -20,6 +24,10 @@ import {
   OrgRecordPanel,
   type RecordPanelMenu,
 } from "../../../../design-system/organisms/record-panel/org-record-panel.tsx";
+import {
+  OrgRemovableRows,
+  type RemovableRowItem,
+} from "../../../../design-system/organisms/removable-rows/org-removable-rows.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { distributionListsMessages } from "../messages/distribution-lists-messages";
 
@@ -60,13 +68,68 @@ export type StatusRuleRow = {
   readonly rule: RuleChoice;
 };
 
-/** The chosen Verteiler with its settings and its rule for every status. */
+/** A rule for a position: any but never, which would add nobody. */
+export type PositionRuleChoice = Exclude<RuleChoice, "never">;
+
+/** The rule of the chosen Verteiler for one position. */
+export type PositionRuleEntry = {
+  readonly positionId: string;
+  readonly name: string;
+  readonly rule: PositionRuleChoice;
+};
+
+/** A position that can have a rule. */
+export type PositionOption = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/**
+ * A rule for a position in the editor. key stays with the row while its
+ * position changes and others come and go.
+ */
+export type PositionRuleRow = {
+  readonly key: string;
+  readonly positionId: string;
+  readonly rule: PositionRuleChoice;
+};
+
+/**
+ * Why a member is on the Verteiler: the rule of the named status or
+ * position, their own choice, or because someone added them.
+ */
+export type MemberReason =
+  | { readonly kind: "status" | "position"; readonly name: string }
+  | { readonly kind: "own_choice" | "by_hand" };
+
+/** A member on the chosen Verteiler. */
+export type ManageListsMember = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: MaybeText;
+  readonly reason: MemberReason;
+};
+
+/** The members on the chosen Verteiler, a long list only in part. */
+export type ManageListsMembers =
+  | { readonly kind: "empty" }
+  | {
+      readonly kind: "some";
+      readonly rows: readonly ManageListsMember[];
+      readonly more: "none" | "available";
+    };
+
+/** The chosen Verteiler with its settings, rules, and members. */
 export type ManageListsRecord = {
   readonly name: string;
   readonly description: MaybeText;
   readonly profile: ProfileVisibility;
   readonly memberCount: number;
   readonly rules: readonly StatusRuleRow[];
+  readonly positionRules: readonly PositionRuleEntry[];
+  /** The positions that can have a rule. */
+  readonly positions: readonly PositionOption[];
+  readonly members: ManageListsMembers;
 };
 
 /** The record panel: closed, loading, failed, gone, or the Verteiler. */
@@ -106,6 +169,8 @@ export type ManageListsDialog =
       readonly kind: "rules";
       readonly name: string;
       readonly rules: readonly StatusRuleRow[];
+      readonly positionRules: readonly PositionRuleRow[];
+      readonly positions: readonly PositionOption[];
     }
   | {
       readonly kind: "delete";
@@ -146,24 +211,31 @@ type Props = {
   onDelete: () => void;
   onSettingsChange: (change: Partial<ListSettingsForm>) => void;
   onRuleChange: (statusId: string, rule: RuleChoice) => void;
+  onPositionRuleAdd: () => void;
+  onPositionRuleChange: (
+    key: string,
+    change: Partial<Omit<PositionRuleRow, "key">>,
+  ) => void;
+  onPositionRuleRemove: (key: string) => void;
+  onMoreMembers: () => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
 
 /** The rules in the order of PRD 014, the firmest first. */
-const RULES: readonly RuleChoice[] = [
+const POSITION_RULES: readonly PositionRuleChoice[] = [
   "always",
   "opt_out",
   "opt_in",
   "by_hand",
-  "never",
 ];
+const RULES: readonly RuleChoice[] = [...POSITION_RULES, "never"];
 
 /**
  * The Verteiler (PRD 014): every one with its description, number of
  * members, and a mark while it is missing from the profiles. The chosen
- * one opens beside the list with its settings and its rule for every
- * status. Whoever may only see them gets no actions.
+ * one opens beside the list with its settings, its rules per status and
+ * position, and who is on it and why. Whoever may only see them gets no actions.
  */
 export function ManageListsView(props: Props): ReactElement {
   const messages = useMessages(distributionListsMessages).manage;
@@ -348,6 +420,8 @@ function panel(props: Props, messages: Messages): ReactNode {
             ]}
           />
           {rulesSection(record, props, messages)}
+          {positionRulesSection(record, props, messages)}
+          {membersSection(record.members, props, messages)}
         </OrgRecordPanel>
       );
     }
@@ -377,6 +451,127 @@ function rulesSection(
             label: row.name,
             value: messages.rules.labels[row.rule],
           }))}
+        />
+      );
+  }
+}
+
+/** Nothing while there is no position a rule could be set for. */
+function positionRulesSection(
+  record: ManageListsRecord,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (record.positions.length === 0) {
+    case true:
+      return null;
+    case false:
+      return (
+        <OrgDataSection
+          title={messages.positionRules.title}
+          description={positionRulesDescription(record, messages)}
+          action={editAction(props.state, props.onEditRules, messages)}
+          rows={record.positionRules.map((row) => ({
+            label: row.name,
+            value: messages.rules.labels[row.rule],
+          }))}
+        />
+      );
+  }
+}
+
+function positionRulesDescription(
+  record: ManageListsRecord,
+  messages: Messages,
+): string {
+  switch (record.positionRules.length === 0) {
+    case true:
+      return messages.positionRules.none;
+    case false:
+      return messages.positionRules.description;
+  }
+}
+
+function membersSection(
+  members: ManageListsMembers,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  const texts = messages.memberList;
+  switch (members.kind) {
+    case "empty":
+      return (
+        <OrgDataSection
+          title={texts.title}
+          description={texts.none}
+          rows={[]}
+        />
+      );
+    case "some":
+      return (
+        <OrgDataSection
+          title={texts.title}
+          rows={[]}
+          content={
+            <>
+              <OrgDataTable
+                state="loaded"
+                label={texts.title}
+                loadingLabel={texts.loading}
+                empty={null}
+                columns={memberColumns(messages)}
+                rows={members.rows.map((member) => ({
+                  id: member.id,
+                  cells: [
+                    member.name,
+                    maybeText(member.status, messages),
+                    reasonText(member.reason, messages),
+                  ],
+                }))}
+              />
+              {moreMembers(members.more, props, messages)}
+            </>
+          }
+        />
+      );
+  }
+}
+
+function memberColumns(messages: Messages): readonly TableColumn[] {
+  const labels = messages.memberList.columns;
+  return [
+    { id: "name", label: labels.name, isRowHeader: true },
+    { id: "status", label: labels.status },
+    { id: "reason", label: labels.reason },
+  ];
+}
+
+function reasonText(reason: MemberReason, messages: Messages): string {
+  const reasons = messages.memberList.reasons;
+  switch (reason.kind) {
+    case "status":
+    case "position":
+      return reasons[reason.kind](reason.name);
+    case "own_choice":
+    case "by_hand":
+      return reasons[reason.kind];
+  }
+}
+
+function moreMembers(
+  more: "none" | "available",
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (more) {
+    case "none":
+      return null;
+    case "available":
+      return (
+        <AtomButton
+          label={messages.memberList.more}
+          appearance="secondary"
+          onPress={props.onMoreMembers}
         />
       );
   }
@@ -448,7 +643,12 @@ function dialog(props: Props, messages: Messages): ReactNode {
           key={state.dialog.kind}
           title={messages.editors.rules(state.dialog.name)}
           description={messages.editors.rulesHint}
-          fields={ruleFields(state.dialog.rules, props, messages)}
+          fields={
+            <>
+              {ruleFields(state.dialog.rules, props, messages)}
+              {positionRuleFields(state.dialog, props, messages)}
+            </>
+          }
         />
       );
     case "delete":
@@ -524,15 +724,106 @@ function ruleFields(
       key={row.statusId}
       label={row.name}
       value={row.rule}
-      options={RULES.map((rule) => ({
-        value: rule,
-        label: messages.rules.labels[rule],
-      }))}
+      options={ruleOptions(RULES, messages)}
       onChange={(value) =>
         props.onRuleChange(row.statusId, value as RuleChoice)
       }
     />
   ));
+}
+
+/** The rules for positions, once there is a position to choose. */
+function positionRuleFields(
+  dialog: Extract<ManageListsDialog, { kind: "rules" }>,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (dialog.positions.length === 0) {
+    case true:
+      return null;
+    case false:
+      return (
+        <OrgRemovableRows
+          title={messages.positionRules.title}
+          rows={dialog.positionRules.map((row) =>
+            positionRuleRow(row, dialog, props, messages),
+          )}
+          add={{
+            label: messages.positionRules.add,
+            state: addState(
+              dialog.positionRules.length < dialog.positions.length,
+            ),
+            onPress: props.onPositionRuleAdd,
+          }}
+        />
+      );
+  }
+}
+
+/** A position, one that no other row has, and its rule. */
+function positionRuleRow(
+  row: PositionRuleRow,
+  dialog: Extract<ManageListsDialog, { kind: "rules" }>,
+  props: Props,
+  messages: Messages,
+): RemovableRowItem {
+  const taken = dialog.positionRules
+    .filter((other) => other.key !== row.key)
+    .map((other) => other.positionId);
+  const name = dialog.positions
+    .filter((position) => position.id === row.positionId)
+    .map((position) => position.name)
+    .join("");
+  return {
+    id: row.key,
+    short: (
+      <AtomSelect
+        label={messages.positionRules.position}
+        value={row.positionId}
+        options={dialog.positions
+          .filter((position) => !taken.includes(position.id))
+          .map((position) => ({ value: position.id, label: position.name }))}
+        onChange={(positionId) =>
+          props.onPositionRuleChange(row.key, { positionId })
+        }
+      />
+    ),
+    long: (
+      <AtomSelect
+        label={messages.positionRules.rule}
+        value={row.rule}
+        options={ruleOptions(POSITION_RULES, messages)}
+        onChange={(value) =>
+          props.onPositionRuleChange(row.key, {
+            rule: value as PositionRuleChoice,
+          })
+        }
+      />
+    ),
+    remove: {
+      label: messages.positionRules.remove(name),
+      onPress: () => props.onPositionRuleRemove(row.key),
+    },
+  };
+}
+
+function addState(hasFreePosition: boolean): ButtonState {
+  switch (hasFreePosition) {
+    case true:
+      return "enabled";
+    case false:
+      return "disabled";
+  }
+}
+
+function ruleOptions(
+  rules: readonly RuleChoice[],
+  messages: Messages,
+): readonly SelectOption[] {
+  return rules.map((rule) => ({
+    value: rule,
+    label: messages.rules.labels[rule],
+  }));
 }
 
 function nameError(

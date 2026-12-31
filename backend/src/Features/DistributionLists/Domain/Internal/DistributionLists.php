@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Features\DistributionLists\Domain\Internal;
 
 use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
+use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListStatus;
 use Kcms\Features\DistributionLists\Domain\Extensions\MemberFacts;
 use Kcms\Features\DistributionLists\Domain\Extensions\MembersFailure;
+use Kcms\Features\DistributionLists\Domain\Extensions\PositionsFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\StatusesFailure;
 use Kcms\Features\DistributionLists\Domain\Model\DistributionList;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
@@ -24,7 +26,7 @@ use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 
 /**
  * The Verteiler of the association (PRD 014): their fields and rules, and
- * how many current members are on each.
+ * which current members are on each.
  */
 final readonly class DistributionLists
 {
@@ -48,7 +50,7 @@ final readonly class DistributionLists
             return OverviewFailure::MembersUnavailable;
         }
 
-        return array_map(static fn (DistributionList $list): CountedList => self::counted($list, $snapshot, $people), $snapshot->lists);
+        return array_map(static fn (DistributionList $list): CountedList => new CountedList($list, Membership::of($list, $snapshot)->count($people)), $snapshot->lists);
     }
 
     #[\NoDiscard]
@@ -62,13 +64,14 @@ final readonly class DistributionLists
         if (null === $list) {
             return DetailsFailure::UnknownList;
         }
-        $people = $this->people();
+        $members = $this->facts->members();
         $statuses = $this->facts->statuses();
-        if (null === $people || $statuses instanceof StatusesFailure) {
+        $positions = $this->facts->positions();
+        if ($members instanceof MembersFailure || $statuses instanceof StatusesFailure || $positions instanceof PositionsFailure) {
             return DetailsFailure::MembersUnavailable;
         }
 
-        return new ListDetails(self::counted($list, $snapshot, $people), $statuses);
+        return new ListDetails($list, self::listed($list, $snapshot, $members), $statuses, $positions);
     }
 
     /**
@@ -99,7 +102,8 @@ final readonly class DistributionLists
      * Creates a Verteiler when the ID is null, otherwise replaces the
      * fields and rules of the one with the ID. The name is trimmed, and an
      * empty description is none. A status the draft leaves out gets the
-     * rule "Nie"; a rule for a status that no longer exists is dropped.
+     * rule "Nie", a position it leaves out has none; a rule for a status
+     * or position that no longer exists is dropped.
      */
     #[\NoDiscard]
     public function save(?string $listId, ListDraft $draft): ListDetails|SaveFailure
@@ -115,9 +119,10 @@ final readonly class DistributionLists
         if (null !== $listId && null === $snapshot->find($listId)) {
             return SaveFailure::UnknownList;
         }
-        $people = $this->people();
+        $members = $this->facts->members();
         $statuses = $this->facts->statuses();
-        if (null === $people || $statuses instanceof StatusesFailure) {
+        $positions = $this->facts->positions();
+        if ($members instanceof MembersFailure || $statuses instanceof StatusesFailure || $positions instanceof PositionsFailure) {
             return SaveFailure::MembersUnavailable;
         }
         $id = $listId ?? Uuid::generate();
@@ -125,10 +130,10 @@ final readonly class DistributionLists
             return SaveFailure::RandomnessFailed;
         }
         $description = trim($draft->description ?? '');
-        $list = new DistributionList($id, $name, '' === $description ? null : $description, $draft->hidden, self::effectiveRules($draft, $statuses));
+        $list = new DistributionList($id, $name, '' === $description ? null : $description, $draft->hidden, self::effectiveRules($draft, $statuses, $positions));
 
         return match ($this->store->save($list, null === $listId)) {
-            null => new ListDetails(self::counted($list, $snapshot, $people), $statuses),
+            null => new ListDetails($list, self::listed($list, $snapshot, $members), $statuses, $positions),
             SaveListFailure::NameTaken => SaveFailure::NameTaken,
             SaveListFailure::DatabaseFailed => SaveFailure::DatabaseFailed,
         };
@@ -157,26 +162,37 @@ final readonly class DistributionLists
     }
 
     /**
-     * @param list<Person> $people
+     * Those of the members who are on the list, in the same order.
+     *
+     * @param list<ListMember> $members
+     *
+     * @return list<ListedMember>
      */
-    private static function counted(DistributionList $list, Snapshot $snapshot, array $people): CountedList
+    private static function listed(DistributionList $list, Snapshot $snapshot, array $members): array
     {
-        return new CountedList($list, Membership::of($list, $snapshot)->count($people));
+        $membership = Membership::of($list, $snapshot);
+        $standings = array_map(static fn (ListMember $member): ListedMember => new ListedMember($member, $membership->standing(self::person($member))), $members);
+
+        return array_values(array_filter($standings, static fn (ListedMember $listed): bool => $listed->standing->isOnList));
     }
 
     /**
-     * The rules worth storing: one per existing status, the last given,
-     * without "Nie", which is the same as none.
+     * The rules worth storing: one per existing status and position, the
+     * last given, without "Nie", which is the same as none.
      *
-     * @param list<ListStatus> $statuses
+     * @param list<ListStatus>   $statuses
+     * @param list<ListPosition> $positions
      *
      * @return list<SubjectRule>
      */
-    private static function effectiveRules(ListDraft $draft, array $statuses): array
+    private static function effectiveRules(ListDraft $draft, array $statuses, array $positions): array
     {
+        $subjects = [
+            ...array_map(static fn (ListStatus $status): RuleSubject => RuleSubject::status($status->id), $statuses),
+            ...array_map(static fn (ListPosition $position): RuleSubject => RuleSubject::position($position->id), $positions),
+        ];
         $rules = [];
-        foreach ($statuses as $status) {
-            $subject = RuleSubject::status($status->id);
+        foreach ($subjects as $subject) {
             $rule = array_find(array_reverse($draft->rules), static fn (SubjectRule $rule): bool => $rule->subject->equals($subject));
             if (null !== $rule && Rule::Never !== $rule->rule) {
                 $rules[] = $rule;
@@ -184,6 +200,11 @@ final readonly class DistributionLists
         }
 
         return $rules;
+    }
+
+    private static function person(ListMember $member): Person
+    {
+        return new Person($member->memberRef, $member->statusId, $member->positionIds);
     }
 
     /**
@@ -196,8 +217,6 @@ final readonly class DistributionLists
     {
         $members = $this->facts->members();
 
-        return $members instanceof MembersFailure
-            ? null
-            : array_map(static fn (ListMember $member): Person => new Person($member->memberRef, $member->statusId, []), $members);
+        return $members instanceof MembersFailure ? null : array_map(self::person(...), $members);
     }
 }

@@ -67,6 +67,10 @@ export function createDistributionListsApiGateway(
           statusId,
           rule,
         })),
+        positionRules: list.positionRules.map(({ positionId, rule }) => ({
+          positionId,
+          rule,
+        })),
       };
       const result = await rpc.call<Schemas["DistributionListDetails"]>(
         "v1/distributionLists.save",

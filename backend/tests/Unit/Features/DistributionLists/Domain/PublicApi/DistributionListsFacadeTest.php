@@ -113,7 +113,7 @@ final class DistributionListsFacadeTest extends TestCase
 
     private static function input(string $name): ListInput
     {
-        return new ListInput($name, null, false, []);
+        return new ListInput($name, null, false, [], []);
     }
 
     /**

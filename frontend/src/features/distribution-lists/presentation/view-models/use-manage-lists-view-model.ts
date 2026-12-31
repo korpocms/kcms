@@ -10,6 +10,7 @@ import type {
   DistributionListsFacade,
   ListDetailsEntry,
   ListInputEntry,
+  ListMemberEntry,
   ListRuleEntry,
   ListSummaryEntry,
 } from "../../domain/public-api/distribution-lists-facade";
@@ -19,10 +20,13 @@ import type {
   ManageListsDetail,
   ManageListsDialog,
   ManageListsList,
+  ManageListsMember,
+  ManageListsMembers,
   ManageListsNotice,
   ManageListsState,
   ManageListsToast,
   MaybeText,
+  PositionRuleRow,
   StatusRuleRow,
 } from "../views/manage-lists-view";
 import {
@@ -36,9 +40,14 @@ import {
   inputWithRules,
   inputWithSettings,
   NO_SETTINGS_PROBLEMS,
+  positionRowsOf,
   settingsFormOf,
   settingsProblems,
+  withPositionRow,
 } from "./list-form";
+
+/** How many members the record shows at first, and how many more each time. */
+const MEMBERS_PAGE_SIZE = 100;
 
 /**
  * The popup as the model keeps it. The editors hold the Verteiler as it
@@ -57,8 +66,13 @@ type Dialog =
       readonly kind: "rules";
       readonly details: ListDetailsEntry;
       readonly rules: readonly StatusRuleRow[];
+      readonly positionRules: readonly PositionRuleRow[];
+      /** How many rows were added, for the key of the next one. */
+      readonly added: number;
     }
   | { readonly kind: "delete"; readonly list: ListSummaryEntry };
+
+type RulesDialog = Extract<Dialog, { kind: "rules" }>;
 
 /**
  * The state and actions of the management of the Verteiler (PRD 014): the
@@ -72,6 +86,7 @@ export function useManageListsViewModel(
 ) {
   const cache = useReadCache();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [shownMembers, setShownMembers] = useState(MEMBERS_PAGE_SIZE);
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [notice, setNotice] = useState<ManageListsNotice>("none");
   const [toast, setToast] = useState<ManageListsToast>({ kind: "none" });
@@ -81,6 +96,12 @@ export function useManageListsViewModel(
     selectedId === undefined ? null : listRead(facade, selectedId),
   );
   const loaded = latestData(details) ?? null;
+  const select = (id: string | undefined) => {
+    setSelectedId(id);
+    if (id !== selectedId) {
+      setShownMembers(MEMBERS_PAGE_SIZE);
+    }
+  };
   const nextKey = () => {
     const key = changes + 1;
     setChanges(key);
@@ -108,7 +129,7 @@ export function useManageListsViewModel(
           if (isNew) {
             setDialog(rulesDialogOf(saved));
           } else {
-            setSelectedId(saved.list.id);
+            select(saved.list.id);
             setDialog({ kind: "none" });
           }
           setToast({ kind: "saved", key: nextKey() });
@@ -141,7 +162,7 @@ export function useManageListsViewModel(
         // Gone either way, as the user wanted.
         case "deleted":
         case "unknown-list":
-          setSelectedId(undefined);
+          select(undefined);
           setNotice("none");
           setToast({ kind: "deleted", key: nextKey() });
           return;
@@ -163,11 +184,16 @@ export function useManageListsViewModel(
     }
   };
 
+  const changePositionRules = (change: (open: RulesDialog) => RulesDialog) =>
+    setDialog((current) =>
+      current.kind === "rules" ? change(current) : current,
+    );
+
   const state: ManageListsState = {
     access: canManage ? "manage" : "view",
     list: listState(lists),
     selectedId,
-    detail: detailState(details),
+    detail: detailState(details, shownMembers),
     dialog: dialogState(dialog),
     notice,
     toast,
@@ -177,11 +203,11 @@ export function useManageListsViewModel(
   return {
     state,
     onSelect: (id: string) => {
-      setSelectedId(id);
+      select(id);
       setNotice("none");
     },
     onDetailClose: () => {
-      setSelectedId(undefined);
+      select(undefined);
       setNotice("none");
     },
     onCreate: () =>
@@ -239,6 +265,33 @@ export function useManageListsViewModel(
             }
           : current,
       ),
+    onPositionRuleAdd: () =>
+      changePositionRules((open) => ({
+        ...open,
+        added: open.added + 1,
+        positionRules: withPositionRow(
+          open.positionRules,
+          open.details.positions,
+          `added-${open.added}`,
+        ),
+      })),
+    onPositionRuleChange: (
+      key: string,
+      change: Partial<Omit<PositionRuleRow, "key">>,
+    ) =>
+      changePositionRules((open) => ({
+        ...open,
+        positionRules: open.positionRules.map((row) =>
+          row.key === key ? { ...row, ...change } : row,
+        ),
+      })),
+    onPositionRuleRemove: (key: string) =>
+      changePositionRules((open) => ({
+        ...open,
+        positionRules: open.positionRules.filter((row) => row.key !== key),
+      })),
+    onMoreMembers: () =>
+      setShownMembers((current) => current + MEMBERS_PAGE_SIZE),
     onDialogSubmit: () => {
       if (busy) {
         return;
@@ -253,7 +306,11 @@ export function useManageListsViewModel(
           setNotice("none");
           save.start({
             id: dialog.details.list.id,
-            list: inputWithRules(dialog.rules, dialog.details),
+            list: inputWithRules(
+              dialog.rules,
+              dialog.positionRules,
+              dialog.details,
+            ),
           });
           return;
         case "settings": {
@@ -274,7 +331,7 @@ export function useManageListsViewModel(
     onDialogClose: () => {
       if (!busy) {
         if (dialog.kind === "rules") {
-          setSelectedId(dialog.details.list.id);
+          select(dialog.details.list.id);
         }
         setDialog({ kind: "none" });
         setNotice("none");
@@ -284,7 +341,13 @@ export function useManageListsViewModel(
 }
 
 function rulesDialogOf(details: ListDetailsEntry): Dialog {
-  return { kind: "rules", details, rules: details.statusRules };
+  return {
+    kind: "rules",
+    details,
+    rules: details.statusRules,
+    positionRules: positionRowsOf(details),
+    added: 0,
+  };
 }
 
 function listState(
@@ -314,6 +377,7 @@ function listState(
 
 function detailState(
   details: ReadState<ListDetailsEntry | null>,
+  shownMembers: number,
 ): ManageListsDetail {
   switch (details.kind) {
     case "idle":
@@ -333,9 +397,38 @@ function detailState(
               profile: details.data.list.hidden ? "hidden" : "shown",
               memberCount: details.data.list.memberCount,
               rules: details.data.statusRules,
+              positionRules: details.data.positionRules,
+              positions: details.data.positions,
+              members: membersState(details.data.members, shownMembers),
             },
           };
   }
+}
+
+function membersState(
+  members: readonly ListMemberEntry[],
+  shown: number,
+): ManageListsMembers {
+  return members.length === 0
+    ? { kind: "empty" }
+    : {
+        kind: "some",
+        rows: members.slice(0, shown).map(memberRow),
+        more: members.length > shown ? "available" : "none",
+      };
+}
+
+function memberRow(member: ListMemberEntry): ManageListsMember {
+  const subject = member.subjectName ?? "";
+  return {
+    id: member.memberRef,
+    name: member.name,
+    status: maybe(member.statusName),
+    reason:
+      member.reason === "status" || member.reason === "position"
+        ? { kind: member.reason, name: subject }
+        : { kind: member.reason },
+  };
 }
 
 function dialogState(dialog: Dialog): ManageListsDialog {
@@ -354,6 +447,8 @@ function dialogState(dialog: Dialog): ManageListsDialog {
         kind: "rules",
         name: dialog.details.list.name,
         rules: dialog.rules,
+        positionRules: dialog.positionRules,
+        positions: dialog.details.positions,
       };
     case "delete":
       return {

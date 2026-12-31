@@ -15,8 +15,8 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 
 /**
  * The Verteiler through the kernel against the database (PRD 014):
- * creating, changing, and deleting one, how many current members it has,
- * who may do what, and what a deleted status leaves behind. Every
+ * creating, changing, and deleting one, which current members are on it
+ * and why, who may do what, and what a deleted status leaves behind. Every
  * response is checked against the bundled spec.
  *
  * @internal
@@ -45,6 +45,17 @@ final class DistributionListsApiTest extends DatabaseTestCase
     private const string BURSCH = self::STATUS_PREFIX.'000000000002';
 
     private const string ALTER_HERR = self::STATUS_PREFIX.'000000000003';
+
+    /** The IDs of the test's positions and its semester all start with this. */
+    private const string SEMESTERS_PREFIX = 'd1540000-0000-4000-8000-';
+
+    private const string FUCHSMAJOR = self::SEMESTERS_PREFIX.'000000000001';
+
+    private const string KASSENWART = self::SEMESTERS_PREFIX.'000000000002';
+
+    private const string ARCHIVAR = self::SEMESTERS_PREFIX.'000000000003';
+
+    private const string SEMESTER = self::SEMESTERS_PREFIX.'000000000009';
 
     private string $dataDirectory;
 
@@ -108,6 +119,97 @@ final class DistributionListsApiTest extends DatabaseTestCase
         self::assertSame(1, self::body($this->call('v1/distributionLists.get', ['id' => $id], $admin))['code'] ?? null);
     }
 
+    public function testAPositionPutsItsHolderOnTheList(): void
+    {
+        $this->insertPositions();
+        $this->member('Fritz', self::FUX);
+        $fuchsmajor = $this->member('Moritz', self::BURSCH);
+        $both = $this->member('Bernd', self::BURSCH);
+        $this->member('Bruno', self::BURSCH);
+        $this->assign($fuchsmajor, self::FUCHSMAJOR);
+        $this->assign($both, self::FUCHSMAJOR);
+        $this->assign($both, self::KASSENWART);
+        $admin = $this->login(self::ADMIN);
+
+        $created = self::body($this->save($admin, [
+            'name' => 'Verteilertest Füchse',
+            'statusRules' => [['statusId' => self::FUX, 'rule' => 'always']],
+            'positionRules' => [['positionId' => self::KASSENWART, 'rule' => 'always'], ['positionId' => self::FUCHSMAJOR, 'rule' => 'opt_out'], ['positionId' => 'gone', 'rule' => 'always']],
+        ]));
+
+        self::assertSame([
+            ['Bernd Verteilertest', 'Bursch', 'position', 'Kassenwart'],
+            ['Fritz Verteilertest', 'Fux', 'status', 'Fux'],
+            ['Moritz Verteilertest', 'Bursch', 'position', 'Fuchsmajor'],
+        ], self::members($created), 'Of the two positions of Bernd the one with the firmer rule counts.');
+        self::assertSame(3, self::mapOf($created['list'] ?? null)['memberCount'] ?? null);
+        self::assertSame(['Fuchsmajor' => 'opt_out', 'Kassenwart' => 'always'], self::positionRules($created));
+    }
+
+    public function testSavingTheSettingsKeepsTheRulesForPositions(): void
+    {
+        $this->insertPositions();
+        $admin = $this->login(self::ADMIN);
+        $created = self::body($this->save($admin, [
+            'name' => 'Verteilertest Füchse',
+            'statusRules' => [['statusId' => self::FUX, 'rule' => 'always']],
+            'positionRules' => [['positionId' => self::FUCHSMAJOR, 'rule' => 'always'], ['positionId' => self::ARCHIVAR, 'rule' => 'by_hand']],
+        ]));
+        $id = self::mapOf($created['list'] ?? null)['id'] ?? null;
+
+        // As the app does it: with the rules it was given.
+        $renamed = self::body($this->save($admin, [
+            'id' => $id,
+            'name' => 'Verteilertest Fuchsenstall',
+            'statusRules' => array_map(static fn (array $rule): array => ['statusId' => $rule['statusId'] ?? null, 'rule' => $rule['rule'] ?? null], self::listOf($created['statusRules'] ?? null)),
+            'positionRules' => array_map(static fn (array $rule): array => ['positionId' => $rule['positionId'] ?? null, 'rule' => $rule['rule'] ?? null], self::listOf($created['positionRules'] ?? null)),
+        ]));
+
+        self::assertSame(['Fux' => 'always', 'Bursch' => 'never', 'Alter Herr' => 'never'], self::rules($renamed));
+        self::assertSame(['Fuchsmajor' => 'always', 'Archivar' => 'by_hand'], self::positionRules($renamed));
+        self::assertSame(['Fuchsmajor', 'Kassenwart', 'Archivar'], self::positions($renamed), 'An archived position with a rule is still offered.');
+
+        $input = ['id' => $id, 'name' => 'Verteilertest Fuchsenstall', 'description' => null, 'hidden' => false, 'statusRules' => []];
+        self::assertSame(400, $this->call('v1/distributionLists.save', $input, $admin)->status, 'Leaving the rules for positions out by accident removes none.');
+        self::assertSame(400, $this->save($admin, [...$input, 'positionRules' => [['positionId' => self::FUCHSMAJOR, 'rule' => 'never']]])->status);
+
+        $removed = self::body($this->save($admin, $input));
+        self::assertSame([], self::positionRules($removed));
+        self::assertSame(['Fuchsmajor', 'Kassenwart'], self::positions($removed));
+    }
+
+    public function testChoicesAndEntriesAreNamedAsTheReason(): void
+    {
+        $joined = $this->member('Alfred', self::ALTER_HERR);
+        $entered = $this->member('Bernd', self::BURSCH);
+        $admin = $this->login(self::ADMIN);
+        $id = self::mapOf(self::body($this->save($admin, ['name' => 'Verteilertest Bierkasse', 'statusRules' => [['statusId' => self::ALTER_HERR, 'rule' => 'opt_in'], ['statusId' => self::BURSCH, 'rule' => 'by_hand']]]))['list'] ?? null)['id'] ?? null;
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('INSERT INTO distribution_list_choice (list_id, member_ref, on_list) VALUES (?, ?, 1)', [$id, $joined]);
+        $connection->executeStatement('INSERT INTO distribution_list_entry (list_id, member_ref) VALUES (?, ?)', [$id, $entered]);
+
+        self::assertSame([
+            ['Alfred Verteilertest', 'Alter Herr', 'own_choice', null],
+            ['Bernd Verteilertest', 'Bursch', 'by_hand', null],
+        ], self::members(self::body($this->call('v1/distributionLists.get', ['id' => $id], $admin))));
+    }
+
+    public function testTheNumberOfQueriesDoesNotGrowWithTheMembersAndLists(): void
+    {
+        $this->insertPositions();
+        $admin = $this->login(self::ADMIN);
+        $rules = ['statusRules' => [['statusId' => self::BURSCH, 'rule' => 'always']], 'positionRules' => [['positionId' => self::FUCHSMAJOR, 'rule' => 'always']]];
+        $id = self::mapOf(self::body($this->save($admin, ['name' => 'Verteilertest 0', ...$rules]))['list'] ?? null)['id'] ?? null;
+        $before = [$this->selects('v1/distributionLists.get', ['id' => $id], $admin), $this->selects('v1/distributionLists.list', [], $admin)];
+
+        foreach (range(1, 5) as $number) {
+            $this->assign($this->member('Bursch'.$number, self::BURSCH), self::FUCHSMAJOR);
+            self::assertSame(200, $this->save($admin, ['name' => 'Verteilertest '.$number, ...$rules])->status);
+        }
+
+        self::assertSame($before, [$this->selects('v1/distributionLists.get', ['id' => $id], $admin), $this->selects('v1/distributionLists.list', [], $admin)]);
+    }
+
     public function testRefusedListsAnswerWithTheirProblem(): void
     {
         $admin = $this->login(self::ADMIN);
@@ -165,7 +267,7 @@ final class DistributionListsApiTest extends DatabaseTestCase
      */
     private function save(string $token, array $fields): Response
     {
-        return $this->call('v1/distributionLists.save', [...['id' => null, 'description' => null, 'hidden' => false, 'statusRules' => []], ...$fields], $token);
+        return $this->call('v1/distributionLists.save', [...['id' => null, 'description' => null, 'hidden' => false, 'statusRules' => [], 'positionRules' => []], ...$fields], $token);
     }
 
     /**
@@ -182,6 +284,45 @@ final class DistributionListsApiTest extends DatabaseTestCase
         $connection->executeStatement('INSERT INTO members_member_status (id, member_id, status_id, since) VALUES (UUID(), ?, ?, ?)', [$id, $statusId, '2020-01-01']);
 
         return $id;
+    }
+
+    /**
+     * Three positions, one of them archived, and a semester that lasts
+     * today. No two semesters start on the same day, so it starts on the
+     * last free one; the handover period covers the days in between.
+     */
+    private function insertPositions(): void
+    {
+        $connection = $this->persistence->connection();
+        foreach ([[self::FUCHSMAJOR, 'Fuchsmajor', 0], [self::KASSENWART, 'Kassenwart', 0], [self::ARCHIVAR, 'Archivar', 1]] as [$id, $name, $isArchived]) {
+            $connection->executeStatement('INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge, is_archived) VALUES (?, ?, ?, NULL, 0, ?)', [$id, $name, 900 + (int) substr($id, -1), $isArchived]);
+        }
+        $startsOn = new \DateTimeImmutable('today', new \DateTimeZone('UTC'));
+        while (false !== $connection->fetchOne('SELECT id FROM semesters_semester WHERE starts_on = ?', [$startsOn->format('Y-m-d')])) {
+            $startsOn = $startsOn->modify('-1 day');
+        }
+        $connection->executeStatement('INSERT INTO semesters_semester (id, display_name, starts_on) VALUES (?, ?, ?)', [self::SEMESTER, 'Verteilertest', $startsOn->format('Y-m-d')]);
+    }
+
+    private function assign(string $memberId, string $positionId): void
+    {
+        $this->persistence->connection()->executeStatement('INSERT INTO semesters_assignment (semester_id, position_id, member_ref) VALUES (?, ?, ?)', [self::SEMESTER, $positionId, $memberId]);
+    }
+
+    /**
+     * How many SELECT statements the call runs, on the connection of its
+     * own kernel.
+     *
+     * @param array<string, mixed> $body
+     */
+    private function selects(string $operation, array $body, string $token): int
+    {
+        self::assertSame(200, $this->call($operation, $body, $token)->status);
+        $row = array_last($this->kernels)?->persistence()?->connection()->fetchNumeric("SHOW SESSION STATUS LIKE 'Com_select'");
+        self::assertIsArray($row);
+        self::assertIsNumeric($row[1]);
+
+        return (int) $row[1];
     }
 
     /**
@@ -247,6 +388,9 @@ final class DistributionListsApiTest extends DatabaseTestCase
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM distribution_list WHERE name LIKE ?', [self::NAME_PREFIX.'%']);
+        $connection->executeStatement('DELETE FROM semesters_assignment WHERE semester_id = ?', [self::SEMESTER]);
+        $connection->executeStatement('DELETE FROM semesters_position WHERE id LIKE ?', [self::SEMESTERS_PREFIX.'%']);
+        $connection->executeStatement('DELETE FROM semesters_semester WHERE id = ?', [self::SEMESTER]);
         $connection->executeStatement('DELETE FROM members_member WHERE last_name = ?', [self::LAST_NAME]);
         $connection->executeStatement('DELETE FROM members_status WHERE id LIKE ?', [self::STATUS_PREFIX.'%']);
     }
@@ -264,6 +408,44 @@ final class DistributionListsApiTest extends DatabaseTestCase
         $rules = array_filter(self::listOf($details['statusRules'] ?? null), static fn (array $rule): bool => is_string($rule['statusId'] ?? null) && str_starts_with($rule['statusId'], self::STATUS_PREFIX));
 
         return array_column($rules, 'rule', 'name');
+    }
+
+    /**
+     * The rules of the test's positions by the name of the position.
+     *
+     * @param array<mixed> $details
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function positionRules(array $details): array
+    {
+        return array_column(self::listOf($details['positionRules'] ?? null), 'rule', 'name');
+    }
+
+    /**
+     * The names of the test's positions a rule can be set for.
+     *
+     * @param array<mixed> $details
+     *
+     * @return list<mixed>
+     */
+    private static function positions(array $details): array
+    {
+        $positions = array_filter(self::listOf($details['positions'] ?? null), static fn (array $position): bool => is_string($position['id'] ?? null) && str_starts_with($position['id'], self::SEMESTERS_PREFIX));
+
+        return array_column($positions, 'name');
+    }
+
+    /**
+     * The members on the list: name, status, reason, and what decided.
+     *
+     * @param array<mixed> $details
+     *
+     * @return list<list<mixed>>
+     */
+    private static function members(array $details): array
+    {
+        return array_map(static fn (array $member): array => [$member['name'] ?? null, $member['statusName'] ?? null, $member['reason'] ?? null, $member['subjectName'] ?? null], self::listOf($details['members'] ?? null));
     }
 
     /**

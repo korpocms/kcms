@@ -36,6 +36,19 @@ const list = {
 const details = {
   list,
   statusRules: [{ statusId: "s-1", name: "Fux", rule: "always" as const }],
+  positionRules: [
+    { positionId: "p-1", name: "Fuchsmajor", rule: "always" as const },
+  ],
+  positions: [{ id: "p-1", name: "Fuchsmajor" }],
+  members: [
+    {
+      memberRef: "m-1",
+      name: "Moritz Fischer",
+      statusName: "Bursch",
+      reason: "position" as const,
+      subjectName: "Fuchsmajor",
+    },
+  ],
 };
 
 describe("reading the Verteiler", () => {
@@ -57,7 +70,7 @@ describe("reading the Verteiler", () => {
     );
   });
 
-  it("gets one with its rules", async () => {
+  it("gets one with its rules and members", async () => {
     const { call, gateway } = gatewayFor({ kind: "success", data: details });
     await expect(gateway.list("l-1", signal)).resolves.toEqual({
       kind: "success",
@@ -88,9 +101,10 @@ describe("changing the Verteiler", () => {
     description: null,
     hidden: false,
     statusRules: details.statusRules,
+    positionRules: details.positionRules,
   };
 
-  it("saves the fields and rules once, without the names of the statuses", async () => {
+  it("saves the fields and rules once, without the names", async () => {
     const { call, gateway } = gatewayFor({ kind: "success", data: details });
     await expect(gateway.save(null, input)).resolves.toEqual({
       kind: "saved",
@@ -104,6 +118,7 @@ describe("changing the Verteiler", () => {
         description: null,
         hidden: false,
         statusRules: [{ statusId: "s-1", rule: "always" }],
+        positionRules: [{ positionId: "p-1", rule: "always" }],
       },
       { retries: 0 },
     );

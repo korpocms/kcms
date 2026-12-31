@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class DistributionListInputHydrator
 {
-    private const array PROPERTIES = ['id', 'name', 'description', 'hidden', 'statusRules'];
+    private const array PROPERTIES = ['id', 'name', 'description', 'hidden', 'statusRules', 'positionRules'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -144,6 +144,33 @@ final class DistributionListInputHydrator
             $valid = false;
         }
 
+        $positionRulesValue = null;
+        if (array_key_exists('positionRules', $input)) {
+            if (is_array($input['positionRules']) && array_is_list($input['positionRules'])) {
+                $positionRulesValue = [];
+                foreach ($input['positionRules'] as $index2 => $item2) {
+                    $element2 = null;
+                    $element2 = DistributionListInputPositionRulesItemHydrator::hydrateAt($item2, $pointer.'/positionRules/'.$index2, $violations);
+                    if (null === $element2) {
+                        $valid = false;
+                    }
+                    if (null !== $element2) {
+                        $positionRulesValue[] = $element2;
+                    }
+                }
+                if (count($input['positionRules']) > 200) {
+                    $violations[] = new RequestViolation($pointer.'/positionRules', 'must contain at most 200 items');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/positionRules', 'must be an array');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/positionRules', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -154,6 +181,7 @@ final class DistributionListInputHydrator
             description: $descriptionValue,
             hidden: $hiddenValue,
             statusRules: $statusRulesValue,
+            positionRules: $positionRulesValue,
         );
     }
 }

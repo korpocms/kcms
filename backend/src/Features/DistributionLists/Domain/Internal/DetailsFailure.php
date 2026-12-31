@@ -14,6 +14,6 @@ enum DetailsFailure implements Failure
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
 
-    /** The members or their statuses could not be read. */
+    /** The members, their statuses, or the positions could not be read. */
     case MembersUnavailable;
 }

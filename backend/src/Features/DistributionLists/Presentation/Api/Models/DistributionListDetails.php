@@ -12,11 +12,17 @@ namespace Kcms\Features\DistributionLists\Presentation\Api\Models;
 final readonly class DistributionListDetails implements \JsonSerializable
 {
     /**
-     * @param list<DistributionListStatusRule> $statusRules
+     * @param list<DistributionListStatusRule>   $statusRules
+     * @param list<DistributionListPositionRule> $positionRules
+     * @param list<DistributionListPosition>     $positions
+     * @param list<DistributionListMember>       $members
      */
     public function __construct(
         public DistributionListSummary $list,
         public array $statusRules,
+        public array $positionRules,
+        public array $positions,
+        public array $members,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,6 +30,9 @@ final readonly class DistributionListDetails implements \JsonSerializable
         $data = new \stdClass();
         $data->list = $this->list;
         $data->statusRules = $this->statusRules;
+        $data->positionRules = $this->positionRules;
+        $data->positions = $this->positions;
+        $data->members = $this->members;
 
         return $data;
     }

@@ -17,7 +17,7 @@ use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListRefe
 use Kcms\Features\DistributionLists\Presentation\Api\Models\HydrateDistributionListReferenceFailure;
 
 /**
- * v1/distributionLists.get: a Verteiler with its rules.
+ * v1/distributionLists.get: a Verteiler with its rules and members.
  */
 final readonly class ListGetController implements OperationHandler
 {

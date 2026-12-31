@@ -95,7 +95,8 @@ Members who have left or died are on no Verteiler, as in PRD 010.
 A Verteiler may also carry a rule for a position, such as "Immer" for
 the Fuchsmajor on "Füchse". A position offers the same rules except
 "Nie" and starts without a rule. Its rule applies to whoever holds the
-position today (PRD 005) and ends with the term.
+position today. It follows the handover period (PRD 005): around the turn
+of the semester, the old and the new holder both count.
 
 A member whose status and positions have different rules gets the one
 that puts them on the list most firmly, in the order of the table:
@@ -108,9 +109,10 @@ a member everywhere below.
 
 Membership is computed from the member's current status, the one in
 effect today, and the positions they hold today, and is never copied. A
-status change or the end of a term therefore moves the member at once: a Bursch who becomes an Alter Herr leaves "Bursch" and
-"Aktivenpost" and is on "Alter Herr". He joins "Aktivenpost" again
-himself if he wants it.
+status change therefore moves the member at once, and so does the end of
+the handover period after a term: a Bursch who becomes an Alter Herr
+leaves "Bursch" and "Aktivenpost" and is on "Alter Herr". He joins
+"Aktivenpost" again himself if he wants it.
 
 What a member chose and what was added by hand is kept, but counts only
 while the member's current rule allows that kind of change. A

@@ -12,7 +12,8 @@ namespace Kcms\Features\DistributionLists\Presentation\Api\Models;
 final readonly class DistributionListInput implements \JsonSerializable
 {
     /**
-     * @param list<DistributionListInputStatusRulesItem> $statusRules
+     * @param list<DistributionListInputStatusRulesItem>   $statusRules
+     * @param list<DistributionListInputPositionRulesItem> $positionRules
      */
     public function __construct(
         public ?string $id,
@@ -20,6 +21,7 @@ final readonly class DistributionListInput implements \JsonSerializable
         public ?string $description,
         public bool $hidden,
         public array $statusRules,
+        public array $positionRules,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -30,6 +32,7 @@ final readonly class DistributionListInput implements \JsonSerializable
         $data->description = $this->description;
         $data->hidden = $this->hidden;
         $data->statusRules = $this->statusRules;
+        $data->positionRules = $this->positionRules;
 
         return $data;
     }

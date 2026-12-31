@@ -6,6 +6,8 @@ import type {
 import type {
   ListSettingsForm,
   ListSettingsProblems,
+  PositionOption,
+  PositionRuleRow,
   StatusRuleRow,
 } from "../views/manage-lists-view";
 
@@ -67,14 +69,53 @@ export function inputWithSettings(
     description: description === "" ? null : description,
     hidden: form.hidden,
     statusRules: details?.statusRules ?? [],
+    positionRules: details?.positionRules ?? [],
   };
 }
 
 /** The Verteiler to save with changed rules. It keeps its settings. */
 export function inputWithRules(
   rules: readonly StatusRuleRow[],
+  positionRules: readonly PositionRuleRow[],
   details: ListDetailsEntry,
 ): ListInputEntry {
   const { name, description, hidden } = details.list;
-  return { name, description, hidden, statusRules: rules };
+  return { name, description, hidden, statusRules: rules, positionRules };
+}
+
+/** The rows of the editor for the positions that have a rule. */
+export function positionRowsOf(
+  details: ListDetailsEntry,
+): readonly PositionRuleRow[] {
+  return details.positionRules.map(({ positionId, rule }) => ({
+    key: positionId,
+    positionId,
+    rule,
+  }));
+}
+
+/** The positions without a row, which can still be given a rule. */
+export function freePositions(
+  rows: readonly PositionRuleRow[],
+  positions: readonly PositionOption[],
+): readonly PositionOption[] {
+  return positions.filter(
+    ({ id }) => !rows.some((row) => row.positionId === id),
+  );
+}
+
+/**
+ * The rows with one more: "Immer" for the first position without a rule.
+ * Unchanged once every position has one. The key stays with the row when
+ * its position changes, so it is no position's ID.
+ */
+export function withPositionRow(
+  rows: readonly PositionRuleRow[],
+  positions: readonly PositionOption[],
+  key: string,
+): readonly PositionRuleRow[] {
+  const [position] = freePositions(rows, positions);
+  return position === undefined
+    ? rows
+    : [...rows, { key, positionId: position.id, rule: "always" }];
 }

@@ -61,12 +61,35 @@ export const distributionListsMessages = defineCatalog({
           never: "Nie",
         },
       },
+      positionRules: {
+        title: "Zusätzliche Regeln nach Amt",
+        description:
+          "Gelten zusätzlich zum Status für alle, die das Amt gerade innehaben. Von mehreren Regeln zählt die festeste.",
+        none: "Kein Amt hat eine eigene Regel.",
+        add: "Regel für ein Amt hinzufügen",
+        position: "Amt",
+        rule: "Regel",
+        remove: (position: string) => `Regel für ${position} entfernen`,
+      },
+      memberList: {
+        title: "Mitglieder",
+        none: "Niemand ist auf diesem Verteiler.",
+        loading: "Mitglieder werden geladen …",
+        more: "Weitere anzeigen",
+        columns: { name: "Name", status: "Status", reason: "Grund" },
+        reasons: {
+          status: (name: string) => `Status ${name}`,
+          position: (name: string) => `Amt ${name}`,
+          own_choice: "Selbst angemeldet",
+          by_hand: "Von Hand hinzugefügt",
+        },
+      },
       editors: {
         create: "Verteiler anlegen",
         settings: "Einstellungen bearbeiten",
         rules: (name: string) => `Regeln für ${name}`,
         rulesHint:
-          "Immer: alle mit dem Status. Abmeldbar: alle, die sich nicht abgemeldet haben. Anmeldbar: nur wer sich angemeldet hat. Von Hand: nur wer von Hand hinzugefügt wurde. Nie: niemand.",
+          "Immer: alle. Abmeldbar: alle, die sich nicht abgemeldet haben. Anmeldbar: nur wer sich angemeldet hat. Von Hand: nur wer von Hand hinzugefügt wurde. Nie: niemand. Treffen auf jemanden mehrere Regeln zu, durch den Status und durch Ämter, zählt die festeste in dieser Reihenfolge.",
       },
       fields: {
         name: "Name",

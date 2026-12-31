@@ -1,10 +1,13 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  type ManageListsMember,
   type ManageListsRecord,
   type ManageListsRow,
   type ManageListsState,
   ManageListsView,
+  type PositionOption,
+  type PositionRuleRow,
   type StatusRuleRow,
 } from "./manage-lists-view";
 
@@ -44,12 +47,52 @@ const RULES: readonly StatusRuleRow[] = [
   { statusId: "s-gast", name: "Verkehrsgast", rule: "never" },
 ];
 
+const POSITIONS: readonly PositionOption[] = [
+  { id: "p-senior", name: "Senior" },
+  { id: "p-fm", name: "Fuchsmajor" },
+  { id: "p-hauswart", name: "Hauswart" },
+];
+
+const POSITION_RULES: readonly PositionRuleRow[] = [
+  { key: "p-fm", positionId: "p-fm", rule: "always" },
+];
+
+const MEMBERS: readonly ManageListsMember[] = [
+  {
+    id: "m-bernd",
+    name: "Bernd Bauer",
+    status: text("Alter Herr"),
+    reason: { kind: "own_choice" },
+  },
+  {
+    id: "m-moritz",
+    name: "Moritz Fischer",
+    status: text("Inaktiver"),
+    reason: { kind: "position", name: "Fuchsmajor" },
+  },
+  {
+    id: "m-felix",
+    name: "Felix Neumann",
+    status: text("Fux"),
+    reason: { kind: "status", name: "Fux" },
+  },
+  {
+    id: "m-karla",
+    name: "Karla Seidel",
+    status: text("Gattin"),
+    reason: { kind: "by_hand" },
+  },
+];
+
 const AKTIVENPOST: ManageListsRecord = {
   name: "Aktivenpost",
   description: text("Neuigkeiten aus dem Alltag der Aktivitas."),
   profile: "shown",
   memberCount: 23,
   rules: RULES,
+  positionRules: [{ positionId: "p-fm", name: "Fuchsmajor", rule: "always" }],
+  positions: POSITIONS,
+  members: { kind: "some", rows: MEMBERS, more: "none" },
 };
 
 const loaded: ManageListsState = {
@@ -86,6 +129,10 @@ const meta = preview.meta({
     onDelete: fn(),
     onSettingsChange: fn(),
     onRuleChange: fn(),
+    onPositionRuleAdd: fn(),
+    onPositionRuleChange: fn(),
+    onPositionRuleRemove: fn(),
+    onMoreMembers: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -116,7 +163,7 @@ export const List = meta.story({
   },
 });
 
-/** The chosen Verteiler beside the list, with its settings and rules. */
+/** The chosen Verteiler beside the list: settings, rules, and members. */
 export const Detail = meta.story({
   args: { state: chosen },
   play: async ({ args, canvasElement }) => {
@@ -133,6 +180,15 @@ export const Detail = meta.story({
     const [settings, rules] = panel.getAllByRole("button", {
       name: "Bearbeiten",
     });
+    const members = within(panel.getByRole("grid", { name: "Mitglieder" }));
+    for (const reason of [
+      "Selbst angemeldet",
+      "Amt Fuchsmajor",
+      "Status Fux",
+      "Von Hand hinzugefügt",
+    ]) {
+      await expect(members.getByText(reason)).toBeInTheDocument();
+    }
     await userEvent.click(settings as HTMLElement);
     await expect(args.onEditSettings).toHaveBeenCalled();
     await userEvent.click(rules as HTMLElement);
@@ -145,6 +201,67 @@ export const Detail = meta.story({
       within(menu).getByRole("menuitem", { name: "Löschen" }),
     );
     await expect(args.onDelete).toHaveBeenCalled();
+  },
+});
+
+/** A long list shows its first members and a button for more. */
+export const DetailManyMembers = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: {
+        kind: "loaded",
+        record: {
+          ...AKTIVENPOST,
+          memberCount: 130,
+          members: {
+            kind: "some",
+            more: "available",
+            rows: Array.from({ length: 100 }, (_, index) => ({
+              id: `m-${index}`,
+              name: `Bundesbruder ${index + 1}`,
+              status: index === 0 ? EMPTY : text("Bursch"),
+              reason: { kind: "status" as const, name: "Bursch" },
+            })),
+          },
+        },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    await userEvent.click(
+      topmost(canvasElement).getByRole("button", { name: "Weitere anzeigen" }),
+    );
+    await expect(args.onMoreMembers).toHaveBeenCalled();
+  },
+});
+
+/** Nobody is on it, and no position has a rule. */
+export const DetailWithoutMembers = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      detail: {
+        kind: "loaded",
+        record: {
+          ...AKTIVENPOST,
+          memberCount: 0,
+          positionRules: [],
+          members: { kind: "empty" },
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await screen.findAllByRole("dialog");
+    const panel = topmost(canvasElement);
+    await expect(
+      panel.getByText("Niemand ist auf diesem Verteiler."),
+    ).toBeVisible();
+    await expect(
+      panel.getByText("Kein Amt hat eine eigene Regel."),
+    ).toBeVisible();
   },
 });
 
@@ -193,7 +310,10 @@ export const DetailWithoutStatuses = meta.story({
   args: {
     state: {
       ...chosen,
-      detail: { kind: "loaded", record: { ...AKTIVENPOST, rules: [] } },
+      detail: {
+        kind: "loaded",
+        record: { ...AKTIVENPOST, rules: [], positionRules: [], positions: [] },
+      },
     },
   },
 });
@@ -262,6 +382,8 @@ export const Rules = meta.story({
         kind: "rules",
         name: "Aktivenpost",
         rules: RULES.map((row) => ({ ...row, rule: "never" })),
+        positionRules: [],
+        positions: POSITIONS,
       },
     },
   },
@@ -274,6 +396,56 @@ export const Rules = meta.story({
     await expect(fux).toHaveDisplayValue("Nie");
     await userEvent.selectOptions(fux, "Immer");
     await expect(args.onRuleChange).toHaveBeenCalledWith("s-fux", "always");
+    await expect(
+      dialog.getByText(/zählt die festeste in dieser Reihenfolge/),
+    ).toBeVisible();
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Regel für ein Amt hinzufügen" }),
+    );
+    await expect(args.onPositionRuleAdd).toHaveBeenCalled();
+  },
+});
+
+/** Two positions have rules; each is offered only in its own row. */
+export const RulesForPositions = meta.story({
+  args: {
+    state: {
+      ...chosen,
+      dialog: {
+        kind: "rules",
+        name: "Aktivenpost",
+        rules: RULES,
+        positionRules: [
+          ...POSITION_RULES,
+          { key: "added-0", positionId: "p-senior", rule: "by_hand" },
+        ],
+        positions: POSITIONS,
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = topmost(canvasElement);
+    const [position] = dialog.getAllByRole("combobox", { name: "Amt" });
+    await expect(position).toHaveDisplayValue("Fuchsmajor");
+    await expect(
+      within(position as HTMLElement).queryByRole("option", { name: "Senior" }),
+    ).toBeNull();
+    await userEvent.selectOptions(position as HTMLElement, "Hauswart");
+    await expect(args.onPositionRuleChange).toHaveBeenCalledWith("p-fm", {
+      positionId: "p-hauswart",
+    });
+    const [rule] = dialog.getAllByRole("combobox", { name: "Regel" });
+    await expect(
+      within(rule as HTMLElement).queryByRole("option", { name: "Nie" }),
+    ).toBeNull();
+    await userEvent.selectOptions(rule as HTMLElement, "Abmeldbar");
+    await expect(args.onPositionRuleChange).toHaveBeenCalledWith("p-fm", {
+      rule: "opt_out",
+    });
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Regel für Senior entfernen" }),
+    );
+    await expect(args.onPositionRuleRemove).toHaveBeenCalledWith("added-0");
   },
 });
 
@@ -282,7 +454,13 @@ export const RulesFailed = meta.story({
   args: {
     state: {
       ...chosen,
-      dialog: { kind: "rules", name: "Aktivenpost", rules: RULES },
+      dialog: {
+        kind: "rules",
+        name: "Aktivenpost",
+        rules: RULES,
+        positionRules: POSITION_RULES,
+        positions: POSITIONS,
+      },
       notice: "failed",
     },
   },

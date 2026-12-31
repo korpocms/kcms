@@ -1041,18 +1041,19 @@ final class Kernel implements Entry
     /**
      * The DistributionLists facade, or null while no database is
      * configured. It gets the current members and the statuses from the
-     * Members feature.
+     * Members feature, and who holds which position from Semesters.
      */
     public function distributionLists(): ?DistributionListsFacade
     {
         $persistence = $this->persistence();
         $members = $this->members();
+        $semesters = $this->semesters();
 
-        return null === $persistence || null === $members ? null : $this->distributionLists ??= new DistributionListsFacade(
+        return null === $persistence || null === $members || null === $semesters ? null : $this->distributionLists ??= new DistributionListsFacade(
             $persistence,
             $this->security(),
             $this->log()->channel('distribution-lists'),
-            new MembersDistributionListFacts($members, $this->security()),
+            new MembersDistributionListFacts($members, $semesters, $this->security(), $this->clock()),
         );
     }
 

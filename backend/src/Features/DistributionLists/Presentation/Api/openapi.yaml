@@ -29,9 +29,9 @@ paths:
   /v1/distributionLists.get:
     post:
       operationId: v1/distributionLists.get
-      summary: Get a distribution list with its rules.
+      summary: Get a distribution list with its rules and members.
       description: >-
-        The list with its rule for every member status, in the configured order. Needs distributionLists.view.
+        The list with its rule for every member status and for the positions that have one, the positions a rule can be set for, and the current members on it. Needs distributionLists.view.
       requestBody:
         required: true
         content:
@@ -63,7 +63,7 @@ paths:
       operationId: v1/distributionLists.save
       summary: Create or change a distribution list.
       description: >-
-        Creates a list when id is null, otherwise replaces its fields and rules; the choices of its members and those added by hand stay. The name and the description are trimmed, and an empty description is none. A status left out gets the rule never, and a rule for an unknown status is ignored. Needs distributionLists.manage.
+        Creates a list when id is null, otherwise replaces its fields and rules; the choices of its members and those added by hand stay. The name and the description are trimmed, and an empty description is none. A status left out gets the rule never, a position left out has no rule, and a rule for an unknown status or position is ignored. Needs distributionLists.manage.
       requestBody:
         required: true
         content:
@@ -220,12 +220,36 @@ components:
               - statusId
               - rule
             additionalProperties: false
+        positionRules:
+          type: array
+          maxItems: 200
+          description: Rules on top of those for the statuses; of all rules of a member the firmest counts.
+          items:
+            type: object
+            description: The rule for the members who hold a position today.
+            properties:
+              positionId:
+                type: string
+                minLength: 1
+                maxLength: 36
+              rule:
+                type: string
+                enum:
+                  - always
+                  - opt_out
+                  - opt_in
+                  - by_hand
+            required:
+              - positionId
+              - rule
+            additionalProperties: false
       required:
         - id
         - name
         - description
         - hidden
         - statusRules
+        - positionRules
       additionalProperties: false
     DistributionListsOverview:
       type: object
@@ -266,7 +290,7 @@ components:
       additionalProperties: false
     DistributionListDetails:
       type: object
-      description: A distribution list with its rules.
+      description: A distribution list with its rules and members.
       properties:
         list:
           $ref: "#/components/schemas/DistributionListSummary"
@@ -275,9 +299,27 @@ components:
           description: The rule for every member status, in the configured order.
           items:
             $ref: "#/components/schemas/DistributionListStatusRule"
+        positionRules:
+          type: array
+          description: The rules for positions, in the configured order. A position without a rule is left out.
+          items:
+            $ref: "#/components/schemas/DistributionListPositionRule"
+        positions:
+          type: array
+          description: The positions a rule can be set for, in the configured order. An archived one is included only while it has a rule.
+          items:
+            $ref: "#/components/schemas/DistributionListPosition"
+        members:
+          type: array
+          description: The current members on the list, by last and first name.
+          items:
+            $ref: "#/components/schemas/DistributionListMember"
       required:
         - list
         - statusRules
+        - positionRules
+        - positions
+        - members
       additionalProperties: false
     DistributionListStatusRule:
       type: object
@@ -304,4 +346,75 @@ components:
         - statusId
         - name
         - rule
+      additionalProperties: false
+    DistributionListPositionRule:
+      type: object
+      description: The rule of a distribution list for the members who hold a position today.
+      properties:
+        positionId:
+          type: string
+        name:
+          type: string
+          description: The name of the position.
+        rule:
+          type: string
+          description: The same rules as for a status, without never.
+          enum:
+            - always
+            - opt_out
+            - opt_in
+            - by_hand
+      required:
+        - positionId
+        - name
+        - rule
+      additionalProperties: false
+    DistributionListPosition:
+      type: object
+      description: A position a rule can be set for.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      additionalProperties: false
+    DistributionListMember:
+      type: object
+      description: A current member on a distribution list and why they are on it.
+      properties:
+        memberRef:
+          type: string
+        name:
+          type: string
+          description: The first and last name.
+        statusName:
+          type:
+            - string
+            - "null"
+          description: The status of the member today, or null without one.
+        reason:
+          type: string
+          description: >-
+            status, position: the rule of the member's status or of a
+            position they hold today. own_choice: the member joined.
+            by_hand: someone added them.
+          enum:
+            - status
+            - position
+            - own_choice
+            - by_hand
+        subjectName:
+          type:
+            - string
+            - "null"
+          description: The name of the status or position whose rule decided, or null for the other reasons.
+      required:
+        - memberRef
+        - name
+        - statusName
+        - reason
+        - subjectName
       additionalProperties: false
