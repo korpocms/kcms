@@ -369,9 +369,10 @@ Below follow the member's own sections:
   source. A filter shows any of the sources; by default all show.
 
 Then the sections of other features follow, always in full width: the
-Bierfamilie, the Kartellverband, and the Notfallkontakte. Each checks
-its own permissions; a section the caller may not see is left out
-(ADR 039).
+Bierfamilie, the memberships in other associations
+([PRD 017](017_affiliations.md)), the Kartellverband, and the
+Notfallkontakte. Each checks its own permissions; a section the caller
+may not see is left out (ADR 039).
 
 Every section the caller may change shows "Bearbeiten", which opens a
 side panel with its fields; all editing in KCMS uses side panels. The
