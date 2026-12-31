@@ -245,6 +245,36 @@ final class SchedulerTest extends DatabaseTestCase
         self::assertSame(RunStatus::NotDue, $this->trigger($clock, $job, Trigger::Request), 'The request is met once.');
     }
 
+    public function testARequestedJobThatTheBudgetDoesNotReachStaysRequested(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $slow = new SlowJob('test.slow', $clock, 20);
+        $requested = new RecordingJob('test.requested', 3600, JobResult::Done);
+        $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Cron, TimeBudget::of($clock, 60));
+        $clock->advance(600);
+        $this->scheduler($clock, $slow, $requested)->runSoon('test.requested');
+
+        $report = $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Cron, TimeBudget::of($clock, 20));
+        self::assertEquals([new JobRun('test.slow', JobOutcome::Done)], $report->jobs);
+
+        $report = $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Request, TimeBudget::of($clock, 20));
+        self::assertEquals([new JobRun('test.requested', JobOutcome::Done)], $report->jobs, 'It runs at the next trigger, also while cron runs.');
+        self::assertSame(RunStatus::NotDue, $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Request, TimeBudget::of($clock, 20))->status);
+    }
+
+    public function testAForcedRunMeetsTheRequestOfItsJob(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Cron));
+        $this->scheduler($clock, $job)->runSoon('test.done');
+
+        self::forced($this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20)));
+
+        self::assertSame(RunStatus::NotDue, $this->trigger($clock, $job, Trigger::Request));
+        self::assertSame(2, $job->runs);
+    }
+
     public function testAListedJobRunsAlthoughItIsNotDue(): void
     {
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));

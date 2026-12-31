@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\Scheduler\PublicApi\JobResult;
+use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
 use Kcms\Features\Packages\Domain\Internal\CheckUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\RunUpdatesFailure;
@@ -25,6 +27,7 @@ use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\MigrateCoreFailure;
 use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Ports\UnpauseFailure;
+use Kcms\Features\Packages\Domain\PublicApi\UpdateRunJob;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
@@ -418,6 +421,19 @@ final class UpdateRunTest extends TestCase
         yield 'manual' => [UpdateMode::Manual];
 
         yield 'unreadable' => [ReadUpdateModeFailure::FileInvalid];
+    }
+
+    public function testARequestedUpdateWithoutTimeForAStepAsksToRunAgain(): void
+    {
+        $update = $this->coreUpdate();
+        self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+
+        $job = new UpdateRunJob(fn (): UpdateRunner => $this->runner(), new NullLogger());
+        self::assertSame(JobResult::MoreWork, $job->run(TimeBudget::of($this->clock, UpdateRunJob::MIN_STEP_SECONDS - 0.5)));
+        self::assertSame(UpdateStep::Download, $this->updates->get($update->id)->step);
+
+        self::assertSame(JobResult::MoreWork, $job->run(TimeBudget::of($this->clock, UpdateRunJob::MIN_STEP_SECONDS)));
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
     }
 
     public function testAnUnreadableModeStartsNoUpdateAndFailsTheRun(): void

@@ -213,10 +213,11 @@ Proposed overnight, pending review:
     cron runs, even during its pause.
 -   **Requested jobs:** `runSoon()` makes a job due at the next trigger,
     whatever its interval, for example when an administrator starts an
-    update while another run holds the lock. The IDs are in
-    `tmp/scheduler-requested.php`, apart from the due time, because a
-    run writes the due time at its end and would forget a job requested
-    meanwhile. The due check reads this second small file too.
+    update while another run holds the lock. Each requested job has a
+    small file in `tmp/`, which a run deletes right before it starts the
+    job. A job that the budget does not reach therefore stays requested,
+    and one requested during a run is not forgotten. The due check looks
+    for these files too.
 -   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
     batches of 500. Declared tables: `core_log` (ADR 035),
     `core_mail_send_log` (ADR 031), `access_session`,
@@ -278,6 +279,8 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Keep a requested job    Project stakeholders
+                          until it starts
   2026-12-31              Run requested jobs at   Project stakeholders
                           the next trigger;
                           continue begun work

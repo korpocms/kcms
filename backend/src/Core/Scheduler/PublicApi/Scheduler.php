@@ -109,7 +109,7 @@ final class Scheduler
      */
     public function isDue(): bool
     {
-        if ($this->requested->exist()) {
+        if ($this->hasRequestedJob()) {
             return true;
         }
         $due = $this->dueFile->read();
@@ -140,7 +140,7 @@ final class Scheduler
             $now = $this->now();
             $due = $this->dueFile->read();
             $fingerprint = Schedule::fingerprint($this->intervals());
-            $isDue = $this->requested->exist() || null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
+            $isDue = $this->hasRequestedJob() || null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
             $failure = $this->dueFile->write($isDue ? $now : $due['nextDueAt'], $fingerprint, $now, $due['moreWork'] ?? false);
             if (null !== $failure) {
                 return $this->failed($trigger, false, $failure);
@@ -152,7 +152,7 @@ final class Scheduler
             return new RunReport(RunStatus::NotDue);
         }
 
-        return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states, $this->requested->take()));
+        return $this->run($budget ?? $this->defaultBudget(), $trigger, $this->dueJobs(...));
     }
 
     /**
@@ -189,9 +189,10 @@ final class Scheduler
 
     /**
      * Leaves the job to the next trigger, which runs it due or not, also
-     * while cron runs. For work that cannot wait for its interval when
-     * runJobs() finds the lock taken: the run that holds it may have
-     * passed the job already.
+     * while cron runs. A trigger whose budget ends before the job starts
+     * leaves it to the next one. For work that cannot wait for its
+     * interval, such as when runJobs() finds the lock taken: the run that
+     * holds it may have passed the job already.
      */
     public function runSoon(string $jobId): void
     {
@@ -241,6 +242,7 @@ final class Scheduler
             if ($budget->isExhausted()) {
                 break;
             }
+            $this->requested->take($job->id());
             [$states[$job->id()], $runs[]] = $this->runJob($job, $budget, $states[$job->id()] ?? null, $trigger, $forced);
             $failure = $this->states->save($states[$job->id()], $this->now());
             if (null !== $failure) {
@@ -314,15 +316,19 @@ final class Scheduler
 
     /**
      * @param array<string, JobState> $states
-     * @param list<string>            $requested the IDs of the jobs to run although they are not due
      *
      * @return list<Job>
      */
-    private function dueJobs(array $states, array $requested): array
+    private function dueJobs(array $states): array
     {
-        $due = [...Schedule::dueJobIds($this->intervals(), $states, $this->now()), ...$requested];
+        $due = Schedule::dueJobIds($this->intervals(), $states, $this->now());
 
-        return array_values(array_filter($this->jobs, static fn (Job $job): bool => in_array($job->id(), $due, true)));
+        return array_values(array_filter($this->jobs, fn (Job $job): bool => in_array($job->id(), $due, true) || $this->requested->has($job->id())));
+    }
+
+    private function hasRequestedJob(): bool
+    {
+        return array_any($this->jobs, fn (Job $job): bool => $this->requested->has($job->id()));
     }
 
     /**

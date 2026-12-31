@@ -141,7 +141,8 @@ final class PackagesFacade
             };
         }
         $report = $this->runJob(UpdateRunJob::ID, TimeBudget::of($this->clock, self::INSTALL_BUDGET_SECONDS));
-        if (RunStatus::Locked === $report->status) {
+        if ([] === $report->jobs) {
+            // Other work holds the lock, or the scheduler failed.
             $this->scheduler()->runSoon(UpdateRunJob::ID);
         }
 
