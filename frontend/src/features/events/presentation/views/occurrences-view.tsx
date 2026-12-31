@@ -150,7 +150,10 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   /** Whether the page offers to create, change, and delete events. */
   readonly canManage: boolean;
-  /** Creates an event on a day, YYYY-MM-DD; only for those who manage. */
+  /**
+   * Enters a date on a day, YYYY-MM-DD, of the kind the page's button
+   * does: an event, or a further date for those who enter only these.
+   */
   readonly onDayOpen?: (date: string) => void;
   readonly editor: EventEditorState;
   readonly currentYear: number;
@@ -186,7 +189,8 @@ export type FurtherFilter = "all" | "events" | "further";
  * which app places here: the filter with its texts, and the address of
  * the date open in the side panel of that feature. With create, the page
  * offers to enter one: behind the button for a new event, or as the
- * button for those who do not manage events.
+ * button for those who do not manage events. A click on a day of the
+ * calendar with Alt held enters one too.
  */
 export type FurtherControls = {
   readonly filter: FurtherFilter;
@@ -203,7 +207,12 @@ export type FurtherControls = {
   /** Shows for a month whose further dates could not be loaded. */
   readonly failedText: string;
   readonly openHref?: string;
-  readonly create?: { readonly label: string; readonly onPress: () => void };
+  readonly create?: {
+    readonly label: string;
+    readonly onPress: () => void;
+    /** Enters one on a day, YYYY-MM-DD. */
+    readonly onDayOpen: (date: string) => void;
+  };
 };
 
 type Messages = (typeof eventsMessages)["de-DE"];
@@ -832,6 +841,7 @@ function calendarContent(
             today={state.today.date}
             holidays={holidayNames(month.year, messages)}
             onDayOpen={state.onDayOpen}
+            onDayOpenAlternative={further?.create?.onDayOpen}
             days={content.days.map((day) => ({
               date: day.date,
               chips: day.occurrences.map((occurrence) =>

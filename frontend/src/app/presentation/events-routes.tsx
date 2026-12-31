@@ -31,13 +31,14 @@ export function EventsRoute(): ReactElement {
     void navigate({ to: "/chargieren/$slug", params: { slug } });
   };
   const editor = (): ReactNode => {
-    switch (dates.entry) {
+    switch (dates.entry.kind) {
       case "closed":
         return null;
       case "open":
         return (
           <NewDateEditor
             timeZone={user.timeZone}
+            day={dates.entry.day}
             onCreated={openDatePage}
             onClose={dates.onCloseEntry}
           />

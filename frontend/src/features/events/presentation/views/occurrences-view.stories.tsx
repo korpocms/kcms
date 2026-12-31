@@ -245,7 +245,11 @@ export const Manager = meta.story({
   },
 });
 
-const create = { label: "Neuer Chargiertermin", onPress: fn() };
+const create = {
+  label: "Neuer Chargiertermin",
+  onPress: fn(),
+  onDayOpen: fn(),
+};
 
 const further: FurtherControls = {
   filter: "all",
@@ -595,6 +599,29 @@ export const ManagerCalendar = meta.story({
     const [entry] = within(month).getAllByRole("link");
     await userEvent.click(entry);
     await expect(args.state.onDayOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** With Alt held, on a Mac the Option key, a day starts a further date. */
+export const ManagerCalendarWithFurtherDates = meta.story({
+  args: {
+    state: { ...state, view: "calendar", canManage: true, onDayOpen: fn() },
+    further: { ...further, create: { ...create, onDayOpen: fn() } },
+  },
+  play: async ({ args, canvas }) => {
+    const [month] = canvas.getAllByRole("list", { name: "Dezember 2026" });
+    const day = within(month).getByText("15").closest("li") ?? month;
+    const user = userEvent.setup();
+    await user.keyboard("{Alt>}");
+    await user.click(day);
+    await user.keyboard("{/Alt}");
+    await expect(args.further?.create?.onDayOpen).toHaveBeenCalledWith(
+      "2026-12-15",
+    );
+    await expect(args.state.onDayOpen).not.toHaveBeenCalled();
+    await user.click(day);
+    await expect(args.state.onDayOpen).toHaveBeenCalledWith("2026-12-15");
+    await expect(args.further?.create?.onDayOpen).toHaveBeenCalledTimes(1);
   },
 });
 

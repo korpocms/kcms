@@ -56,7 +56,9 @@ export type MonthGridDay = {
  * counts from 1; label names the grid, such as "Dezember 2026".
  * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
  * With onDayOpen, a click on a day outside its entries calls it with the
- * day, such as to create an entry there.
+ * day, such as to create an entry there. A click with Alt held, on a Mac
+ * the Option key, calls onDayOpenAlternative instead where it is given,
+ * such as to create an entry of another kind.
  */
 export function OrgMonthGrid(props: {
   label: string;
@@ -67,6 +69,7 @@ export function OrgMonthGrid(props: {
   today?: string;
   holidays?: ReadonlyMap<string, string>;
   onDayOpen?: (date: string) => void;
+  onDayOpenAlternative?: (date: string) => void;
 }): ReactElement {
   const first = new Date(Date.UTC(props.year, props.month - 1, 1));
   const leading = (first.getUTCDay() + 6) % 7;
@@ -100,7 +103,11 @@ export function OrgMonthGrid(props: {
               key={date}
               className={`${cell} ${props.onDayOpen === undefined ? "" : openableCell}`}
               aria-current={isToday ? "date" : undefined}
-              onClick={dayOpener(props.onDayOpen, date)}
+              onClick={dayOpener(
+                props.onDayOpen,
+                props.onDayOpenAlternative,
+                date,
+              )}
             >
               <div className={dayHead}>
                 <div className={`${dayNumber} ${isToday ? today : ""}`}>
@@ -162,6 +169,7 @@ function outsideDay(key: string, day: number): ReactElement {
  */
 function dayOpener(
   onDayOpen: ((date: string) => void) | undefined,
+  onDayOpenAlternative: ((date: string) => void) | undefined,
   date: string,
 ): ((event: MouseEvent) => void) | undefined {
   if (onDayOpen === undefined) {
@@ -172,7 +180,8 @@ function dayOpener(
       !(event.target instanceof Element) ||
       event.target.closest("a, button") === null
     ) {
-      onDayOpen(date);
+      const open = event.altKey ? onDayOpenAlternative : undefined;
+      (open ?? onDayOpen)(date);
     }
   };
 }

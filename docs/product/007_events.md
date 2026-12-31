@@ -90,8 +90,9 @@ For those who also manage Chargiertermine, the button for a new event
 becomes a split button whose menu offers "Neuer Chargiertermin"
 (PRD 016).
 Choosing a day in the calendar starts a new event on that day at
-20:15. A new event lasts until the end of its day unless an end is
-set.
+20:15; with Option or Alt held down, it starts a Chargiertermin for
+those who manage them (PRD 016). A new event lasts until the end of its
+day unless an end is set.
 
 ### "Veranstaltungen" shows the program as a calendar or a list
 

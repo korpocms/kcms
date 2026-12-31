@@ -185,13 +185,21 @@ export function useOccurrencesViewModel(
   };
   const shownChunk = chunks[range.chunkOf(shown)] ?? NOT_ASKED;
 
+  // Until the first events load, it is unknown whether the user manages
+  // events, which decides where the page offers a further date.
+  const offered =
+    further === undefined ||
+    chunks.some((chunk) => chunk.kind === "loaded" || chunk.kind === "failed")
+      ? further
+      : { ...further, create: undefined };
+
   const state: OccurrencesState = {
     view,
     months: range.months.filter(withinSpan).map(monthState),
     today: { date: today, clock: wallClock(now, timeZone) },
     canSeeInternal,
     canManage,
-    onDayOpen: canManage ? editor.createOn : undefined,
+    onDayOpen: canManage ? editor.createOn : offered?.create?.onDayOpen,
     editor: editor.state,
     currentYear: current.year,
     currentMonth: current.month,
@@ -220,13 +228,7 @@ export function useOccurrencesViewModel(
 
   return {
     state,
-    // Until the first events load, it is unknown whether the user manages
-    // events, which decides where the page offers a further date.
-    further:
-      further === undefined ||
-      chunks.some((chunk) => chunk.kind === "loaded" || chunk.kind === "failed")
-        ? further
-        : { ...further, create: undefined },
+    further: offered,
     onViewChange: (next: string) =>
       setView(next === "calendar" ? "calendar" : "list"),
     onReachStart: () => {

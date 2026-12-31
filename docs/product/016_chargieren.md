@@ -113,8 +113,11 @@ split button for this. Those who may
 manage only Chargiertermine get "Neuer Chargiertermin" as the button.
 A new Chargiertermin starts without a time.
 
-Choosing a day in the calendar still starts an event only. Starting a
-Chargiertermin from a day is left for a later revision of the calendar.
+Choosing a day in the calendar follows the button: it starts an event,
+and with the Option key on a Mac, or Alt on Windows and Linux, held down
+it starts a Chargiertermin on that day. Those who may manage only
+Chargiertermine start one with a plain click. The key is a shortcut
+only; the menu stays the way that works on every device.
 
 ### The host's page lists the visits
 

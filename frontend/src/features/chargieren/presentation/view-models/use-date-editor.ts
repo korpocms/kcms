@@ -42,7 +42,8 @@ type Outcome = DateSaveOutcome | DateDeleteOutcome;
 /**
  * The dialogs that create, change, and delete a Chargiertermin, for a
  * page that offers them to those who manage Chargiertermine. initial
- * says whether a new one is entered from the start. onSaved runs after
+ * says whether a new one is entered from the start, on day, YYYY-MM-DD,
+ * if given. onSaved runs after
  * the saved one is known, onDeleted as soon as one is deleted, before
  * the pages that show it load again.
  */
@@ -50,6 +51,7 @@ export function useDateEditor(
   facade: ChargierenFacade,
   options: {
     readonly initial: "none" | "create";
+    readonly day?: string;
     readonly timeZone: string;
     readonly onSaved?: (date: ChargierenDateEntry) => void;
     readonly onDeleted?: () => void;
@@ -57,7 +59,10 @@ export function useDateEditor(
   },
 ) {
   const [dialog, setDialog] = useState<Dialog>({ kind: options.initial });
-  const [form, setForm] = useState<DateForm>(EMPTY_FORM);
+  const [form, setForm] = useState<DateForm>({
+    ...EMPTY_FORM,
+    date: options.day ?? "",
+  });
   const [notice, setNotice] = useState<EditorNotice>("none");
   const [saved, setSaved] = useState<SavedToast>({ kind: "none" });
   const cache = useReadCache();

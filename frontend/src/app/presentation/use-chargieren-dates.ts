@@ -5,6 +5,14 @@ import { type EventsFilterStore, useEventsFilter } from "./events-filter";
 import { chargierenDateHref } from "./navigation";
 
 /**
+ * Whether a new Chargiertermin is being entered; day, YYYY-MM-DD, is the
+ * one it starts with, unless it came from the button.
+ */
+type Entry =
+  | { readonly kind: "closed" }
+  | { readonly kind: "open"; readonly day?: string };
+
+/**
  * The Chargiertermine on the Veranstaltungen: further shows them there to
  * those who see them and offers a new one, labelled createLabel, to those
  * who manage them. openSlug is the one open in the side panel, and entry
@@ -18,7 +26,7 @@ export function useChargierenDates(
   filter: EventsFilterStore,
   createLabel: string,
 ) {
-  const [entry, setEntry] = useState<"closed" | "open">("closed");
+  const [entry, setEntry] = useState<Entry>({ kind: "closed" });
   const shownFilter = useEventsFilter(filter);
   const { dates, openSlug, onClose } = useFurtherDates(chargierenDateHref);
   const further: FurtherDates = {
@@ -26,7 +34,11 @@ export function useChargierenDates(
     filter: shownFilter,
     onFilterChange: filter.set,
     create: user.managesChargieren
-      ? { label: createLabel, onPress: () => setEntry("open") }
+      ? {
+          label: createLabel,
+          onPress: () => setEntry({ kind: "open" }),
+          onDayOpen: (day) => setEntry({ kind: "open", day }),
+        }
       : undefined,
   };
   return {
@@ -34,6 +46,6 @@ export function useChargierenDates(
     openSlug,
     onClosePanel: onClose,
     entry,
-    onCloseEntry: () => setEntry("closed"),
+    onCloseEntry: () => setEntry({ kind: "closed" }),
   };
 }
