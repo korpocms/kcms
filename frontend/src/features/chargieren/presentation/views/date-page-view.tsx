@@ -7,6 +7,7 @@ import { chargierenMessages } from "../messages/chargieren-messages";
 import {
   DateDetails,
   type DateState,
+  type HostMark,
   dateLeading,
   dateWhen,
   type Messages,
@@ -25,6 +26,7 @@ export type DateManagement =
 
 type Props = {
   state: DateState;
+  hostMark: HostMark;
   management: DateManagement;
   onBack: () => void;
   onEdit: () => void;
@@ -46,7 +48,7 @@ export function DatePageView(props: Props): ReactElement {
       sections={
         <>
           {deleteNotice(props.management, messages)}
-          <DateDetails state={props.state} />
+          <DateDetails state={props.state} hostMark={props.hostMark} />
           {editor(props)}
         </>
       }

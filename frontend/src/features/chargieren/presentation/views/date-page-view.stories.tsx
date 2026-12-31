@@ -44,6 +44,7 @@ const meta = preview.meta({
   },
   args: {
     state: { kind: "loaded", date: stiftungsfest },
+    hostMark: { kind: "plain" },
     management: { kind: "none" },
     onBack: fn(),
     onEdit: fn(),
@@ -87,8 +88,22 @@ export const Viewer = meta.story({
   },
 });
 
+/** Who manages Chargiertermine and may see the register. */
 export const Manager = meta.story({
-  args: { management: { kind: "manage", editor } },
+  args: {
+    management: { kind: "manage", editor },
+    hostMark: {
+      kind: "band",
+      href: "#rheno-palatia",
+      parts: [
+        { units: 1, colour: "#d4a017" },
+        { units: 9, colour: "#1f4e9c" },
+        { units: 9, colour: "#ffffff" },
+        { units: 9, colour: "#d4a017" },
+      ],
+      text: "Blau-Weiß-Gold mit goldener Perkussion",
+    },
+  },
   play: async ({ canvas, canvasElement, args }) => {
     await userEvent.click(
       canvas.getAllByRole("button", { name: "Bearbeiten" })[0],

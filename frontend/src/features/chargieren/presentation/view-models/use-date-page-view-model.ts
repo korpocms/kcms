@@ -6,24 +6,27 @@ import type {
   ChargierenDateEntry,
   ChargierenFacade,
 } from "../../domain/public-api/chargieren-facade";
-import type { DateItem, DateState } from "../views/date-details-view";
+import type { DateItem, DateState, HostMark } from "../views/date-details-view";
 import { dateRead } from "./chargieren-queries";
 import { useDateEditor } from "./use-date-editor";
 
 /**
  * The state of the page of a Chargiertermin with the dialogs that change
  * it, or missing when there is none or the user may not see it; both
- * look the same (ADR 039). onDeleted leads away from the page.
+ * look the same (ADR 039). onDeleted leads away from the page;
+ * useHostMark is called on every render.
  */
 export function useDatePageViewModel(
   facade: ChargierenFacade,
   slug: string,
   onDeleted: () => void,
+  useHostMark: (hostId: string | null) => HostMark,
 ) {
   const read = useRead(dateRead(facade, slug));
   // The page waits for the way out instead of showing that it is missing.
   const [isDeleted, setDeleted] = useState(false);
   const date = latestData(read) ?? null;
+  const hostMark = useHostMark(date?.host?.id ?? null);
   const editor = useDateEditor(facade, {
     initial: "none",
     timeZone: date?.timeZone ?? "UTC",
@@ -41,6 +44,7 @@ export function useDatePageViewModel(
     }
   };
   return {
+    hostMark,
     state: isDeleted ? { kind: "loading" as const } : stateOf(read.kind, date),
     management:
       date?.canManage === true && !isDeleted

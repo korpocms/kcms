@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { DatePageScreen } from "../../features/chargieren/presentation/entry/date-page-screen";
 import { ProblemPage } from "./problem-page";
+import { useHostMark } from "./use-host-mark";
 
 /**
  * The page of one Chargiertermin at /app/chargieren/<slug>. Its back
@@ -16,6 +17,7 @@ export function ChargierenDateRoute(): ReactElement {
     <DatePageScreen
       key={slug}
       slug={slug}
+      useHostMark={useHostMark}
       onBack={() => {
         void navigate({ to: "/events" });
       }}
