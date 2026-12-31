@@ -81,6 +81,7 @@ export const appMessages = defineCatalog({
     system: {
       log: "Protokoll",
       health: "Zustand",
+      updates: "Updates",
     },
     configuration: {
       title: "Allgemein",

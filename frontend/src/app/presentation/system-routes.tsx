@@ -1,8 +1,9 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
+import { UpdatesScreen } from "../../features/packages/presentation/entry/updates-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
-import { technicalLogHref } from "./navigation";
+import { technicalLogHref, updatesLogHref } from "./navigation";
 
 const shell = getRouteApi("/shell");
 
@@ -52,4 +53,11 @@ export function SystemHealthRoute(): ReactElement {
       logHref={technicalLogHref}
     />
   );
+}
+
+/**
+ * The Updates page at /app/system/updates.
+ */
+export function SystemUpdatesRoute(): ReactElement {
+  return <UpdatesScreen logHref={updatesLogHref} />;
 }

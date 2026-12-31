@@ -53,7 +53,11 @@ import { validateSemesterSearch } from "./semester-origin";
 import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
-import { SystemHealthRoute, SystemLogRoute } from "./system-routes";
+import {
+  SystemHealthRoute,
+  SystemLogRoute,
+  SystemUpdatesRoute,
+} from "./system-routes";
 import type { TransferNoticeStore } from "./transfer-notice";
 
 /**
@@ -94,6 +98,8 @@ export type AppUser = {
   readonly readsHealth: boolean;
   /** Whether they may change the worker limit: system.health.manage. */
   readonly managesHealth: boolean;
+  /** Whether they may see the Updates page: packages.updates.manage. */
+  readonly managesUpdates: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
   /** Whether they may sync contacts to their devices: members.contacts.sync. */
@@ -590,8 +596,8 @@ const configurationGeneralRoute = createRoute({
 });
 
 /**
- * The upkeep of the installation itself: the technical log and the Health
- * page (ADR 035, ADR 045). Its start page is the first one the user may
+ * The upkeep of the installation itself: the technical log, the Health
+ * page, and the updates (ADR 035, ADR 045, PRD 003). Its start page is the first one the user may
  * open; for a user who may open none, the address answers as a missing
  * one.
  */
@@ -635,6 +641,16 @@ const systemHealthRoute = createRoute({
   path: "/health",
   validateSearch: validateHealthSearch,
   component: SystemHealthRoute,
+});
+
+/**
+ * The Updates page (PRD 003). The API checks packages.updates.manage; the
+ * navigation only hides the entry from users without it.
+ */
+const systemUpdatesRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/updates",
+  component: SystemUpdatesRoute,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -687,6 +703,7 @@ const routeTree = rootRoute.addChildren([
       systemIndexRoute,
       systemLogRoute,
       systemHealthRoute,
+      systemUpdatesRoute,
     ]),
   ]),
 ]);

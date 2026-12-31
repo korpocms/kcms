@@ -26,6 +26,7 @@ const MEMBER: NavigationUser = {
   administersUsers: false,
   readsTechnicalLog: false,
   readsHealth: false,
+  managesUpdates: false,
   seesPhotos: false,
   seesOrganizations: false,
   managesOrganizations: false,
@@ -44,6 +45,7 @@ const ADMINISTRATOR: NavigationUser = {
   administersUsers: true,
   readsTechnicalLog: true,
   readsHealth: true,
+  managesUpdates: true,
 };
 
 const LOG_READER: NavigationUser = { ...MEMBER, readsTechnicalLog: true };
@@ -236,9 +238,10 @@ describe("appNavigation", () => {
     );
   const log = { label: "Protokoll", href: "/app/system/log" };
   const health = { label: "Zustand", href: "/app/system/health" };
+  const updates = { label: "Updates", href: "/app/system/updates" };
 
   it("shows an administrator the whole system group after the configuration", () => {
-    expect(systemItems(ADMINISTRATOR)).toEqual([log, health]);
+    expect(systemItems(ADMINISTRATOR)).toEqual([log, health, updates]);
     const shown = entries(ADMINISTRATOR);
     expect(shown.indexOf("System")).toBe(shown.indexOf("Konfiguration") + 1);
   });

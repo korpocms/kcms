@@ -134,8 +134,8 @@ export interface components {
         readonly "application/problem+json": components["schemas"]["ProblemDetails"];
       };
     };
-    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission packages.updates.manage. */
-    readonly "Forbidden-2": {
+    /** @description The operation needs a session with the permission. */
+    readonly Unauthorized: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -143,8 +143,8 @@ export interface components {
         readonly "application/problem+json": components["schemas"]["ProblemDetails"];
       };
     };
-    /** @description The operation needs a session with the permission. */
-    readonly Unauthorized: {
+    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission packages.updates.manage. */
+    readonly UpdatesForbidden: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -184,7 +184,7 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
-      readonly 403: components["responses"]["Forbidden-2"];
+      readonly 403: components["responses"]["UpdatesForbidden"];
     };
   };
 }

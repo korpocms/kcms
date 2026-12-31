@@ -34,7 +34,11 @@ export type NavigationPath =
   | SystemPath;
 
 /** The pages of the system group, in the order of its entries. */
-const SYSTEM_PATHS = ["/system/log", "/system/health"] as const;
+const SYSTEM_PATHS = [
+  "/system/log",
+  "/system/health",
+  "/system/updates",
+] as const;
 
 type SystemPath = (typeof SYSTEM_PATHS)[number];
 
@@ -54,6 +58,7 @@ export type NavigationUser = {
   readonly administersUsers: boolean;
   readonly readsTechnicalLog: boolean;
   readonly readsHealth: boolean;
+  readonly managesUpdates: boolean;
   readonly seesPhotos: boolean;
   readonly seesOrganizations: boolean;
   readonly managesOrganizations: boolean;
@@ -97,6 +102,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.readsTechnicalLog;
     case "/system/health":
       return user.readsHealth;
+    case "/system/updates":
+      return user.managesUpdates;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
     case "/configuration/positions":
@@ -189,6 +196,13 @@ export function technicalLogHref(correlation: string): string {
   });
   return `/app/system/log?${search.toString()}`;
 }
+
+/**
+ * The address of every stored entry of the updates in the technical log,
+ * from the start of an update to its end.
+ */
+export const updatesLogHref =
+  "/app/system/log?channel=packages&minLevel=info&range=all";
 
 /** The address of the page of a Chargiertermin. */
 export function chargierenDateHref(slug: string): string {
@@ -354,6 +368,7 @@ export function appNavigation(
   systemLabels: {
     readonly log: string;
     readonly health: string;
+    readonly updates: string;
   },
   isCurrent: (
     path: NavigationPath | SubpagePath,
@@ -384,6 +399,7 @@ export function appNavigation(
   const systemItems = [
     ...page(systemLabels.log, "/system/log"),
     ...page(systemLabels.health, "/system/health"),
+    ...page(systemLabels.updates, "/system/updates"),
   ];
   return [
     {

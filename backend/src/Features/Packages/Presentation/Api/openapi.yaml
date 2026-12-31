@@ -28,7 +28,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/UpdatesForbidden"
 components:
   responses:
     BadRequest:
@@ -43,7 +43,7 @@ components:
         application/problem+json:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
-    Forbidden:
+    UpdatesForbidden:
       description: >-
         The Origin header is missing or foreign (ADR 030), or the user
         lacks the permission packages.updates.manage.
