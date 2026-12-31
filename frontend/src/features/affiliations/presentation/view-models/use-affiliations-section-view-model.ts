@@ -35,6 +35,7 @@ import {
   withoutStep,
   withStep,
 } from "./affiliation-draft";
+import { affiliationPeriod } from "./affiliation-period";
 import {
   AFFILIATIONS_QUERY_KEY,
   choicesRead,
@@ -232,14 +233,10 @@ export function affiliationItem(
   labelOf: (semester: string) => string,
 ): AffiliationItem {
   const { id, name } = affiliation.organization;
-  const [first] = affiliation.steps;
   return {
     id: affiliation.id,
     name,
-    period:
-      first === undefined
-        ? { kind: "unknown" }
-        : { kind: "since", semester: labelOf(first.semester) },
+    period: affiliationPeriod(affiliation.steps, null, labelOf),
     mark: marks.get(id) ?? { kind: "colourless" },
     steps: affiliation.steps.map(({ semester, title, note }) => ({
       semester: labelOf(semester),

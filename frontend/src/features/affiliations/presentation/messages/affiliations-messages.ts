@@ -1,17 +1,21 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 
 /**
- * The texts of the Affiliations feature's profile section.
+ * The texts of the Affiliations feature.
  */
 export const affiliationsMessages = defineCatalog({
   "de-DE": {
     section: {
       title: "Weitere Mitgliedschaften",
       add: "Hinzufügen",
-      since: (semester: string): string => `seit ${semester}`,
       empty: "Noch keine weiteren Mitgliedschaften.",
       loading: "Wird geladen …",
       loadFailed: "Die weiteren Mitgliedschaften konnten nicht geladen werden.",
+    },
+    period: {
+      since: (semester: string): string => `seit ${semester}`,
+      range: (from: string, to: string): string => `${from} – ${to}`,
+      until: (semester: string): string => `bis ${semester}`,
     },
     dialog: {
       title: "Mitgliedschaft hinzufügen",

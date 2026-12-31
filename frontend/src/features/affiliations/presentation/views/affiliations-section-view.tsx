@@ -17,6 +17,7 @@ import {
   type AffiliationEditorState,
   AffiliationEditorView,
 } from "./affiliation-editor-view";
+import { type AffiliationPeriod, periodText } from "./affiliation-period-text";
 
 /**
  * How an organization is shown: its band with the colours as text, or
@@ -31,14 +32,6 @@ export type AffiliationMark =
       readonly text: string;
     }
   | { readonly kind: "colourless"; readonly href?: string };
-
-/**
- * The time a membership covers: unknown without a Station, or since the
- * semester of the first one, already written.
- */
-export type AffiliationPeriod =
-  | { readonly kind: "unknown" }
-  | { readonly kind: "since"; readonly semester: string };
 
 /** What happened in one semester, its name already written. */
 export type AffiliationItemStep = {
@@ -136,22 +129,13 @@ function entry(affiliation: AffiliationItem, messages: Messages): HistoryEntry {
       href: affiliation.mark.href,
       mark: recordMark(affiliation.mark),
     },
-    period: period(affiliation.period, messages),
+    period: periodText(affiliation.period, messages),
     steps: affiliation.steps.map(({ semester, title, note }) => ({
       date: semester,
       title,
       note,
     })),
   };
-}
-
-function period(value: AffiliationPeriod, messages: Messages): string {
-  switch (value.kind) {
-    case "unknown":
-      return "";
-    case "since":
-      return messages.section.since(value.semester);
-  }
 }
 
 // Without colours the handshake of the register stands in for the band.
