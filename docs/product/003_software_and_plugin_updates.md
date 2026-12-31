@@ -49,13 +49,33 @@ Administrators see which plugins block it and decide whether to wait
 or to update anyway, which disables those plugins. Plugins never hold
 back other CMS updates.
 
+### Administrators see the state of updates in one place
+
+The page "Updates" in the System menu shows administrators the
+installed version, the update mode, and the last check. It says whether
+KCMS is up to date or where the update to a newer version stands:
+
+- A version is available, and whether it installs itself or waits.
+- A version is being installed.
+- A version needs a newer PHP version than the server runs. KCMS does
+  not install it, and offers the newest version that fits instead if
+  there is one.
+- An update failed, why in one plain sentence, and when KCMS tries
+  again. The technical text is folded away below.
+
+The page links to the changes of the new version, the source code, the
+licence, and the technical log. For now it only shows the state:
+starting an update, checking on demand, and changing the mode are not
+built yet, so every installation runs in automatic mode.
+
 ### Updates are recorded in the general activity log
 
 Administrators can review update history, including the package,
 version, date, and outcome, as part of the instance's general activity
-log. Failed updates explain what happened. The log's screen location
-and prominence are open until the broader application UI structure is
-defined.
+log. Failed updates explain what happened.
+
+These entries are not built yet. Until then, the Updates page shows the
+last completed update, and the technical log holds the history.
 
 ### Updates run silently
 
@@ -74,6 +94,9 @@ when the same update fails repeatedly does it stop trying and send
 administrators one e-mail with a broad explanation and what to do next.
 If the previous state cannot be restored, the product explains the
 recovery options instead of promising a full rollback.
+
+The e-mail is not built yet. Until then, only the Updates page and the
+technical log show that KCMS stopped trying.
 
 ## Alternative Solutions Considered
 
@@ -104,9 +127,7 @@ This PRD covers finding, applying, and recovering from CMS core and
 plugin updates. It defines an instance-wide automatic or manual mode,
 change summaries and warnings in manual mode, and update records in the
 general activity log. The first release has no scheduled update window.
-The placement of update status and history in the UI is deferred until
-the broader application UI structure is defined. Backup and restore
-workflows are covered separately.
+Backup and restore workflows are covered separately.
 
 ## Deferred to TDD
 

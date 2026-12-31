@@ -241,7 +241,7 @@ Verbindlichkeiten, Benutzerkonten, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
 configuration. "System" holds what keeps the installation itself running:
-Protokoll and Zustand.
+Protokoll, Zustand, and Updates.
 
 The navigation shows only the pages a user may work with. Someone who
 cannot change members does not see Mitglieder, and someone who cannot

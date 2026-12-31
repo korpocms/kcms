@@ -156,7 +156,18 @@ First implementation (proposed overnight, pending review):
     site untouched. A failure after the pause restores the snapshot,
     reactivates the previous code release or plugin version, and ends
     the pause. A failed update is retried after one hour and abandoned
-    after three attempts.
+    after three attempts. The e-mail to administrators is not built yet.
+-   A failure is stored with its step and time in the saved progress and
+    with its technical text in `last_error`, so the Updates page
+    (PRD 003) can explain it. For a failure stored before this, the step
+    is read from the start of the text, and the time is that of the last
+    change.
+-   The check records the newest version whose PHP requirement the server
+    meets, or the newest version at all if none fits. The run never
+    starts an update that needs another PHP version, so it uses up no
+    attempts; the Updates page names the version it needs. An update
+    that a newer version had superseded is opened again, with all its
+    attempts, once it is the version to install.
 -   The snapshot is one JSON lines file in `data/tmp/updates/<id>/`,
     guarded by a leading `<?php exit; ?>` line. A core update snapshots
     all tables except the log, the scheduler state, and the update
@@ -198,6 +209,11 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Store the step and      Project stakeholders
+                          time of a failure;
+                          select the newest
+                          version that fits the
+                          PHP version
   2026-12-22              Check staged files for  Project stakeholders
                           syntax only
   2026-12-21              Let a testing           Project stakeholders
