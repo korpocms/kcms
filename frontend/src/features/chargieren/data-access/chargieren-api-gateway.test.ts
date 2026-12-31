@@ -1,3 +1,4 @@
+import { RequestPriority } from "../../../core/network/public-api/request-options";
 import { describe, expect, it, vi } from "vitest";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
@@ -59,7 +60,10 @@ describe("listing Chargiertermine", () => {
     const list = { kind: "success" as const, data: { dates: [] } };
     const { call, gateway } = gatewayFor(list);
     expect(await gateway.list(range, signal)).toBe(list);
-    expect(call).toHaveBeenCalledWith("v1/chargieren.list", range, { signal });
+    expect(call).toHaveBeenCalledWith("v1/chargieren.list", range, {
+      signal,
+      priority: RequestPriority.Background,
+    });
   });
 });
 

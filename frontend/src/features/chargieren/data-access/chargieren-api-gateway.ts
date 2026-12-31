@@ -1,3 +1,4 @@
+import { RequestPriority } from "../../../core/network/public-api/request-options";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   RequestFailure,
@@ -73,7 +74,7 @@ export function createChargierenApiGateway(rpc: RpcClient): ChargierenGateway {
       return rpc.call<Schemas["ChargierenDateList"]>(
         "v1/chargieren.list",
         body,
-        { signal },
+        { signal, priority: RequestPriority.Background },
       );
     },
     async date(slug, signal): Promise<RequestResult<ChargierenDate | null>> {
