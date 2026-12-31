@@ -528,6 +528,10 @@ SELECT s.id, a.position, a.member FROM semesters_semester s JOIN (
     UNION ALL SELECT '5a3e0000-0000-4000-8000-000000000026', @ahx, '5a3e0000-0000-4000-8001-000000000113') AS a
 ON a.semester = s.id;
 
+-- Verteiler (PRD 014): every member status may choose its own.
+INSERT IGNORE INTO access_group_permission (group_ref, permission)
+SELECT CONCAT('members.status:', id), 'distributionLists.own.manage' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
+
 -- Photos (ADR 048): every member status may upload, the Senior manages
 -- all photos and their visibility.
 INSERT IGNORE INTO access_group_permission (group_ref, permission)
