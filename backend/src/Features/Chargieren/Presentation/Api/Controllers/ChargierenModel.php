@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Chargieren\Presentation\Api\Controllers;
+
+use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Chargieren\Domain\PublicApi\ChoicesView;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
+use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
+use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenChoices;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDate;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenDateHost;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenErrorCode;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenHost;
+use Kcms\Features\Chargieren\Presentation\Api\Models\ChargierenMember;
+
+/**
+ * Maps Chargiertermine, choices, and refused changes to the API (ADR 032).
+ * Times go out as UTC timestamps in RFC 3339 form.
+ */
+final class ChargierenModel
+{
+    private function __construct() {}
+
+    public static function date(DateView $date): ChargierenDate
+    {
+        $host = $date->host;
+
+        return new ChargierenDate(
+            $date->id,
+            $date->slug,
+            $date->date,
+            $date->name,
+            self::timestamp($date->startsAt),
+            self::timestamp($date->endsAt),
+            $date->timeZone,
+            $date->isAllDay,
+            $date->location,
+            $date->dressCode,
+            null === $host ? null : new ChargierenDateHost($host->id, $host->name),
+            $date->isCancelled,
+            array_map(self::member(...), $date->participants),
+            $date->ownMemberId,
+            $date->canManage,
+        );
+    }
+
+    public static function choices(ChoicesView $choices): ChargierenChoices
+    {
+        return new ChargierenChoices(
+            array_map(static fn (HostView $host): ChargierenHost => new ChargierenHost($host->id, $host->name), $choices->hosts),
+            array_map(self::member(...), $choices->members),
+        );
+    }
+
+    /**
+     * A timestamp of the request in RFC 3339 form, or null if it does not
+     * parse. The request schema allows fractional seconds and any offset.
+     */
+    public static function time(string $timestamp): ?\DateTimeImmutable
+    {
+        foreach (['!Y-m-d\TH:i:sP', '!Y-m-d\TH:i:s.uP'] as $format) {
+            $time = \DateTimeImmutable::createFromFormat($format, strtoupper($timestamp));
+            if (false !== $time) {
+                return $time->setTimezone(new \DateTimeZone('UTC'));
+            }
+        }
+
+        return null;
+    }
+
+    public static function unknownDate(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::UnknownDate->value, 'There is no such Chargiertermin.');
+    }
+
+    public static function nameMissing(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::NameMissing->value, 'A Chargiertermin needs a name.');
+    }
+
+    public static function unknownHost(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::UnknownHost->value, 'No organization of the register has this ID.');
+    }
+
+    private static function member(MemberView $member): ChargierenMember
+    {
+        return new ChargierenMember($member->memberId, $member->name);
+    }
+
+    private static function timestamp(\DateTimeImmutable $time): string
+    {
+        return $time->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+    }
+}

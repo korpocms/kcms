@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Chargieren\Domain\PublicApi;
+
+enum DeleteDateRefused implements DeleteDateFailure
+{
+    /** No Chargiertermin has this ID. */
+    case UnknownDate;
+}

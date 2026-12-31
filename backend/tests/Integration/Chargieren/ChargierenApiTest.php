@@ -1,0 +1,325 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Integration\Chargieren;
+
+use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\MembersChargierenDirectory;
+use Kcms\App\Workflows\OrganizationsHostDirectory;
+use Kcms\Core\Clock\PublicApi\SystemClock;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
+use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
+use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
+use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Psr\Log\NullLogger;
+
+/**
+ * Chargiertermine through the kernel against the database (PRD 016).
+ * Every API response is checked against the bundled spec. The test removes
+ * the rows it creates, so the development data survives.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class ChargierenApiTest extends DatabaseTestCase
+{
+    private const string EMAIL = 'admin@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
+
+    private const string HOST = 'e0e00000-0000-4000-8000-000000000101';
+
+    /** The names of the dates the test saves all start with this. */
+    private const string NAME_PREFIX = 'Testtermin';
+
+    /** @var list<string> */
+    private array $memberIds = [];
+
+    private string $dataDirectory;
+
+    private string $token = '';
+
+    /** @var list<Kernel> */
+    private array $kernels = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeTestRows();
+        $this->setAsideAccessRows();
+        $this->dataDirectory = sys_get_temp_dir().'/kcms-chargieren-'.bin2hex(random_bytes(4));
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Admin', self::PASSWORD));
+        $login = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        preg_match('/^__Host-kcms-session=([^;]+);/', $login->header('Set-Cookie') ?? '', $match);
+        $this->token = $match[1] ?? '';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeTestRows();
+        $this->restoreAccessRows();
+        $connection = $this->persistence->connection();
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
+        }
+        @unlink($this->dataDirectory.'/config/installation.php');
+        @rmdir($this->dataDirectory.'/config');
+        @rmdir($this->dataDirectory);
+        parent::tearDown();
+    }
+
+    public function testEveryOperationNeedsASession(): void
+    {
+        self::assertSame(401, $this->call('v1/chargieren.get', ['slug' => 'unknown'])->status);
+        self::assertSame(401, $this->call('v1/chargieren.save', self::fields())->status);
+        self::assertSame(401, $this->call('v1/chargieren.delete', ['id' => 'unknown'])->status);
+        self::assertSame(401, $this->call('v1/chargieren.choices', [])->status);
+    }
+
+    public function testADateIsCreatedReadChangedCancelledAndDeleted(): void
+    {
+        $this->host();
+        $created = self::body($this->save(['hostId' => self::HOST, 'location' => ' Festsaal ', 'dressCode' => 'Vollwichs']));
+
+        $id = $created['id'] ?? null;
+        self::assertIsString($id);
+        self::assertSame([
+            'id' => $id,
+            'slug' => '2027-05-15-testtermin-stiftungsfest',
+            'date' => '2027-05-15',
+            'name' => 'Testtermin Stiftungsfest',
+            'startsAt' => '2027-05-15T17:00:00Z',
+            'endsAt' => '2027-05-15T21:59:59Z',
+            'timeZone' => 'Europe/Berlin',
+            'isAllDay' => false,
+            'location' => 'Festsaal',
+            'dressCode' => 'Vollwichs',
+            'host' => ['id' => self::HOST, 'name' => 'KStV Testkorporation Bonn'],
+            'isCancelled' => false,
+            'participants' => [],
+            'ownMemberId' => null,
+            'canManage' => true,
+        ], $created);
+        self::assertSame($created, self::body($this->get('2027-05-15-testtermin-stiftungsfest')));
+
+        $changed = self::body($this->save(['id' => $id, 'name' => 'Testtermin Kommers', 'startsAt' => '2027-06-04T22:00:00Z', 'isAllDay' => true, 'isCancelled' => true]));
+
+        self::assertSame(
+            ['2027-05-15-testtermin-stiftungsfest', '2027-06-05', 'Testtermin Kommers', '2027-06-04T22:00:00Z', '2027-06-04T22:00:00Z', true, '', null, true],
+            [$changed['slug'] ?? null, $changed['date'] ?? null, $changed['name'] ?? null, $changed['startsAt'] ?? null, $changed['endsAt'] ?? null, $changed['isAllDay'] ?? null, $changed['location'] ?? null, $changed['host'], $changed['isCancelled'] ?? null],
+            'The slug stays, and every other field is replaced.',
+        );
+        self::assertSame($changed, self::body($this->get('2027-05-15-testtermin-stiftungsfest')));
+        self::assertSame(['2027-06-05 00:00:00', 1], array_values((array) $this->persistence->connection()->fetchAssociative('SELECT starts_at, sequence FROM chargieren_date WHERE id = ?', [$id])));
+
+        self::assertSame(200, $this->call('v1/chargieren.delete', ['id' => $id], $this->token)->status);
+        self::assertRefused(1, $this->get('2027-05-15-testtermin-stiftungsfest'));
+        self::assertRefused(1, $this->call('v1/chargieren.delete', ['id' => $id], $this->token));
+    }
+
+    public function testInvalidDatesAreRefused(): void
+    {
+        self::assertRefused(1, $this->save(['id' => 'unknown']));
+        self::assertRefused(2, $this->save(['name' => '   ']));
+        self::assertRefused(3, $this->save(['hostId' => 'unknown']));
+        self::assertSame(400, $this->save(['startsAt' => 'tomorrow'])->status);
+        self::assertSame(400, $this->save(['name' => self::NAME_PREFIX.str_repeat('x', 191)])->status, 'Longer than the column.');
+        self::assertSame(400, $this->save(['location' => str_repeat('x', 201)])->status);
+        self::assertSame(400, $this->save(['dressCode' => str_repeat('x', 101)])->status);
+        self::assertSame(200, $this->save(['name' => self::NAME_PREFIX.str_repeat('ü', 190), 'location' => str_repeat('ü', 200), 'dressCode' => str_repeat('ü', 100)])->status, 'As long as the columns.');
+    }
+
+    public function testTheChoicesNameTheRegisterAndTheMembers(): void
+    {
+        $this->host();
+        $member = $this->member('Bernd', 'Bursch');
+        $former = $this->member('Otto', 'Ausgetreten');
+        self::assertSame(200, $this->call('v1/members.dates.save', ['memberId' => $former, 'leftAt' => '2020-03-01', 'diedAt' => null], $this->token)->status);
+
+        $choices = self::body($this->call('v1/chargieren.choices', [], $this->token));
+
+        self::assertContains(['id' => self::HOST, 'name' => 'KStV Testkorporation Bonn'], (array) ($choices['hosts'] ?? null));
+        self::assertContains(['memberId' => $member, 'name' => 'Bernd Bursch'], (array) ($choices['members'] ?? null));
+        self::assertNotContains(['memberId' => $former, 'name' => 'Otto Ausgetreten'], (array) ($choices['members'] ?? null), 'Who left cannot be chosen.');
+    }
+
+    public function testAViewerSeesTheNamesWithoutTheirPermissions(): void
+    {
+        $this->host();
+        $date = self::body($this->save(['hostId' => self::HOST]));
+        $own = $this->member('Fritz', 'Fux');
+        $other = $this->member('Bernd', 'Bursch');
+        foreach ([$own, $other, 'deleted-member'] as $member) {
+            $this->persistence->connection()->executeStatement('INSERT INTO chargieren_participant (date_id, member_id) VALUES (?, ?)', [$date['id'] ?? null, $member]);
+        }
+
+        $view = $this->facade(['chargieren.view'], $own)->date('2027-05-15-testtermin-stiftungsfest');
+
+        self::assertInstanceOf(DateView::class, $view);
+        self::assertEquals(new HostView(self::HOST, 'KStV Testkorporation Bonn'), $view->host);
+        self::assertEqualsCanonicalizing([new MemberView($own, 'Fritz Fux'), new MemberView($other, 'Bernd Bursch')], $view->participants, 'A deleted member is left out.');
+        self::assertSame([$own, false], [$view->ownMemberId, $view->canManage]);
+        self::assertSame(DateRefused::UnknownDate, $this->facade([], $own)->date('2027-05-15-testtermin-stiftungsfest'), 'A hidden date answers like a missing one.');
+
+        $this->persistence->connection()->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::HOST]);
+        $hostless = $this->facade(['chargieren.view'])->date('2027-05-15-testtermin-stiftungsfest');
+        self::assertInstanceOf(DateView::class, $hostless);
+        self::assertNull($hostless->host, 'A host that no longer exists reads as none.');
+    }
+
+    /**
+     * The facade as the kernel wires it, for a user who holds only the
+     * permissions.
+     *
+     * @param list<string> $permissions
+     */
+    private function facade(array $permissions, ?string $ownMember = null): ChargierenFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-chargieren'), $permissions, null === $ownMember ? [] : ['members.member:'.$ownMember]));
+
+        return new ChargierenFacade(
+            $this->persistence,
+            new SystemClock(),
+            $security,
+            new NullLogger(),
+            new MembersChargierenDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
+            new OrganizationsHostDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
+        );
+    }
+
+    private function host(): void
+    {
+        $this->persistence->connection()->executeStatement(
+            'INSERT INTO organizations_organization (id, slug, type, name, city, status) VALUES (?, ?, ?, ?, ?, ?)',
+            [self::HOST, 'testkorporation-chargieren', 'KStV', 'Testkorporation', 'Bonn', 'active'],
+        );
+    }
+
+    private function member(string $firstName, string $lastName): string
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
+        $member = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveMember(null, $firstName, $lastName, $this->testStatus(), '2000-01-01');
+        self::assertInstanceOf(MemberDetails::class, $member);
+        $this->memberIds[] = $member->id;
+
+        return $member->id;
+    }
+
+    private function removeTestRows(): void
+    {
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM chargieren_date WHERE name LIKE ?', [self::NAME_PREFIX.'%']);
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::HOST]);
+        foreach ($this->memberIds as $id) {
+            $connection->executeStatement('DELETE FROM members_member WHERE id = ?', [$id]);
+        }
+    }
+
+    private function get(string $slug): Response
+    {
+        return $this->call('v1/chargieren.get', ['slug' => $slug], $this->token);
+    }
+
+    /**
+     * @param array<string, mixed> $fields the fields that differ from fields()
+     */
+    private function save(array $fields): Response
+    {
+        return $this->call('v1/chargieren.save', $fields + self::fields(), $this->token);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function fields(): array
+    {
+        return [
+            'id' => null,
+            'name' => 'Testtermin Stiftungsfest',
+            'startsAt' => '2027-05-15T17:00:00.000Z',
+            'isAllDay' => false,
+            'location' => '',
+            'dressCode' => '',
+            'hostId' => null,
+            'isCancelled' => false,
+        ];
+    }
+
+    private static function assertRefused(int $code, Response $response): void
+    {
+        self::assertSame(422, $response->status, $response->body);
+        self::assertSame($code, self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR))['code'] ?? null);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function body(Response $response): array
+    {
+        self::assertSame(200, $response->status, $response->body);
+
+        return self::list(json_decode($response->body, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function call(string $operation, array $body, ?string $token = null): Response
+    {
+        $headers = ['host' => 'kcms.test', 'origin' => 'https://kcms.test', 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $response = $this->kernel()->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));
+
+        ApiSpecification::bundled()->assertResponseMatches($operation, $response);
+
+        return $response;
+    }
+
+    private function kernel(): Kernel
+    {
+        $kernel = Kernel::open(
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
+            array_filter(getenv(), is_string(...)),
+        );
+        self::assertInstanceOf(Kernel::class, $kernel);
+        $this->kernels[] = $kernel;
+
+        return $kernel;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function list(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+}

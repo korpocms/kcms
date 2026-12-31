@@ -1,0 +1,363 @@
+# Operations and business error codes of the Chargieren feature: the
+# Chargiertermine with their hosts and participants (PRD 016).
+paths:
+  /v1/chargieren.get:
+    post:
+      operationId: v1/chargieren.get
+      summary: Get a Chargiertermin.
+      description: >-
+        The Chargiertermin with the slug and its participants. For a user without chargieren.view it answers like one that does not exist (ADR 039).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDateReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin the caller sees has this slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.save:
+    post:
+      operationId: v1/chargieren.save
+      summary: Create or change a Chargiertermin.
+      description: >-
+        Creates a Chargiertermin when id is null, otherwise replaces every field of the Chargiertermin. The slug is generated from the day and the name when it is created and never changes. Needs chargieren.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDateInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin has this ID. NameMissing: the name is blank. UnknownHost: the register has no organization with the ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.delete:
+    post:
+      operationId: v1/chargieren.delete
+      summary: Delete a Chargiertermin.
+      description: >-
+        Deletes a Chargiertermin with its participants. Needs chargieren.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDateIdReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.choices:
+    post:
+      operationId: v1/chargieren.choices
+      summary: List the hosts and members to choose from.
+      description: >-
+        Every organization of the register and every current member by name, without needing organizations.view or members.view. Needs chargieren.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenChoices"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    ChargierenForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission chargieren.view or chargieren.manage, as the operation says.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    ChargierenErrorCode:
+      type: integer
+      description: The business error codes of the Chargieren feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - UnknownDate
+        - NameMissing
+        - UnknownHost
+    ChargierenDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
+    ChargierenDateReference:
+      type: object
+      description: Which Chargiertermin to get.
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 250
+          description: The last part of the address of the Chargiertermin's page.
+      required:
+        - slug
+      additionalProperties: false
+    ChargierenDateIdReference:
+      type: object
+      description: Which Chargiertermin to change.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    ChargierenDateInput:
+      type: object
+      description: >-
+        A new or changed Chargiertermin. It lasts until the end of the day
+        it starts on. For an all-day one only the day of startsAt in the
+        instance time zone counts.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The Chargiertermin to change, or null for a new one.
+          maxLength: 36
+        name:
+          type: string
+          description: Such as 125. Stiftungsfest.
+          minLength: 1
+          maxLength: 200
+        startsAt:
+          type: string
+          format: date-time
+        isAllDay:
+          type: boolean
+          description: Whether the time is unknown or does not matter.
+        location:
+          type: string
+          description: Empty for none.
+          maxLength: 200
+        dressCode:
+          type: string
+          description: Empty for none.
+          maxLength: 100
+        hostId:
+          type:
+            - string
+            - "null"
+          description: The organization of the register that hosts it, or null for none.
+          maxLength: 36
+        isCancelled:
+          type: boolean
+          description: Whether it is cancelled. A cancelled Chargiertermin stays visible.
+      required:
+        - id
+        - name
+        - startsAt
+        - isAllDay
+        - location
+        - dressCode
+        - hostId
+        - isCancelled
+      additionalProperties: false
+    ChargierenDate:
+      type: object
+      description: >-
+        A Chargiertermin. Times are UTC timestamps; show and edit them in
+        timeZone, never in the browser's time zone. A timed one ends with
+        the last second of its day; for an all-day one startsAt and endsAt
+        are midnight of its day in timeZone.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: The last segment of the page address, such as 2027-05-15-125-stiftungsfest.
+        date:
+          type: string
+          format: date
+          description: The day in timeZone.
+        name:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin.
+        isAllDay:
+          type: boolean
+        location:
+          type: string
+          description: Empty for none.
+        dressCode:
+          type: string
+          description: Empty for none.
+        host:
+          type:
+            - object
+            - "null"
+          description: The organization that hosts it, or null for none.
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              description: With type and city, such as KStV Askania-Burgundia Bonn.
+          required:
+            - id
+            - name
+          additionalProperties: false
+        isCancelled:
+          type: boolean
+        participants:
+          type: array
+          description: Who takes part, by name.
+          items:
+            $ref: "#/components/schemas/ChargierenMember"
+        ownMemberId:
+          type:
+            - string
+            - "null"
+          description: The member linked to the caller's account, or null without one.
+        canManage:
+          type: boolean
+          description: Whether the caller holds chargieren.manage.
+      required:
+        - id
+        - slug
+        - date
+        - name
+        - startsAt
+        - endsAt
+        - timeZone
+        - isAllDay
+        - location
+        - dressCode
+        - host
+        - isCancelled
+        - participants
+        - ownMemberId
+        - canManage
+      additionalProperties: false
+    ChargierenMember:
+      type: object
+      description: A member who takes part or could.
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+      required:
+        - memberId
+        - name
+      additionalProperties: false
+    ChargierenHost:
+      type: object
+      description: An organization of the register to choose as host.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: With type and city, such as KStV Askania-Burgundia Bonn.
+      required:
+        - id
+        - name
+      additionalProperties: false
+    ChargierenChoices:
+      type: object
+      description: What a Chargiertermin can be given.
+      properties:
+        hosts:
+          type: array
+          description: Every organization of the register, by name.
+          items:
+            $ref: "#/components/schemas/ChargierenHost"
+        members:
+          type: array
+          description: Every member who has not left or died, by name.
+          items:
+            $ref: "#/components/schemas/ChargierenMember"
+      required:
+        - hosts
+        - members
+      additionalProperties: false

@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Chargieren\Domain\PublicApi;
+
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Chargieren\Domain\Extensions\DirectoryHost;
+use Kcms\Features\Chargieren\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Chargieren\Domain\Extensions\HostDirectory;
+use Kcms\Features\Chargieren\Domain\Extensions\HostsFailure;
+use Kcms\Features\Chargieren\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Chargieren\Domain\Extensions\NamesFailure;
+use Kcms\Features\Chargieren\Domain\Internal\Assembly\ChargierenAssembly;
+use Kcms\Features\Chargieren\Domain\Internal\Calendar;
+use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
+use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure as ServiceDeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\OwnMember;
+use Kcms\Features\Chargieren\Domain\Internal\ParticipantsFailure;
+use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure as ServiceSaveDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\ViewFailure;
+use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The Chargiertermine (PRD 016): dates other Verbindungen host, to which
+ * the Verbindung sends its Chargen. Reading needs chargieren.view, changing
+ * chargieren.manage. Hosts and participants are references to the features
+ * that own them, which name them through the directories; one that no
+ * longer exists is left out.
+ */
+final class ChargierenFacade
+{
+    private ?ChargierenAssembly $assembly = null;
+
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly Clock $clock,
+        private readonly Security $security,
+        private readonly LoggerInterface $logger,
+        private readonly MemberDirectory $members,
+        private readonly HostDirectory $hosts,
+    ) {}
+
+    /**
+     * The date with the slug. For a user without chargieren.view every
+     * date is hidden and answers like a missing one (ADR 039); a visitor
+     * is denied, so the app asks them to log in.
+     */
+    #[\NoDiscard]
+    public function date(string $slug): DateFailure|DateView
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return $denied->principalIsAnonymous ? new DateDenied(true) : DateRefused::UnknownDate;
+        }
+        $date = $this->assembly()->dates()->dateBySlug($slug);
+        if ($date instanceof DateBySlugFailure) {
+            return match ($date) {
+                DateBySlugFailure::UnknownDate => DateRefused::UnknownDate,
+                DateBySlugFailure::DatabaseFailed => DateUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => DateUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => DateUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => DateUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Creates a date when the ID is null, with a slug made from its day
+     * and name, or replaces every field of the date with the ID; its slug
+     * stays. Also cancels it, or takes that back.
+     */
+    #[\NoDiscard]
+    public function save(DateInput $input): DateView|SaveDateFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new SaveDateDenied($denied->principalIsAnonymous);
+        }
+        // Without a host, the register need not be readable.
+        $hosts = null === $input->hostId ? [] : $this->hosts->hosts();
+        if ($hosts instanceof HostsFailure) {
+            return SaveDateUnavailable::HostsUnavailable;
+        }
+        $date = $this->assembly()->dates()->saveDate(
+            new DateDraft($input->id, $input->name, $input->startsAt, $input->isAllDay, $input->location, $input->dressCode, $input->hostId, $input->isCancelled),
+            array_map(static fn (DirectoryHost $host): string => $host->id, $hosts),
+        );
+        if ($date instanceof ServiceSaveDateFailure) {
+            return match ($date) {
+                ServiceSaveDateFailure::UnknownDate => SaveDateRefused::UnknownDate,
+                ServiceSaveDateFailure::NameMissing => SaveDateRefused::NameMissing,
+                ServiceSaveDateFailure::UnknownHost => SaveDateRefused::UnknownHost,
+                ServiceSaveDateFailure::RandomnessFailed => SaveDateUnavailable::RandomnessFailed,
+                ServiceSaveDateFailure::DatabaseFailed => SaveDateUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => SaveDateUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => SaveDateUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => SaveDateUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Deletes the date with its participants.
+     */
+    #[\NoDiscard]
+    public function delete(string $id): ?DeleteDateFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new DeleteDateDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->dates()->deleteDate($id)) {
+            null => null,
+            ServiceDeleteDateFailure::UnknownDate => DeleteDateRefused::UnknownDate,
+            ServiceDeleteDateFailure::DatabaseFailed => DeleteDateUnavailable::DatabaseFailed,
+        };
+    }
+
+    /**
+     * The organizations and the members to choose from, by name. Those who
+     * left or died are left out.
+     */
+    #[\NoDiscard]
+    public function choices(): ChoicesFailure|ChoicesView
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new ChoicesDenied($denied->principalIsAnonymous);
+        }
+        $hosts = $this->hosts->hosts();
+        if ($hosts instanceof HostsFailure) {
+            return ChoicesUnavailable::HostsUnavailable;
+        }
+        $members = $this->members->names();
+        if ($members instanceof NamesFailure) {
+            return ChoicesUnavailable::MembersUnavailable;
+        }
+
+        return new ChoicesView(
+            array_map(static fn (DirectoryHost $host): HostView => new HostView($host->id, $host->name), $hosts),
+            array_values(array_map(
+                static fn (DirectoryMember $member): MemberView => new MemberView($member->id, $member->name),
+                array_filter($members, static fn (DirectoryMember $member): bool => !$member->isFormer),
+            )),
+        );
+    }
+
+    /**
+     * The date with the names of the directories, for the public methods,
+     * which map the failure to their own.
+     */
+    #[\NoDiscard]
+    private function view(ChargierenDate $date): DateView|ViewFailure
+    {
+        $hosts = null === $date->hostId ? [] : $this->hosts->hosts();
+        if ($hosts instanceof HostsFailure) {
+            return ViewFailure::HostsUnavailable;
+        }
+        $host = array_find($hosts, static fn (DirectoryHost $host): bool => $host->id === $date->hostId);
+        $participants = $this->participants($date->id);
+        if ($participants instanceof ViewFailure) {
+            return $participants;
+        }
+        $principal = $this->security->principal();
+
+        return new DateView(
+            $date->id,
+            $date->slug,
+            Calendar::day($date),
+            $date->name,
+            Calendar::startsAt($date),
+            Calendar::endsAt($date),
+            InstanceTimeZone::NAME,
+            $date->isAllDay,
+            $date->location,
+            $date->dressCode,
+            null === $host ? null : new HostView($host->id, $host->name),
+            null !== $date->cancelledAt,
+            $participants,
+            OwnMember::of($principal),
+            $principal->holds(ChargierenPermission::Manage),
+        );
+    }
+
+    /**
+     * The participants in the order of the directory.
+     *
+     * @return list<MemberView>|ViewFailure
+     */
+    #[\NoDiscard]
+    private function participants(string $id): array|ViewFailure
+    {
+        $participants = $this->assembly()->dates()->participants($id);
+        if ($participants instanceof ParticipantsFailure) {
+            return ViewFailure::DatabaseFailed;
+        }
+        if ([] === $participants) {
+            return [];
+        }
+        $members = $this->members->names();
+        if ($members instanceof NamesFailure) {
+            return ViewFailure::MembersUnavailable;
+        }
+
+        return array_values(array_map(
+            static fn (DirectoryMember $member): MemberView => new MemberView($member->id, $member->name),
+            array_filter($members, static fn (DirectoryMember $member): bool => in_array($member->id, $participants, true)),
+        ));
+    }
+
+    private function assembly(): ChargierenAssembly
+    {
+        return $this->assembly ??= new ChargierenAssembly($this->persistence, $this->clock, $this->logger);
+    }
+}

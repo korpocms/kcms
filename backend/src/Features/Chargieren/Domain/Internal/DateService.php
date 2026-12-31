@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Chargieren\Domain\Internal;
+
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\DateStore;
+use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure as StoreDeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
+use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure as StoreParticipantsFailure;
+use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
+
+/**
+ * Chargiertermine and who takes part in them (PRD 016). Every change of a
+ * date increments its sequence, so subscribed calendars replace their
+ * copy (ADR 038).
+ */
+final readonly class DateService
+{
+    public function __construct(
+        private DateStore $store,
+        private Clock $clock,
+    ) {}
+
+    #[\NoDiscard]
+    public function dateBySlug(string $slug): ChargierenDate|DateBySlugFailure
+    {
+        $date = $this->store->findDateBySlug($slug);
+        if ($date instanceof FindDateBySlugFailure) {
+            return match ($date) {
+                FindDateBySlugFailure::NotFound => DateBySlugFailure::UnknownDate,
+                FindDateBySlugFailure::DatabaseFailed => DateBySlugFailure::DatabaseFailed,
+            };
+        }
+
+        return $date;
+    }
+
+    /**
+     * The IDs of the members who take part in the date.
+     *
+     * @return list<string>|ParticipantsFailure
+     */
+    #[\NoDiscard]
+    public function participants(string $id): array|ParticipantsFailure
+    {
+        $participants = $this->store->participants($id);
+
+        return $participants instanceof StoreParticipantsFailure ? ParticipantsFailure::DatabaseFailed : $participants;
+    }
+
+    /**
+     * Creates the date when the draft has no ID, otherwise changes it. The
+     * slug is generated once, on creation.
+     *
+     * @param list<string> $hostIds the organizations to choose the host from
+     */
+    #[\NoDiscard]
+    public function saveDate(DateDraft $draft, array $hostIds): ChargierenDate|SaveDateFailure
+    {
+        $existing = null;
+        if (null !== $draft->id) {
+            $existing = $this->store->findDate($draft->id);
+            if ($existing instanceof FindDateFailure) {
+                return match ($existing) {
+                    FindDateFailure::NotFound => SaveDateFailure::UnknownDate,
+                    FindDateFailure::DatabaseFailed => SaveDateFailure::DatabaseFailed,
+                };
+            }
+        }
+        $name = trim($draft->name);
+        if ('' === $name) {
+            return SaveDateFailure::NameMissing;
+        }
+        if (null !== $draft->hostId && !in_array($draft->hostId, $hostIds, true)) {
+            return SaveDateFailure::UnknownHost;
+        }
+        $day = Calendar::dayOf($draft->startsAt);
+        $id = $existing->id ?? Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return SaveDateFailure::RandomnessFailed;
+        }
+        $slug = $existing->slug ?? $this->freeSlug(Slug::of($day, $name));
+        if ($slug instanceof SlugTakenFailure) {
+            return SaveDateFailure::DatabaseFailed;
+        }
+        $utc = new \DateTimeZone('UTC');
+        $now = $this->clock->now();
+        $date = new ChargierenDate(
+            $id,
+            $slug,
+            $name,
+            $draft->isAllDay ? Calendar::midnight($day, $utc) : $draft->startsAt->setTimezone($utc),
+            $draft->isAllDay,
+            trim($draft->location),
+            trim($draft->dressCode),
+            $draft->hostId,
+            $draft->isCancelled ? ($existing->cancelledAt ?? $now) : null,
+            null === $existing ? 0 : $existing->sequence + 1,
+            $existing->createdAt ?? $now,
+            $now,
+        );
+        $failure = null === $existing ? $this->store->addDate($date) : $this->store->changeDate($date);
+
+        return $failure instanceof AddDateFailure || $failure instanceof ChangeDateFailure ? SaveDateFailure::DatabaseFailed : $date;
+    }
+
+    /**
+     * Deletes the date with its participants.
+     */
+    #[\NoDiscard]
+    public function deleteDate(string $id): ?DeleteDateFailure
+    {
+        $date = $this->store->findDate($id);
+        if ($date instanceof FindDateFailure) {
+            return match ($date) {
+                FindDateFailure::NotFound => DeleteDateFailure::UnknownDate,
+                FindDateFailure::DatabaseFailed => DeleteDateFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->deleteDate($id) instanceof StoreDeleteDateFailure ? DeleteDateFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * The slug, or the first numbered form of it that no date has.
+     */
+    #[\NoDiscard]
+    private function freeSlug(string $slug): SlugTakenFailure|string
+    {
+        $candidate = $slug;
+        for ($number = 2; true; ++$number) {
+            $taken = $this->store->slugTaken($candidate);
+            if ($taken instanceof SlugTakenFailure || !$taken) {
+                return $taken instanceof SlugTakenFailure ? $taken : $candidate;
+            }
+            $candidate = Slug::numbered($slug, $number);
+        }
+    }
+}

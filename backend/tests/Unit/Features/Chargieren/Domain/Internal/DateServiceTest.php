@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Unit\Features\Chargieren\Domain\Internal;
+
+use Kcms\Features\Chargieren\Domain\Internal\Calendar;
+use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
+use Kcms\Features\Chargieren\Domain\Internal\DateService;
+use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure;
+use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
+use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Chargieren\Fakes\InMemoryDateStore;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Saving Chargiertermine (PRD 016): what is refused, the day, the slug,
+ * the sequence, and cancellation.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class DateServiceTest extends TestCase
+{
+    private InMemoryDateStore $store;
+
+    private FrozenClock $clock;
+
+    private DateService $dates;
+
+    protected function setUp(): void
+    {
+        $this->store = new InMemoryDateStore();
+        $this->clock = new FrozenClock();
+        $this->dates = new DateService($this->store, $this->clock);
+    }
+
+    public function testInvalidDatesAreRefused(): void
+    {
+        self::assertSame(SaveDateFailure::NameMissing, $this->dates->saveDate(self::draft(name: '  '), []));
+        self::assertSame(SaveDateFailure::UnknownHost, $this->dates->saveDate(self::draft(hostId: 'o-2'), ['o-1']));
+        self::assertSame(SaveDateFailure::UnknownDate, $this->dates->saveDate(self::draft(id: 'd-unknown'), []));
+        self::assertSame([], $this->store->dates);
+    }
+
+    public function testATimedDateLastsUntilTheEndOfItsDay(): void
+    {
+        $date = $this->saved(self::draft());
+
+        self::assertSame('2027-05-15', Calendar::day($date));
+        self::assertSame('2027-05-15 17:00:00', $date->startsAt->format('Y-m-d H:i:s'));
+        self::assertSame('2027-05-15 21:59:59', Calendar::endsAt($date)->format('Y-m-d H:i:s'), 'One second before midnight in Berlin.');
+    }
+
+    public function testATimedDateOnTheDayTheClocksChangeStillEndsBeforeMidnight(): void
+    {
+        // Summer time begins on 2027-03-28 at 2 o'clock.
+        $date = $this->saved(self::draft(startsAt: '2027-03-28 00:30:00'));
+
+        self::assertSame('2027-03-28 21:59:59', Calendar::endsAt($date)->format('Y-m-d H:i:s'));
+    }
+
+    public function testAnAllDayDateTakesTheDayInTheInstanceTimeZone(): void
+    {
+        // 22:00 UTC on the 14th is midnight of the 15th in Berlin.
+        $date = $this->saved(self::draft(startsAt: '2027-05-14 22:00:00', isAllDay: true));
+
+        self::assertSame('2027-05-15 00:00:00', $date->startsAt->format('Y-m-d H:i:s'), 'Stored as a day without a zone.');
+        self::assertSame('2027-05-15-125-stiftungsfest', $date->slug);
+        self::assertSame('2027-05-15', Calendar::day($date));
+        self::assertSame(['2027-05-14 22:00:00', '2027-05-14 22:00:00'], [Calendar::startsAt($date)->format('Y-m-d H:i:s'), Calendar::endsAt($date)->format('Y-m-d H:i:s')]);
+    }
+
+    public function testTheSlugIsGeneratedOnceAndUnique(): void
+    {
+        $first = $this->saved(self::draft());
+        $second = $this->saved(self::draft());
+        $renamed = $this->saved(self::draft(id: $first->id, name: 'Frühjahrskommers', startsAt: '2027-06-01 17:00:00'));
+
+        self::assertSame(['2027-05-15-125-stiftungsfest', '2027-05-15-125-stiftungsfest-2'], [$first->slug, $second->slug]);
+        self::assertSame($first->slug, $renamed->slug);
+        self::assertSame('Frühjahrskommers', $renamed->name);
+        self::assertEquals($renamed, $this->dates->dateBySlug($first->slug));
+        self::assertSame(DateBySlugFailure::UnknownDate, $this->dates->dateBySlug('2027-06-01-fruehjahrskommers'));
+    }
+
+    public function testEveryChangeIncrementsTheSequenceAndCancellingKeepsItsTime(): void
+    {
+        $created = $this->saved(self::draft());
+        $cancelled = $this->saved(self::draft(id: $created->id, isCancelled: true));
+        $this->clock->advance(3600);
+        $stillCancelled = $this->saved(self::draft(id: $created->id, isCancelled: true));
+        $back = $this->saved(self::draft(id: $created->id));
+
+        self::assertSame([0, 1, 2, 3], [$created->sequence, $cancelled->sequence, $stillCancelled->sequence, $back->sequence]);
+        self::assertEquals($cancelled->cancelledAt, $stillCancelled->cancelledAt);
+        self::assertNull($back->cancelledAt);
+        self::assertEquals($created->createdAt, $back->createdAt);
+    }
+
+    public function testTextsAreTrimmedAndTheHostIsKept(): void
+    {
+        $date = $this->saved(self::draft(name: ' Kommers ', hostId: 'o-1', location: ' Festsaal ', dressCode: ' Vollwichs '), ['o-1']);
+
+        self::assertSame(['Kommers', 'o-1', 'Festsaal', 'Vollwichs'], [$date->name, $date->hostId, $date->location, $date->dressCode]);
+    }
+
+    public function testDeletingNeedsAnExistingDate(): void
+    {
+        $date = $this->saved(self::draft());
+
+        self::assertNull($this->dates->deleteDate($date->id));
+        self::assertSame(DeleteDateFailure::UnknownDate, $this->dates->deleteDate($date->id));
+    }
+
+    /**
+     * @param list<string> $hostIds
+     */
+    private function saved(DateDraft $draft, array $hostIds = []): ChargierenDate
+    {
+        $date = $this->dates->saveDate($draft, $hostIds);
+        self::assertInstanceOf(ChargierenDate::class, $date);
+
+        return $date;
+    }
+
+    private static function draft(
+        ?string $id = null,
+        string $name = '125. Stiftungsfest',
+        string $startsAt = '2027-05-15 17:00:00',
+        bool $isAllDay = false,
+        string $location = '',
+        string $dressCode = '',
+        ?string $hostId = null,
+        bool $isCancelled = false,
+    ): DateDraft {
+        return new DateDraft($id, $name, new \DateTimeImmutable($startsAt, new \DateTimeZone('UTC')), $isAllDay, $location, $dressCode, $hostId, $isCancelled);
+    }
+}
