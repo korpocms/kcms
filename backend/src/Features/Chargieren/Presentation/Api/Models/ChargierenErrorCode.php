@@ -14,4 +14,7 @@ enum ChargierenErrorCode: int
     case UnknownDate = 1;
     case NameMissing = 2;
     case UnknownHost = 3;
+    case NoMember = 4;
+    case UnknownMember = 5;
+    case Cancelled = 6;
 }

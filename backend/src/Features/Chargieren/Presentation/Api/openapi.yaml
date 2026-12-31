@@ -148,6 +148,134 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+  /v1/chargieren.signUp:
+    post:
+      operationId: v1/chargieren.signUp
+      summary: Take part in a Chargiertermin.
+      description: >-
+        Adds the member linked to the caller's account to the participants, also of a past Chargiertermin, and returns it. Who takes part already stays so. Needs chargieren.view; for a user without it the Chargiertermin answers like one that does not exist (ADR 039).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDateIdReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin the caller sees has this ID. NoMember: no member is linked to the account. Cancelled: nobody can be added to a cancelled Chargiertermin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.signOff:
+    post:
+      operationId: v1/chargieren.signOff
+      summary: No longer take part in a Chargiertermin.
+      description: >-
+        Removes the member linked to the caller's account from the participants, also of a cancelled Chargiertermin, and returns it. Needs chargieren.view; for a user without it the Chargiertermin answers like one that does not exist (ADR 039).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenDateIdReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin the caller sees has this ID. NoMember: no member is linked to the account.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.addParticipants:
+    post:
+      operationId: v1/chargieren.addParticipants
+      summary: Add participants to a Chargiertermin.
+      description: >-
+        Adds the members to the participants, all or none, and returns the Chargiertermin. Who takes part already stays so. Needs chargieren.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenParticipantsInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin has this ID. UnknownMember: one of the members does not exist, left, or died. Cancelled: nobody can be added to a cancelled Chargiertermin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/chargieren.removeParticipant:
+    post:
+      operationId: v1/chargieren.removeParticipant
+      summary: Remove a participant from a Chargiertermin.
+      description: >-
+        Removes the member from the participants, also of a cancelled Chargiertermin, and returns it. Needs chargieren.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargierenParticipantReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargierenDate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ChargierenForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            ChargierenErrorCode UnknownDate: no Chargiertermin has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -178,10 +306,16 @@ components:
         - 1
         - 2
         - 3
+        - 4
+        - 5
+        - 6
       x-enum-varnames:
         - UnknownDate
         - NameMissing
         - UnknownHost
+        - NoMember
+        - UnknownMember
+        - Cancelled
     ChargierenDone:
       type: object
       description: The operation succeeded.
@@ -208,6 +342,43 @@ components:
           maxLength: 36
       required:
         - id
+      additionalProperties: false
+    ChargierenParticipantsInput:
+      type: object
+      description: Whom to add to which Chargiertermin.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberIds:
+          type: array
+          description: Members who have not left or died.
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - id
+        - memberIds
+      additionalProperties: false
+    ChargierenParticipantReference:
+      type: object
+      description: Whom to remove from which Chargiertermin.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+        - memberId
       additionalProperties: false
     ChargierenDateInput:
       type: object

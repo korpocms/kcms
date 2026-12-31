@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Chargieren\Domain\Internal;
 
+use Kcms\Features\Chargieren\Domain\Internal\AddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Internal\Calendar;
 use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Internal\DateService;
 use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\RemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
+use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure as StoreAddParticipantsFailure;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Chargieren\Fakes\InMemoryDateStore;
 use PHPUnit\Framework\TestCase;
@@ -114,6 +117,53 @@ final class DateServiceTest extends TestCase
 
         self::assertNull($this->dates->deleteDate($date->id));
         self::assertSame(DeleteDateFailure::UnknownDate, $this->dates->deleteDate($date->id));
+    }
+
+    public function testParticipantsAreAddedOnceAndRemovedWithoutChangingTheDate(): void
+    {
+        $date = $this->saved(self::draft());
+
+        self::assertEquals($date, $this->dates->addParticipants($date->id, ['m-1']));
+        self::assertEquals($date, $this->dates->addParticipants($date->id, ['m-2', 'm-1']), 'Who takes part already stays, and the sequence too.');
+        self::assertSame(['m-1', 'm-2'], $this->dates->participants($date->id));
+        self::assertEquals($date, $this->dates->removeParticipant($date->id, 'm-1'));
+        self::assertEquals($date, $this->dates->removeParticipant($date->id, 'm-1'), 'Removing twice is fine.');
+        self::assertSame(['m-2'], $this->dates->participants($date->id));
+        self::assertEquals($date, $this->store->findDate($date->id));
+    }
+
+    public function testNobodyIsAddedToACancelledDateButRemovingWorks(): void
+    {
+        $date = $this->saved(self::draft());
+        self::assertInstanceOf(ChargierenDate::class, $this->dates->addParticipants($date->id, ['m-1', 'm-2']));
+        $this->saved(self::draft(id: $date->id, isCancelled: true));
+
+        self::assertSame(AddParticipantsFailure::Cancelled, $this->dates->addParticipants($date->id, ['m-3']));
+        self::assertInstanceOf(ChargierenDate::class, $this->dates->removeParticipant($date->id, 'm-1'));
+        self::assertSame(['m-2'], $this->dates->participants($date->id));
+    }
+
+    public function testParticipantsNeedAnExistingDate(): void
+    {
+        self::assertSame(AddParticipantsFailure::UnknownDate, $this->dates->addParticipants('d-unknown', ['m-1']));
+        self::assertSame(RemoveParticipantFailure::UnknownDate, $this->dates->removeParticipant('d-unknown', 'm-1'));
+
+        $date = $this->saved(self::draft());
+        $this->store->addFailure = StoreAddParticipantsFailure::UnknownDate;
+        self::assertSame(AddParticipantsFailure::UnknownDate, $this->dates->addParticipants($date->id, ['m-1']), 'Deleted between reading and adding.');
+        $this->store->addFailure = StoreAddParticipantsFailure::DatabaseFailed;
+        self::assertSame(AddParticipantsFailure::DatabaseFailed, $this->dates->addParticipants($date->id, ['m-1']));
+    }
+
+    public function testAForgottenMemberLeavesEveryDate(): void
+    {
+        [$first, $second] = [$this->saved(self::draft()), $this->saved(self::draft())];
+        foreach ([$first, $second] as $date) {
+            self::assertInstanceOf(ChargierenDate::class, $this->dates->addParticipants($date->id, ['m-1', 'm-2']));
+        }
+
+        self::assertNull($this->dates->forget('m-1'));
+        self::assertSame([['m-2'], ['m-2']], [$this->dates->participants($first->id), $this->dates->participants($second->id)]);
     }
 
     /**

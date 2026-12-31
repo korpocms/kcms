@@ -11,13 +11,16 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
 use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure;
+use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
 use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure;
 use Psr\Log\LoggerInterface;
@@ -31,6 +34,9 @@ use Psr\Log\LoggerInterface;
 final readonly class SqlDateStore implements DateStore
 {
     private const string DATE_TIME = 'Y-m-d H:i:s';
+
+    /** MySQL and MariaDB: a foreign key names a row that does not exist. */
+    private const int NO_REFERENCED_ROW = 1452;
 
     public function __construct(
         private Persistence $persistence,
@@ -145,6 +151,42 @@ final readonly class SqlDateStore implements DateStore
         $rows = $this->fetchAll('Host not checked', 'SELECT 1 FROM chargieren_date WHERE host_id = ? LIMIT 1', [$organizationId]);
 
         return null === $rows ? IsHostFailure::DatabaseFailed : [] !== $rows;
+    }
+
+    #[\NoDiscard]
+    public function addParticipants(string $id, array $memberIds): ?AddParticipantsFailure
+    {
+        // One statement, so all rows are written or none; not INSERT
+        // IGNORE, which would hide that the date was deleted meanwhile. In
+        // one order, so additions at the same time do not deadlock.
+        sort($memberIds);
+        $added = $this->persistence->executeStatement(
+            'INSERT INTO chargieren_participant (date_id, member_id) VALUES '.implode(', ', array_fill(0, count($memberIds), '(?, ?)'))
+            .' ON DUPLICATE KEY UPDATE member_id = VALUES(member_id)',
+            array_merge(...array_map(static fn (string $memberId): array => [$id, $memberId], $memberIds)),
+        );
+        if ($added instanceof ExecuteStatementFailure) {
+            if (self::NO_REFERENCED_ROW === $added->errorCode) {
+                return AddParticipantsFailure::UnknownDate;
+            }
+            $this->logger->error('Participants not added', ['failure' => $added]);
+
+            return AddParticipantsFailure::DatabaseFailed;
+        }
+
+        return null;
+    }
+
+    #[\NoDiscard]
+    public function removeParticipant(string $id, string $memberId): ?RemoveParticipantFailure
+    {
+        return $this->execute('Participant not removed', 'DELETE FROM chargieren_participant WHERE date_id = ? AND member_id = ?', [$id, $memberId]) ? null : RemoveParticipantFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function forgetParticipant(string $memberId): ?ForgetParticipantFailure
+    {
+        return $this->execute('Member not removed from the Chargiertermine', 'DELETE FROM chargieren_participant WHERE member_id = ?', [$memberId]) ? null : ForgetParticipantFailure::DatabaseFailed;
     }
 
     /**

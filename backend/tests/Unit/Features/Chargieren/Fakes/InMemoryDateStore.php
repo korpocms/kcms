@@ -7,16 +7,25 @@ namespace Kcms\Tests\Unit\Features\Chargieren\Fakes;
 use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
 use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
+use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure;
 
 final class InMemoryDateStore implements DateStore
 {
     /** @var array<string, ChargierenDate> */
     public array $dates = [];
+
+    /** @var array<string, list<string>> the members by date */
+    public array $participants = [];
+
+    /** What adding participants fails with, null if it works. */
+    public ?AddParticipantsFailure $addFailure = null;
 
     public function findDate(string $id): ChargierenDate|FindDateFailure
     {
@@ -30,7 +39,7 @@ final class InMemoryDateStore implements DateStore
 
     public function participants(string $id): array
     {
-        return [];
+        return $this->participants[$id] ?? [];
     }
 
     public function slugTaken(string $slug): bool
@@ -54,7 +63,30 @@ final class InMemoryDateStore implements DateStore
 
     public function deleteDate(string $id): ?DeleteDateFailure
     {
-        unset($this->dates[$id]);
+        unset($this->dates[$id], $this->participants[$id]);
+
+        return null;
+    }
+
+    public function addParticipants(string $id, array $memberIds): ?AddParticipantsFailure
+    {
+        if (null === $this->addFailure) {
+            $this->participants[$id] = array_values(array_unique([...$this->participants[$id] ?? [], ...$memberIds]));
+        }
+
+        return $this->addFailure;
+    }
+
+    public function removeParticipant(string $id, string $memberId): ?RemoveParticipantFailure
+    {
+        $this->participants[$id] = array_values(array_diff($this->participants[$id] ?? [], [$memberId]));
+
+        return null;
+    }
+
+    public function forgetParticipant(string $memberId): ?ForgetParticipantFailure
+    {
+        $this->participants = array_map(static fn (array $members): array => array_values(array_diff($members, [$memberId])), $this->participants);
 
         return null;
     }

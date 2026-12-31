@@ -9,20 +9,23 @@ use Kcms\Features\Chargieren\Domain\Model\ChargierenDate;
 use Kcms\Features\Chargieren\Domain\Model\DateDraft;
 use Kcms\Features\Chargieren\Domain\Model\Visit;
 use Kcms\Features\Chargieren\Domain\Ports\AddDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure as StoreAddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ChangeDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\DateStore;
 use Kcms\Features\Chargieren\Domain\Ports\DeleteDateFailure as StoreDeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
+use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure as StoreIsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure as StoreParticipantsFailure;
+use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure as StoreRemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
 use Kcms\Features\Chargieren\Domain\Ports\VisitsFailure as StoreVisitsFailure;
 
 /**
  * Chargiertermine and who takes part in them (PRD 016). Every change of a
  * date increments its sequence, so subscribed calendars replace their
- * copy (ADR 038).
+ * copy (ADR 038); who takes part does not change the date.
  */
 final readonly class DateService
 {
@@ -154,6 +157,60 @@ final readonly class DateService
         $isHost = $this->store->isHost($organizationId);
 
         return $isHost instanceof StoreIsHostFailure ? IsHostFailure::DatabaseFailed : $isHost;
+    }
+
+    /**
+     * Adds the members to those who take part in the date, all or none,
+     * unless it is cancelled. Who takes part already stays.
+     *
+     * @param list<string> $memberIds
+     */
+    #[\NoDiscard]
+    public function addParticipants(string $id, array $memberIds): AddParticipantsFailure|ChargierenDate
+    {
+        $date = $this->store->findDate($id);
+        if ($date instanceof FindDateFailure) {
+            return match ($date) {
+                FindDateFailure::NotFound => AddParticipantsFailure::UnknownDate,
+                FindDateFailure::DatabaseFailed => AddParticipantsFailure::DatabaseFailed,
+            };
+        }
+        if (null !== $date->cancelledAt) {
+            return AddParticipantsFailure::Cancelled;
+        }
+
+        return match ([] === $memberIds ? null : $this->store->addParticipants($id, $memberIds)) {
+            null => $date,
+            StoreAddParticipantsFailure::UnknownDate => AddParticipantsFailure::UnknownDate,
+            StoreAddParticipantsFailure::DatabaseFailed => AddParticipantsFailure::DatabaseFailed,
+        };
+    }
+
+    /**
+     * Removes the member from those who take part in the date, also from a
+     * cancelled one. Who does not take part stays so.
+     */
+    #[\NoDiscard]
+    public function removeParticipant(string $id, string $memberId): ChargierenDate|RemoveParticipantFailure
+    {
+        $date = $this->store->findDate($id);
+        if ($date instanceof FindDateFailure) {
+            return match ($date) {
+                FindDateFailure::NotFound => RemoveParticipantFailure::UnknownDate,
+                FindDateFailure::DatabaseFailed => RemoveParticipantFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->removeParticipant($id, $memberId) instanceof StoreRemoveParticipantFailure ? RemoveParticipantFailure::DatabaseFailed : $date;
+    }
+
+    /**
+     * Removes the member from every date.
+     */
+    #[\NoDiscard]
+    public function forget(string $memberId): ?ForgetFailure
+    {
+        return $this->store->forgetParticipant($memberId) instanceof ForgetParticipantFailure ? ForgetFailure::DatabaseFailed : null;
     }
 
     /**

@@ -58,4 +58,23 @@ interface DateStore
      */
     #[\NoDiscard]
     public function isHost(string $organizationId): bool|IsHostFailure;
+
+    /**
+     * Adds the members to those who take part in the date, all or none.
+     * Who takes part already stays, also when two requests add them at
+     * once.
+     *
+     * @param non-empty-list<string> $memberIds
+     */
+    #[\NoDiscard]
+    public function addParticipants(string $id, array $memberIds): ?AddParticipantsFailure;
+
+    #[\NoDiscard]
+    public function removeParticipant(string $id, string $memberId): ?RemoveParticipantFailure;
+
+    /**
+     * Removes the member from every date.
+     */
+    #[\NoDiscard]
+    public function forgetParticipant(string $memberId): ?ForgetParticipantFailure;
 }

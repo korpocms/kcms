@@ -17,11 +17,15 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Chargieren\DataAccess\SqlDateStore;
+use Kcms\Features\Chargieren\Domain\Ports\AddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignOffRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignUpRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
@@ -105,6 +109,10 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/chargieren.delete', ['id' => 'unknown'])->status);
         self::assertSame(401, $this->call('v1/chargieren.choices', [])->status);
         self::assertSame(401, $this->call('v1/chargieren.visits', ['hostId' => self::HOST])->status);
+        self::assertSame(401, $this->call('v1/chargieren.signUp', ['id' => 'unknown'])->status);
+        self::assertSame(401, $this->call('v1/chargieren.signOff', ['id' => 'unknown'])->status);
+        self::assertSame(401, $this->call('v1/chargieren.addParticipants', ['id' => 'unknown', 'memberIds' => ['unknown']])->status);
+        self::assertSame(401, $this->call('v1/chargieren.removeParticipant', ['id' => 'unknown', 'memberId' => 'unknown'])->status);
     }
 
     public function testADateIsCreatedReadChangedCancelledAndDeleted(): void
@@ -241,6 +249,79 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/organizations.delete', ['id' => self::HOST], $this->token)->status);
     }
 
+    public function testManagersAddAndRemoveParticipants(): void
+    {
+        $id = $this->savedId();
+        [$fritz, $bernd, $otto] = [$this->member('Fritz', 'Fux'), $this->member('Bernd', 'Bursch'), $this->member('Otto', 'Ausgetreten')];
+        $add = fn (array $members, ?string $date = null): Response => $this->call('v1/chargieren.addParticipants', ['id' => $date ?? $id, 'memberIds' => $members], $this->token);
+
+        $added = self::body($add([$fritz, $otto]));
+        self::assertEqualsCanonicalizing([['memberId' => $fritz, 'name' => 'Fritz Fux'], ['memberId' => $otto, 'name' => 'Otto Ausgetreten']], $added['participants'] ?? null);
+        self::assertSame($added, self::body($this->get('2027-05-15-testtermin-stiftungsfest')), 'The answer is the date as get returns it.');
+
+        self::assertSame(200, $this->call('v1/members.dates.save', ['memberId' => $otto, 'leftAt' => '2020-03-01', 'diedAt' => null], $this->token)->status);
+        self::assertRefused(5, $add([$bernd, 'unknown']));
+        self::assertRefused(5, $add([$bernd, $otto]));
+        self::assertRefused(1, $add([$bernd], 'unknown'));
+        self::assertSame(400, $add([])->status);
+        self::assertEqualsCanonicalizing([$fritz, $otto], $this->participants($id), 'All or nobody, and who left stays recorded.');
+
+        self::assertCount(3, (array) (self::body($add([$bernd, $fritz]))['participants'] ?? null), 'Who takes part already stays.');
+        self::assertSame(0, $this->sequence($id), 'Participation does not change the date.');
+
+        self::assertSame(200, $this->save(['id' => $id, 'isCancelled' => true])->status);
+        self::assertRefused(6, $add([$bernd]));
+        $removed = $this->call('v1/chargieren.removeParticipant', ['id' => $id, 'memberId' => $otto], $this->token);
+        self::assertCount(2, (array) (self::body($removed)['participants'] ?? null), 'Removing works on a cancelled date.');
+        self::assertSame(200, $this->call('v1/chargieren.removeParticipant', ['id' => $id, 'memberId' => $otto], $this->token)->status);
+        self::assertRefused(1, $this->call('v1/chargieren.removeParticipant', ['id' => 'unknown', 'memberId' => $otto], $this->token));
+        self::assertEqualsCanonicalizing([$fritz, $bernd], $this->participants($id));
+    }
+
+    public function testAnAccountWithoutAMemberCannotSignUp(): void
+    {
+        $id = $this->savedId();
+
+        self::assertRefused(4, $this->call('v1/chargieren.signUp', ['id' => $id], $this->token));
+        self::assertRefused(4, $this->call('v1/chargieren.signOff', ['id' => $id], $this->token));
+    }
+
+    public function testAViewerSignsUpAndOff(): void
+    {
+        $id = $this->savedId(['startsAt' => '2019-05-15T17:00:00.000Z']);
+        $own = $this->member('Fritz', 'Fux');
+        $facade = $this->facade(['chargieren.view'], $own);
+
+        $signedUp = $facade->signUp($id);
+        self::assertInstanceOf(DateView::class, $signedUp, 'Also for a past date.');
+        self::assertEquals([new MemberView($own, 'Fritz Fux')], $signedUp->participants);
+        self::assertEquals($signedUp, $facade->signUp($id), 'Twice is fine.');
+        self::assertSame([$own], $this->participants($id));
+        self::assertSame(SignUpRefused::UnknownDate, $facade->signUp('unknown'));
+        self::assertSame(SignUpRefused::UnknownDate, $this->facade([], $own)->signUp($id), 'A hidden date answers like a missing one.');
+        self::assertSame(SignOffRefused::UnknownDate, $this->facade([], $own)->signOff($id));
+
+        self::assertSame(200, $this->save(['id' => $id, 'isCancelled' => true])->status);
+        $signedOff = $facade->signOff($id);
+        self::assertInstanceOf(DateView::class, $signedOff, 'Signing off works on a cancelled date.');
+        self::assertSame([], $signedOff->participants);
+        self::assertSame(SignUpRefused::Cancelled, $facade->signUp($id));
+        self::assertSame([], $this->participants($id));
+        self::assertSame(1, $this->sequence($id), 'Only cancelling changed the date.');
+    }
+
+    public function testAddingWhatAnotherRequestAddedMeanwhileChangesNothing(): void
+    {
+        $id = $this->savedId();
+        $store = new SqlDateStore($this->persistence, new NullLogger());
+
+        // The store never looks first, so it meets the row as a request does that lost the race.
+        self::assertNull($store->addParticipants($id, ['m-2']));
+        self::assertNull($store->addParticipants($id, ['m-1', 'm-2', 'm-1']));
+        self::assertSame(['m-1', 'm-2'], $this->participants($id));
+        self::assertSame(AddParticipantsFailure::UnknownDate, $store->addParticipants('deleted', ['m-1']), 'A date deleted meanwhile is unknown.');
+    }
+
     /**
      * The register as the kernel wires it, for a user who holds only the
      * permissions.
@@ -276,6 +357,35 @@ final class ChargierenApiTest extends DatabaseTestCase
             new MembersChargierenDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
             new OrganizationsHostDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences()), $security),
         );
+    }
+
+    /**
+     * The ID of a new date.
+     *
+     * @param array<string, mixed> $fields the fields that differ from fields()
+     */
+    private function savedId(array $fields = []): string
+    {
+        $id = self::body($this->save($fields))['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function participants(string $id): array
+    {
+        return $this->persistence->connection()->fetchFirstColumn('SELECT member_id FROM chargieren_participant WHERE date_id = ? ORDER BY member_id', [$id]);
+    }
+
+    private function sequence(string $id): int
+    {
+        $sequence = $this->persistence->connection()->fetchOne('SELECT sequence FROM chargieren_date WHERE id = ?', [$id]);
+        self::assertIsInt($sequence);
+
+        return $sequence;
     }
 
     private function host(): void

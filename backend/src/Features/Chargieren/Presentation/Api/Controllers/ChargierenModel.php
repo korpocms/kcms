@@ -101,6 +101,21 @@ final class ChargierenModel
         return Problem::businessError(ChargierenErrorCode::UnknownHost->value, 'No organization of the register has this ID.');
     }
 
+    public static function noMember(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::NoMember->value, 'No member is linked to the account.');
+    }
+
+    public static function unknownMember(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::UnknownMember->value, 'One of the members does not exist, left, or died; nobody was added.');
+    }
+
+    public static function cancelled(): Problem
+    {
+        return Problem::businessError(ChargierenErrorCode::Cancelled->value, 'The Chargiertermin is cancelled, so nobody can be added.');
+    }
+
     private static function member(MemberView $member): ChargierenMember
     {
         return new ChargierenMember($member->memberId, $member->name);

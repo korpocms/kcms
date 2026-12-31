@@ -13,6 +13,9 @@ use Kcms\Features\Chargieren\Domain\Extensions\DirectoryHost;
 use Kcms\Features\Chargieren\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Chargieren\Domain\Extensions\HostsFailure;
 use Kcms\Features\Chargieren\Domain\Extensions\NamesFailure;
+use Kcms\Features\Chargieren\Domain\PublicApi\AddParticipantsDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\AddParticipantsRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\AddParticipantsUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenPermission;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChoicesDenied;
@@ -24,12 +27,22 @@ use Kcms\Features\Chargieren\Domain\PublicApi\DateRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\DeleteDateDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\DeleteDateUnavailable;
+use Kcms\Features\Chargieren\Domain\PublicApi\ForgetMemberDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\ForgetMemberUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
 use Kcms\Features\Chargieren\Domain\PublicApi\IsHostDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\IsHostUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\SaveDateDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\SaveDateUnavailable;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignOffDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignOffRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignOffUnavailable;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignUpDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignUpRefused;
+use Kcms\Features\Chargieren\Domain\PublicApi\SignUpUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -59,7 +72,7 @@ final class ChargierenFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['date', 'visits', ...array_keys(iterator_to_array(self::managingCalls())), 'isHost'], $protected);
+        self::assertEqualsCanonicalizing(['date', 'visits', 'isHost', 'signUp', 'signOff', ...array_keys(iterator_to_array(self::managingCalls()))], $protected);
     }
 
     public function testEveryDateIsHiddenFromUsersWithoutThePermission(): void
@@ -99,6 +112,12 @@ final class ChargierenFacadeTest extends TestCase
 
         yield 'delete' => [static fn (ChargierenFacade $facade): ?bool => ($denied = $facade->delete('d-1')) instanceof DeleteDateDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'addParticipants' => [static fn (ChargierenFacade $facade): ?bool => ($denied = $facade->addParticipants('d-1', ['m-1'])) instanceof AddParticipantsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'removeParticipant' => [static fn (ChargierenFacade $facade): ?bool => ($denied = $facade->removeParticipant('d-1', 'm-1')) instanceof RemoveParticipantDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'forgetMember' => [static fn (ChargierenFacade $facade): ?bool => ($denied = $facade->forgetMember('m-1')) instanceof ForgetMemberDenied ? $denied->principalIsAnonymous : null];
+
         yield 'choices' => [static fn (ChargierenFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
     }
 
@@ -108,6 +127,40 @@ final class ChargierenFacadeTest extends TestCase
 
         self::assertSame(SaveDateUnavailable::DatabaseFailed, $facade->save(self::input()));
         self::assertSame(DeleteDateUnavailable::DatabaseFailed, $facade->delete('d-1'));
+        self::assertSame(RemoveParticipantUnavailable::DatabaseFailed, $facade->removeParticipant('d-1', 'm-1'));
+        self::assertSame(ForgetMemberUnavailable::DatabaseFailed, $facade->forgetMember('m-1'));
+    }
+
+    public function testSigningUpAndOffHideTheDateAndNeedAMember(): void
+    {
+        $anonymous = self::facadeFor(new Security(new NullLogger()));
+        self::assertEquals(new SignUpDenied(true), $anonymous->signUp('d-1'));
+        self::assertEquals(new SignOffDenied(true), $anonymous->signOff('d-1'));
+
+        $hidden = self::facade([], ownMember: 'm-1');
+        self::assertSame(SignUpRefused::UnknownDate, $hidden->signUp('d-1'), 'Hidden answers like missing (ADR 039).');
+        self::assertSame(SignOffRefused::UnknownDate, $hidden->signOff('d-1'));
+
+        $memberless = self::facade([ChargierenPermission::View]);
+        self::assertSame(SignUpRefused::NoMember, $memberless->signUp('d-1'));
+        self::assertSame(SignOffRefused::NoMember, $memberless->signOff('d-1'));
+
+        $member = self::facade([ChargierenPermission::View], ownMember: 'm-1');
+        self::assertSame(SignUpUnavailable::DatabaseFailed, $member->signUp('d-1'));
+        self::assertSame(SignOffUnavailable::DatabaseFailed, $member->signOff('d-1'));
+    }
+
+    public function testOnlyCurrentMembersCanBeAdded(): void
+    {
+        $directories = new StubDirectories();
+        $directories->members = [new DirectoryMember('m-1', 'Anton Alt', true), new DirectoryMember('m-2', 'Bernd Bursch', false)];
+        $facade = self::facade([ChargierenPermission::View, ChargierenPermission::Manage], $directories);
+
+        self::assertSame(AddParticipantsRefused::UnknownMember, $facade->addParticipants('d-1', ['m-2', 'm-1']), 'Who left cannot be added.');
+        self::assertSame(AddParticipantsRefused::UnknownMember, $facade->addParticipants('d-1', ['m-2', 'm-9']));
+        self::assertSame(AddParticipantsUnavailable::DatabaseFailed, $facade->addParticipants('d-1', ['m-2']));
+        $directories->members = NamesFailure::Failed;
+        self::assertSame(AddParticipantsUnavailable::MembersUnavailable, $facade->addParticipants('d-1', ['m-2']));
     }
 
     public function testSavingAHostNeedsTheRegister(): void
@@ -143,10 +196,10 @@ final class ChargierenFacadeTest extends TestCase
      *
      * @param list<ChargierenPermission> $permissions
      */
-    private static function facade(array $permissions, StubDirectories $directories = new StubDirectories()): ChargierenFacade
+    private static function facade(array $permissions, StubDirectories $directories = new StubDirectories(), ?string $ownMember = null): ChargierenFacade
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), array_map(static fn (ChargierenPermission $permission): string => $permission->permissionName(), $permissions)));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), array_map(static fn (ChargierenPermission $permission): string => $permission->permissionName(), $permissions), null === $ownMember ? [] : ['members.member:'.$ownMember]));
 
         return self::facadeFor($security, $directories);
     }

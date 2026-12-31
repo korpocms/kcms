@@ -14,13 +14,16 @@ use Kcms\Features\Chargieren\Domain\Extensions\HostDirectory;
 use Kcms\Features\Chargieren\Domain\Extensions\HostsFailure;
 use Kcms\Features\Chargieren\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Chargieren\Domain\Extensions\NamesFailure;
+use Kcms\Features\Chargieren\Domain\Internal\AddParticipantsFailure as ServiceAddParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Internal\Assembly\ChargierenAssembly;
 use Kcms\Features\Chargieren\Domain\Internal\Calendar;
 use Kcms\Features\Chargieren\Domain\Internal\DateBySlugFailure;
 use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure as ServiceDeleteDateFailure;
+use Kcms\Features\Chargieren\Domain\Internal\ForgetFailure;
 use Kcms\Features\Chargieren\Domain\Internal\IsHostFailure as ServiceIsHostFailure;
 use Kcms\Features\Chargieren\Domain\Internal\OwnMember;
 use Kcms\Features\Chargieren\Domain\Internal\ParticipantsFailure;
+use Kcms\Features\Chargieren\Domain\Internal\RemoveParticipantFailure as ServiceRemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Internal\SaveDateFailure as ServiceSaveDateFailure;
 use Kcms\Features\Chargieren\Domain\Internal\ViewFailure;
 use Kcms\Features\Chargieren\Domain\Internal\VisitsFailure as ServiceVisitsFailure;
@@ -31,8 +34,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The Chargiertermine (PRD 016): dates other Verbindungen host, to which
- * the Verbindung sends its Chargen. Reading needs chargieren.view, changing
- * chargieren.manage. Hosts and participants are references to the features
+ * the Verbindung sends its Chargen. Reading and signing up oneself needs
+ * chargieren.view, changing chargieren.manage. Hosts and participants are references to the features
  * that own them, which name them through the directories; one that no
  * longer exists is left out.
  */
@@ -166,6 +169,165 @@ final class ChargierenFacade
             null => null,
             ServiceDeleteDateFailure::UnknownDate => DeleteDateRefused::UnknownDate,
             ServiceDeleteDateFailure::DatabaseFailed => DeleteDateUnavailable::DatabaseFailed,
+        };
+    }
+
+    /**
+     * Records that the caller's own member takes part in the date, also in
+     * a past one (PRD 016). The date is hidden as by date(). Signing up
+     * twice changes nothing.
+     */
+    #[\NoDiscard]
+    public function signUp(string $id): DateView|SignUpFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return $denied->principalIsAnonymous ? new SignUpDenied(true) : SignUpRefused::UnknownDate;
+        }
+        $own = OwnMember::of($this->security->principal());
+        if (null === $own) {
+            return SignUpRefused::NoMember;
+        }
+        $date = $this->assembly()->dates()->addParticipants($id, [$own]);
+        if ($date instanceof ServiceAddParticipantsFailure) {
+            return match ($date) {
+                ServiceAddParticipantsFailure::UnknownDate => SignUpRefused::UnknownDate,
+                ServiceAddParticipantsFailure::Cancelled => SignUpRefused::Cancelled,
+                ServiceAddParticipantsFailure::DatabaseFailed => SignUpUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => SignUpUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => SignUpUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => SignUpUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Takes the caller's own member off the date, also off a cancelled one
+     * and when someone else added them. The date is hidden as by date().
+     */
+    #[\NoDiscard]
+    public function signOff(string $id): DateView|SignOffFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::View);
+        if (null !== $denied) {
+            return $denied->principalIsAnonymous ? new SignOffDenied(true) : SignOffRefused::UnknownDate;
+        }
+        $own = OwnMember::of($this->security->principal());
+        if (null === $own) {
+            return SignOffRefused::NoMember;
+        }
+        $date = $this->assembly()->dates()->removeParticipant($id, $own);
+        if ($date instanceof ServiceRemoveParticipantFailure) {
+            return match ($date) {
+                ServiceRemoveParticipantFailure::UnknownDate => SignOffRefused::UnknownDate,
+                ServiceRemoveParticipantFailure::DatabaseFailed => SignOffUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => SignOffUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => SignOffUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => SignOffUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Adds the members to those who take part in the date, all or none.
+     * Those who left or died cannot be added, but stay where they took
+     * part.
+     *
+     * @param list<string> $memberIds
+     */
+    #[\NoDiscard]
+    public function addParticipants(string $id, array $memberIds): AddParticipantsFailure|DateView
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new AddParticipantsDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->names();
+        if ($members instanceof NamesFailure) {
+            return AddParticipantsUnavailable::MembersUnavailable;
+        }
+        $current = array_filter($members, static fn (DirectoryMember $member): bool => !$member->isFormer);
+        if ([] !== array_diff($memberIds, array_map(static fn (DirectoryMember $member): string => $member->id, $current))) {
+            return AddParticipantsRefused::UnknownMember;
+        }
+        $date = $this->assembly()->dates()->addParticipants($id, $memberIds);
+        if ($date instanceof ServiceAddParticipantsFailure) {
+            return match ($date) {
+                ServiceAddParticipantsFailure::UnknownDate => AddParticipantsRefused::UnknownDate,
+                ServiceAddParticipantsFailure::Cancelled => AddParticipantsRefused::Cancelled,
+                ServiceAddParticipantsFailure::DatabaseFailed => AddParticipantsUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => AddParticipantsUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => AddParticipantsUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => AddParticipantsUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Removes the member from those who take part in the date, also from a
+     * cancelled one.
+     */
+    #[\NoDiscard]
+    public function removeParticipant(string $id, string $memberId): DateView|RemoveParticipantFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new RemoveParticipantDenied($denied->principalIsAnonymous);
+        }
+        $date = $this->assembly()->dates()->removeParticipant($id, $memberId);
+        if ($date instanceof ServiceRemoveParticipantFailure) {
+            return match ($date) {
+                ServiceRemoveParticipantFailure::UnknownDate => RemoveParticipantRefused::UnknownDate,
+                ServiceRemoveParticipantFailure::DatabaseFailed => RemoveParticipantUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($date);
+        if ($view instanceof ViewFailure) {
+            return match ($view) {
+                ViewFailure::HostsUnavailable => RemoveParticipantUnavailable::HostsUnavailable,
+                ViewFailure::MembersUnavailable => RemoveParticipantUnavailable::MembersUnavailable,
+                ViewFailure::DatabaseFailed => RemoveParticipantUnavailable::DatabaseFailed,
+            };
+        }
+
+        return $view;
+    }
+
+    /**
+     * Removes a deleted member from every date. Needs chargieren.manage.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberId): ?ForgetMemberFailure
+    {
+        $denied = $this->security->require(ChargierenPermission::Manage);
+        if (null !== $denied) {
+            return new ForgetMemberDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->dates()->forget($memberId)) {
+            null => null,
+            ForgetFailure::DatabaseFailed => ForgetMemberUnavailable::DatabaseFailed,
         };
     }
 

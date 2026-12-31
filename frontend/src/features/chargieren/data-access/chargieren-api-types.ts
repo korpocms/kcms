@@ -101,6 +101,86 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/chargieren.signUp": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Take part in a Chargiertermin.
+     * @description Adds the member linked to the caller's account to the participants, also of a past Chargiertermin, and returns it. Who takes part already stays so. Needs chargieren.view; for a user without it the Chargiertermin answers like one that does not exist (ADR 039).
+     */
+    readonly post: operations["v1/chargieren.signUp"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/chargieren.signOff": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * No longer take part in a Chargiertermin.
+     * @description Removes the member linked to the caller's account from the participants, also of a cancelled Chargiertermin, and returns it. Needs chargieren.view; for a user without it the Chargiertermin answers like one that does not exist (ADR 039).
+     */
+    readonly post: operations["v1/chargieren.signOff"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/chargieren.addParticipants": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Add participants to a Chargiertermin.
+     * @description Adds the members to the participants, all or none, and returns the Chargiertermin. Who takes part already stays so. Needs chargieren.manage.
+     */
+    readonly post: operations["v1/chargieren.addParticipants"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/chargieren.removeParticipant": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Remove a participant from a Chargiertermin.
+     * @description Removes the member from the participants, also of a cancelled Chargiertermin, and returns it. Needs chargieren.manage.
+     */
+    readonly post: operations["v1/chargieren.removeParticipant"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -193,6 +273,17 @@ export interface components {
     readonly ChargierenMember: {
       readonly memberId: string;
       readonly name: string;
+    };
+    /** @description Whom to remove from which Chargiertermin. */
+    readonly ChargierenParticipantReference: {
+      readonly id: string;
+      readonly memberId: string;
+    };
+    /** @description Whom to add to which Chargiertermin. */
+    readonly ChargierenParticipantsInput: {
+      readonly id: string;
+      /** @description Members who have not left or died. */
+      readonly memberIds: readonly string[];
     };
     /** @description A Chargiertermin as the page of its host lists it. */
     readonly ChargierenVisit: {
@@ -433,6 +524,150 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/chargieren.signUp": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ChargierenDateIdReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ChargierenDate"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+      /** @description ChargierenErrorCode UnknownDate: no Chargiertermin the caller sees has this ID. NoMember: no member is linked to the account. Cancelled: nobody can be added to a cancelled Chargiertermin. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/chargieren.signOff": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ChargierenDateIdReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ChargierenDate"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+      /** @description ChargierenErrorCode UnknownDate: no Chargiertermin the caller sees has this ID. NoMember: no member is linked to the account. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/chargieren.addParticipants": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ChargierenParticipantsInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ChargierenDate"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+      /** @description ChargierenErrorCode UnknownDate: no Chargiertermin has this ID. UnknownMember: one of the members does not exist, left, or died. Cancelled: nobody can be added to a cancelled Chargiertermin. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/chargieren.removeParticipant": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ChargierenParticipantReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ChargierenDate"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["ChargierenForbiddenOrNotPermitted"];
+      /** @description ChargierenErrorCode UnknownDate: no Chargiertermin has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
 }
