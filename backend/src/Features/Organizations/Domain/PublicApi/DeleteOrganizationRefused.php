@@ -9,6 +9,6 @@ enum DeleteOrganizationRefused implements DeleteOrganizationFailure
     /** No organization has this ID. */
     case UnknownOrganization;
 
-    /** The organization is the mother of another, or another merged into it. */
+    /** The organization is the mother of another, another merged into it, or a record of another feature refers to it. */
     case StillReferenced;
 }

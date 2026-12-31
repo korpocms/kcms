@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Chargieren;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\ChargierenOrganizationReferences;
 use Kcms\App\Workflows\MembersChargierenDirectory;
 use Kcms\App\Workflows\OrganizationsHostDirectory;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -21,13 +22,18 @@ use Kcms\Features\Chargieren\Domain\PublicApi\DateRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Chargieren\Domain\PublicApi\HostView;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitsDenied;
+use Kcms\Features\Chargieren\Domain\PublicApi\VisitsView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Chargieren\Fakes\StubDirectories;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use Psr\Log\NullLogger;
 
 /**
@@ -98,6 +104,7 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/chargieren.save', self::fields())->status);
         self::assertSame(401, $this->call('v1/chargieren.delete', ['id' => 'unknown'])->status);
         self::assertSame(401, $this->call('v1/chargieren.choices', [])->status);
+        self::assertSame(401, $this->call('v1/chargieren.visits', ['hostId' => self::HOST])->status);
     }
 
     public function testADateIsCreatedReadChangedCancelledAndDeleted(): void
@@ -191,6 +198,65 @@ final class ChargierenApiTest extends DatabaseTestCase
         self::assertNull($hostless->host, 'A host that no longer exists reads as none.');
     }
 
+    public function testTheVisitsOfAHostAreListedNewestFirst(): void
+    {
+        $this->host();
+        $old = self::body($this->save(['name' => 'Testtermin 123', 'startsAt' => '2025-05-17T17:00:00Z', 'hostId' => self::HOST]));
+        $coming = self::body($this->save(['name' => 'Testtermin 125', 'startsAt' => '2027-05-14T22:00:00Z', 'isAllDay' => true, 'hostId' => self::HOST]));
+        $cancelled = self::body($this->save(['name' => 'Testtermin Kneipe', 'startsAt' => '2026-01-17T18:00:00Z', 'isCancelled' => true, 'hostId' => self::HOST]));
+        self::assertSame(200, $this->save(['name' => 'Testtermin ohne Gastgeber'])->status);
+        foreach ([[$old, 'm-1'], [$old, 'm-2'], [$cancelled, 'm-1']] as [$date, $member]) {
+            $this->persistence->connection()->executeStatement('INSERT INTO chargieren_participant (date_id, member_id) VALUES (?, ?)', [$date['id'] ?? null, $member]);
+        }
+
+        self::assertSame(
+            [
+                'timeZone' => 'Europe/Berlin',
+                'visits' => [
+                    ['id' => $coming['id'] ?? null, 'slug' => '2027-05-15-testtermin-125', 'date' => '2027-05-15', 'name' => 'Testtermin 125', 'isCancelled' => false, 'participantCount' => 0],
+                    ['id' => $cancelled['id'] ?? null, 'slug' => '2026-01-17-testtermin-kneipe', 'date' => '2026-01-17', 'name' => 'Testtermin Kneipe', 'isCancelled' => true, 'participantCount' => 1],
+                    ['id' => $old['id'] ?? null, 'slug' => '2025-05-17-testtermin-123', 'date' => '2025-05-17', 'name' => 'Testtermin 123', 'isCancelled' => false, 'participantCount' => 2],
+                ],
+            ],
+            self::body($this->call('v1/chargieren.visits', ['hostId' => self::HOST], $this->token)),
+        );
+        self::assertSame([], self::body($this->call('v1/chargieren.visits', ['hostId' => 'unknown'], $this->token))['visits'] ?? null);
+        self::assertSame(400, $this->call('v1/chargieren.visits', ['hostId' => ''], $this->token)->status);
+
+        $visits = $this->facade(['chargieren.view'])->visits(self::HOST);
+        self::assertInstanceOf(VisitsView::class, $visits);
+        self::assertCount(3, $visits->visits);
+        self::assertEquals(new VisitsDenied(false), $this->facade(['organizations.view', 'organizations.manage'])->visits(self::HOST), 'The register alone does not show the visits.');
+    }
+
+    public function testAHostStaysInTheRegisterWhileADateNamesIt(): void
+    {
+        $this->host();
+        $date = self::body($this->save(['hostId' => self::HOST, 'startsAt' => '2020-05-15T17:00:00Z', 'isCancelled' => true]));
+
+        self::assertRefused(7, $this->call('v1/organizations.delete', ['id' => self::HOST], $this->token));
+        self::assertSame(DeleteOrganizationRefused::StillReferenced, $this->register(['organizations.manage'])->delete(self::HOST), 'Also for who may not see Chargiertermine.');
+
+        self::assertSame(200, $this->call('v1/chargieren.delete', ['id' => $date['id'] ?? null], $this->token)->status);
+        self::assertSame(200, $this->call('v1/organizations.delete', ['id' => self::HOST], $this->token)->status);
+    }
+
+    /**
+     * The register as the kernel wires it, for a user who holds only the
+     * permissions.
+     *
+     * @param list<string> $permissions
+     */
+    private function register(array $permissions): OrganizationsFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-register'), $permissions));
+        $directories = new StubDirectories();
+        $chargieren = new ChargierenFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $directories, $directories);
+
+        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new ChargierenOrganizationReferences($chargieren, $security));
+    }
+
     /**
      * The facade as the kernel wires it, for a user who holds only the
      * permissions.
@@ -208,7 +274,7 @@ final class ChargierenApiTest extends DatabaseTestCase
             $security,
             new NullLogger(),
             new MembersChargierenDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
-            new OrganizationsHostDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security),
+            new OrganizationsHostDirectory(new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences()), $security),
         );
     }
 

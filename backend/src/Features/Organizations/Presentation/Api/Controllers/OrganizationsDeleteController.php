@@ -44,6 +44,7 @@ final readonly class OrganizationsDeleteController implements OperationHandler
                     DeleteOrganizationRefused::StillReferenced => OrganizationsModel::stillReferenced(),
                 },
                 $result instanceof DeleteOrganizationUnavailable => match ($result) {
+                    DeleteOrganizationUnavailable::ReferencesUnavailable,
                     DeleteOrganizationUnavailable::DatabaseFailed => Problem::internalError(),
                 },
             };

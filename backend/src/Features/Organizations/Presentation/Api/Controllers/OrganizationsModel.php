@@ -148,7 +148,7 @@ final class OrganizationsModel
 
     public static function stillReferenced(): Problem
     {
-        return Problem::businessError(OrganizationsErrorCode::StillReferenced->value, 'Another organization refers to this one.');
+        return Problem::businessError(OrganizationsErrorCode::StillReferenced->value, 'Another record refers to this organization.');
     }
 
     public static function unknownPaletteColour(): Problem

@@ -7,6 +7,7 @@ namespace Kcms\Features\Organizations\Domain\PublicApi;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Organizations\Domain\Extensions\OrganizationReferences;
 use Kcms\Features\Organizations\Domain\Internal\Assembly\OrganizationsAssembly;
 use Kcms\Features\Organizations\Domain\Internal\ColoursFailure as PaletteColoursFailure;
 use Kcms\Features\Organizations\Domain\Internal\DeleteColourFailure as PaletteDeleteFailure;
@@ -54,6 +55,7 @@ final class OrganizationsFacade
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly OrganizationReferences $references,
     ) {}
 
     /**
@@ -172,6 +174,7 @@ final class OrganizationsFacade
             null => null,
             RegisterDeleteFailure::UnknownOrganization => DeleteOrganizationRefused::UnknownOrganization,
             RegisterDeleteFailure::StillReferenced => DeleteOrganizationRefused::StillReferenced,
+            RegisterDeleteFailure::ReferencesUnavailable => DeleteOrganizationUnavailable::ReferencesUnavailable,
             RegisterDeleteFailure::DatabaseFailed => DeleteOrganizationUnavailable::DatabaseFailed,
         };
     }
@@ -438,6 +441,6 @@ final class OrganizationsFacade
 
     private function assembly(): OrganizationsAssembly
     {
-        return $this->assembly ??= new OrganizationsAssembly($this->persistence, $this->clock, $this->logger);
+        return $this->assembly ??= new OrganizationsAssembly($this->persistence, $this->clock, $this->logger, $this->references);
     }
 }

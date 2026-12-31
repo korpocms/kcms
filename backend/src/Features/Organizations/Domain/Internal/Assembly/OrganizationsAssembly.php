@@ -7,6 +7,7 @@ namespace Kcms\Features\Organizations\Domain\Internal\Assembly;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Organizations\DataAccess\SqlOrganizationStore;
+use Kcms\Features\Organizations\Domain\Extensions\OrganizationReferences;
 use Kcms\Features\Organizations\Domain\Internal\ColourPalette;
 use Kcms\Features\Organizations\Domain\Internal\Import\OrganizationImport;
 use Kcms\Features\Organizations\Domain\Internal\OrganizationRegister;
@@ -30,11 +31,12 @@ final class OrganizationsAssembly
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
+        private readonly OrganizationReferences $references,
     ) {}
 
     public function register(): OrganizationRegister
     {
-        return $this->register ??= new OrganizationRegister($this->store(), $this->clock);
+        return $this->register ??= new OrganizationRegister($this->store(), $this->clock, $this->references);
     }
 
     public function palette(): ColourPalette

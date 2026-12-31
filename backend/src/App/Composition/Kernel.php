@@ -18,6 +18,7 @@ use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieContactRelations;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\ChargierenOrganizationReferences;
 use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
@@ -891,12 +892,20 @@ final class Kernel implements Entry
 
     /**
      * The Organizations facade, or null while no database is configured.
+     * It asks the Chargieren feature whether an organization is a host.
      */
     public function organizations(): ?OrganizationsFacade
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->organizations ??= new OrganizationsFacade($persistence, $this->clock(), $this->security(), $this->log()->channel('organizations'));
+        return null === $persistence ? null : $this->organizations ??= new OrganizationsFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('organizations'),
+            // Lazy: building Chargieren needs this facade for its host directory.
+            new ChargierenOrganizationReferences($this->lazyChargieren(), $this->security()),
+        );
     }
 
     /**
@@ -1480,6 +1489,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
             fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Chargieren facade, created on first use: building it needs the
+     * Organizations facade, which needs it.
+     */
+    private function lazyChargieren(): ChargierenFacade
+    {
+        return new \ReflectionClass(ChargierenFacade::class)->newLazyProxy(
+            fn (): ChargierenFacade => $this->chargieren() ?? throw new Unrecoverable('the Chargieren facade exists whenever the Organizations facade does: both need only the database'),
         );
     }
 

@@ -14,10 +14,13 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Organizations\Domain\Extensions\RefersToFailure;
 use Kcms\Features\Organizations\Domain\PublicApi\ColourInput;
 use Kcms\Features\Organizations\Domain\PublicApi\ContactDetailsView;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteColourDenied;
 use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationDenied;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationRefused;
+use Kcms\Features\Organizations\Domain\PublicApi\DeleteOrganizationUnavailable;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationInput;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationLinkView;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationRefused;
@@ -31,6 +34,7 @@ use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 
@@ -398,6 +402,19 @@ final class OrganizationsApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.'000000000002'], $this->token)->status, 'A daughter refers to its mother, not the other way.');
     }
 
+    public function testAnOrganizationStaysWhileAnotherFeatureRefersToItOrCannotTell(): void
+    {
+        $this->organization(1, 'Rheno-Palatia', 'Köln', 'active');
+        $id = self::ID_PREFIX.'000000000001';
+        $manage = [OrganizationsPermission::Manage];
+
+        self::assertSame(DeleteOrganizationRefused::StillReferenced, $this->facade($manage, new StubReferences(true))->delete($id));
+        self::assertSame(DeleteOrganizationUnavailable::ReferencesUnavailable, $this->facade($manage, new StubReferences(RefersToFailure::Failed))->delete($id));
+        self::assertSame(1, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_organization WHERE id = ?', [$id]));
+        self::assertNull($this->facade($manage)->delete($id));
+        self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM organizations_organization WHERE id = ?', [$id]));
+    }
+
     public function testDeletingAnUnknownOrganizationIsRefused(): void
     {
         $response = $this->call('v1/organizations.delete', ['id' => self::ID_PREFIX.'000000000099'], $this->token);
@@ -598,12 +615,12 @@ final class OrganizationsApiTest extends DatabaseTestCase
      *
      * @param list<OrganizationsPermission> $permissions
      */
-    private function facade(array $permissions): OrganizationsFacade
+    private function facade(array $permissions, StubReferences $references = new StubReferences()): OrganizationsFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-organizations'), array_map(static fn (OrganizationsPermission $permission): string => $permission->permissionName(), $permissions)));
 
-        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger());
+        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $references);
     }
 
     /**

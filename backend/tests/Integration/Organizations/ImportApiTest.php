@@ -23,6 +23,7 @@ use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use Psr\Log\NullLogger;
 
 /**
@@ -268,7 +269,7 @@ final class ImportApiTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-organizations'), array_map(static fn (OrganizationsPermission $permission): string => $permission->permissionName(), $permissions)));
 
-        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger());
+        return new OrganizationsFacade($this->persistence, new SystemClock(), $security, new NullLogger(), new StubReferences());
     }
 
     /**

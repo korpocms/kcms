@@ -38,6 +38,7 @@ use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationRefused;
 use Kcms\Features\Organizations\Domain\PublicApi\SaveOrganizationUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -211,6 +212,6 @@ final class OrganizationsFacadeTest extends TestCase
     {
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new OrganizationsFacade($persistence, new SystemClock(), $security, new NullLogger());
+        return new OrganizationsFacade($persistence, new SystemClock(), $security, new NullLogger(), new StubReferences());
     }
 }

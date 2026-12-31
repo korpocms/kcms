@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Organizations\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Organizations\Domain\Extensions\OrganizationReferences;
+use Kcms\Features\Organizations\Domain\Extensions\RefersToFailure;
 use Kcms\Features\Organizations\Domain\Model\ColourChoice;
 use Kcms\Features\Organizations\Domain\Model\ContactDetails;
 use Kcms\Features\Organizations\Domain\Model\FoundingDate;
@@ -34,6 +36,7 @@ final readonly class OrganizationRegister
     public function __construct(
         private OrganizationStore $store,
         private Clock $clock,
+        private OrganizationReferences $references,
     ) {}
 
     /**
@@ -152,8 +155,9 @@ final readonly class OrganizationRegister
 
     /**
      * Deletes the organization unless another refers to it as its mother
-     * or as the organization it merged into. The database refuses such a
-     * deletion too.
+     * or as the organization it merged into, which the database refuses
+     * too, or a record of another feature refers to it. When that cannot
+     * be told, the organization stays.
      */
     #[\NoDiscard]
     public function delete(string $id): ?DeleteOrganizationFailure
@@ -169,6 +173,13 @@ final readonly class OrganizationRegister
             if ($id === $node->motherId || $id === $node->mergedIntoId) {
                 return DeleteOrganizationFailure::StillReferenced;
             }
+        }
+        $isReferenced = $this->references->refersTo($id);
+        if ($isReferenced instanceof RefersToFailure) {
+            return DeleteOrganizationFailure::ReferencesUnavailable;
+        }
+        if ($isReferenced) {
+            return DeleteOrganizationFailure::StillReferenced;
         }
 
         return $this->store->delete($id) instanceof StoreDeleteFailure ? DeleteOrganizationFailure::DatabaseFailed : null;
