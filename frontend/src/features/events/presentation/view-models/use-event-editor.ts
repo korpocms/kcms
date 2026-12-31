@@ -8,7 +8,12 @@ import type {
   EventsFacade,
   EventsSaveOutcome,
 } from "../../domain/public-api/events-facade";
-import { dayOf, endOfDay, momentAt, startOfDay } from "../views/event-time";
+import {
+  dayOf,
+  endOfDay,
+  momentAt,
+  startOfDay,
+} from "../../../../core/clock/public-api/wall-clock";
 import type {
   Choice,
   DoneChange,

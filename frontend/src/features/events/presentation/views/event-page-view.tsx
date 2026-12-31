@@ -1,5 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import {
+  type ClockReading,
+  whenText,
+} from "../../../../core/i18n/public-api/time-text";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
@@ -9,18 +13,16 @@ import { OrgMarkdownSection } from "../../../../design-system/organisms/markdown
 import type { TitleLeading } from "../../../../design-system/organisms/page-header/org-title-leading.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { eventsMessages } from "../messages/events-messages";
-import { wallClock, whenText } from "./event-time";
 import type { Place } from "./events-view";
 
 /**
- * An event as its page shows it. Times are UTC timestamps shown in
- * timeZone; empty texts are not shown.
+ * An event as its page shows it. Start and end are in the
+ * event's time zone; empty texts are not shown.
  */
 export type EventPageItem = {
   readonly title: string;
-  readonly startsAt: string;
-  readonly endsAt: string;
-  readonly timeZone: string;
+  readonly start: ClockReading;
+  readonly end: ClockReading;
   readonly isAllDay: boolean;
   readonly locationName: string;
   readonly place: Place;
@@ -110,7 +112,7 @@ function header(
  * The day an event starts, as the block before its title.
  */
 function dateLeading(event: EventPageItem, messages: Messages): TitleLeading {
-  const start = wallClock(event.startsAt, event.timeZone);
+  const { start } = event;
   return {
     kind: "date",
     day: String(start.day),

@@ -1,3 +1,4 @@
+import { wallClock } from "../../../../core/clock/public-api/wall-clock";
 import { useRead } from "../../../../core/query/public-api/use-read";
 import type {
   EventPageEntry,
@@ -31,12 +32,19 @@ export function useEventPageViewModel(
 /** The page of an event as the views show it. */
 export function eventPageItem(page: EventPageEntry): EventPageItem {
   return {
-    ...page,
+    title: page.title,
+    start: wallClock(page.startsAt, page.timeZone),
+    end: wallClock(page.endsAt, page.timeZone),
+    isAllDay: page.isAllDay,
+    locationName: page.locationName,
     place:
       page.address === ""
         ? { kind: "house" }
         : { kind: "address", address: page.address },
+    dressCode: page.dressCode,
+    description: page.description,
     visibility: page.isPublic ? "public" : "internal",
+    isCancelled: page.isCancelled,
     obligation:
       page.obligation === null
         ? ""

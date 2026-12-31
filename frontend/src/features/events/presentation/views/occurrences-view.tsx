@@ -1,5 +1,13 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import {
+  type ClockReading,
+  compactStartText,
+  dayText,
+  hoursText,
+  type TimeWords,
+  weekdayText,
+} from "../../../../core/i18n/public-api/time-text";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ChipToneRole } from "../../../../design-system/atoms/chip/roles/chip-tone-role.ts";
@@ -35,19 +43,10 @@ import {
   EventManagement,
   type ManagedEvent,
 } from "./events-view";
-import {
-  compactStartText,
-  dayText,
-  endText,
-  startText,
-  type TimeWords,
-  wallClock,
-  weekdayText,
-} from "./event-time";
 
 /**
- * A date of an event as the visitor may see it. Start and end are UTC
- * timestamps, shown in timeZone; empty texts are not shown.
+ * A date of an event as the visitor may see it. Start and end are
+ * in the instance's time zone; empty texts are not shown.
  */
 export type OccurrenceItem = {
   readonly id: string;
@@ -57,9 +56,8 @@ export type OccurrenceItem = {
   /** Shows the event in the side panel. */
   readonly onOpen: () => void;
   readonly title: string;
-  readonly startsAt: string;
-  readonly endsAt: string;
-  readonly timeZone: string;
+  readonly start: ClockReading;
+  readonly end: ClockReading;
   readonly isAllDay: boolean;
   readonly locationName: string;
   readonly dressCode: string;
@@ -105,11 +103,10 @@ export type OccurrenceMonth = {
 export type OccurrencesState = {
   readonly view: "list" | "calendar";
   readonly months: readonly OccurrenceMonth[];
-  /** Today, YYYY-MM-DD, and now as a UTC timestamp in the instance zone. */
+  /** Today, YYYY-MM-DD, and the clock now, both in the instance's zone. */
   readonly today: {
     readonly date: string;
-    readonly now: string;
-    readonly timeZone: string;
+    readonly clock: ClockReading;
   };
   readonly canSeeInternal: boolean;
   /** Whether the page offers to create, change, and delete events. */
@@ -195,12 +192,12 @@ export function OccurrencesView(props: Props): ReactElement {
           <>
             {todayButton(props, messages)}
             <MolMonthPicker
-              label={messages.events.monthTitle(
+              label={messages.time.monthTitle(
                 props.state.currentMonth,
                 props.state.currentYear,
               )}
               labelChoices={messages.time.monthsShort.map((_, index) =>
-                messages.events.monthTitle(index + 1, props.state.currentYear),
+                messages.time.monthTitle(index + 1, props.state.currentYear),
               )}
               year={props.state.currentYear}
               month={props.state.currentMonth}
@@ -256,10 +253,7 @@ export function OccurrencesView(props: Props): ReactElement {
  * header keeps its height while the user scrolls.
  */
 function semesterLine(state: OccurrencesState, messages: Messages): string {
-  const month = messages.events.monthTitle(
-    state.currentMonth,
-    state.currentYear,
-  );
+  const month = messages.time.monthTitle(state.currentMonth, state.currentYear);
   switch (state.semester.kind) {
     case "loading":
       return NO_BREAK_SPACE;
@@ -410,7 +404,7 @@ function section(
 }
 
 function monthTitle(month: OccurrenceMonth, messages: Messages): string {
-  return messages.events.monthTitle(month.month, month.year);
+  return messages.time.monthTitle(month.month, month.year);
 }
 
 function listSection(
@@ -474,11 +468,7 @@ function todayMarker(
     case "today":
       return {
         label: messages.occurrences.todayMarker(
-          dayText(
-            wallClock(state.today.now, state.today.timeZone),
-            messages.time,
-            true,
-          ),
+          dayText(state.today.clock, messages.time, true),
         ),
         index: marker.index,
       };
@@ -501,7 +491,7 @@ function agendaEntry(
   selectedHref: string | undefined,
   messages: Messages,
 ): AgendaEntry {
-  const start = wallClock(occurrence.startsAt, occurrence.timeZone);
+  const { start } = occurrence;
   return {
     id: occurrence.id,
     weekday: weekdayText(start, messages.time),
@@ -510,7 +500,7 @@ function agendaEntry(
     href: occurrence.href,
     onOpen: occurrence.onOpen,
     lines: [
-      [timeText(occurrence, messages.time), occurrence.locationName]
+      [hoursText(occurrence, messages.time), occurrence.locationName]
         .filter((part) => part !== "")
         .join(" · "),
       occurrence.dressCode,
@@ -520,16 +510,6 @@ function agendaEntry(
     isMuted: occurrence.isPast,
     isSelected: occurrence.href === selectedHref,
   };
-}
-
-/** "20 Uhr c.t. bis 23 Uhr", or "ganztägig". */
-function timeText(occurrence: OccurrenceItem, words: TimeWords): string {
-  switch (occurrence.isAllDay) {
-    case true:
-      return words.allDay;
-    case false:
-      return `${startText(wallClock(occurrence.startsAt, occurrence.timeZone), words, false)} ${words.until} ${endText(wallClock(occurrence.endsAt, occurrence.timeZone), words)}`;
-  }
 }
 
 function badges(

@@ -4,9 +4,8 @@ import { type EventPageItem, EventPageView } from "./event-page-view";
 
 const stammtisch: EventPageItem = {
   title: "Stammtisch",
-  startsAt: "2026-12-08T19:00:00Z",
-  endsAt: "2026-12-08T22:00:00Z",
-  timeZone: "Europe/Berlin",
+  start: { year: 2026, month: 12, day: 8, weekday: 2, hour: 20, minute: 0 },
+  end: { year: 2026, month: 12, day: 8, weekday: 2, hour: 23, minute: 0 },
   isAllDay: false,
   locationName: "Zum Löwen",
   place: { kind: "address", address: "Marktplatz 3, 69117 Heidelberg" },

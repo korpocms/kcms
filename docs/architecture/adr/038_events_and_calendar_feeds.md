@@ -235,9 +235,11 @@ The display rule of PRD 007, full hour as "20 Uhr s.t." and a quarter
 past as "20 Uhr c.t.", applies to start times on screen only. It exists
 once in PHP for the website and once in TypeScript for the app, both
 tested against the same table of cases: `EventTime` of the website
-feature with `EventTimeTest`, and `event-time.ts` of the events feature
-with its stories. Feeds and stored data use the
-exact time.
+feature with `EventTimeTest`, and `time-text.ts` of the core `i18n`
+module with its unit tests, so every feature shows times by the same
+rule. It takes wall clocks, which the view models read from UTC
+timestamps with `wall-clock.ts` of the core `clock` module. Feeds and
+stored data use the exact time.
 
 ### The page "Veranstaltungen"
 
@@ -364,6 +366,9 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Move the app's times on Project stakeholders
+                          screen to the core i18n
+                          and clock modules
   2026-12-30              Add Chargiertermine to  Project stakeholders
                           the personal feed
                           through a port; compose

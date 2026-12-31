@@ -1,21 +1,5 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
-
-const MONTHS = [
-  "Januar",
-  "Februar",
-  "März",
-  "April",
-  "Mai",
-  "Juni",
-  "Juli",
-  "August",
-  "September",
-  "Oktober",
-  "November",
-  "Dezember",
-];
-
-const MONTHS_SHORT = MONTHS.map((month) => month.slice(0, 3));
+import { timeWords } from "../../../../core/i18n/public-api/time-text";
 
 /**
  * The texts of the Events feature's screens.
@@ -46,18 +30,7 @@ export const eventsMessages = defineCatalog({
       dateInvalid: "Bitte gib ein vollständiges Datum an.",
       dateTimeInvalid: "Bitte gib Datum und Uhrzeit an.",
     },
-    time: {
-      weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
-      weekdaysFromMonday: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
-      months: MONTHS,
-      monthsShort: MONTHS_SHORT,
-      oClock: "Uhr",
-      sharp: "s.t.",
-      academic: "c.t.",
-      allDay: "ganztägig",
-      until: "bis",
-      endOfDay: "Tagesende",
-    },
+    time: timeWords["de-DE"],
     holidays: {
       newYear: "Neujahr",
       epiphany: "Heilige Drei Könige",
@@ -87,8 +60,6 @@ export const eventsMessages = defineCatalog({
       create: "Neuer Termin",
       list: "Termine",
       search: "Suchen",
-      monthTitle: (month: number, year: number): string =>
-        `${MONTHS[month - 1]} ${year}`,
       newTitle: "Neuer Termin",
       editTitle: "Termin bearbeiten",
       titleField: "Titel",

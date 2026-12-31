@@ -10,7 +10,7 @@ import type {
   OccurrenceEntry,
   OccurrenceListEntry,
 } from "../../domain/public-api/events-facade";
-import { dayOf } from "../views/event-time";
+import { dayOf, wallClock } from "../../../../core/clock/public-api/wall-clock";
 import type {
   OccurrenceDay,
   OccurrenceItem,
@@ -147,7 +147,7 @@ export function useOccurrencesViewModel(
   const state: OccurrencesState = {
     view,
     months: range.months.filter(withinEvents).map(monthState),
-    today: { date: today, now, timeZone },
+    today: { date: today, clock: wallClock(now, timeZone) },
     canSeeInternal,
     canManage,
     onDayOpen: canManage ? editor.createOn : undefined,
@@ -259,7 +259,8 @@ export function pageState(
   }
 }
 
-function item(
+/** A date of an event as the views show it, in the instance's time zone. */
+export function occurrenceItem(
   occurrence: OccurrenceEntry,
   timeZone: string,
   now: string,
@@ -271,9 +272,8 @@ function item(
     onOpen: () => open(occurrence.slug),
     href: `${EVENT_PAGES}${occurrence.slug}`,
     title: occurrence.title,
-    startsAt: occurrence.startsAt,
-    endsAt: occurrence.endsAt,
-    timeZone,
+    start: wallClock(occurrence.startsAt, timeZone),
+    end: wallClock(occurrence.endsAt, timeZone),
     isAllDay: occurrence.isAllDay,
     locationName: occurrence.locationName,
     dressCode: occurrence.dressCode,
@@ -297,7 +297,7 @@ function byDay(
 ): OccurrenceDay[] {
   const days: OccurrenceDay[] = [];
   for (const entry of entries) {
-    const occurrence = item(entry, timeZone, now, open);
+    const occurrence = occurrenceItem(entry, timeZone, now, open);
     const last = days.at(-1);
     if (last?.date === entry.date) {
       days[days.length - 1] = {
