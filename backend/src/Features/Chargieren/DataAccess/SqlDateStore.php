@@ -22,6 +22,7 @@ use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ListDatesFailure;
+use Kcms\Features\Chargieren\Domain\Ports\OwnDatesFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
@@ -199,6 +200,30 @@ final readonly class SqlDateStore implements DateStore
         }
 
         return $visits;
+    }
+
+    #[\NoDiscard]
+    public function ownDates(string $memberId, \DateTimeImmutable $timedFrom, \DateTimeImmutable $allDayFrom): array|OwnDatesFailure
+    {
+        $rows = $this->fetchAll(
+            'Own Chargiertermine not read',
+            'SELECT d.* FROM chargieren_participant p JOIN chargieren_date d ON d.id = p.date_id
+            WHERE p.member_id = ? AND d.starts_at >= IF(d.all_day = 1, ?, ?) ORDER BY d.starts_at, d.id',
+            [$memberId, $allDayFrom->format(self::DATE_TIME), $timedFrom->format(self::DATE_TIME)],
+        );
+        if (null === $rows) {
+            return OwnDatesFailure::DatabaseFailed;
+        }
+        $dates = [];
+        foreach ($rows as $row) {
+            $date = $this->dateOf($row);
+            if (null === $date) {
+                return OwnDatesFailure::DatabaseFailed;
+            }
+            $dates[] = $date;
+        }
+
+        return $dates;
     }
 
     #[\NoDiscard]

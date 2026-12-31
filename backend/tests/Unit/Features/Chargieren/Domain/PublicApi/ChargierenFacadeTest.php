@@ -36,6 +36,7 @@ use Kcms\Features\Chargieren\Domain\PublicApi\ListDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\ListRefused;
 use Kcms\Features\Chargieren\Domain\PublicApi\ListUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\MemberView;
+use Kcms\Features\Chargieren\Domain\PublicApi\OwnDatesFailure;
 use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\RemoveParticipantUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\SaveDateDenied;
@@ -49,6 +50,7 @@ use Kcms\Features\Chargieren\Domain\PublicApi\SignUpUnavailable;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsDenied;
 use Kcms\Features\Chargieren\Domain\PublicApi\VisitsUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Chargieren\Fakes\StubDirectories;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,8 +58,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method is protected, and each refuses
- * a caller without the permission before it touches the database.
+ * The facade test of ARCH-17: every method but the own dates is protected,
+ * and each refuses a caller without the permission before it touches the
+ * database.
  *
  * @internal
  *
@@ -65,17 +68,23 @@ use Psr\Log\NullLogger;
  */
 final class ChargierenFacadeTest extends TestCase
 {
-    public function testEveryMethodIsProtected(): void
+    public function testEveryMethodButTheOwnDatesIsProtected(): void
     {
         $protected = [];
+        $unprotected = [];
         foreach (new \ReflectionClass(ChargierenFacade::class)->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-            if (!$method->isConstructor()) {
-                self::assertSame([], $method->getAttributes(Unprotected::class), $method->getName());
+            if ($method->isConstructor()) {
+                continue;
+            }
+            if ([] === $method->getAttributes(Unprotected::class)) {
                 $protected[] = $method->getName();
+            } else {
+                $unprotected[] = $method->getName();
             }
         }
 
         self::assertEqualsCanonicalizing(['list', 'date', 'visits', 'isHost', 'signUp', 'signOff', ...array_keys(iterator_to_array(self::managingCalls()))], $protected);
+        self::assertSame(['ownDates'], $unprotected);
     }
 
     public function testListingNeedsThePermissionToSeeAndAValidRange(): void
@@ -87,6 +96,26 @@ final class ChargierenFacadeTest extends TestCase
         self::assertSame(ListRefused::InvalidRange, $facade->list('2027-05-02', '2027-05-01'));
         self::assertSame(ListRefused::InvalidRange, $facade->list('2027-01-01', '2028-02-06'), '401 days.');
         self::assertSame(ListUnavailable::DatabaseFailed, $facade->list('2027-01-01', '2028-02-05'), '400 days are allowed.');
+    }
+
+    public function testTheOwnDatesNeedThePermissionAndAMemberWithoutALoggedDenial(): void
+    {
+        $log = new RecordingLogger();
+        $member = ['members.member:m-1'];
+        $callers = [
+            'visitor' => Principal::anonymous([ChargierenPermission::View->permissionName()]),
+            'without the permission' => Principal::user(TestUserReference::of('u-1'), [], $member),
+            'without a member' => Principal::user(TestUserReference::of('u-1'), [ChargierenPermission::View->permissionName()]),
+        ];
+        foreach ($callers as $caller => $principal) {
+            $security = new Security($log);
+            $security->authenticate($principal);
+
+            self::assertSame([], self::facadeFor($security)->ownDates(), $caller);
+        }
+        self::assertSame([], $log->messages());
+
+        self::assertSame(OwnDatesFailure::DatabaseFailed, self::facade([ChargierenPermission::View], ownMember: 'm-1')->ownDates(), 'A failure is never an empty list.');
     }
 
     public function testEveryDateIsHiddenFromUsersWithoutThePermission(): void

@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Chargieren\Domain\Extensions\DirectoryHost;
 use Kcms\Features\Chargieren\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Chargieren\Domain\Extensions\HostDirectory;
@@ -22,6 +23,7 @@ use Kcms\Features\Chargieren\Domain\Internal\DatesFailure;
 use Kcms\Features\Chargieren\Domain\Internal\DeleteDateFailure as ServiceDeleteDateFailure;
 use Kcms\Features\Chargieren\Domain\Internal\ForgetFailure;
 use Kcms\Features\Chargieren\Domain\Internal\IsHostFailure as ServiceIsHostFailure;
+use Kcms\Features\Chargieren\Domain\Internal\OwnDatesFailure as ServiceOwnDatesFailure;
 use Kcms\Features\Chargieren\Domain\Internal\OwnMember;
 use Kcms\Features\Chargieren\Domain\Internal\ParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Internal\RemoveParticipantFailure as ServiceRemoveParticipantFailure;
@@ -175,6 +177,57 @@ final class ChargierenFacade
             ),
             $visits,
         ));
+    }
+
+    /**
+     * The dates the caller's own member takes part in, cancelled ones too,
+     * by start, from one year back onward. It reveals only what
+     * chargieren.view shows: who lacks it has none, as has an account
+     * without a member. Calendar apps ask again and again (ADR 046), so
+     * the missing permission is no denial to log.
+     *
+     * @return list<OwnDateView>|OwnDatesFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function ownDates(): array|OwnDatesFailure
+    {
+        $principal = $this->security->principal();
+        $own = OwnMember::of($principal);
+        if (null === $own || !$principal->holds(ChargierenPermission::View)) {
+            return [];
+        }
+        $dates = $this->assembly()->dates()->ownDates($own);
+        if ($dates instanceof ServiceOwnDatesFailure) {
+            return OwnDatesFailure::DatabaseFailed;
+        }
+        // Without a host, the register need not be readable.
+        $hosts = array_any($dates, static fn (ChargierenDate $date): bool => null !== $date->hostId) ? $this->hosts->hosts() : [];
+        if ($hosts instanceof HostsFailure) {
+            return OwnDatesFailure::HostsUnavailable;
+        }
+        $hostsById = array_column($hosts, null, 'id');
+
+        return array_map(static function (ChargierenDate $date) use ($hostsById): OwnDateView {
+            $host = $hostsById[$date->hostId ?? ''] ?? null;
+
+            return new OwnDateView(
+                $date->id,
+                $date->slug,
+                Calendar::day($date),
+                $date->name,
+                Calendar::startsAt($date),
+                Calendar::endsAt($date),
+                $date->isAllDay,
+                $date->location,
+                $date->dressCode,
+                null === $host ? null : new HostView($host->id, $host->name),
+                null !== $date->cancelledAt,
+                $date->sequence,
+                $date->createdAt,
+                $date->updatedAt,
+            );
+        }, $dates);
     }
 
     /**

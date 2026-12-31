@@ -69,6 +69,16 @@ interface DateStore
     public function visits(string $hostId): array|VisitsFailure;
 
     /**
+     * Every date the member takes part in, cancelled ones too, by start,
+     * from the given start onward. An all-day date is stored as a day
+     * without a zone, so its first start is given apart.
+     *
+     * @return list<ChargierenDate>|OwnDatesFailure
+     */
+    #[\NoDiscard]
+    public function ownDates(string $memberId, \DateTimeImmutable $timedFrom, \DateTimeImmutable $allDayFrom): array|OwnDatesFailure;
+
+    /**
      * Whether any date names the organization as its host.
      */
     #[\NoDiscard]

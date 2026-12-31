@@ -122,6 +122,14 @@ final class InMemoryDateStore implements DateStore
         return array_map(static fn (ChargierenDate $date): Visit => new Visit($date, 0), $dates);
     }
 
+    public function ownDates(string $memberId, \DateTimeImmutable $timedFrom, \DateTimeImmutable $allDayFrom): array
+    {
+        $dates = array_filter($this->dates, fn (ChargierenDate $date): bool => in_array($memberId, $this->participants[$date->id] ?? [], true) && $date->startsAt >= ($date->isAllDay ? $allDayFrom : $timedFrom));
+        usort($dates, static fn (ChargierenDate $one, ChargierenDate $other): int => $one->startsAt <=> $other->startsAt);
+
+        return $dates;
+    }
+
     public function isHost(string $organizationId): bool
     {
         return array_any($this->dates, static fn (ChargierenDate $date): bool => $date->hostId === $organizationId);

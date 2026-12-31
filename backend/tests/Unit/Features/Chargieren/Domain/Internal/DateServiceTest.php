@@ -78,6 +78,28 @@ final class DateServiceTest extends TestCase
         self::assertSame(['2027-05-14 22:00:00', '2027-05-14 22:00:00'], [Calendar::startsAt($date)->format('Y-m-d H:i:s'), Calendar::endsAt($date)->format('Y-m-d H:i:s')]);
     }
 
+    public function testTheOwnDatesReachBackToTheDayOneYearAgo(): void
+    {
+        // One year before now is 2025-12-21 in Berlin, which begins at 23:00 UTC on the 20th.
+        $days = [
+            'day before' => ['2025-12-20 22:59:59', false],
+            'all day before' => ['2025-12-19 23:00:00', true],
+            'first moment' => ['2025-12-20 23:00:00', false],
+            'all day' => ['2025-12-20 23:00:00', true],
+            'coming' => ['2027-05-15 17:00:00', false],
+            'without me' => ['2027-05-16 17:00:00', false],
+        ];
+        foreach ($days as $name => [$startsAt, $isAllDay]) {
+            $id = $this->saved(self::draft(name: $name, startsAt: $startsAt, isAllDay: $isAllDay))->id;
+            self::assertInstanceOf(ChargierenDate::class, $this->dates->addParticipants($id, ['without me' === $name ? 'm-2' : 'm-1']));
+        }
+
+        $own = $this->dates->ownDates('m-1');
+
+        self::assertIsArray($own);
+        self::assertSame(['first moment', 'all day', 'coming'], array_map(static fn (ChargierenDate $date): string => $date->name, $own));
+    }
+
     public function testTheSlugIsGeneratedOnceAndUnique(): void
     {
         $first = $this->saved(self::draft());

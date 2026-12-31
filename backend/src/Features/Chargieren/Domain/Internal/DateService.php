@@ -20,6 +20,7 @@ use Kcms\Features\Chargieren\Domain\Ports\FindDateFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ForgetParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\IsHostFailure as StoreIsHostFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ListDatesFailure;
+use Kcms\Features\Chargieren\Domain\Ports\OwnDatesFailure as StoreOwnDatesFailure;
 use Kcms\Features\Chargieren\Domain\Ports\ParticipantsFailure as StoreParticipantsFailure;
 use Kcms\Features\Chargieren\Domain\Ports\RemoveParticipantFailure as StoreRemoveParticipantFailure;
 use Kcms\Features\Chargieren\Domain\Ports\SlugTakenFailure;
@@ -200,6 +201,22 @@ final readonly class DateService
         $visits = $this->store->visits($hostId);
 
         return $visits instanceof StoreVisitsFailure ? VisitsFailure::DatabaseFailed : $visits;
+    }
+
+    /**
+     * The dates the member takes part in, cancelled ones too, by start,
+     * from the day one year back onward, as far as the feed of the events
+     * reaches (ADR 038).
+     *
+     * @return list<ChargierenDate>|OwnDatesFailure
+     */
+    #[\NoDiscard]
+    public function ownDates(string $memberId): array|OwnDatesFailure
+    {
+        $firstDay = Calendar::dayOf($this->clock->now()->modify('-365 days'));
+        $dates = $this->store->ownDates($memberId, Calendar::midnight($firstDay, InstanceTimeZone::zone()), Calendar::midnight($firstDay, new \DateTimeZone('UTC')));
+
+        return $dates instanceof StoreOwnDatesFailure ? OwnDatesFailure::DatabaseFailed : $dates;
     }
 
     /**
