@@ -32,6 +32,7 @@ use Kcms\Features\Semesters\Domain\Internal\FoundAssignment;
 use Kcms\Features\Semesters\Domain\Internal\FoundSemester;
 use Kcms\Features\Semesters\Domain\Internal\IsArchivedFailure as ServiceIsArchivedFailure;
 use Kcms\Features\Semesters\Domain\Internal\OwnMember;
+use Kcms\Features\Semesters\Domain\Internal\PositionHoldersOnFailure as ServicePositionHoldersOnFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsHeldOnFailure as ServicePositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsOfMemberFailure as ServicePositionsOfMemberFailure;
@@ -324,6 +325,29 @@ final class SemestersFacade
         $positions = $this->assembly()->semesters()->positionsHeldOn($memberRef, $day);
 
         return $positions instanceof ServicePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    /**
+     * Who holds which position on the day, for all members at once and by
+     * the same rule as positionsHeldOn(), handover period included.
+     *
+     * @param string $day in the form Y-m-d
+     *
+     * @return array<string, list<string>>|PositionHoldersOnFailure the position IDs by member,
+     *                                                              ordered by sort order and
+     *                                                              display name; members
+     *                                                              without one are left out
+     */
+    #[\NoDiscard]
+    public function positionHoldersOn(string $day): array|PositionHoldersOnFailure
+    {
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new PositionHoldersOnDenied($denied->principalIsAnonymous);
+        }
+        $holders = $this->assembly()->semesters()->positionHoldersOn($day);
+
+        return $holders instanceof ServicePositionHoldersOnFailure ? PositionHoldersOnUnavailable::DatabaseFailed : $holders;
     }
 
     #[\NoDiscard]

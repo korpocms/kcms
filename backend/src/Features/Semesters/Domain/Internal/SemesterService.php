@@ -24,6 +24,7 @@ use Kcms\Features\Semesters\Domain\Ports\HandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionHoldersBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
@@ -178,6 +179,27 @@ final readonly class SemesterService
         $positions = $this->store->positionsHeldBetween($memberRef, $firstDay, $lastDay);
 
         return $positions instanceof PositionsHeldBetweenFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+    }
+
+    /**
+     * The IDs of the positions every member has on the day, by the same
+     * rule as positionsHeldOn(). Members without a position are left out.
+     *
+     * @param string $day in the form YYYY-MM-DD
+     *
+     * @return array<string, list<string>>|PositionHoldersOnFailure
+     */
+    #[\NoDiscard]
+    public function positionHoldersOn(string $day): array|PositionHoldersOnFailure
+    {
+        $handover = $this->store->handoverDays();
+        if ($handover instanceof HandoverDaysFailure) {
+            return PositionHoldersOnFailure::DatabaseFailed;
+        }
+        [$firstDay, $lastDay] = $handover->around($day);
+        $holders = $this->store->positionHoldersBetween($firstDay, $lastDay);
+
+        return $holders instanceof PositionHoldersBetweenFailure ? PositionHoldersOnFailure::DatabaseFailed : $holders;
     }
 
     /**

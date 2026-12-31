@@ -29,6 +29,8 @@ use Kcms\Features\Semesters\Domain\PublicApi\JubileesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionGroupsUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionHoldersOnDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionHoldersOnUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberRefused;
@@ -114,6 +116,8 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'positions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positions()) instanceof PositionsDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'positionHoldersOn' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positionHoldersOn('2026-12-22')) instanceof PositionHoldersOnDenied ? $denied->principalIsAnonymous : null];
+
         yield 'settings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->settings()) instanceof SettingsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveSettings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSettings(28)) instanceof SaveSettingsDenied ? $denied->principalIsAnonymous : null];
@@ -149,6 +153,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(PositionGroupsUnavailable::DatabaseFailed, self::facade([], [])->positionGroups(), 'Every logged-in user reads the position groups.');
         self::assertSame(JubileesUnavailable::DatabaseFailed, self::facade([], [])->jubilees(), 'Every logged-in user reads the Semesterjubiläen.');
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
+        self::assertSame(PositionHoldersOnUnavailable::DatabaseFailed, $facade->positionHoldersOn('2026-12-22'));
         self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
         self::assertSame(PositionsOfMemberRefused::UnknownMember, $facade->positionsOfMember('m-hidden'), 'A hidden member is unknown before the database.');
         self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior', 'x', true));

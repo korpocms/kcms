@@ -32,6 +32,7 @@ use Kcms\Features\Semesters\Domain\Ports\HandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionHoldersBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure;
@@ -72,6 +73,19 @@ final readonly class SqlSemesterStore implements SemesterStore
     private const string ASSIGNMENT_TABLES = 'FROM semesters_assignment a
         JOIN semesters_position p ON p.id = a.position_id
         JOIN ('.self::SEMESTERS_WITH_NEXT.') s ON s.id = a.semester_id';
+
+    /**
+     * The positions p held by an assignment a in a semester that shares a
+     * day with a range. Parameters: the last day, then the first day. A
+     * semester shares a day with the range when it starts by the last day
+     * and no other semester starts after it by the first day, which would
+     * end it before the range.
+     */
+    private const string HELD_BETWEEN = 'FROM semesters_position p
+        JOIN semesters_assignment a ON a.position_id = p.id
+        JOIN semesters_semester s ON s.id = a.semester_id
+        WHERE s.starts_on <= ?
+        AND NOT EXISTS (SELECT 1 FROM semesters_semester n WHERE n.starts_on > s.starts_on AND n.starts_on <= ?)';
 
     public function __construct(
         private Persistence $persistence,
@@ -158,21 +172,35 @@ final readonly class SqlSemesterStore implements SemesterStore
     #[\NoDiscard]
     public function positionsHeldBetween(string $memberRef, string $firstDay, string $lastDay): array|PositionsHeldBetweenFailure
     {
-        // A semester shares a day with the range when it starts by the last
-        // day and no other semester starts after it by the first day, which
-        // would end it before the range.
         $rows = $this->fetchAll(
             'Held positions not read',
-            'SELECT DISTINCT p.* FROM semesters_position p
-            JOIN semesters_assignment a ON a.position_id = p.id
-            JOIN semesters_semester s ON s.id = a.semester_id
-            WHERE a.member_ref = ? AND s.starts_on <= ?
-            AND NOT EXISTS (SELECT 1 FROM semesters_semester n WHERE n.starts_on > s.starts_on AND n.starts_on <= ?)
+            'SELECT DISTINCT p.* '.self::HELD_BETWEEN.'
+            AND a.member_ref = ?
             ORDER BY p.sort_order, p.display_name, p.id',
-            [$memberRef, $lastDay, $firstDay],
+            [$lastDay, $firstDay, $memberRef],
         );
 
         return null === $rows ? PositionsHeldBetweenFailure::DatabaseFailed : array_map(self::positionOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function positionHoldersBetween(string $firstDay, string $lastDay): array|PositionHoldersBetweenFailure
+    {
+        $rows = $this->fetchAll(
+            'Position holders not read',
+            'SELECT DISTINCT a.member_ref, p.id, p.sort_order, p.display_name '.self::HELD_BETWEEN.'
+            ORDER BY a.member_ref, p.sort_order, p.display_name, p.id',
+            [$lastDay, $firstDay],
+        );
+        if (null === $rows) {
+            return PositionHoldersBetweenFailure::DatabaseFailed;
+        }
+        $holders = [];
+        foreach ($rows as $row) {
+            $holders[self::string($row, 'member_ref')][] = self::string($row, 'id');
+        }
+
+        return $holders;
     }
 
     #[\NoDiscard]

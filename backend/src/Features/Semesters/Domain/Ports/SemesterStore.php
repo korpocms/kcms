@@ -61,6 +61,19 @@ interface SemesterStore
     public function positionsHeldBetween(string $memberRef, string $firstDay, string $lastDay): array|PositionsHeldBetweenFailure;
 
     /**
+     * The IDs of the positions every member holds between the days, by
+     * the same rule as positionsHeldBetween(), in one query. Members
+     * without a position are left out.
+     *
+     * @param string $firstDay in the form YYYY-MM-DD
+     * @param string $lastDay  in the form YYYY-MM-DD, not before the first
+     *
+     * @return array<string, list<string>>|PositionHoldersBetweenFailure by member, ordered by sort order and display name, each once
+     */
+    #[\NoDiscard]
+    public function positionHoldersBetween(string $firstDay, string $lastDay): array|PositionHoldersBetweenFailure;
+
+    /**
      * Every position the member held in any semester, with whether the
      * assignment is discharged, null while undecided.
      *
