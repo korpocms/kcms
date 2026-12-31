@@ -29,10 +29,14 @@ function gatewayFor(result: RequestResult<unknown>) {
 
 const { signal } = new AbortController();
 
+const reception = { semester: "2014W", title: "Rezeption", note: null };
+
+const input = { organizationId: "o-1", steps: [reception] };
+
 const alania = { id: "o-1", name: "AV Alania Bonn", colours: null };
 
 const profile = {
-  affiliations: [{ id: "a-1", organization: alania }],
+  affiliations: [{ id: "a-1", organization: alania, steps: [reception] }],
   canEdit: true,
 };
 
@@ -67,13 +71,14 @@ describe("the section of a profile", () => {
 describe("saving an affiliation", () => {
   it("returns the section with it", async () => {
     const { call, gateway } = gatewayFor({ kind: "success", data: profile });
-    expect(await gateway.save("anna", "o-1")).toEqual({
+    expect(await gateway.save("anna", input)).toEqual({
       kind: "saved",
       profile,
     });
     expect(call).toHaveBeenCalledWith("v1/affiliations.save", {
       memberId: "anna",
       organizationId: "o-1",
+      steps: [reception],
     });
   });
 
@@ -84,13 +89,13 @@ describe("saving an affiliation", () => {
       [3, "already-affiliated"],
     ] as const) {
       const { gateway } = gatewayFor(serverError(422, code));
-      expect(await gateway.save("anna", "o-1")).toEqual({ kind });
+      expect(await gateway.save("anna", input)).toEqual({ kind });
     }
   });
 
   it("passes other failures on", async () => {
     const { gateway } = gatewayFor(serverError(403));
-    expect(await gateway.save("anna", "o-1")).toEqual(serverError(403));
+    expect(await gateway.save("anna", input)).toEqual(serverError(403));
   });
 });
 

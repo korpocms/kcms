@@ -3,13 +3,26 @@ import type { RequestResult } from "../../../../core/result/public-api/request-r
 import { createAffiliationsAssembly } from "../internal/assembly/affiliations-assembly";
 import type {
   Affiliation,
+  AffiliationInput,
   AffiliationOrganization,
   AffiliationSaveOutcome,
+  AffiliationStep,
   AffiliationsProfileOutcome,
 } from "../model/affiliations";
+import { semesterChoices, semesterLabel } from "../model/semester";
 
-/** A member's membership in another association. */
+/** A member's membership in another association, its steps by semester. */
 export type AffiliationEntry = Affiliation;
+
+/**
+ * What happened in a membership in one semester of the calendar, given as
+ * its year and S for summer or W for winter, such as 2014W. note is null
+ * without one.
+ */
+export type AffiliationStepEntry = AffiliationStep;
+
+/** A membership to save, its steps in any order. */
+export type AffiliationToSave = AffiliationInput;
 
 /**
  * An organization of the register by its name with type and city, and
@@ -37,12 +50,19 @@ export type AffiliationsFacade = {
   /** Records that the member belongs to the organization. */
   save(
     memberId: string,
-    organizationId: string,
+    input: AffiliationToSave,
   ): Promise<AffiliationSaveResult>;
   /** The organizations a member can belong to, by name. */
   choices(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly AffiliationOrganizationEntry[]>>;
+  /** A semester as people write it, such as WS 2014/15 for 2014W. */
+  semesterLabel(semester: string): string;
+  /**
+   * The semesters a step can have, newest first, up to those that begin
+   * next year. today is YYYY-MM-DD.
+   */
+  semesterChoices(today: string): readonly string[];
 };
 
 /**
@@ -52,8 +72,9 @@ export function createAffiliationsFacade(rpc: RpcClient): AffiliationsFacade {
   const assembly = createAffiliationsAssembly(rpc);
   return {
     profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
-    save: (memberId, organizationId) =>
-      assembly.gateway().save(memberId, organizationId),
+    save: (memberId, input) => assembly.gateway().save(memberId, input),
     choices: (signal) => assembly.gateway().choices(signal),
+    semesterLabel,
+    semesterChoices,
   };
 }

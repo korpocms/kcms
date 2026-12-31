@@ -1,13 +1,11 @@
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
-  type AffiliationProblem,
   type AffiliationsSectionState,
   AffiliationsSectionView,
 } from "./affiliations-section-view";
 
 type Loaded = Extract<AffiliationsSectionState["section"], { kind: "loaded" }>;
-type Open = Extract<AffiliationsSectionState["dialog"], { kind: "open" }>;
 
 const loaded: Loaded = {
   kind: "loaded",
@@ -15,7 +13,17 @@ const loaded: Loaded = {
     {
       id: "a-1",
       name: "AV Alania Bonn",
-      period: "",
+      period: { kind: "since", semester: "WS 2010/11" },
+      steps: [
+        { semester: "WS 2010/11", title: "Rezeption" },
+        { semester: "WS 2011/12", title: "Burschung" },
+        { semester: "WS 2011/12", title: "Bandverleihung" },
+        {
+          semester: "WS 2012/13",
+          title: "Consenior",
+          note: "Im Jubiläumssemester",
+        },
+      ],
       mark: {
         kind: "band",
         href: "#alania",
@@ -30,7 +38,8 @@ const loaded: Loaded = {
     {
       id: "a-2",
       name: "Ortszirkel Kleeblatt Bonn",
-      period: "",
+      period: { kind: "unknown" },
+      steps: [],
       mark: { kind: "colourless", href: "#kleeblatt" },
     },
   ],
@@ -48,27 +57,6 @@ const editing: AffiliationsSectionState = {
   section: { ...loaded, isEditable: true },
 };
 
-const open = (
-  problem: AffiliationProblem,
-  overrides: Partial<Open> = {},
-): AffiliationsSectionState => ({
-  ...editing,
-  dialog: {
-    kind: "open",
-    organizationId: "",
-    choices: {
-      kind: "loaded",
-      organizations: [
-        { id: "o-3", name: "KStV Rheno-Palatia Köln" },
-        { id: "o-4", name: "KStV Askania-Burgundia Bonn" },
-      ],
-    },
-    problem,
-    submitState: "enabled",
-    ...overrides,
-  },
-});
-
 const meta = preview.meta({
   title: "Features/Affiliations/ProfileSection",
   component: AffiliationsSectionView,
@@ -80,9 +68,15 @@ const meta = preview.meta({
   args: {
     state: viewing,
     onAdd: fn(),
-    onOrganizationChange: fn(),
-    onSubmit: fn(),
-    onClose: fn(),
+    editorActions: {
+      onOrganizationChange: fn(),
+      onStepChange: fn(),
+      onNoteShow: fn(),
+      onStepAdd: fn(),
+      onStepRemove: fn(),
+      onSubmit: fn(),
+      onClose: fn(),
+    },
   },
 });
 
@@ -97,6 +91,17 @@ export const Viewing = meta.story({
     await expect(
       canvas.queryAllByRole("button", { name: "Hinzufügen" }),
     ).toHaveLength(0);
+    await expect(canvas.getAllByText("seit WS 2010/11")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByRole("definition").map((step) => step.textContent),
+    ).toEqual(
+      ["light", "dark"].flatMap(() => [
+        "Rezeption",
+        "Burschung",
+        "Bandverleihung",
+        "ConseniorIm Jubiläumssemester",
+      ]),
+    );
   },
 });
 
@@ -167,104 +172,28 @@ export const Failed = meta.story({
 });
 
 export const PanelOpen = meta.story({
-  args: { state: open("none") },
-  play: async ({ args, canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    // The panel of the dark copy opened last, so only it takes input.
-    const panel = within(
-      body
-        .getAllByRole("dialog", { name: "Mitgliedschaft hinzufügen" })
-        .at(-1) as HTMLElement,
-    );
-    const organization = panel.getByRole("combobox", { name: /Korporation/ });
-    await userEvent.type(organization, "palatia");
-    await userEvent.click(
-      await body.findByRole("option", { name: "KStV Rheno-Palatia Köln" }),
-    );
-    await expect(args.onOrganizationChange).toHaveBeenCalledWith("o-3");
-    await userEvent.tab();
-    await waitFor(() => expect(body.queryAllByRole("option")).toHaveLength(0));
-    await userEvent.click(
-      await panel.findByRole("button", { name: "Hinzufügen" }),
-    );
-    await expect(args.onSubmit).toHaveBeenCalledTimes(1);
-  },
-});
-
-export const ChoicesLoading = meta.story({
   args: {
-    state: open("none", {
-      choices: { kind: "loading" },
-      submitState: "disabled",
-    }),
-  },
-});
-
-export const ChoicesFailed = meta.story({
-  args: {
-    state: open("none", {
-      choices: { kind: "failed" },
-      submitState: "disabled",
-    }),
+    state: {
+      ...editing,
+      dialog: {
+        kind: "open",
+        editor: {
+          organizationId: "",
+          organizationProblem: "none",
+          choices: { kind: "loaded", organizations: [] },
+          semesters: [],
+          steps: [],
+          addStepState: "enabled",
+          notice: "none",
+          submitState: "enabled",
+        },
+      },
+    },
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(
-      body.getAllByText("Die Korporationen konnten nicht geladen werden.")[0],
-    ).toBeVisible();
-  },
-});
-
-export const MissingOrganization = meta.story({
-  args: { state: open("missing-organization") },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      body.getAllByText("Bitte wähle eine Korporation.")[0],
-    ).toBeVisible();
-  },
-});
-
-export const UnknownOrganization = meta.story({
-  args: { state: open("unknown-organization") },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      body.getAllByText(
-        "Diese Korporation gibt es nicht mehr. Bitte wähle eine andere.",
-      )[0],
-    ).toBeVisible();
-  },
-});
-
-export const AlreadyAffiliated = meta.story({
-  args: { state: open("already-affiliated") },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      body.getAllByText("Diese Mitgliedschaft ist schon eingetragen.")[0],
-    ).toBeVisible();
-  },
-});
-
-export const UnknownMember = meta.story({
-  args: { state: open("unknown-member", { organizationId: "o-3" }) },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      body.getAllByText("Dieses Mitglied gibt es nicht mehr.")[0],
-    ).toBeVisible();
-  },
-});
-
-export const SaveFailed = meta.story({
-  args: { state: open("failed", { organizationId: "o-3" }) },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      body.getAllByText(
-        "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
-      )[0],
+      body.getAllByRole("dialog", { name: "Mitgliedschaft hinzufügen" })[0],
     ).toBeVisible();
   },
 });

@@ -39,8 +39,16 @@ export function createAffiliationsApiGateway(
       }
       return result;
     },
-    async save(memberId, organizationId): Promise<AffiliationSaveOutcome> {
-      const body: Body<"v1/affiliations.save"> = { memberId, organizationId };
+    async save(memberId, input): Promise<AffiliationSaveOutcome> {
+      const body: Body<"v1/affiliations.save"> = {
+        memberId,
+        organizationId: input.organizationId,
+        steps: input.steps.map(({ semester, title, note }) => ({
+          semester,
+          title,
+          note,
+        })),
+      };
       const result = await rpc.call<Schemas["AffiliationsProfile"]>(
         "v1/affiliations.save",
         body,

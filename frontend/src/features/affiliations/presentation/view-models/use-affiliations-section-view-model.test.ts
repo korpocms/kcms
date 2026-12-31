@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { semesterLabel } from "../../domain/model/semester";
 import {
   affiliationItem,
   offeredOrganizations,
@@ -10,7 +11,7 @@ const kleeblatt = {
   name: "Ortszirkel Kleeblatt Bonn",
   colours: null,
 };
-const membership = { id: "a-1", organization: alania };
+const membership = { id: "a-1", organization: alania, steps: [] };
 
 describe("offeredOrganizations", () => {
   it("leaves out those the member already belongs to", () => {
@@ -28,20 +29,43 @@ describe("affiliationItem", () => {
       parts: [{ units: 27, colour: "#ffffff" }],
       text: "Weiß",
     } as const;
-    expect(affiliationItem(membership, new Map([["o-1", mark]]))).toEqual({
+    expect(
+      affiliationItem(membership, new Map([["o-1", mark]]), semesterLabel),
+    ).toEqual({
       id: "a-1",
       name: "AV Alania Bonn",
-      period: "",
+      period: { kind: "unknown" },
       mark,
+      steps: [],
     });
   });
 
   it("is only the name without a mark", () => {
-    expect(affiliationItem(membership, new Map())).toEqual({
+    expect(affiliationItem(membership, new Map(), semesterLabel)).toEqual({
       id: "a-1",
       name: "AV Alania Bonn",
-      period: "",
+      period: { kind: "unknown" },
       mark: { kind: "colourless" },
+      steps: [],
     });
+  });
+
+  it("covers the time since its first step", () => {
+    const item = affiliationItem(
+      {
+        ...membership,
+        steps: [
+          { semester: "2014W", title: "Rezeption", note: null },
+          { semester: "2016S", title: "Burschung", note: "In Bonn" },
+        ],
+      },
+      new Map(),
+      semesterLabel,
+    );
+    expect(item.period).toEqual({ kind: "since", semester: "WS 2014/15" });
+    expect(item.steps).toEqual([
+      { semester: "WS 2014/15", title: "Rezeption", note: undefined },
+      { semester: "SoSe 2016", title: "Burschung", note: "In Bonn" },
+    ]);
   });
 });

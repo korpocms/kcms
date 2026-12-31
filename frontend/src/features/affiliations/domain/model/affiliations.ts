@@ -31,10 +31,28 @@ export type AffiliationOrganization = {
   readonly colours: OrganizationColours | null;
 };
 
-/** A member's membership in another association. */
+/**
+ * What happened in a membership in one semester of the calendar, given as
+ * its year and S for summer or W for winter, such as 2014W. note is null
+ * without one.
+ */
+export type AffiliationStep = {
+  readonly semester: string;
+  readonly title: string;
+  readonly note: string | null;
+};
+
+/** A member's membership in another association, its steps by semester. */
 export type Affiliation = {
   readonly id: string;
   readonly organization: AffiliationOrganization;
+  readonly steps: readonly AffiliationStep[];
+};
+
+/** A membership to save, its steps in any order. */
+export type AffiliationInput = {
+  readonly organizationId: string;
+  readonly steps: readonly AffiliationStep[];
 };
 
 /**

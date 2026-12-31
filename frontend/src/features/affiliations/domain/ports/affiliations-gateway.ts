@@ -1,5 +1,6 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  AffiliationInput,
   AffiliationOrganization,
   AffiliationSaveOutcome,
   AffiliationsProfileOutcome,
@@ -16,7 +17,7 @@ export type AffiliationsGateway = {
   ): Promise<RequestResult<AffiliationsProfileOutcome>>;
   save(
     memberId: string,
-    organizationId: string,
+    input: AffiliationInput,
   ): Promise<AffiliationSaveOutcome>;
   choices(
     signal: AbortSignal,
