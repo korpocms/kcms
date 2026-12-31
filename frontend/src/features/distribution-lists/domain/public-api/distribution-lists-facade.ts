@@ -2,15 +2,19 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import { createDistributionListsAssembly } from "../internal/assembly/distribution-lists-assembly";
 import type {
+  ChoiceOutcome,
   DeleteOutcome,
   ListDetails,
   ListInput,
   ListMember,
   ListRule,
   ListSummary,
+  ListsProfile,
+  ListsProfileOutcome,
   PositionChoice,
   PositionListRule,
   PositionRule,
+  ProfileList,
   SaveOutcome,
   StatusRule,
 } from "../model/distribution-lists";
@@ -48,9 +52,21 @@ export type ListSaveOutcome = SaveOutcome;
 /** How deleting a Verteiler ended: deleted, already gone, or failed. */
 export type ListDeleteOutcome = DeleteOutcome;
 
+/** A Verteiler on a member's profile. */
+export type ProfileListEntry = ProfileList;
+
+/** The section "Verteiler" of a member's profile. */
+export type ListsProfileEntry = ListsProfile;
+
+/** The section, or that the caller may not see it. */
+export type ListsProfileResult = ListsProfileOutcome;
+
+/** How joining or leaving a Verteiler ended: saved, refused, or failed. */
+export type ListChoiceOutcome = ChoiceOutcome;
+
 /**
  * The DistributionLists feature for the rest of the frontend (PRD 014):
- * the Verteiler and their rules.
+ * the Verteiler, their rules, and those on a member's profile.
  */
 export type DistributionListsFacade = {
   /** Every Verteiler with its number of members, by name. */
@@ -69,6 +85,20 @@ export type DistributionListsFacade = {
   save(id: string | null, list: ListInputEntry): Promise<ListSaveOutcome>;
   /** Deletes the Verteiler with its rules and everyone's choices. */
   delete(id: string): Promise<ListDeleteOutcome>;
+  /** The Verteiler on the member's profile, hidden without permission. */
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ListsProfileResult>>;
+  /**
+   * The caller's own member joins or leaves the Verteiler. Refused if the
+   * member's rule does not allow it at that moment.
+   */
+  saveChoice(
+    memberId: string,
+    listId: string,
+    on: boolean,
+  ): Promise<ListChoiceOutcome>;
 };
 
 /**
@@ -83,5 +113,8 @@ export function createDistributionListsFacade(
     list: (id, signal) => assembly.gateway().list(id, signal),
     save: (id, list) => assembly.gateway().save(id, list),
     delete: (id) => assembly.gateway().delete(id),
+    profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
+    saveChoice: (memberId, listId, on) =>
+      assembly.gateway().saveChoice(memberId, listId, on),
   };
 }

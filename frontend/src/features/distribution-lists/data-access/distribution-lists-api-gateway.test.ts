@@ -51,6 +51,77 @@ const details = {
   ],
 };
 
+describe("the section of a profile", () => {
+  const { signal } = new AbortController();
+  const profile = {
+    own: true,
+    editable: true,
+    lists: [
+      {
+        id: "l-1",
+        name: "Hannover",
+        description: null,
+        on: true,
+        control: "switch" as const,
+        reason: "own_choice" as const,
+      },
+    ],
+  };
+
+  it("is visible with the lists", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: profile });
+    await expect(gateway.profile("m-1", signal)).resolves.toEqual({
+      kind: "success",
+      data: { kind: "visible", profile },
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/distributionLists.profile.get",
+      { memberRef: "m-1" },
+      { signal },
+    );
+  });
+
+  it("is hidden without the permission and passes other failures on", async () => {
+    await expect(
+      gatewayFor(refused(403, null)).gateway.profile("m-1", signal),
+    ).resolves.toEqual({ kind: "success", data: { kind: "hidden" } });
+    await expect(
+      gatewayFor({ kind: "timeout" }).gateway.profile("m-1", signal),
+    ).resolves.toEqual({ kind: "timeout" });
+  });
+
+  it("joins a Verteiler", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: profile });
+    await expect(gateway.saveChoice("m-1", "l-1", true)).resolves.toEqual({
+      kind: "saved",
+      profile,
+    });
+    expect(call).toHaveBeenCalledWith("v1/distributionLists.profile.save", {
+      memberRef: "m-1",
+      listId: "l-1",
+      on: true,
+    });
+  });
+
+  it.each([
+    [1, "unknown-list"],
+    [4, "unknown-member"],
+    [5, "not-allowed"],
+  ])("tells the refusal %i apart", async (code, kind) => {
+    const { gateway } = gatewayFor(refused(422, code));
+    await expect(gateway.saveChoice("m-1", "l-1", false)).resolves.toEqual({
+      kind,
+    });
+  });
+
+  it("passes other failures of a choice on", async () => {
+    const { gateway } = gatewayFor(refused(403, null));
+    await expect(gateway.saveChoice("m-1", "l-1", false)).resolves.toEqual(
+      refused(403, null),
+    );
+  });
+});
+
 describe("reading the Verteiler", () => {
   const { signal } = new AbortController();
 

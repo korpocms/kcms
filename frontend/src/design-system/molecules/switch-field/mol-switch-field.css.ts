@@ -5,6 +5,9 @@ export const field = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
+});
+
+export const card = style({
   padding: vars.space.element.regular,
   border: `${vars.border.width.regular} solid ${vars.color.outline}`,
   borderRadius: vars.radius.m,

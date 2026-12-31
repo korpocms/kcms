@@ -92,6 +92,48 @@ export type SaveOutcome =
   | { readonly kind: SaveRefusal }
   | RequestFailure;
 
+/**
+ * A Verteiler on a member's profile: whether they are on it, whether
+ * their rule lets them switch it, and what decides: the rule alone, their
+ * own choice, or whether someone added them by hand.
+ */
+export type ProfileList = {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly on: boolean;
+  readonly control: "switch" | "fixed";
+  readonly reason: "rule" | "own_choice" | "by_hand";
+};
+
+/**
+ * The section "Verteiler" of a member's profile: whether it is the
+ * caller's own member, whether the caller may switch the lists, and the
+ * lists by name.
+ */
+export type ListsProfile = {
+  readonly own: boolean;
+  readonly editable: boolean;
+  readonly lists: readonly ProfileList[];
+};
+
+/** The section, or that the caller may not see it. */
+export type ListsProfileOutcome =
+  | { readonly kind: "visible"; readonly profile: ListsProfile }
+  | { readonly kind: "hidden" };
+
+/**
+ * How joining or leaving a Verteiler ended: saved; refused because the
+ * member's rule no longer allows it, or because the list or the member is
+ * gone; or failed.
+ */
+export type ChoiceOutcome =
+  | { readonly kind: "saved"; readonly profile: ListsProfile }
+  | { readonly kind: "not-allowed" }
+  | { readonly kind: "unknown-list" }
+  | { readonly kind: "unknown-member" }
+  | RequestFailure;
+
 /** How deleting a Verteiler ended: deleted, already gone, or failed. */
 export type DeleteOutcome =
   | { readonly kind: "deleted" }

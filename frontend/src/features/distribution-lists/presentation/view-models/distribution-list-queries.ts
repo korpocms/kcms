@@ -13,6 +13,15 @@ export const listsRead = (facade: Pick<DistributionListsFacade, "lists">) =>
     run: (signal) => facade.lists(signal),
   });
 
+export const profileRead = (
+  facade: Pick<DistributionListsFacade, "profile">,
+  memberId: string,
+) =>
+  defineRead({
+    key: [...DISTRIBUTION_LISTS_KEY, "profile", memberId],
+    run: (signal) => facade.profile(memberId, signal),
+  });
+
 export const listRead = (
   facade: Pick<DistributionListsFacade, "list">,
   id: string,

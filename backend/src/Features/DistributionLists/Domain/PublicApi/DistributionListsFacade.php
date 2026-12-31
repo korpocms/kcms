@@ -14,11 +14,16 @@ use Kcms\Features\DistributionLists\Domain\Internal\Assembly\DistributionListsAs
 use Kcms\Features\DistributionLists\Domain\Internal\CountedList;
 use Kcms\Features\DistributionLists\Domain\Internal\DeleteFailure as ServiceDeleteFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\DetailsFailure;
+use Kcms\Features\DistributionLists\Domain\Internal\ForgetMemberFailure as ServiceForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ForgetStatusFailure as ServiceForgetStatusFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ListDetails;
 use Kcms\Features\DistributionLists\Domain\Internal\ListedMember;
+use Kcms\Features\DistributionLists\Domain\Internal\ListStanding;
 use Kcms\Features\DistributionLists\Domain\Internal\MemberRefsFailure as ServiceMemberRefsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
+use Kcms\Features\DistributionLists\Domain\Internal\OwnMember;
+use Kcms\Features\DistributionLists\Domain\Internal\ProfileFailure as ServiceProfileFailure;
+use Kcms\Features\DistributionLists\Domain\Internal\SaveChoiceFailure as ServiceSaveChoiceFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure as ServiceSaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
 use Kcms\Features\DistributionLists\Domain\Model\Reason;
@@ -31,8 +36,11 @@ use Psr\Log\LoggerInterface;
 /**
  * The Verteiler: named lists of people whose members follow from a rule
  * per status and position (PRD 014). Seeing them needs
- * distributionLists.view, changing them distributionLists.manage. Members,
- * statuses, and positions are references to the features that own them.
+ * distributionLists.view, changing them distributionLists.manage. On the
+ * own profile everyone sees their lists and chooses with
+ * distributionLists.own.manage; those of others need
+ * distributionLists.members.manage. Members, statuses, and positions are
+ * references to the features that own them.
  */
 final class DistributionListsFacade
 {
@@ -178,6 +186,97 @@ final class DistributionListsFacade
             null => null,
             ServiceForgetStatusFailure::DatabaseFailed => ForgetStatusUnavailable::DatabaseFailed,
         };
+    }
+
+    /**
+     * The section "Verteiler" of the member's profile: the lists they can
+     * be on, without hidden ones.
+     */
+    #[\NoDiscard]
+    public function profile(string $memberRef): ListsProfileView|ProfileFailure
+    {
+        $principal = $this->security->principal();
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, DistributionListsPermission::OwnView, DistributionListsPermission::MembersManage));
+        if (null !== $denied) {
+            return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $lists = $this->assembly()->lists()->profile($memberRef);
+        if ($lists instanceof ServiceProfileFailure) {
+            return match ($lists) {
+                ServiceProfileFailure::UnknownMember => ProfileRefused::UnknownMember,
+                ServiceProfileFailure::DatabaseFailed => ProfileRefused::DatabaseFailed,
+                ServiceProfileFailure::MembersUnavailable => ProfileRefused::MembersUnavailable,
+            };
+        }
+        $isOwn = $principal->belongsTo(new OwnMember($memberRef));
+
+        return self::profileView($lists, $isOwn, $isOwn && $principal->holds(DistributionListsPermission::OwnManage));
+    }
+
+    /**
+     * The caller's own member joins or leaves the Verteiler, if the
+     * member's rule allows it at this moment. Nobody chooses for others.
+     */
+    #[\NoDiscard]
+    public function saveChoice(string $memberRef, string $listId, bool $onList): ListsProfileView|SaveChoiceFailure
+    {
+        $denied = $this->security->require(DistributionListsPermission::OwnManage);
+        if (null !== $denied) {
+            return new SaveChoiceDenied($denied->principalIsAnonymous);
+        }
+        $principal = $this->security->principal();
+        if (!$principal->belongsTo(new OwnMember($memberRef))) {
+            return new SaveChoiceDenied($principal->isAnonymous());
+        }
+        $lists = $this->assembly()->lists()->saveChoice($memberRef, $listId, $onList);
+        if ($lists instanceof ServiceSaveChoiceFailure) {
+            return match ($lists) {
+                ServiceSaveChoiceFailure::UnknownMember => SaveChoiceRefused::UnknownMember,
+                ServiceSaveChoiceFailure::UnknownList => SaveChoiceRefused::UnknownList,
+                ServiceSaveChoiceFailure::ChoiceNotAllowed => SaveChoiceRefused::ChoiceNotAllowed,
+                ServiceSaveChoiceFailure::DatabaseFailed => SaveChoiceRefused::DatabaseFailed,
+                ServiceSaveChoiceFailure::MembersUnavailable => SaveChoiceRefused::MembersUnavailable,
+            };
+        }
+
+        return self::profileView($lists, true, true);
+    }
+
+    /**
+     * Removes the choices of a deleted member and where they were added by
+     * hand. Needs distributionLists.members.manage.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
+    {
+        $denied = $this->security->require(DistributionListsPermission::MembersManage);
+        if (null !== $denied) {
+            return new ForgetMemberDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->lists()->forgetMember($memberRef)) {
+            null => null,
+            ServiceForgetMemberFailure::DatabaseFailed => ForgetMemberUnavailable::DatabaseFailed,
+        };
+    }
+
+    /**
+     * @param list<ListStanding> $lists
+     */
+    private static function profileView(array $lists, bool $isOwn, bool $canEdit): ListsProfileView
+    {
+        return new ListsProfileView($isOwn, $canEdit, array_map(static fn (ListStanding $entry): ProfileListView => new ProfileListView(
+            $entry->list->id,
+            $entry->list->name,
+            $entry->list->description,
+            $entry->standing->isOnList,
+            $entry->standing->rule->allowsChoice() ? ListControl::Switch : ListControl::Fixed,
+            match (true) {
+                Rule::ByHand === $entry->standing->rule => ProfileReason::ByHand,
+                Reason::OwnChoice === $entry->standing->reason => ProfileReason::OwnChoice,
+                default => ProfileReason::Rule,
+            },
+        ), $lists));
     }
 
     private static function summary(CountedList $counted): ListSummary

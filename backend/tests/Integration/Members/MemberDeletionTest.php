@@ -7,6 +7,7 @@ namespace Kcms\Tests\Integration\Members;
 use Kcms\App\Workflows\AffiliationsMemberDeletion;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\ChargierenMemberDeletion;
+use Kcms\App\Workflows\DistributionListsMemberDeletion;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersChargierenDirectory;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
@@ -20,6 +21,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
+use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsFacade;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
@@ -27,13 +29,15 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Affiliations\Fakes\StubDirectories;
+use Kcms\Tests\Unit\Features\DistributionLists\Fakes\FakeMemberFacts;
 use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use Psr\Log\NullLogger;
 
 /**
  * Deleting a member with only members.all.manage deletes what Bierfamilie,
- * Notfallkontakte, Chargieren, and Affiliations keep about the member,
- * through the deletion listeners of the app workflows. The test removes the rows it creates.
+ * Notfallkontakte, Chargieren, Affiliations, and DistributionLists keep
+ * about the member, through the deletion listeners of the app workflows.
+ * The test removes the rows it creates.
  *
  * @internal
  *
@@ -42,6 +46,8 @@ use Psr\Log\NullLogger;
 final class MemberDeletionTest extends DatabaseTestCase
 {
     private const string DATE = '0f0f0f0f-0000-4000-8000-000000000200';
+
+    private const string LIST = '0f0f0f0f-0000-4000-8000-000000000400';
 
     /** @var list<string> */
     private array $ids = [];
@@ -56,6 +62,7 @@ final class MemberDeletionTest extends DatabaseTestCase
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM chargieren_date WHERE id = ?', [self::DATE]);
+        $connection->executeStatement('DELETE FROM distribution_list WHERE id = ?', [self::LIST]);
         foreach ($this->ids as $id) {
             $connection->executeStatement('DELETE FROM bierfamilie_leibbursch WHERE member_ref = ? OR leibbursch_ref = ?', [$id, $id]);
             $connection->executeStatement('DELETE FROM notfallkontakte_contact WHERE member_ref = ?', [$id]);
@@ -168,6 +175,32 @@ final class MemberDeletionTest extends DatabaseTestCase
 
         self::assertSame([$ids[2]], $connection->fetchFirstColumn('SELECT id FROM affiliations_affiliation WHERE id IN (?, ?, ?)', $ids), 'Those of other members stay.');
         self::assertSame([$ids[2]], $connection->fetchFirstColumn('SELECT affiliation_id FROM affiliations_step WHERE affiliation_id IN (?, ?, ?)', $ids));
+    }
+
+    public function testDeletingAMemberDeletesTheirChoicesAndEntriesOnTheVerteiler(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
+        $lists = new DistributionListsFacade($this->persistence, $security, new NullLogger(), new FakeMemberFacts());
+        $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), [], null, null, [new DistributionListsMemberDeletion($lists, $security)]);
+        [$deleted, $kept] = array_map(function (string $name) use ($members): string {
+            $member = $members->saveMember(null, $name, 'Test', $this->testStatus(), '2000-01-01');
+            self::assertInstanceOf(MemberDetails::class, $member);
+            $this->ids[] = $member->id;
+
+            return $member->id;
+        }, ['Delia', 'Karl']);
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('INSERT INTO distribution_list (id, name, hidden) VALUES (?, ?, 0)', [self::LIST, 'Testverteiler member-deletion']);
+        foreach ([$deleted, $kept] as $member) {
+            $connection->executeStatement('INSERT INTO distribution_list_choice (list_id, member_ref, on_list) VALUES (?, ?, 1)', [self::LIST, $member]);
+            $connection->executeStatement('INSERT INTO distribution_list_entry (list_id, member_ref) VALUES (?, ?)', [self::LIST, $member]);
+        }
+
+        self::assertNull($members->deleteMember($deleted));
+
+        self::assertSame([$kept], $connection->fetchFirstColumn('SELECT member_ref FROM distribution_list_choice WHERE list_id = ?', [self::LIST]));
+        self::assertSame([$kept], $connection->fetchFirstColumn('SELECT member_ref FROM distribution_list_entry WHERE list_id = ?', [self::LIST]));
     }
 
     public function testDeletingAMemberDeletesTheirPhoto(): void

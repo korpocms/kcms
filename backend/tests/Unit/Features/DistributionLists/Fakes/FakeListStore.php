@@ -8,8 +8,10 @@ use Kcms\Features\DistributionLists\Domain\Model\DistributionList;
 use Kcms\Features\DistributionLists\Domain\Model\RuleSubject;
 use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Ports\DeleteListFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 
@@ -22,9 +24,13 @@ final class FakeListStore implements ListStore
 
     public ?bool $savedAsNew = null;
 
+    /** @var list<array{string, string, bool}> the list, the member, and whether they want to be on it */
+    public array $choices = [];
+
     public function __construct(
         private readonly Snapshot|SnapshotFailure $snapshot,
         private readonly ?SaveListFailure $saveFailure = null,
+        private readonly ?SaveChoiceFailure $choiceFailure = null,
     ) {}
 
     public function snapshot(): Snapshot|SnapshotFailure
@@ -46,6 +52,18 @@ final class FakeListStore implements ListStore
     }
 
     public function forgetSubject(RuleSubject $subject): ?ForgetSubjectFailure
+    {
+        return null;
+    }
+
+    public function saveChoice(string $listId, string $memberRef, bool $onList): ?SaveChoiceFailure
+    {
+        $this->choices[] = [$listId, $memberRef, $onList];
+
+        return $this->choiceFailure;
+    }
+
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
     {
         return null;
     }

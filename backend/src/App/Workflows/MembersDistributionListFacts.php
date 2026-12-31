@@ -12,6 +12,7 @@ use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListStatus;
 use Kcms\Features\DistributionLists\Domain\Extensions\MemberFacts;
+use Kcms\Features\DistributionLists\Domain\Extensions\MemberFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\MembersFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\PositionsFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\StatusesFailure;
@@ -22,6 +23,8 @@ use Kcms\Features\Members\Domain\PublicApi\CurrentMembersFailure;
 use Kcms\Features\Members\Domain\PublicApi\CurrentMembersUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Features\Members\Domain\PublicApi\ProfileFailure;
+use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
 use Kcms\Features\Members\Domain\PublicApi\StatusesFailure as MembersStatusesFailure;
 use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
@@ -41,7 +44,8 @@ use Kcms\Features\Semesters\Domain\PublicApi\SemestersPermission;
  * today, the statuses of the Members feature, and the positions of the
  * Semesters feature for the Verteiler. Whoever may see the Verteiler sees
  * who is on each and why (PRD 014), so they are lent members.view and
- * semesters.view for exactly these reads (ADR 027).
+ * semesters.view for exactly these reads (ADR 027). For one member, the
+ * own profile lends them, or managing the members of the Verteiler.
  */
 final readonly class MembersDistributionListFacts implements MemberFacts
 {
@@ -62,6 +66,33 @@ final readonly class MembersDistributionListFacts implements MemberFacts
         );
 
         return $members instanceof DelegateFailure ? MembersFailure::Denied : $members;
+    }
+
+    #[\NoDiscard]
+    public function member(string $memberRef): ListMember|MemberFailure
+    {
+        // The profile frame decides who sees whom; it checks no permission of its own.
+        $profile = $this->members->profile($memberRef);
+        if ($profile instanceof ProfileFailure) {
+            return ProfileRefused::DatabaseFailed === $profile ? MemberFailure::Failed : MemberFailure::UnknownMember;
+        }
+        // Everyone holds distributionLists.own.view, so it lends only for the own member.
+        $members = $this->security->delegate(
+            $profile->isOwn ? DistributionListsPermission::OwnView : DistributionListsPermission::MembersManage,
+            [MembersPermission::View, SemestersPermission::View],
+            fn (): array|MembersFailure => $this->membersWithPositions(),
+        );
+        if ($members instanceof DelegateFailure) {
+            return MemberFailure::Denied;
+        }
+        if ($members instanceof MembersFailure) {
+            return match ($members) {
+                MembersFailure::Denied => MemberFailure::Denied,
+                MembersFailure::Failed => MemberFailure::Failed,
+            };
+        }
+
+        return array_find($members, static fn (ListMember $member): bool => $member->memberRef === $memberRef) ?? MemberFailure::Former;
     }
 
     #[\NoDiscard]
@@ -99,7 +130,7 @@ final readonly class MembersDistributionListFacts implements MemberFacts
     }
 
     /**
-     * The steps of members(), which run with the lent permissions: the
+     * The steps of members() and member(), which run with the lent permissions: the
      * current members, and who holds which position today in one call.
      *
      * @return list<ListMember>|MembersFailure

@@ -122,6 +122,70 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.profile.get:
+    post:
+      operationId: v1/distributionLists.profile.get
+      summary: Get the distribution lists on a member's profile.
+      description: >-
+        The lists the member can be on by the rules for their status and positions today, without hidden ones, ordered by name; none for a member who left or died. Needs distributionLists.own.view for the caller's own member, which everyone holds, and distributionLists.members.manage for any other.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListsProfileReference"
+      responses:
+        "200":
+          description: The section of the member's profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListsProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownMember: no member has this ID, or the caller may not see the member.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.profile.save:
+    post:
+      operationId: v1/distributionLists.profile.save
+      summary: Join or leave a distribution list.
+      description: >-
+        Keeps whether the caller's own member wants to be on the list; saving the same again changes nothing. Needs distributionLists.own.manage, and the member's rule for the list must be opt_out or opt_in at that moment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListsProfileInput"
+      responses:
+        "200":
+          description: The section with the choice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListsProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownMember: no member has this ID, or the caller may not see the member. UnknownList: no list has this ID, or it is not on the profile. ChoiceNotAllowed: the rule no longer lets the member choose.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -152,10 +216,14 @@ components:
         - 1
         - 2
         - 3
+        - 4
+        - 5
       x-enum-varnames:
         - UnknownList
         - NameEmpty
         - NameTaken
+        - UnknownMember
+        - ChoiceNotAllowed
     DistributionListsRequest:
       type: object
       description: The list operation takes no input.
@@ -417,4 +485,96 @@ components:
         - statusName
         - reason
         - subjectName
+      additionalProperties: false
+    DistributionListsProfileReference:
+      type: object
+      description: Names the member whose distribution lists to get.
+      properties:
+        memberRef:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberRef
+      additionalProperties: false
+    DistributionListsProfileInput:
+      type: object
+      description: Whether the caller's own member joins or leaves a list.
+      properties:
+        memberRef:
+          type: string
+          minLength: 1
+          maxLength: 36
+        listId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        "on":
+          type: boolean
+          description: Whether the member wants to be on the list.
+      required:
+        - memberRef
+        - listId
+        - "on"
+      additionalProperties: false
+    DistributionListsProfile:
+      type: object
+      description: The distribution lists on a member's profile.
+      properties:
+        own:
+          type: boolean
+          description: Whether it is the caller's own member.
+        editable:
+          type: boolean
+          description: Whether the caller may join and leave the lists with a switch.
+        lists:
+          type: array
+          description: The lists by name.
+          items:
+            $ref: "#/components/schemas/DistributionListsProfileEntry"
+      required:
+        - own
+        - editable
+        - lists
+      additionalProperties: false
+    DistributionListsProfileEntry:
+      type: object
+      description: A distribution list the member can be on.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        "on":
+          type: boolean
+          description: Whether the member is on the list.
+        control:
+          type: string
+          description: >-
+            switch: the member may join and leave the list. fixed: the member
+            cannot change it.
+          enum:
+            - switch
+            - fixed
+        reason:
+          type: string
+          description: >-
+            What decides whether the member is on the list. rule: the rule for
+            their status or position alone. own_choice: they joined or left.
+            by_hand: whether someone added them.
+          enum:
+            - rule
+            - own_choice
+            - by_hand
+      required:
+        - id
+        - name
+        - description
+        - "on"
+        - control
+        - reason
       additionalProperties: false

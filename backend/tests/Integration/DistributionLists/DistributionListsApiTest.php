@@ -16,8 +16,9 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 /**
  * The Verteiler through the kernel against the database (PRD 014):
  * creating, changing, and deleting one, which current members are on it
- * and why, who may do what, and what a deleted status leaves behind. Every
- * response is checked against the bundled spec.
+ * and why, who may do what, the section on a member's profile, and what a
+ * deleted status or member leaves behind. Every response is checked against
+ * the bundled spec.
  *
  * @internal
  *
@@ -257,6 +258,164 @@ final class DistributionListsApiTest extends DatabaseTestCase
 
         self::assertSame([['subject_ref' => self::BURSCH, 'rule' => 'opt_in']], $this->persistence->connection()->fetchAllAssociative('SELECT subject_ref, rule FROM distribution_list_rule WHERE list_id = ?', [$id]));
         self::assertSame(['Bursch' => 'opt_in', 'Alter Herr' => 'never'], self::rules(self::body($this->call('v1/distributionLists.get', ['id' => $id], $admin))));
+    }
+
+    public function testAMemberJoinsAndLeavesListsInTheirProfile(): void
+    {
+        $admin = $this->login(self::ADMIN);
+        $member = $this->memberWithAccount();
+        $ids = [];
+        foreach (['Immer' => 'always', 'Abmeldbar' => 'opt_out', 'Anmeldbar' => 'opt_in', 'Von Hand' => 'by_hand', 'Nie' => 'never'] as $name => $rule) {
+            $ids[$name] = $this->listWithRule($admin, $name, $rule);
+        }
+        $hidden = $this->listWithRule($admin, 'Verborgen', 'opt_in', isHidden: true);
+        $this->grant($admin, $member, ['distributionLists.own.manage']);
+        $fuchs = $this->login(self::MEMBER);
+
+        $profile = self::body($this->call('v1/distributionLists.profile.get', ['memberRef' => $member], $fuchs));
+        self::assertSame([true, true], [$profile['own'] ?? null, $profile['editable'] ?? null]);
+        self::assertSame([
+            'Abmeldbar' => [true, 'switch', 'rule'],
+            'Anmeldbar' => [false, 'switch', 'rule'],
+            'Immer' => [true, 'fixed', 'rule'],
+            'Von Hand' => [false, 'fixed', 'by_hand'],
+        ], self::profileLists($profile));
+
+        foreach ([['Anmeldbar', true, 1], ['Anmeldbar', true, 1], ['Anmeldbar', false, 0], ['Abmeldbar', false, 0], ['Abmeldbar', true, 1]] as [$name, $on, $count]) {
+            $saved = self::body($this->choose($fuchs, $member, $ids[$name], $on));
+            self::assertSame([$on, 'switch', 'own_choice'], self::profileLists($saved)[$name] ?? null);
+            self::assertSame($saved, self::body($this->call('v1/distributionLists.profile.get', ['memberRef' => $member], $fuchs)), 'The answer is the profile as it is read again.');
+            $details = self::body($this->call('v1/distributionLists.get', ['id' => $ids[$name]], $admin));
+            self::assertSame($count, self::mapOf($details['list'] ?? null)['memberCount'] ?? null);
+            self::assertCount($count, self::members($details));
+        }
+
+        foreach (['Immer', 'Von Hand'] as $name) {
+            self::assertSame(5, self::body($this->choose($fuchs, $member, $ids[$name], false))['code'] ?? null, $name);
+        }
+        $unknown = $this->choose($fuchs, $member, 'no-such-list', true);
+        self::assertSame(1, self::body($unknown)['code'] ?? null);
+        foreach ([$ids['Nie'], $hidden] as $id) {
+            $refused = $this->choose($fuchs, $member, $id, true);
+            self::assertSame([$unknown->status, $unknown->body], [$refused->status, $refused->body], 'A list that is not on the profile answers like an unknown one.');
+        }
+        self::assertSame(0, self::mapOf(self::body($this->call('v1/distributionLists.get', ['id' => $hidden], $admin))['list'] ?? null)['memberCount'] ?? null);
+    }
+
+    public function testAChoiceIsRefusedOnceTheStatusChangedAndCountsAgainLater(): void
+    {
+        $admin = $this->login(self::ADMIN);
+        $member = $this->memberWithAccount();
+        $this->grant($admin, $member, ['distributionLists.own.manage']);
+        $id = $this->listWithRule($admin, 'Post', 'opt_out', ['statusId' => self::BURSCH, 'rule' => 'always']);
+        $fuchs = $this->login(self::MEMBER);
+        self::assertSame(200, $this->choose($fuchs, $member, $id, false)->status);
+        $status = 'UPDATE members_member_status SET status_id = ? WHERE member_id = ?';
+
+        $this->persistence->connection()->executeStatement($status, [self::BURSCH, $member]);
+
+        self::assertSame(5, self::body($this->choose($fuchs, $member, $id, false))['code'] ?? null);
+        self::assertSame(['Post' => [true, 'fixed', 'rule']], self::profileLists(self::body($this->call('v1/distributionLists.profile.get', ['memberRef' => $member], $fuchs))));
+
+        $this->persistence->connection()->executeStatement($status, [self::FUX, $member]);
+
+        self::assertSame(['Post' => [false, 'switch', 'own_choice']], self::profileLists(self::body($this->call('v1/distributionLists.profile.get', ['memberRef' => $member], $fuchs))), 'The choice was kept.');
+    }
+
+    public function testOnlyTheOwnListsAndThoseOfWhoManagesMembersAreShown(): void
+    {
+        $admin = $this->login(self::ADMIN);
+        $member = $this->memberWithAccount();
+        $other = $this->member('Bernd', self::FUX);
+        $former = $this->member('Linus', self::FUX, leftAt: '2021-01-01');
+        $id = $this->listWithRule($admin, 'Post', 'opt_in');
+        $get = 'v1/distributionLists.profile.get';
+        self::assertSame(401, $this->call($get, ['memberRef' => $member])->status);
+        self::assertSame(401, $this->call('v1/distributionLists.profile.save', ['memberRef' => $member, 'listId' => $id, 'on' => true])->status);
+
+        $fuchs = $this->login(self::MEMBER);
+        $own = self::body($this->call($get, ['memberRef' => $member], $fuchs));
+        self::assertSame([true, false, ['Post' => [false, 'switch', 'rule']]], [$own['own'] ?? null, $own['editable'] ?? null, self::profileLists($own)], 'Everyone sees the own lists, also without choosing.');
+        self::assertSame(403, $this->choose($fuchs, $member, $id, true)->status);
+        self::assertSame(403, $this->call($get, ['memberRef' => $other], $fuchs)->status);
+
+        $this->grant($admin, $member, ['distributionLists.view', 'distributionLists.manage', 'distributionLists.own.manage']);
+        self::assertSame(403, $this->call($get, ['memberRef' => $other], $fuchs)->status);
+        self::assertSame(403, $this->choose($fuchs, $other, $id, true)->status);
+
+        $this->grant($admin, $member, ['distributionLists.members.manage', 'distributionLists.own.manage']);
+        $others = self::body($this->call($get, ['memberRef' => $other], $fuchs));
+        self::assertSame([false, false, ['Post' => [false, 'switch', 'rule']]], [$others['own'] ?? null, $others['editable'] ?? null, self::profileLists($others)]);
+        self::assertSame(403, $this->choose($fuchs, $other, $id, true)->status, 'Nobody chooses for others.');
+        $missing = $this->call($get, ['memberRef' => 'no-such-member'], $fuchs);
+        self::assertSame(4, self::body($missing)['code'] ?? null);
+        self::assertSame($missing->body, $this->call($get, ['memberRef' => $former], $fuchs)->body, 'Who left answers like a missing member (ADR 039).');
+        self::assertSame([], self::body($this->call($get, ['memberRef' => $former], $admin))['lists'] ?? null);
+    }
+
+    public function testADeletedMemberLeavesNoChoicesOrEntries(): void
+    {
+        $admin = $this->login(self::ADMIN);
+        [$deleted, $kept] = [$this->member('Delia', self::FUX), $this->member('Karl', self::FUX)];
+        $id = $this->listWithRule($admin, 'Post', 'opt_in');
+        $connection = $this->persistence->connection();
+        foreach ([$deleted, $kept] as $member) {
+            $connection->executeStatement('INSERT INTO distribution_list_choice (list_id, member_ref, on_list) VALUES (?, ?, 1)', [$id, $member]);
+            $connection->executeStatement('INSERT INTO distribution_list_entry (list_id, member_ref) VALUES (?, ?)', [$id, $member]);
+        }
+
+        self::assertSame(200, $this->call('v1/members.delete', ['id' => $deleted], $admin)->status);
+
+        foreach (['distribution_list_choice', 'distribution_list_entry'] as $table) {
+            self::assertSame([$kept], $connection->fetchFirstColumn("SELECT member_ref FROM {$table} WHERE list_id = ?", [$id]), $table);
+        }
+    }
+
+    /**
+     * A list with the rule for Füchse, named after the test's prefix.
+     *
+     * @param array<string, string> $further another rule for a status
+     *
+     * @return string the ID of the list
+     */
+    private function listWithRule(string $admin, string $name, string $rule, array $further = [], bool $isHidden = false): string
+    {
+        $saved = self::body($this->save($admin, [
+            'name' => self::NAME_PREFIX.' '.$name,
+            'hidden' => $isHidden,
+            'statusRules' => [['statusId' => self::FUX, 'rule' => $rule], ...([] === $further ? [] : [$further])],
+        ]));
+        $id = self::mapOf($saved['list'] ?? null)['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
+    }
+
+    private function choose(string $token, string $memberRef, string $listId, bool $on): Response
+    {
+        return $this->call('v1/distributionLists.profile.save', ['memberRef' => $memberRef, 'listId' => $listId, 'on' => $on], $token);
+    }
+
+    /**
+     * Whether the member is on each of the test's lists on the profile,
+     * the control, and the reason, by the name without the prefix.
+     *
+     * @param array<mixed> $profile
+     *
+     * @return array<string, list<mixed>>
+     */
+    private static function profileLists(array $profile): array
+    {
+        $lists = [];
+        foreach (self::listOf($profile['lists'] ?? null) as $list) {
+            $name = $list['name'] ?? null;
+            self::assertIsString($name);
+            if (str_starts_with($name, self::NAME_PREFIX)) {
+                $lists[substr($name, strlen(self::NAME_PREFIX) + 1)] = [$list['on'] ?? null, $list['control'] ?? null, $list['reason'] ?? null];
+            }
+        }
+
+        return $lists;
     }
 
     /**

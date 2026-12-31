@@ -10,6 +10,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
+use Kcms\Features\DistributionLists\Domain\Extensions\MemberFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\MembersFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\PositionsFailure;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
@@ -112,14 +113,32 @@ final class MembersDistributionListFactsTest extends DatabaseTestCase
         self::assertSame(PositionsFailure::Denied, $facts->positions());
     }
 
+    public function testOneMemberIsReadForTheOwnProfileAndForWhoManagesThem(): void
+    {
+        $connection = $this->persistence->connection();
+        $connection->executeStatement("UPDATE members_member SET left_at = '2180-01-01' WHERE id = 'dlf-ohne'");
+        $alt = new ListMember('dlf-alt', 'Alt '.self::LAST_NAME, null, ['dlf-fm']);
+
+        $own = $this->facts(['distributionLists.own.view'], groups: ['members.member:dlf-alt']);
+        self::assertEquals($alt, $own->member('dlf-alt'));
+        self::assertSame(MemberFailure::Denied, $own->member('dlf-neu'), 'What everyone holds lends nothing about others.');
+        self::assertSame(MemberFailure::UnknownMember, $own->member('dlf-ohne'), 'Who left answers like a missing member (ADR 039).');
+
+        $manager = $this->facts(['distributionLists.members.manage']);
+        self::assertEquals(new ListMember('dlf-neu', 'Neu '.self::LAST_NAME, null, []), $manager->member('dlf-neu'));
+        self::assertSame(MemberFailure::UnknownMember, $manager->member('dlf-gibtesnicht'));
+        self::assertSame(MemberFailure::Former, $this->facts(['distributionLists.members.manage', 'members.view'])->member('dlf-ohne'));
+    }
+
     /**
      * @param list<string> $permissions
+     * @param list<string> $groups
      */
-    private function facts(array $permissions, string $now = '2185-08-01 12:00:00'): MembersDistributionListFacts
+    private function facts(array $permissions, string $now = '2185-08-01 12:00:00', array $groups = []): MembersDistributionListFacts
     {
         $clock = new FrozenClock(new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-dlf'), $permissions));
+        $security->authenticate(Principal::user(TestUserReference::of('u-dlf'), $permissions, $groups));
         $members = new MembersFacade($this->persistence, $clock, $security, new NullLogger());
 
         return new MembersDistributionListFacts($members, new SemestersFacade($this->persistence, $security, new NullLogger(), new MembersMemberDirectory($members), $clock), $security, $clock);

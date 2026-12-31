@@ -81,6 +81,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/distributionLists.profile.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the distribution lists on a member's profile.
+     * @description The lists the member can be on by the rules for their status and positions today, without hidden ones, ordered by name; none for a member who left or died. Needs distributionLists.own.view for the caller's own member, which everyone holds, and distributionLists.members.manage for any other.
+     */
+    readonly post: operations["v1/distributionLists.profile.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/distributionLists.profile.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Join or leave a distribution list.
+     * @description Keeps whether the caller's own member wants to be on the list; saving the same again changes nothing. Needs distributionLists.own.manage, and the member's rule for the list must be opt_out or opt_in at that moment.
+     */
+    readonly post: operations["v1/distributionLists.profile.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -180,6 +220,44 @@ export interface components {
     readonly DistributionListsOverview: {
       /** @description The lists by name. */
       readonly lists: readonly components["schemas"]["DistributionListSummary"][];
+    };
+    /** @description The distribution lists on a member's profile. */
+    readonly DistributionListsProfile: {
+      /** @description Whether it is the caller's own member. */
+      readonly own: boolean;
+      /** @description Whether the caller may join and leave the lists with a switch. */
+      readonly editable: boolean;
+      /** @description The lists by name. */
+      readonly lists: readonly components["schemas"]["DistributionListsProfileEntry"][];
+    };
+    /** @description A distribution list the member can be on. */
+    readonly DistributionListsProfileEntry: {
+      readonly id: string;
+      readonly name: string;
+      readonly description: string | null;
+      /** @description Whether the member is on the list. */
+      readonly on: boolean;
+      /**
+       * @description switch: the member may join and leave the list. fixed: the member cannot change it.
+       * @enum {string}
+       */
+      readonly control: "switch" | "fixed";
+      /**
+       * @description What decides whether the member is on the list. rule: the rule for their status or position alone. own_choice: they joined or left. by_hand: whether someone added them.
+       * @enum {string}
+       */
+      readonly reason: "rule" | "own_choice" | "by_hand";
+    };
+    /** @description Whether the caller's own member joins or leaves a list. */
+    readonly DistributionListsProfileInput: {
+      readonly memberRef: string;
+      readonly listId: string;
+      /** @description Whether the member wants to be on the list. */
+      readonly on: boolean;
+    };
+    /** @description Names the member whose distribution lists to get. */
+    readonly DistributionListsProfileReference: {
+      readonly memberRef: string;
     };
     /** @description The list operation takes no input. */
     readonly DistributionListsRequest: Record<string, never>;
@@ -365,6 +443,78 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
       /** @description DistributionListsErrorCode UnknownList: no list has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/distributionLists.profile.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DistributionListsProfileReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The section of the member's profile. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DistributionListsProfile"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
+      /** @description DistributionListsErrorCode UnknownMember: no member has this ID, or the caller may not see the member. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/distributionLists.profile.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DistributionListsProfileInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The section with the choice. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DistributionListsProfile"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["DistributionListsForbiddenOrNotPermitted"];
+      /** @description DistributionListsErrorCode UnknownMember: no member has this ID, or the caller may not see the member. UnknownList: no list has this ID, or it is not on the profile. ChoiceNotAllowed: the rule no longer lets the member choose. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

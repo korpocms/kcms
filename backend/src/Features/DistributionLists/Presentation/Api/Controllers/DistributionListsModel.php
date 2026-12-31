@@ -9,11 +9,13 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListMemberView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListRule;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ListsProfileView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListSummary;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\PositionChoice;
 use Kcms\Features\DistributionLists\Domain\PublicApi\PositionRuleInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\PositionRuleView;
+use Kcms\Features\DistributionLists\Domain\PublicApi\ProfileListView;
 use Kcms\Features\DistributionLists\Domain\PublicApi\StatusRuleInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\StatusRuleView;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListDetails;
@@ -24,6 +26,8 @@ use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListMemb
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListPosition;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListPositionRule;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListsErrorCode;
+use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListsProfile;
+use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListsProfileEntry;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListStatusRule;
 use Kcms\Features\DistributionLists\Presentation\Api\Models\DistributionListSummary;
 
@@ -61,6 +65,15 @@ final class DistributionListsModel
         );
     }
 
+    public static function profile(ListsProfileView $profile): DistributionListsProfile
+    {
+        return new DistributionListsProfile(
+            $profile->isOwn,
+            $profile->canEdit,
+            array_map(static fn (ProfileListView $list): DistributionListsProfileEntry => new DistributionListsProfileEntry($list->id, $list->name, $list->description, $list->isOnList, $list->control->value, $list->reason->value), $profile->lists),
+        );
+    }
+
     public static function unknownList(): Problem
     {
         return Problem::businessError(DistributionListsErrorCode::UnknownList->value, 'No distribution list has this ID.');
@@ -74,6 +87,16 @@ final class DistributionListsModel
     public static function nameTaken(): Problem
     {
         return Problem::businessError(DistributionListsErrorCode::NameTaken->value, 'Another distribution list has this name.');
+    }
+
+    public static function unknownMember(): Problem
+    {
+        return Problem::businessError(DistributionListsErrorCode::UnknownMember->value, 'No member has this ID.');
+    }
+
+    public static function choiceNotAllowed(): Problem
+    {
+        return Problem::businessError(DistributionListsErrorCode::ChoiceNotAllowed->value, 'The member cannot join or leave this distribution list.');
     }
 
     private static function rule(string $rule): ListRule

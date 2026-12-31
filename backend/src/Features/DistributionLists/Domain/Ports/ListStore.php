@@ -35,4 +35,17 @@ interface ListStore
      */
     #[\NoDiscard]
     public function forgetSubject(RuleSubject $subject): ?ForgetSubjectFailure;
+
+    /**
+     * Keeps whether the member wants to be on the Verteiler, instead of
+     * an earlier choice.
+     */
+    #[\NoDiscard]
+    public function saveChoice(string $listId, string $memberRef, bool $onList): ?SaveChoiceFailure;
+
+    /**
+     * Removes the choices and entries of the member from every Verteiler.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure;
 }

@@ -21,6 +21,17 @@ final readonly class Snapshot
         public array $entries,
     ) {}
 
+    /**
+     * The same with the member's choice for the list.
+     */
+    public function withChoice(string $listId, string $memberRef, bool $onList): self
+    {
+        $choices = $this->choices;
+        $choices[$listId][$memberRef] = $onList;
+
+        return new self($this->lists, $choices, $this->entries);
+    }
+
     public function find(string $listId): ?DistributionList
     {
         return array_find($this->lists, static fn (DistributionList $list): bool => $list->id === $listId);

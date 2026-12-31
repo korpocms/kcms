@@ -8,6 +8,7 @@ use Kcms\Features\DistributionLists\Domain\Extensions\ListMember;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListPosition;
 use Kcms\Features\DistributionLists\Domain\Extensions\ListStatus;
 use Kcms\Features\DistributionLists\Domain\Extensions\MemberFacts;
+use Kcms\Features\DistributionLists\Domain\Extensions\MemberFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\MembersFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\PositionsFailure;
 use Kcms\Features\DistributionLists\Domain\Extensions\StatusesFailure;
@@ -19,8 +20,10 @@ use Kcms\Features\DistributionLists\Domain\Model\RuleSubject;
 use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Kcms\Features\DistributionLists\Domain\Ports\DeleteListFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure as StoreForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure as StoreSaveChoiceFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 
@@ -159,6 +162,91 @@ final readonly class DistributionLists
             null => null,
             ForgetSubjectFailure::DatabaseFailed => ForgetStatusFailure::DatabaseFailed,
         };
+    }
+
+    /**
+     * The Verteiler on the member's profile: every one whose rule for the
+     * member is not "Nie", except hidden ones. A member who left or died
+     * has none.
+     *
+     * @return list<ListStanding>|ProfileFailure by name
+     */
+    #[\NoDiscard]
+    public function profile(string $memberRef): array|ProfileFailure
+    {
+        $member = $this->facts->member($memberRef);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::Former => [],
+                MemberFailure::UnknownMember => ProfileFailure::UnknownMember,
+                MemberFailure::Denied, MemberFailure::Failed => ProfileFailure::MembersUnavailable,
+            };
+        }
+        $snapshot = $this->store->snapshot();
+
+        return $snapshot instanceof SnapshotFailure ? ProfileFailure::DatabaseFailed : self::onProfile($snapshot, self::person($member));
+    }
+
+    /**
+     * Keeps whether the member wants to be on the Verteiler, if their rule
+     * at this moment lets them choose. A Verteiler that is not on the
+     * profile answers like one that does not exist, so nobody learns of a
+     * hidden one.
+     *
+     * @return list<ListStanding>|SaveChoiceFailure the profile with the choice
+     */
+    #[\NoDiscard]
+    public function saveChoice(string $memberRef, string $listId, bool $onList): array|SaveChoiceFailure
+    {
+        $member = $this->facts->member($memberRef);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::Former => SaveChoiceFailure::UnknownList,
+                MemberFailure::UnknownMember => SaveChoiceFailure::UnknownMember,
+                MemberFailure::Denied, MemberFailure::Failed => SaveChoiceFailure::MembersUnavailable,
+            };
+        }
+        $snapshot = $this->store->snapshot();
+        if ($snapshot instanceof SnapshotFailure) {
+            return SaveChoiceFailure::DatabaseFailed;
+        }
+        $person = self::person($member);
+        $entry = array_find(self::onProfile($snapshot, $person), static fn (ListStanding $entry): bool => $entry->list->id === $listId);
+        if (null === $entry) {
+            return SaveChoiceFailure::UnknownList;
+        }
+        if (!$entry->standing->rule->allowsChoice()) {
+            return SaveChoiceFailure::ChoiceNotAllowed;
+        }
+
+        return match ($this->store->saveChoice($listId, $memberRef, $onList)) {
+            null => self::onProfile($snapshot->withChoice($listId, $memberRef, $onList), $person),
+            StoreSaveChoiceFailure::UnknownList => SaveChoiceFailure::UnknownList,
+            StoreSaveChoiceFailure::DatabaseFailed => SaveChoiceFailure::DatabaseFailed,
+        };
+    }
+
+    /**
+     * Removes what a deleted member chose and where they were added by
+     * hand.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
+    {
+        return match ($this->store->forgetMember($memberRef)) {
+            null => null,
+            StoreForgetMemberFailure::DatabaseFailed => ForgetMemberFailure::DatabaseFailed,
+        };
+    }
+
+    /**
+     * @return list<ListStanding>
+     */
+    private static function onProfile(Snapshot $snapshot, Person $person): array
+    {
+        $standings = array_map(static fn (DistributionList $list): ListStanding => new ListStanding($list, Membership::of($list, $snapshot)->standing($person)), $snapshot->lists);
+
+        return array_values(array_filter($standings, static fn (ListStanding $entry): bool => !$entry->list->hidden && Rule::Never !== $entry->standing->rule));
     }
 
     /**

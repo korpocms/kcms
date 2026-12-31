@@ -8,6 +8,31 @@ const members = (count: number) =>
  */
 export const distributionListsMessages = defineCatalog({
   "de-DE": {
+    profile: {
+      title: "Verteiler",
+      loading: "Verteiler werden geladen …",
+      loadFailed: "Die Verteiler konnten nicht geladen werden.",
+      saved: "Gespeichert.",
+      standing: {
+        "own-on": "Du bist auf diesem Verteiler.",
+        "own-off": "Du bist nicht auf diesem Verteiler.",
+        "own-on-by-hand":
+          "Du bist auf diesem Verteiler. Er wird von der Verwaltung gepflegt.",
+        "own-off-by-hand":
+          "Du bist nicht auf diesem Verteiler. Er wird von der Verwaltung gepflegt.",
+        "other-on": "Ist auf diesem Verteiler.",
+        "other-off": "Ist nicht auf diesem Verteiler.",
+        "other-on-by-hand":
+          "Ist auf diesem Verteiler. Er wird von der Verwaltung gepflegt.",
+        "other-off-by-hand":
+          "Ist nicht auf diesem Verteiler. Er wird von der Verwaltung gepflegt.",
+      },
+      notices: {
+        outdated:
+          "Diesen Verteiler kannst du nicht mehr selbst ändern. Hier siehst du den aktuellen Stand.",
+        failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      },
+    },
     manage: {
       title: "Verteiler",
       description:

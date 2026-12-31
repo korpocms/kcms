@@ -1,9 +1,11 @@
 import type { RequestResult } from "../../../../core/result/public-api/request-result";
 import type {
+  ChoiceOutcome,
   DeleteOutcome,
   ListDetails,
   ListInput,
   ListSummary,
+  ListsProfileOutcome,
   SaveOutcome,
 } from "../model/distribution-lists";
 
@@ -26,4 +28,15 @@ export type DistributionListsGateway = {
   save(id: string | null, list: ListInput): Promise<SaveOutcome>;
   /** Deletes the Verteiler with its rules and everyone's choices. */
   delete(id: string): Promise<DeleteOutcome>;
+  /** The Verteiler on the member's profile, hidden without permission. */
+  profile(
+    memberId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ListsProfileOutcome>>;
+  /** The caller's own member joins or leaves the Verteiler. */
+  saveChoice(
+    memberId: string,
+    listId: string,
+    on: boolean,
+  ): Promise<ChoiceOutcome>;
 };

@@ -34,6 +34,17 @@ enum Rule: string
         return $this->firmness() > $other->firmness();
     }
 
+    /**
+     * Whether a member with the rule joins and leaves the list themselves.
+     */
+    public function allowsChoice(): bool
+    {
+        return match ($this) {
+            self::OptOut, self::OptIn => true,
+            self::Always, self::ByHand, self::Never => false,
+        };
+    }
+
     private function firmness(): int
     {
         return match ($this) {

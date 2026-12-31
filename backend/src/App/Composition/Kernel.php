@@ -26,6 +26,7 @@ use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\ChargierenFeedEntries;
 use Kcms\App\Workflows\ChargierenMemberDeletion;
 use Kcms\App\Workflows\ChargierenOrganizationReferences;
+use Kcms\App\Workflows\DistributionListsMemberDeletion;
 use Kcms\App\Workflows\DistributionListsStatusDeletion;
 use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
@@ -1080,6 +1081,7 @@ final class Kernel implements Entry
                 // Lazy for the same reason.
                 new ChargierenMemberDeletion($this->lazyChargieren(), $this->security()),
                 new AffiliationsMemberDeletion($this->lazyAffiliations(), $this->security()),
+                new DistributionListsMemberDeletion($this->lazyDistributionLists(), $this->security()),
             ],
             [
                 // Lazy: building Files needs this facade for its person names and groups.

@@ -1,9 +1,11 @@
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type { RequestResult } from "../../../core/result/public-api/request-result";
 import type {
+  ChoiceOutcome,
   DeleteOutcome,
   ListDetails,
   ListSummary,
+  ListsProfileOutcome,
   SaveOutcome,
   SaveRefusal,
 } from "../domain/model/distribution-lists";
@@ -14,6 +16,7 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 
+const FORBIDDEN = 403;
 const UNPROCESSABLE = 422;
 /** DistributionListsErrorCode UnknownList of the DistributionLists API spec. */
 const UNKNOWN_LIST = 1;
@@ -25,13 +28,23 @@ const SAVE_REFUSALS: ReadonlyMap<number, SaveRefusal> = new Map([
   [3, "name-taken"],
 ]);
 
+/** The DistributionListsErrorCode of joining and leaving, by code. */
+const CHOICE_REFUSALS: ReadonlyMap<
+  number,
+  "unknown-list" | "unknown-member" | "not-allowed"
+> = new Map([
+  [UNKNOWN_LIST, "unknown-list"],
+  [4, "unknown-member"],
+  [5, "not-allowed"],
+]);
+
 /** Sent once: a repetition would find the name taken by the first. */
 const ONCE = { retries: 0 };
 
 /**
  * The DistributionListsGateway on the DistributionLists operations of the
- * API (PRD 014). The refusals get their kinds; every other failure is
- * passed on.
+ * API (PRD 014). The refusals get their kinds, and a refused permission
+ * hides the section of a profile; every other failure is passed on.
  */
 export function createDistributionListsApiGateway(
   rpc: RpcClient,
@@ -96,6 +109,47 @@ export function createDistributionListsApiGateway(
         return { kind: "deleted" };
       }
       return isUnknownList(result) ? { kind: "unknown-list" } : result;
+    },
+    async profile(
+      memberId,
+      signal,
+    ): Promise<RequestResult<ListsProfileOutcome>> {
+      const body: Body<"v1/distributionLists.profile.get"> = {
+        memberRef: memberId,
+      };
+      const result = await rpc.call<Schemas["DistributionListsProfile"]>(
+        "v1/distributionLists.profile.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        return {
+          kind: "success",
+          data: { kind: "visible", profile: result.data },
+        };
+      }
+      return result.kind === "serverError" && result.status === FORBIDDEN
+        ? { kind: "success", data: { kind: "hidden" } }
+        : result;
+    },
+    async saveChoice(memberId, listId, on): Promise<ChoiceOutcome> {
+      const body: Body<"v1/distributionLists.profile.save"> = {
+        memberRef: memberId,
+        listId,
+        on,
+      };
+      const result = await rpc.call<Schemas["DistributionListsProfile"]>(
+        "v1/distributionLists.profile.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", profile: result.data };
+      }
+      const refusal =
+        result.kind === "serverError" && result.status === UNPROCESSABLE
+          ? CHOICE_REFUSALS.get(result.code ?? 0)
+          : undefined;
+      return refusal === undefined ? result : { kind: refusal };
     },
   };
 }

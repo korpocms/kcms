@@ -16,8 +16,10 @@ use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectKind;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Kcms\Features\DistributionLists\Domain\Ports\DeleteListFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\ForgetMemberFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ForgetSubjectFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\ListStore;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SnapshotFailure;
 use Psr\Log\LoggerInterface;
@@ -31,6 +33,9 @@ final readonly class SqlListStore implements ListStore
 {
     /** MySQL and MariaDB: a unique key already holds the value. */
     private const int DUPLICATE_KEY = 1062;
+
+    /** MySQL and MariaDB: no row has the ID a foreign key names. */
+    private const int NO_REFERENCED_ROW = 1452;
 
     public function __construct(
         private Persistence $persistence,
@@ -137,6 +142,38 @@ final readonly class SqlListStore implements ListStore
         }
 
         return null;
+    }
+
+    #[\NoDiscard]
+    public function saveChoice(string $listId, string $memberRef, bool $onList): ?SaveChoiceFailure
+    {
+        // One statement, so two requests at once cannot both insert the row.
+        $failure = $this->execute(
+            'INSERT INTO distribution_list_choice (list_id, member_ref, on_list) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE on_list = ?',
+            [$listId, $memberRef, (int) $onList, (int) $onList],
+        );
+        if (null === $failure) {
+            return null;
+        }
+        if (self::NO_REFERENCED_ROW === $failure->errorCode) {
+            return SaveChoiceFailure::UnknownList;
+        }
+        $this->logger->error('Choice of a member not saved', ['failure' => $failure, 'list' => $listId, 'member' => $memberRef]);
+
+        return SaveChoiceFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
+    {
+        $failure = $this->execute('DELETE FROM distribution_list_choice WHERE member_ref = ?', [$memberRef])
+            ?? $this->execute('DELETE FROM distribution_list_entry WHERE member_ref = ?', [$memberRef]);
+        if (null === $failure) {
+            return null;
+        }
+        $this->logger->error('Member not removed from the Verteiler', ['failure' => $failure, 'member' => $memberRef]);
+
+        return ForgetMemberFailure::DatabaseFailed;
     }
 
     /**

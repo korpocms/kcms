@@ -18,6 +18,14 @@ interface MemberFacts
     public function members(): array|MembersFailure;
 
     /**
+     * One of members(), for the member's own profile or for who manages
+     * the members of the Verteiler. A member the caller may not see
+     * answers like a missing one (ADR 039).
+     */
+    #[\NoDiscard]
+    public function member(string $memberRef): ListMember|MemberFailure;
+
+    /**
      * @return list<ListStatus>|StatusesFailure in the configured order
      */
     #[\NoDiscard]

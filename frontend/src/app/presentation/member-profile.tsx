@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { BierfamilieProfileSection } from "../../features/bierfamilie/presentation/entry/bierfamilie-profile-section";
+import { DistributionListsProfileSection } from "../../features/distribution-lists/presentation/entry/distribution-lists-profile-section";
 import { KvProfileSection } from "../../features/kartellverband/presentation/entry/kv-profile-section";
 import { ProfileScreen } from "../../features/members/presentation/entry/profile-screen";
 import { NotfallkontakteProfileSection } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-profile-section";
@@ -29,6 +30,7 @@ export function MemberProfile(props: {
           <MemberAffiliations memberId={id} />
           <KvProfileSection memberId={id} />
           <NotfallkontakteProfileSection memberId={id} />
+          <DistributionListsProfileSection memberId={id} />
         </>
       )}
     />

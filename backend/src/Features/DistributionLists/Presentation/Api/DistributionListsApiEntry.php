@@ -12,6 +12,8 @@ use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ListDeleteContr
 use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ListGetController;
 use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ListSaveController;
 use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ListsListController;
+use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ProfileGetController;
+use Kcms\Features\DistributionLists\Presentation\Api\Controllers\ProfileSaveController;
 
 /**
  * The API operations of the DistributionLists feature
@@ -27,5 +29,7 @@ final readonly class DistributionListsApiEntry implements ApiRoutes
         $operations->register('v1/distributionLists.get', fn (): OperationHandler => new ListGetController($this->lists));
         $operations->register('v1/distributionLists.save', fn (): OperationHandler => new ListSaveController($this->lists));
         $operations->register('v1/distributionLists.delete', fn (): OperationHandler => new ListDeleteController($this->lists));
+        $operations->register('v1/distributionLists.profile.get', fn (): OperationHandler => new ProfileGetController($this->lists));
+        $operations->register('v1/distributionLists.profile.save', fn (): OperationHandler => new ProfileSaveController($this->lists));
     }
 }

@@ -13,6 +13,7 @@ use Kcms\Features\DistributionLists\Domain\Model\RuleSubject;
 use Kcms\Features\DistributionLists\Domain\Model\Snapshot;
 use Kcms\Features\DistributionLists\Domain\Model\SubjectRule;
 use Kcms\Features\DistributionLists\Domain\Ports\DeleteListFailure;
+use Kcms\Features\DistributionLists\Domain\Ports\SaveChoiceFailure;
 use Kcms\Features\DistributionLists\Domain\Ports\SaveListFailure;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -132,6 +133,37 @@ final class SqlListStoreTest extends DatabaseTestCase
         foreach ([1, 2] as $number) {
             self::assertEquals([$position, $other], $snapshot->find(self::id($number))?->rules, 'A position with the same ID keeps its rule.');
         }
+    }
+
+    public function testAChoiceReplacesTheEarlierOne(): void
+    {
+        $store = $this->store();
+        self::assertNull($store->save(self::list(1, 'Teststore Hannover', []), true));
+
+        foreach ([true, true, false, false] as $onList) {
+            self::assertNull($store->saveChoice(self::id(1), 'm-1', $onList), 'Saving the same again is no failure.');
+            self::assertSame(['m-1' => $onList], $this->snapshot($store)->choices[self::id(1)] ?? null);
+        }
+        self::assertSame(SaveChoiceFailure::UnknownList, $store->saveChoice(self::id(9), 'm-1', true));
+    }
+
+    public function testAForgottenMemberLeavesEveryListAndOthersStay(): void
+    {
+        $store = $this->store();
+        foreach ([1, 2] as $number) {
+            self::assertNull($store->save(self::list($number, 'Teststore '.$number, []), true));
+            $this->choose(self::id($number), 'teststore-m-1', true);
+            $this->enter(self::id($number), 'teststore-m-1');
+        }
+        $this->choose(self::id(1), 'teststore-m-2', false);
+        $this->enter(self::id(2), 'teststore-m-2');
+
+        self::assertNull($store->forgetMember('teststore-m-1'));
+        self::assertNull($store->forgetMember('teststore-m-1'), 'Nothing left to remove is no failure.');
+
+        $snapshot = $this->snapshot($store);
+        self::assertSame([['teststore-m-2' => false], null], [$snapshot->choices[self::id(1)] ?? null, $snapshot->choices[self::id(2)] ?? null]);
+        self::assertSame([null, ['teststore-m-2' => true]], [$snapshot->entries[self::id(1)] ?? null, $snapshot->entries[self::id(2)] ?? null]);
     }
 
     public function testTheNumberOfQueriesDoesNotGrowWithTheLists(): void

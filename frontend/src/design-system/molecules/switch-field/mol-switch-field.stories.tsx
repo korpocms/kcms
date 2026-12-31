@@ -51,6 +51,17 @@ export const WithDescription: Story = {
   },
 };
 
+export const LookCard: Story = {
+  args: { look: "card" },
+};
+
+export const LookRow: Story = {
+  args: {
+    look: "row",
+    description: "Gäste sehen die Veranstaltung auf der öffentlichen Seite.",
+  },
+};
+
 export const LongText: Story = {
   args: {
     label:
