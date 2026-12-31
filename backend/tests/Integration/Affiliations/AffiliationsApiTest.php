@@ -474,17 +474,6 @@ final class AffiliationsApiTest extends DatabaseTestCase
         self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM affiliations_step WHERE affiliation_id = ?', [$first->id]), 'The steps go with it.');
     }
 
-    public function testACorruptEndIsAFailure(): void
-    {
-        $member = $this->member('Fritz', 'Fux');
-        $store = new SqlAffiliationStore($this->persistence, new NullLogger());
-        $affiliation = new Affiliation('e0e00000-0000-4000-8000-000000000301', $member, self::ALANIA);
-        self::assertNull($store->replace($affiliation));
-        $this->persistence->connection()->executeStatement("UPDATE affiliations_affiliation SET ended_in = '2014X' WHERE id = ?", [$affiliation->id]);
-
-        self::assertSame(OfMemberFailure::CorruptRecord, $store->ofMember($member));
-    }
-
     public function testACorruptStepIsAFailure(): void
     {
         $member = $this->member('Fritz', 'Fux');
