@@ -1,12 +1,20 @@
 import type { ReactElement, ReactNode } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import {
+  AtomColourBand,
+  type BandSegment,
+} from "../../atoms/colour-band/atom-colour-band.tsx";
+import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { useSectionLevel } from "../../atoms/panel/panel-context.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   content,
   header,
   linkList,
+  mark,
+  marked,
   row,
   rowList,
   section,
@@ -18,11 +26,30 @@ import {
 /**
  * One labelled value of a data section: a text, or links stacked below
  * each other, such as an e-mail address that opens a new message or the
- * pages of related records.
+ * pages of related records, or one record with its mark.
  */
 export type DataSectionRow = {
   readonly label: string;
-  readonly value: string | readonly DataSectionLink[];
+  readonly value: string | readonly DataSectionLink[] | DataSectionRecord;
+};
+
+/**
+ * A record with its mark before its name: the colour band of something
+ * with colours, whose label names them, or the glyph of its kind. While
+ * the mark is pending its place stays empty, so the name does not move
+ * once it arrives. With href, the name links to the record's page.
+ */
+export type DataSectionRecord = {
+  readonly name: string;
+  readonly href?: string;
+  readonly mark:
+    | {
+        readonly kind: "band";
+        readonly segments: readonly BandSegment[];
+        readonly label: string;
+      }
+    | { readonly kind: "glyph"; readonly glyph: IconGlyph }
+    | { readonly kind: "pending" };
 };
 
 /**
@@ -103,6 +130,18 @@ function rowValue(entry: DataSectionRow["value"]): ReactNode {
   if (typeof entry === "string") {
     return <AtomText text={entry} font="body" />;
   }
+  if ("mark" in entry) {
+    return (
+      <div className={marked}>
+        <div className={mark}>{recordMark(entry.mark)}</div>
+        {entry.href === undefined ? (
+          <AtomText text={entry.name} font="body" />
+        ) : (
+          <AtomLink label={entry.name} href={entry.href} />
+        )}
+      </div>
+    );
+  }
   return (
     <ul className={valueLinks}>
       {entry.map((link) => (
@@ -116,4 +155,21 @@ function rowValue(entry: DataSectionRow["value"]): ReactNode {
       ))}
     </ul>
   );
+}
+
+function recordMark(entry: DataSectionRecord["mark"]): ReactNode {
+  switch (entry.kind) {
+    case "band":
+      return (
+        <AtomColourBand
+          segments={entry.segments}
+          label={entry.label}
+          size="m"
+        />
+      );
+    case "glyph":
+      return <AtomIcon glyph={entry.glyph} color="muted" />;
+    case "pending":
+      return null;
+  }
 }

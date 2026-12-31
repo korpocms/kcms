@@ -49,6 +49,26 @@ export const valueLinks = style({
   listStyle: "none",
 });
 
+// A record's mark stands before its name. The mark reaches into the
+// padding of the row, which so grows only a little.
+export const marked = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+  marginBlock: `calc(${vars.space.stack.tight} * -1)`,
+});
+
+// As high as a band and as wide as a glyph, which is a little wider than
+// a band, also while there is no mark yet.
+export const mark = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
+  inlineSize: vars.size.icon.m,
+  blockSize: vars.size.interaction.regular,
+});
+
 export const linkList = style({
   display: "flex",
   flexDirection: "column",

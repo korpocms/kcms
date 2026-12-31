@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { OrgDataSection } from "./org-data-section.tsx";
 
 const meta = {
@@ -98,6 +99,56 @@ export const LinkValues: Story = {
     await expect(
       canvas.getAllByRole("link", { name: "Rheno-Palatia · Köln" })[0],
     ).toBeVisible();
+  },
+};
+
+/** A record with its band, one without colours, and one still loading. */
+export const RecordValues: Story = {
+  args: {
+    title: "Chargiertermin",
+    rows: [
+      {
+        label: "Gastgeber",
+        value: {
+          name: "KStV Rheno-Palatia Köln",
+          href: "#rheno-palatia",
+          mark: {
+            kind: "band",
+            segments: [
+              { units: 9, colour: "#1f4e9c" },
+              { units: 9, colour: "#ffffff" },
+              { units: 9, colour: "#d4a017" },
+            ],
+            label: "Blau-Weiß-Gold",
+          },
+        },
+      },
+      {
+        label: "Ohne Farben",
+        value: {
+          name: "Ortszirkel Kleeblatt Bonn",
+          href: "#kleeblatt",
+          mark: { kind: "glyph", glyph: glyphs.handshake },
+        },
+      },
+      {
+        label: "Wird geladen",
+        value: { name: "KStV Zollern Tübingen", mark: { kind: "pending" } },
+      },
+    ],
+    links: [],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("img", { name: "Blau-Weiß-Gold" })[0],
+    ).toBeVisible();
+    const names = [
+      canvas.getAllByRole("link", { name: "KStV Rheno-Palatia Köln" })[0],
+      canvas.getAllByRole("link", { name: "Ortszirkel Kleeblatt Bonn" })[0],
+      canvas.getAllByText("KStV Zollern Tübingen")[0],
+    ];
+    const starts = names.map((name) => name.getBoundingClientRect().left);
+    await expect(new Set(starts).size).toBe(1);
   },
 };
 
