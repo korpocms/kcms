@@ -16,6 +16,7 @@ import {
   linkList,
   mark,
   marked,
+  recordRow,
   row,
   rowList,
   section,
@@ -110,7 +111,10 @@ export function OrgDataSection(props: {
       {props.rows.length > 0 && (
         <dl className={rowList}>
           {props.rows.map((entry) => (
-            <div key={entry.label} className={row}>
+            <div
+              key={entry.label}
+              className={isRecord(entry.value) ? recordRow : row}
+            >
               <dt className={term}>
                 <AtomText text={entry.label} font="body" color="muted" />
               </dt>
@@ -139,11 +143,15 @@ export function OrgDataSection(props: {
   );
 }
 
+function isRecord(entry: DataSectionRow["value"]): entry is DataSectionRecord {
+  return typeof entry !== "string" && "mark" in entry;
+}
+
 function rowValue(entry: DataSectionRow["value"]): ReactNode {
   if (typeof entry === "string") {
     return <AtomText text={entry} font="body" />;
   }
-  if ("mark" in entry) {
+  if (isRecord(entry)) {
     return (
       <div className={marked}>
         <div className={mark}>{recordMark(entry.mark)}</div>

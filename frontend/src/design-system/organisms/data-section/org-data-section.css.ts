@@ -32,6 +32,17 @@ export const row = style({
   borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
 });
 
+// The mark is higher than a line of text: the label stands level with the
+// name beside it. Stacked, the gap makes up for the mark reaching up, so it
+// keeps the usual distance below the label.
+export const recordRow = style([
+  row,
+  {
+    alignItems: "center",
+    rowGap: `calc(2 * ${vars.space.stack.tight})`,
+  },
+]);
+
 export const term = style({
   flex: `1 1 ${basis}`,
 });

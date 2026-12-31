@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
+import { narrow, wide } from "./org-data-section.stories.css.ts";
 import { OrgDataSection } from "./org-data-section.tsx";
 
 const meta = {
@@ -151,6 +152,45 @@ export const RecordValues: Story = {
     await expect(new Set(starts).size).toBe(1);
   },
 };
+
+/** Beside each other, the label stands level with the name. */
+export const RecordValuesWide: Story = {
+  args: RecordValues.args,
+  render: (args) => (
+    <div className={wide}>
+      <OrgDataSection {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const label = middle(canvas.getAllByText("Gastgeber")[0]);
+    const [name] = canvas.getAllByRole("link", {
+      name: "KStV Rheno-Palatia Köln",
+    });
+    await expect(Math.abs(label - middle(name))).toBeLessThan(1);
+  },
+};
+
+/** Stacked, the band keeps its distance from the label above it. */
+export const RecordValuesNarrow: Story = {
+  args: RecordValues.args,
+  render: (args) => (
+    <div className={narrow}>
+      <OrgDataSection {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const label = canvas.getAllByText("Gastgeber")[0].getBoundingClientRect();
+    const band = canvas
+      .getAllByRole("img", { name: "Blau-Weiß-Gold" })[0]
+      .getBoundingClientRect();
+    await expect(band.top - label.bottom).toBeGreaterThanOrEqual(3);
+  },
+};
+
+function middle(element: HTMLElement): number {
+  const box = element.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
 
 export const WithContent: Story = {
   args: {
