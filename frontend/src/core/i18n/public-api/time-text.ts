@@ -111,6 +111,13 @@ export function weekdayText(clock: ClockReading, words: TimeWords): string {
   return words.weekdays[clock.weekday] ?? "";
 }
 
+/** A day without its weekday: "16.01.2027". */
+export function dateText(
+  day: Pick<ClockReading, "day" | "month" | "year">,
+): string {
+  return `${pad(day.day)}.${pad(day.month)}.${day.year}`;
+}
+
 /** A day with its weekday: "Sa, 16.01.2027", compact "Sa, 16.01.". */
 export function dayText(
   clock: ClockReading,
