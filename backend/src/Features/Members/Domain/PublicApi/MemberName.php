@@ -14,5 +14,7 @@ final readonly class MemberName
         public string $name,
         /** Whether an account is linked to the member. */
         public bool $hasAccount = false,
+        /** Whether they left or died by today. */
+        public bool $isFormer = false,
     ) {}
 }

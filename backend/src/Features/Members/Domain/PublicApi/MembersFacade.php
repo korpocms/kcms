@@ -542,8 +542,9 @@ final class MembersFacade
         }
         $names = [];
         foreach ($members as $member) {
-            if ($includeFormer || !$service->isFormer($member)) {
-                $names[] = new MemberName($member->id, self::name($member), null !== $member->userRef);
+            $isFormer = $service->isFormer($member);
+            if ($includeFormer || !$isFormer) {
+                $names[] = new MemberName($member->id, self::name($member), null !== $member->userRef, $isFormer);
             }
         }
 
