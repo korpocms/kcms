@@ -104,6 +104,11 @@ export type AppUser = {
   readonly seesPhotos: boolean;
   /** Whether they may see the Korporationsverzeichnis: organizations.view. */
   readonly seesOrganizations: boolean;
+  /**
+   * Whether they may see memberships in other associations, at least
+   * their own: affiliations.own.view.
+   */
+  readonly seesAffiliations: boolean;
   /** Whether they may change the Korporationsverzeichnis: organizations.manage. */
   readonly managesOrganizations: boolean;
   /** Whether they may edit the public pages: website.edit. */

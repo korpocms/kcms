@@ -1,0 +1,75 @@
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type { AffiliationSaveOutcome } from "../domain/model/affiliations";
+import type { AffiliationsGateway } from "../domain/ports/affiliations-gateway";
+import type { components, operations } from "./affiliations-api-types";
+
+type Body<Operation extends keyof operations> =
+  operations[Operation]["requestBody"]["content"]["application/json"];
+type Schemas = components["schemas"];
+
+const FORBIDDEN = 403;
+const UNKNOWN_MEMBER = 1;
+const UNKNOWN_ORGANIZATION = 2;
+const ALREADY_AFFILIATED = 3;
+
+/**
+ * The AffiliationsGateway on the Affiliations operations of the API. A
+ * refused permission hides the section; a refused affiliation becomes
+ * its outcome; every other failure is passed on.
+ */
+export function createAffiliationsApiGateway(
+  rpc: RpcClient,
+): AffiliationsGateway {
+  return {
+    async profile(memberId, signal) {
+      const body: Body<"v1/affiliations.profile.get"> = { memberId };
+      const result = await rpc.call<Schemas["AffiliationsProfile"]>(
+        "v1/affiliations.profile.get",
+        body,
+        { signal },
+      );
+      if (result.kind === "success") {
+        return {
+          kind: "success",
+          data: { kind: "visible", profile: result.data },
+        };
+      }
+      if (result.kind === "serverError" && result.status === FORBIDDEN) {
+        return { kind: "success", data: { kind: "hidden" } };
+      }
+      return result;
+    },
+    async save(memberId, organizationId): Promise<AffiliationSaveOutcome> {
+      const body: Body<"v1/affiliations.save"> = { memberId, organizationId };
+      const result = await rpc.call<Schemas["AffiliationsProfile"]>(
+        "v1/affiliations.save",
+        body,
+      );
+      if (result.kind === "success") {
+        return { kind: "saved", profile: result.data };
+      }
+      if (result.kind === "serverError") {
+        switch (result.code) {
+          case UNKNOWN_MEMBER:
+            return { kind: "unknown-member" };
+          case UNKNOWN_ORGANIZATION:
+            return { kind: "unknown-organization" };
+          case ALREADY_AFFILIATED:
+            return { kind: "already-affiliated" };
+        }
+      }
+      return result;
+    },
+    async choices(signal) {
+      const body: Body<"v1/affiliations.choices"> = {};
+      const result = await rpc.call<Schemas["AffiliationsChoices"]>(
+        "v1/affiliations.choices",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.organizations }
+        : result;
+    },
+  };
+}

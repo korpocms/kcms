@@ -1,0 +1,34 @@
+import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+
+/**
+ * The texts of the Affiliations feature's profile section.
+ */
+export const affiliationsMessages = defineCatalog({
+  "de-DE": {
+    section: {
+      title: "Weitere Mitgliedschaften",
+      add: "Hinzufügen",
+      empty: "Noch keine weiteren Mitgliedschaften.",
+      loading: "Wird geladen …",
+      loadFailed: "Die weiteren Mitgliedschaften konnten nicht geladen werden.",
+    },
+    dialog: {
+      title: "Mitgliedschaft hinzufügen",
+      hint: "Eine Mitgliedschaft in einer anderen Korporation.",
+      organization: "Korporation",
+      organizationHint:
+        "Fehlt sie? Wer das Verzeichnis verwaltet, kann sie anlegen.",
+      choicesLoading: "Korporationen werden geladen …",
+      choicesFailed: "Die Korporationen konnten nicht geladen werden.",
+      missingOrganization: "Bitte wähle eine Korporation.",
+      unknownOrganization:
+        "Diese Korporation gibt es nicht mehr. Bitte wähle eine andere.",
+      alreadyAffiliated: "Diese Mitgliedschaft ist schon eingetragen.",
+      unknownMember: "Dieses Mitglied gibt es nicht mehr.",
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      submit: "Hinzufügen",
+      cancel: "Abbrechen",
+    },
+    saved: "Die Mitgliedschaft ist gespeichert.",
+  },
+});

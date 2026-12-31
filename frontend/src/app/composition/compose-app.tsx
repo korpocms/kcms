@@ -10,6 +10,9 @@ import { ActivityPermission } from "../../features/activity/domain/public-api/ac
 import { ActivityFacadeProvider } from "../../features/activity/presentation/entry/activity-facade-context";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
+import { createAffiliationsFacade } from "../../features/affiliations/domain/public-api/affiliations-facade";
+import { AffiliationsPermission } from "../../features/affiliations/domain/public-api/affiliations-permission";
+import { AffiliationsFacadeProvider } from "../../features/affiliations/presentation/entry/affiliations-facade-context";
 import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
 import { AssociationPermission } from "../../features/association/domain/public-api/association-permission";
 import { AssociationFacadeProvider } from "../../features/association/presentation/entry/association-facade-context";
@@ -76,6 +79,7 @@ export function composeApp(): ReactElement {
   const membersFacade = createMembersFacade(network.rpc);
   const kartellverbandFacade = createKartellverbandFacade(network.rpc);
   const bierfamilieFacade = createBierfamilieFacade(network.rpc);
+  const affiliationsFacade = createAffiliationsFacade(network.rpc);
   const notfallkontakteFacade = createNotfallkontakteFacade(network.rpc);
   const semestersFacade = createSemestersFacade(network.rpc);
   const registrationFacade = createRegistrationFacade(network.rpc);
@@ -160,6 +164,9 @@ export function composeApp(): ReactElement {
             seesOrganizations: session.permissions.includes(
               OrganizationsPermission.View,
             ),
+            seesAffiliations: session.permissions.includes(
+              AffiliationsPermission.OwnView,
+            ),
             managesOrganizations: session.permissions.includes(
               OrganizationsPermission.Manage,
             ),
@@ -230,11 +237,15 @@ export function composeApp(): ReactElement {
                                           <ChargierenFacadeProvider
                                             facade={chargierenFacade}
                                           >
-                                            <App
-                                              router={router}
-                                              readCache={readCache}
-                                              colorScheme={colorScheme}
-                                            />
+                                            <AffiliationsFacadeProvider
+                                              facade={affiliationsFacade}
+                                            >
+                                              <App
+                                                router={router}
+                                                readCache={readCache}
+                                                colorScheme={colorScheme}
+                                              />
+                                            </AffiliationsFacadeProvider>
                                           </ChargierenFacadeProvider>
                                         </OrganizationsFacadeProvider>
                                       </WebsiteFacadeProvider>
