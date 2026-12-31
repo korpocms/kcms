@@ -201,3 +201,37 @@ export const WithCount: Story = {
     await expect(canvas.getAllByText("13 Personen")).toHaveLength(2);
   },
 };
+
+const onDelete = fn();
+
+export const WithMenu: Story = {
+  args: {
+    title: "125. Stiftungsfest",
+    description: "Sa, 15.05.2027, 19 Uhr s.t.",
+    primaryAction: undefined,
+    secondaryActions: [{ label: "Bearbeiten", onPress: fn() }],
+    menu: {
+      label: "Aktionen für 125. Stiftungsfest",
+      groups: [
+        [
+          {
+            id: "delete",
+            label: "Löschen",
+            onAction: onDelete,
+            appearance: "danger",
+          },
+        ],
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Aktionen für 125. Stiftungsfest",
+    });
+    await userEvent.click(trigger);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Löschen" }),
+    );
+    await expect(onDelete).toHaveBeenCalledTimes(1);
+  },
+};

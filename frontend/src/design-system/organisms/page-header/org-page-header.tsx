@@ -4,7 +4,7 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomBackButton } from "../../atoms/back-button/atom-back-button.tsx";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../atoms/button/state/button-state.ts";
-import type { MenuAction } from "../../atoms/menu/atom-menu.tsx";
+import { AtomMenu, type MenuAction } from "../../atoms/menu/atom-menu.tsx";
 import { AtomSplitButton } from "../../atoms/split-button/atom-split-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.tsx";
@@ -72,6 +72,10 @@ export type PageHeaderProps = {
   readonly primaryAction?: PageHeaderAction;
   readonly secondaryActions?: readonly PageHeaderAction[];
   readonly controls?: ReactNode;
+  readonly menu?: {
+    readonly label: string;
+    readonly groups: readonly (readonly MenuAction[])[];
+  };
 };
 
 /**
@@ -88,7 +92,10 @@ export type PageHeaderProps = {
  * first-level heading itself. The primary action is the one main
  * action of the page; secondary actions come before it. Labels must be
  * unique among the actions. controls, such as a view switch, sit at the
- * end of the row before the actions.
+ * end of the row before the actions. menu holds the actions that are
+ * rarely needed or destroy, such as "Löschen", behind an ellipsis at the
+ * end; its label, such as "Aktionen für Weihnachtskneipe", is for
+ * assistive technology.
  */
 export function OrgPageHeader(
   props: PageHeaderProps & { readonly person?: ReactNode },
@@ -148,7 +155,8 @@ export function OrgPageHeader(
         </div>
         {(props.primaryAction !== undefined ||
           secondaryActions.length > 0 ||
-          props.controls !== undefined) && (
+          props.controls !== undefined ||
+          props.menu !== undefined) && (
           <div className={actions}>
             {props.controls}
             {secondaryActions.map((action) => (
@@ -160,6 +168,9 @@ export function OrgPageHeader(
             ))}
             {props.primaryAction !== undefined && (
               <HeaderAction action={props.primaryAction} appearance="primary" />
+            )}
+            {props.menu !== undefined && (
+              <AtomMenu label={props.menu.label} groups={props.menu.groups} />
             )}
           </div>
         )}
