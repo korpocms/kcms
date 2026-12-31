@@ -18,6 +18,7 @@ import {
   appNavigation,
   menuBadgeLabel,
   type NavigationPath,
+  type SubpagePath,
   resultHref,
   searchViewHref,
   showsPage,
@@ -52,8 +53,10 @@ export function ShellRoute(): ReactElement {
       replace: true,
     });
   });
-  const isCurrent = (path: NavigationPath, fuzzy: boolean): boolean =>
-    matchRoute({ to: path, fuzzy }) !== false;
+  const isCurrent = (
+    path: NavigationPath | SubpagePath,
+    fuzzy: boolean,
+  ): boolean => matchRoute({ to: path, fuzzy }) !== false;
   const signOutNow = (): void => {
     void signOut();
   };

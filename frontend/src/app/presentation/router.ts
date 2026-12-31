@@ -11,6 +11,7 @@ import { afterLogin, appReturnAddress, returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
 import { ChargenRoute } from "./chargen-route";
+import { ChargierenDateRoute } from "./chargieren-route";
 import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
@@ -80,6 +81,8 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may enter and change Chargiertermine: chargieren.manage. */
+  readonly managesChargieren: boolean;
   /** Whether they may read the technical log: activity.log.read. */
   readonly readsTechnicalLog: boolean;
   /** Whether they may see the Health page: system.health.read. */
@@ -290,6 +293,16 @@ const eventRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/events/$slug",
   component: EventRoute,
+});
+
+/**
+ * The page of one Chargiertermin (PRD 016). It has no navigation entry;
+ * the Veranstaltungen lead to it.
+ */
+const chargierenDateRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/chargieren/$slug",
+  component: ChargierenDateRoute,
 });
 
 /**
@@ -597,6 +610,7 @@ const routeTree = rootRoute.addChildren([
     directoryPersonRoute,
     eventsRoute,
     eventRoute,
+    chargierenDateRoute,
     semesterRoute,
     chargenRoute,
     circularsRoute,

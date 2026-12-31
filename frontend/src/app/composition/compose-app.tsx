@@ -19,6 +19,9 @@ import { CircularsFacadeProvider } from "../../features/circulars/presentation/e
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
+import { createChargierenFacade } from "../../features/chargieren/domain/public-api/chargieren-facade";
+import { ChargierenPermission } from "../../features/chargieren/domain/public-api/chargieren-permission";
+import { ChargierenFacadeProvider } from "../../features/chargieren/presentation/entry/chargieren-facade-context";
 import { createOrganizationsFacade } from "../../features/organizations/domain/public-api/organizations-facade";
 import { OrganizationsPermission } from "../../features/organizations/domain/public-api/organizations-permission";
 import { OrganizationsFacadeProvider } from "../../features/organizations/presentation/entry/organizations-facade-context";
@@ -78,6 +81,7 @@ export function composeApp(): ReactElement {
   const birthdaysFacade = createBirthdaysFacade(network.rpc);
   const eventsFacade = createEventsFacade(network.rpc);
   const filesFacade = createFilesFacade(network.rpc);
+  const chargierenFacade = createChargierenFacade(network.rpc);
   const organizationsFacade = createOrganizationsFacade(network.rpc);
   const websiteFacade = createWebsiteFacade(network.rpc);
   const photosFacade = createPhotosFacade(network.rpc);
@@ -144,6 +148,9 @@ export function composeApp(): ReactElement {
             ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
             seesPhotos: session.permissions.includes(PhotosPermission.View),
+            managesChargieren: session.permissions.includes(
+              ChargierenPermission.Manage,
+            ),
             seesOrganizations: session.permissions.includes(
               OrganizationsPermission.View,
             ),
@@ -214,11 +221,15 @@ export function composeApp(): ReactElement {
                                         <OrganizationsFacadeProvider
                                           facade={organizationsFacade}
                                         >
-                                          <App
-                                            router={router}
-                                            readCache={readCache}
-                                            colorScheme={colorScheme}
-                                          />
+                                          <ChargierenFacadeProvider
+                                            facade={chargierenFacade}
+                                          >
+                                            <App
+                                              router={router}
+                                              readCache={readCache}
+                                              colorScheme={colorScheme}
+                                            />
+                                          </ChargierenFacadeProvider>
                                         </OrganizationsFacadeProvider>
                                       </WebsiteFacadeProvider>
                                     </OmnisearchFacadeProvider>

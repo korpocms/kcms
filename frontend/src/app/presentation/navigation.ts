@@ -57,6 +57,9 @@ export type NavigationUser = {
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
+/** A page without an entry of its own that belongs to another entry. */
+export type SubpagePath = "/chargieren/$slug";
+
 /**
  * Whether the user may use a page, so the navigation leads there. The API
  * enforces the permissions; this only spares links to pages they cannot use.
@@ -321,7 +324,10 @@ export function appNavigation(
     readonly users: string;
     readonly general: string;
   },
-  isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
+  isCurrent: (
+    path: NavigationPath | SubpagePath,
+    includingSubpages: boolean,
+  ) => boolean,
   openRegistrations: number | undefined,
   shows: (path: NavigationPath) => boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
@@ -363,7 +369,9 @@ export function appNavigation(
       label: labels.events,
       href: "/app/events",
       glyph: glyphs.calendar,
-      isCurrent: isCurrent("/events", true),
+      // The Veranstaltungen lead to the Chargiertermine.
+      isCurrent:
+        isCurrent("/events", true) || isCurrent("/chargieren/$slug", true),
     },
     ...page(labels.photos, "/fotos").map((item) => ({
       ...item,

@@ -193,4 +193,16 @@ describe("appNavigation", () => {
     const shown = manageItems({ ...BOARD, managesOrganizations: true });
     expect(shown.indexOf("Korporationen")).toBe(shown.indexOf("Semester") + 1);
   });
+
+  it("keeps the Veranstaltungen current on the page of a Chargiertermin", () => {
+    const current = appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      (path) => path === "/chargieren/$slug",
+      undefined,
+      (path) => showsPage(MEMBER, path),
+    ).filter((entry) => "isCurrent" in entry && entry.isCurrent);
+    expect(current.map((entry) => entry.label)).toEqual(["Veranstaltungen"]);
+  });
 });

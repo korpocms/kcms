@@ -163,6 +163,9 @@ export const appMessages = defineCatalog({
       photoCount: (count: number): string =>
         count === 1 ? "1 Foto" : `${count} Fotos`,
     },
+    events: {
+      newChargierenDate: "Neuer Chargiertermin",
+    },
     semester: {
       period: (from: string, to: string): string => `${from} – ${to}`,
       chargen: "Chargen",
