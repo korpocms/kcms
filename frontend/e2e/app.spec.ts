@@ -442,6 +442,58 @@ test("the administrator shares a PDF in the Dateiablage", async ({ page }) => {
   expect((await download).suggestedFilename()).toBe("Convent.pdf");
 });
 
+test("the administrator sends a Rundbrief to a new Verteiler", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/app/login");
+  await logIn(page);
+  await expect(
+    page.getByRole("button", { name: /Profil und Einstellungen/ }),
+  ).toBeVisible();
+  await page.goto("/app/manage/distribution-lists");
+
+  await page.getByRole("button", { name: "Verteiler anlegen" }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Aktivenpost");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  // Creating goes on to the rules, which must take clicks right away.
+  const rules = page.getByRole("dialog", { name: "Regeln für Aktivenpost" });
+  await rules.getByRole("combobox", { name: "Fux" }).selectOption("Immer");
+  await rules.getByRole("button", { name: "Speichern" }).click();
+  await expect(rules).toHaveCount(0);
+
+  const record = page.getByRole("region", { name: "Aktivenpost" });
+  await expect(record.getByText("1 Mitglied", { exact: true })).toBeVisible();
+  await expect(
+    record.getByRole("list", { name: "Mitglieder" }).getByRole("listitem"),
+  ).toHaveText(/Bea Beispiel.*Status Fux/);
+
+  await page.goto("/app/circulars");
+  await page.getByLabel("Betreff").fill("Einladung zum Convent");
+  await page.getByLabel("Nachricht").fill("Liebe Füxe, kommt vorbei.");
+  await page.getByText("An einen Verteiler", { exact: true }).click();
+  await page.getByText("Aktivenpost", { exact: true }).click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Rundbrief senden" }).click();
+  await page.getByRole("button", { name: "An 1 Person senden" }).click();
+  await expect(
+    page.getByText("Rundbrief an 1 Person gesendet.").first(),
+  ).toBeVisible();
+
+  const search = await request.get(
+    `${MAILPIT_API}/search?query=${encodeURIComponent('subject:"Einladung zum Convent"')}`,
+  );
+  const mails: { messages: { Bcc: { Address: string }[] }[] } =
+    await search.json();
+  expect(mails.messages).toHaveLength(1);
+  expect(mails.messages[0]?.Bcc).toEqual([
+    expect.objectContaining({
+      Address: expect.stringMatching(/^bea-\d+@example\.org$/),
+    }),
+  ]);
+});
+
 test("the global search opens a member, explaining a mistyped query", async ({
   page,
 }) => {
