@@ -156,3 +156,18 @@ export const Card: Story = {
     ).toHaveAttribute("href", "#anna");
   },
 };
+
+/** The name of a card that matters less than those around it. */
+export const CardQuiet: Story = {
+  args: {
+    appearance: "card",
+    label: "Anna Berg",
+    href: "#anna",
+    isQuiet: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Anna Berg" })[0],
+    ).toBeVisible();
+  },
+};

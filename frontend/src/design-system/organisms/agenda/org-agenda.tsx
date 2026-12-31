@@ -23,7 +23,8 @@ import {
  * title that links to its page, lines such as time and place, and
  * badges in a column at the end. isStruck crosses the title
  * out, such as when it is called off; isMuted sets it back, such as when
- * it is past; isSelected marks the entry open beside the agenda, such as
+ * it is past; isQuiet mutes its title, so it stays behind the entries
+ * around it, such as a date elsewhere; isSelected marks the entry open beside the agenda, such as
  * in a record panel. The whole entry opens it. With onOpen, a plain click
  * opens the entry in place, such as in a panel, instead of following the
  * link.
@@ -41,6 +42,7 @@ export type AgendaEntry = {
   }[];
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
+  readonly isQuiet?: boolean;
   readonly isSelected?: boolean;
   readonly onOpen?: () => void;
 };
@@ -98,6 +100,7 @@ export function OrgAgenda(props: {
                 href={item.href}
                 appearance="card"
                 isStruck={item.isStruck}
+                isQuiet={item.isQuiet}
                 isSelected={item.isSelected}
               />
               {item.lines.map((line) => (
