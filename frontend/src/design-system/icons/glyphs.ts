@@ -47,6 +47,7 @@ import {
   Phone,
   Plus,
   Search,
+  Server,
   ShieldCheck,
   SlidersHorizontal,
   Star,
@@ -110,6 +111,7 @@ export const glyphs: {
   readonly home: IconGlyph;
   readonly people: IconGlyph;
   readonly sliders: IconGlyph;
+  readonly server: IconGlyph;
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
   readonly expand: IconGlyph;
@@ -168,6 +170,7 @@ export const glyphs: {
   home: glyph("home", House),
   people: glyph("people", Users),
   sliders: glyph("sliders", SlidersHorizontal),
+  server: glyph("server", Server),
   menu: glyph("menu", Menu),
   close: glyph("close", X),
   expand: glyph("expand", Maximize2),
