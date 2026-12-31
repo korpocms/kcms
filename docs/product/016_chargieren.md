@@ -32,9 +32,9 @@ location, a dress code, and a host from the register "Korporationen"
 (PRD 015). Members sign up for the Chargenabordnung themselves,
 also afterwards; whoever manages Chargiertermine adds and removes
 participants. Chargiertermine appear on the page "Veranstaltungen"
-beside the events, with a filter, in the Werdegang of every
-participant, on the page of the host, and in the personal calendar
-feed of their participants only.
+beside the events, with a filter, and on the page of the host. The
+start page, the personal calendar feed, and the synced calendar show
+them to their participants only.
 
 ## Solution Details
 
@@ -43,9 +43,10 @@ feed of their participants only.
 A Chargiertermin has:
 
 - a name, required, such as "125. Stiftungsfest";
-- a date, required;
+- a date, required, always a single day;
 - a start time, optional; without one, it is an all-day entry in the
-  calendar and the feed;
+  calendar and the feed, and with one it lasts until the end of the
+  day;
 - a location, optional;
 - a dress code, optional;
 - a host, optional, picked from the register.
@@ -70,8 +71,11 @@ changing, cancelling, and deleting them, and adding and removing
 participants, needs **Chargiertermine verwalten**, which includes
 seeing them. No account holds either by default.
 
-Whoever sees a Chargiertermin sees the name of its host. The host links
-to its page in the register only for those who may see the register.
+Whoever sees a Chargiertermin sees the name of its host and the names
+of its participants. The host links to its page in the register only
+for those who may see the register, a participant to their profile only
+for those who may see members. Whoever manages Chargiertermine picks
+hosts and participants by name without either permission.
 
 ### Everyone who sees a Chargiertermin can sign up
 
@@ -81,9 +85,13 @@ up works for past dates as well, without a time limit, so members can
 record afterwards where they went. Only attendance is recorded, not the
 position in the Chargenabordnung.
 
+Signing up needs an account linked to a member. Nobody signs up for a
+cancelled Chargiertermin; those already signed up can still sign off.
+
 Whoever manages Chargiertermine adds any member as participant and
 removes participants. Members remove themselves also when someone else
-added them.
+added them. A member who left stays recorded; a deleted member
+disappears from every Chargiertermin.
 
 ### Chargiertermine appear on "Veranstaltungen"
 
@@ -97,8 +105,8 @@ to sign up, without leaving the page.
 ### New Chargiertermine start from the button for new events
 
 Dates are mostly entered in a burst before a semester, so a new event
-must stay a single click. For those who may manage both, "Neue
-Veranstaltung" becomes a split button, as in Material 3 or shadcn/ui:
+must stay a single click. For those who may manage both, "Neuer
+Termin" becomes a split button, as in Material 3 or shadcn/ui:
 its main part still starts an event with one click, and its arrow part
 opens a menu with "Neuer Chargiertermin". The design system gains the
 split button for this. Those who may
@@ -108,25 +116,28 @@ A new Chargiertermin starts without a time.
 Choosing a day in the calendar still starts an event only. Starting a
 Chargiertermin from a day is left for a later revision of the calendar.
 
-### Participation enters the Werdegang
-
-Every participant's Werdegang (PRD 005) shows each Chargiertermin they
-took part in as a step, such as "Chargiert: 125. Stiftungsfest, KStV
-Rheno-Guestphalia Münster", with Chargieren as its source.
-
-A cancelled Chargiertermin leaves the Werdegang; its participants stay
-recorded, so its steps return when the cancellation is taken back. The
-steps show only to those who may see Chargiertermine, like every
-section of another feature checks its own permission; everyone else
-sees the rest of the Werdegang.
-
 ### The host's page lists the visits
 
 The page of an organization in the register shows, for those who may
 see Chargiertermine, every Chargiertermin it hosted with its number of
-participants, newest first, under "Unsere Besuche".
+participants, newest first, under "Unsere Besuche". Cancelled ones are
+listed too and are recognizable as cancelled.
 
-### Only participants get Chargiertermine in their feed
+### The start page shows the own Chargiertermine
+
+The card "Nächste Termine" on the start page
+([PRD 005](005_member_administration.md#the-start-page-shows-what-is-coming-and-what-is-left-to-do))
+lists the coming Chargiertermine the member is signed up for among the
+events, ordered by date, set apart from them and marked "du chargierst
+mit". The card does not grow for them, so a Chargiertermin takes the
+place of a later event.
+
+The Zeitstrahl of the start page shows the Chargiertermine the member
+is signed up for as well, past and coming, under the same rules. Other
+Chargiertermine appear in neither. The pages of the semesters show
+none, since they describe the own Verbindung's semester.
+
+### Only participants get Chargiertermine in their calendar
 
 The personal calendar feed (PRD 007) contains a Chargiertermin only for
 the members signed up for it, including those added by someone else.
@@ -134,6 +145,10 @@ Removing a participant or signing off removes the date from their feed
 on its next refresh; a cancelled Chargiertermin stays in the feed with
 "Abgesagt: " before its name. The feed still contains only what its
 account may see. The public feed never contains Chargiertermine.
+
+Devices that sync the calendar
+([PRD 007](007_events.md#devices-sync-the-calendar)) get the same
+Chargiertermine as the personal feed, under the same rules.
 
 ## Alternative Solutions Considered
 
@@ -158,11 +173,15 @@ account may see. The public feed never contains Chargiertermine.
 -   Chargiertermine with the fields above, cancellation, and deletion.
 -   Signing up and signing off, also afterwards, and participants
     managed by whoever manages Chargiertermine.
--   Chargiertermine on "Veranstaltungen", in the Werdegang, on the
-    host's page, and in the personal feed of participants.
+-   Chargiertermine on "Veranstaltungen" and on the host's page, and
+    for their participants on the start page with its Zeitstrahl, in the
+    personal feed, and in the synced calendar.
+-   Later: participation in the Werdegang (PRD 005), so a profile says
+    where its member chargierte.
 -   Not included: chargieren at the own events, positions in the
-    Chargenabordnung, reminders, and a Chargierkalender to print or
-    send.
+    Chargenabordnung, reminders, a Chargierkalender to print or send,
+    Chargiertermine of several days, and Chargiertermine in the global
+    search and on the pages of the semesters.
 
 ## Deferred to TDD
 
@@ -173,5 +192,7 @@ account may see. The public feed never contains Chargiertermine.
 -   The personal feed and the page "Veranstaltungen" with
     Chargiertermine; cancellation and page addresses as for events:
     [ADR 038](../architecture/adr/038_events_and_calendar_feeds.md).
--   Werdegang steps and missing or restricted Chargiertermine:
+-   Chargiertermine in the synced calendar:
+    [ADR 046](../architecture/adr/046_contacts_sync.md).
+-   Missing or restricted Chargiertermine:
     [ADR 039](../architecture/adr/039_hidden_records_answer_as_missing.md).
