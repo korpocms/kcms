@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class AffiliationInputHydrator
 {
-    private const array PROPERTIES = ['memberId', 'organizationId', 'steps'];
+    private const array PROPERTIES = ['id', 'memberId', 'organizationId', 'endedIn', 'steps'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -51,6 +51,23 @@ final class AffiliationInputHydrator
                 $violations[] = new RequestViolation($pointer.'/'.str_replace(['~', '/'], ['~0', '~1'], (string) $key), 'is not an allowed property');
                 $valid = false;
             }
+        }
+
+        $idValue = null;
+        if (array_key_exists('id', $input)) {
+            if (is_string($input['id'])) {
+                $idValue = $input['id'];
+                if (mb_strlen($idValue) > 36) {
+                    $violations[] = new RequestViolation($pointer.'/id', 'must be at most 36 characters long');
+                    $valid = false;
+                }
+            } elseif (null !== $input['id']) {
+                $violations[] = new RequestViolation($pointer.'/id', 'must be a string or null');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/id', 'is required');
+            $valid = false;
         }
 
         $memberIdValue = null;
@@ -95,6 +112,23 @@ final class AffiliationInputHydrator
             $valid = false;
         }
 
+        $endedInValue = null;
+        if (array_key_exists('endedIn', $input)) {
+            if (is_string($input['endedIn'])) {
+                $endedInValue = $input['endedIn'];
+                if (1 !== preg_match('/^[0-9]{4}[SW]$/u', $endedInValue)) {
+                    $violations[] = new RequestViolation($pointer.'/endedIn', 'must match the pattern ^[0-9]{4}[SW]$');
+                    $valid = false;
+                }
+            } elseif (null !== $input['endedIn']) {
+                $violations[] = new RequestViolation($pointer.'/endedIn', 'must be a string or null');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/endedIn', 'is required');
+            $valid = false;
+        }
+
         $stepsValue = null;
         if (array_key_exists('steps', $input)) {
             if (is_array($input['steps']) && array_is_list($input['steps'])) {
@@ -127,8 +161,10 @@ final class AffiliationInputHydrator
         }
 
         return new AffiliationInput(
+            id: $idValue,
             memberId: $memberIdValue,
             organizationId: $organizationIdValue,
+            endedIn: $endedInValue,
             steps: $stepsValue,
         );
     }

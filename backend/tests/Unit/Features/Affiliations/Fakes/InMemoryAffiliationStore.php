@@ -9,6 +9,7 @@ use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RemoveFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 
@@ -46,6 +47,16 @@ final class InMemoryAffiliationStore implements AffiliationStore
             return ReplaceFailure::AlreadyAffiliated;
         }
         $this->affiliations[$affiliation->id] = $affiliation;
+
+        return null;
+    }
+
+    public function remove(string $id): ?RemoveFailure
+    {
+        if ($this->isUnavailable) {
+            return RemoveFailure::DatabaseFailed;
+        }
+        unset($this->affiliations[$id]);
 
         return null;
     }

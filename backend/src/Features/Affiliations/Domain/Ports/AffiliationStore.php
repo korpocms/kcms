@@ -30,6 +30,12 @@ interface AffiliationStore
     public function replace(Affiliation $affiliation): ?ReplaceFailure;
 
     /**
+     * Deletes the affiliation with its steps, if there is one.
+     */
+    #[\NoDiscard]
+    public function remove(string $id): ?RemoveFailure;
+
+    /**
      * Deletes every affiliation of the member with its steps.
      */
     #[\NoDiscard]

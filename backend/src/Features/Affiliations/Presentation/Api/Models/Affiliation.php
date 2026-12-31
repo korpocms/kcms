@@ -17,6 +17,7 @@ final readonly class Affiliation implements \JsonSerializable
     public function __construct(
         public string $id,
         public AffiliationOrganization $organization,
+        public ?string $endedIn,
         public array $steps,
     ) {}
 
@@ -25,6 +26,7 @@ final readonly class Affiliation implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->organization = $this->organization;
+        $data->endedIn = $this->endedIn;
         $data->steps = $this->steps;
 
         return $data;

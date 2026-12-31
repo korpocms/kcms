@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Kcms\Features\Affiliations\Domain\Internal;
 
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\Semester;
 use Kcms\Features\Affiliations\Domain\Model\Step;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure as StoreRefersToFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RemoveFailure as StoreRemoveFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 
@@ -46,24 +48,51 @@ final readonly class AffiliationService
     }
 
     /**
+     * Adds an affiliation, or changes the member's one with the ID, which
+     * keeps it.
+     *
      * @param list<Step> $steps
      */
     #[\NoDiscard]
-    public function add(string $memberId, string $organizationId, array $steps): ?AddFailure
+    public function save(?string $id, string $memberId, string $organizationId, ?Semester $endedIn, array $steps): ?SaveFailure
     {
         if (count($steps) > Affiliation::MAX_STEPS) {
-            return AddFailure::TooManySteps;
+            return SaveFailure::TooManySteps;
         }
-        $id = Uuid::generate();
+        if (null !== $id) {
+            $belongs = $this->belongsTo($memberId, $id);
+            if (true !== $belongs) {
+                return $belongs instanceof AffiliationsOfFailure ? SaveFailure::DatabaseFailed : SaveFailure::UnknownAffiliation;
+            }
+        }
+        $id ??= Uuid::generate();
         if ($id instanceof GenerateUuidFailure) {
-            return AddFailure::RandomnessFailed;
+            return SaveFailure::RandomnessFailed;
+        }
+        $affiliation = new Affiliation($id, $memberId, $organizationId, $steps, $endedIn);
+        if ($affiliation->hasStepAfterEnd()) {
+            return SaveFailure::StepAfterEnd;
         }
 
-        return match ($this->store->replace(new Affiliation($id, $memberId, $organizationId, $steps))) {
+        return match ($this->store->replace($affiliation)) {
             null => null,
-            ReplaceFailure::AlreadyAffiliated => AddFailure::AlreadyAffiliated,
-            ReplaceFailure::DatabaseFailed => AddFailure::DatabaseFailed,
+            ReplaceFailure::AlreadyAffiliated => SaveFailure::AlreadyAffiliated,
+            ReplaceFailure::DatabaseFailed => SaveFailure::DatabaseFailed,
         };
+    }
+
+    /**
+     * Deletes the member's affiliation with the ID.
+     */
+    #[\NoDiscard]
+    public function remove(string $memberId, string $id): ?RemoveFailure
+    {
+        $belongs = $this->belongsTo($memberId, $id);
+        if (true !== $belongs) {
+            return $belongs instanceof AffiliationsOfFailure ? RemoveFailure::DatabaseFailed : RemoveFailure::UnknownAffiliation;
+        }
+
+        return $this->store->remove($id) instanceof StoreRemoveFailure ? RemoveFailure::DatabaseFailed : null;
     }
 
     /**
@@ -85,5 +114,20 @@ final readonly class AffiliationService
         $refers = $this->store->refersTo($organizationId);
 
         return $refers instanceof StoreRefersToFailure ? RefersToFailure::DatabaseFailed : $refers;
+    }
+
+    /**
+     * Whether the affiliation is one of the member's. The caller's
+     * permission was decided for this member, so without the check it would
+     * reach the affiliations of every other one.
+     */
+    #[\NoDiscard]
+    private function belongsTo(string $memberId, string $id): AffiliationsOfFailure|bool
+    {
+        $affiliations = $this->affiliationsOf($memberId);
+
+        return $affiliations instanceof AffiliationsOfFailure
+            ? $affiliations
+            : array_any($affiliations, static fn (Affiliation $affiliation): bool => $affiliation->id === $id);
     }
 }

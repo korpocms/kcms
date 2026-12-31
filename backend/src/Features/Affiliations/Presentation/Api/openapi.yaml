@@ -36,9 +36,9 @@ paths:
   /v1/affiliations.save:
     post:
       operationId: v1/affiliations.save
-      summary: Record a member's membership in another association.
+      summary: Record or change a member's membership in another association.
       description: >-
-        Records that the member belongs to the organization, with the steps of the membership, which are kept by semester. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+        Records that the member belongs to the organization, with the steps of the membership, which are kept by semester, or changes the member's affiliation with the ID, which keeps it. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
       requestBody:
         required: true
         content:
@@ -60,7 +60,39 @@ paths:
           $ref: "#/components/responses/AffiliationsForbiddenOrNotPermitted"
         "422":
           description: >-
-            AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownOrganization: the register has no organization with the ID. AlreadyAffiliated: the member already has a membership in the organization.
+            AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownOrganization: the register has no organization with the ID. AlreadyAffiliated: the member already has another membership in the organization. UnknownAffiliation: the member has no affiliation with the ID, also if another member has. StepAfterEnd: a step lies after the semester the membership ended in; one in the same semester does not.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/affiliations.remove:
+    post:
+      operationId: v1/affiliations.remove
+      summary: Delete a member's membership in another association.
+      description: >-
+        Deletes the member's affiliation with its steps. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliationReference"
+      responses:
+        "200":
+          description: The section without the affiliation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliationsProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AffiliationsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownAffiliation: the member has no affiliation with the ID, also if another member has.
           content:
             application/problem+json:
               schema:
@@ -146,10 +178,14 @@ components:
         - 1
         - 2
         - 3
+        - 4
+        - 5
       x-enum-varnames:
         - UnknownMember
         - UnknownOrganization
         - AlreadyAffiliated
+        - UnknownAffiliation
+        - StepAfterEnd
     AffiliationsReference:
       type: object
       description: Names the member whose affiliations to load.
@@ -161,10 +197,32 @@ components:
       required:
         - memberId
       additionalProperties: false
+    AffiliationReference:
+      type: object
+      description: Names an affiliation of a member.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberId
+        - id
+      additionalProperties: false
     AffiliationInput:
       type: object
       description: The membership to record.
       properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The member's affiliation to change, or null for a new one.
+          maxLength: 36
         memberId:
           type: string
           minLength: 1
@@ -174,6 +232,12 @@ components:
           description: The organization of the register.
           minLength: 1
           maxLength: 36
+        endedIn:
+          type:
+            - string
+            - "null"
+          description: The semester the membership ended in, as in AffiliationStep, or null while it lasts.
+          pattern: "^[0-9]{4}[SW]$"
         steps:
           type: array
           description: The steps of the membership in any order; those of the same semester keep theirs.
@@ -181,8 +245,10 @@ components:
           items:
             $ref: "#/components/schemas/AffiliationStep"
       required:
+        - id
         - memberId
         - organizationId
+        - endedIn
         - steps
       additionalProperties: false
     AffiliationsProfile:
@@ -209,6 +275,11 @@ components:
           type: string
         organization:
           $ref: "#/components/schemas/AffiliationOrganization"
+        endedIn:
+          type:
+            - string
+            - "null"
+          description: The semester the membership ended in, as in AffiliationStep, or null while it lasts.
         steps:
           type: array
           description: By semester; those of the same semester in the order they were entered.
@@ -217,6 +288,7 @@ components:
       required:
         - id
         - organization
+        - endedIn
         - steps
       additionalProperties: false
     AffiliationStep:

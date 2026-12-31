@@ -19,6 +19,7 @@ use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\OfOrganizationFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RemoveFailure;
 use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 use Psr\Log\LoggerInterface;
@@ -75,8 +76,8 @@ final readonly class SqlAffiliationStore implements AffiliationStore
             $written = $this->persistence->executeStatement('DELETE FROM affiliations_affiliation WHERE id = ?', [$affiliation->id]);
             if (!$written instanceof ExecuteStatementFailure) {
                 $written = $this->persistence->executeStatement(
-                    'INSERT INTO affiliations_affiliation (id, member_id, organization_id) VALUES (?, ?, ?)',
-                    [$affiliation->id, $affiliation->memberId, $affiliation->organizationId],
+                    'INSERT INTO affiliations_affiliation (id, member_id, organization_id, ended_in) VALUES (?, ?, ?, ?)',
+                    [$affiliation->id, $affiliation->memberId, $affiliation->organizationId, $affiliation->endedIn?->value],
                 );
             }
             foreach ($affiliation->steps as $position => $step) {
@@ -108,6 +109,20 @@ final readonly class SqlAffiliationStore implements AffiliationStore
                 $this->rollBack($connection);
             }
         }
+    }
+
+    #[\NoDiscard]
+    public function remove(string $id): ?RemoveFailure
+    {
+        // The foreign key deletes the steps.
+        $removed = $this->persistence->executeStatement('DELETE FROM affiliations_affiliation WHERE id = ?', [$id]);
+        if ($removed instanceof ExecuteStatementFailure) {
+            $this->logger->error('Affiliation not deleted', ['failure' => $removed]);
+
+            return RemoveFailure::DatabaseFailed;
+        }
+
+        return null;
     }
 
     #[\NoDiscard]

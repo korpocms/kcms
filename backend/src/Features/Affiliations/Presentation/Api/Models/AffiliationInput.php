@@ -15,16 +15,20 @@ final readonly class AffiliationInput implements \JsonSerializable
      * @param list<AffiliationStep> $steps
      */
     public function __construct(
+        public ?string $id,
         public string $memberId,
         public string $organizationId,
+        public ?string $endedIn,
         public array $steps,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
+        $data->id = $this->id;
         $data->memberId = $this->memberId;
         $data->organizationId = $this->organizationId;
+        $data->endedIn = $this->endedIn;
         $data->steps = $this->steps;
 
         return $data;

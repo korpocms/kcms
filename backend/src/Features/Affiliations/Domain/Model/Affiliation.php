@@ -7,7 +7,8 @@ namespace Kcms\Features\Affiliations\Domain\Model;
 /**
  * A member's membership in another association. The member and the
  * organization are references to the features that own them; a member has
- * at most one affiliation per organization.
+ * at most one affiliation per organization. endedIn is the semester it ended
+ * in, or null while it lasts.
  */
 final readonly class Affiliation
 {
@@ -29,5 +30,15 @@ final readonly class Affiliation
     ) {
         usort($steps, static fn (Step $a, Step $b): int => $a->semester->isAfter($b->semester) <=> $b->semester->isAfter($a->semester));
         $this->steps = $steps;
+    }
+
+    /**
+     * Whether a step lies after the end; one in the same semester does not.
+     */
+    public function hasStepAfterEnd(): bool
+    {
+        $endedIn = $this->endedIn;
+
+        return null !== $endedIn && array_any($this->steps, static fn (Step $step): bool => $step->semester->isAfter($endedIn));
     }
 }

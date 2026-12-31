@@ -41,6 +41,7 @@ final class AffiliationsModel
                 static fn (AffiliationView $affiliation): Affiliation => new Affiliation(
                     $affiliation->id,
                     self::organization($affiliation->organization),
+                    $affiliation->endedIn,
                     self::stepModels($affiliation->steps),
                 ),
                 $view->affiliations,
@@ -87,6 +88,21 @@ final class AffiliationsModel
     public static function alreadyAffiliated(): Problem
     {
         return Problem::businessError(AffiliationsErrorCode::AlreadyAffiliated->value, 'The member already has a membership in this organization.');
+    }
+
+    public static function unknownAffiliation(): Problem
+    {
+        return Problem::businessError(AffiliationsErrorCode::UnknownAffiliation->value, 'The member has no membership with this ID.');
+    }
+
+    public static function stepAfterEnd(): Problem
+    {
+        return Problem::businessError(AffiliationsErrorCode::StepAfterEnd->value, 'A step lies after the semester the membership ended in.');
+    }
+
+    public static function endInvalid(): Problem
+    {
+        return Problem::fromViolations([new RequestViolation('/endedIn', 'The semester is a year from 1945 on and S or W, such as 2014W.')]);
     }
 
     public static function tooManySteps(): Problem

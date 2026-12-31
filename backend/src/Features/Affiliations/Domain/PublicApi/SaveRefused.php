@@ -15,6 +15,15 @@ enum SaveRefused implements SaveFailure
     /** The member already has a membership in the organization. */
     case AlreadyAffiliated;
 
+    /** The member has no membership with the ID to change. */
+    case UnknownAffiliation;
+
+    /** The semester the membership ended in is none of the calendar. */
+    case EndInvalid;
+
+    /** A step lies after the semester the membership ended in. */
+    case StepAfterEnd;
+
     /** The membership has more steps than one can have. */
     case TooManySteps;
 }

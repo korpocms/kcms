@@ -25,6 +25,9 @@ use Kcms\Features\Affiliations\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Affiliations\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Affiliations\Domain\PublicApi\RefersToDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\RefersToUnavailable;
+use Kcms\Features\Affiliations\Domain\PublicApi\RemoveDenied;
+use Kcms\Features\Affiliations\Domain\PublicApi\RemoveRefused;
+use Kcms\Features\Affiliations\Domain\PublicApi\RemoveUnavailable;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveDenied;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveRefused;
 use Kcms\Features\Affiliations\Domain\PublicApi\SaveUnavailable;
@@ -79,7 +82,9 @@ final class AffiliationsFacadeTest extends TestCase
     {
         yield 'profile' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->profile('m-1')) instanceof ProfileDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'save' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->save('m-1', 'o-1', [])) instanceof SaveDenied ? $denied->principalIsAnonymous : null];
+        yield 'save' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->save(null, 'm-1', 'o-1', null, [])) instanceof SaveDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'remove' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->remove('m-1', 'a-1')) instanceof RemoveDenied ? $denied->principalIsAnonymous : null];
 
         yield 'choices' => [static fn (AffiliationsFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
 
@@ -97,7 +102,8 @@ final class AffiliationsFacadeTest extends TestCase
         $facade = self::facade(self::ALL, $directories);
 
         self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-1'));
-        self::assertSame(SaveRefused::UnknownMember, $facade->save('m-1', 'o-1', []));
+        self::assertSame(SaveRefused::UnknownMember, $facade->save(null, 'm-1', 'o-1', null, []));
+        self::assertSame(RemoveRefused::UnknownMember, $facade->remove('m-1', 'a-1'));
     }
 
     public function testOnlyOrganizationsOfTheRegisterAreAccepted(): void
@@ -106,7 +112,7 @@ final class AffiliationsFacadeTest extends TestCase
         $directories->organizations = [new DirectoryOrganization('o-1', 'AV Alania Bonn', null)];
         $facade = self::facade(self::ALL, $directories);
 
-        self::assertSame(SaveRefused::UnknownOrganization, $facade->save('m-1', 'o-2', []));
+        self::assertSame(SaveRefused::UnknownOrganization, $facade->save(null, 'm-1', 'o-2', null, []));
         self::assertEquals([new OrganizationView('o-1', 'AV Alania Bonn', null)], $facade->choices());
     }
 
@@ -127,11 +133,21 @@ final class AffiliationsFacadeTest extends TestCase
         $facade = self::facade(self::ALL, $directories);
         $valid = new StepView('2014W', 'Rezeption', null);
 
-        self::assertEquals(new StepRefused(1, StepRejection::SemesterInvalid), $facade->save('m-1', 'o-1', [$valid, new StepView('2014', '', null)]));
-        self::assertEquals(new StepRefused(0, StepRejection::TitleInvalid), $facade->save('m-1', 'o-1', [new StepView('2014W', ' ', null), $valid]));
-        self::assertEquals(new StepRefused(0, StepRejection::TitleInvalid), $facade->save('m-1', 'o-1', [new StepView('2014W', str_repeat('a', 101), null)]));
-        self::assertEquals(new StepRefused(0, StepRejection::NoteTooLong), $facade->save('m-1', 'o-1', [new StepView('2014W', 'Rezeption', str_repeat('a', 501))]));
-        self::assertSame(SaveRefused::TooManySteps, $facade->save('m-1', 'o-1', array_fill(0, 51, $valid)));
+        self::assertEquals(new StepRefused(1, StepRejection::SemesterInvalid), $facade->save(null, 'm-1', 'o-1', null, [$valid, new StepView('2014', '', null)]));
+        self::assertEquals(new StepRefused(0, StepRejection::TitleInvalid), $facade->save(null, 'm-1', 'o-1', null, [new StepView('2014W', ' ', null), $valid]));
+        self::assertEquals(new StepRefused(0, StepRejection::TitleInvalid), $facade->save(null, 'm-1', 'o-1', null, [new StepView('2014W', str_repeat('a', 101), null)]));
+        self::assertEquals(new StepRefused(0, StepRejection::NoteTooLong), $facade->save(null, 'm-1', 'o-1', null, [new StepView('2014W', 'Rezeption', str_repeat('a', 501))]));
+        self::assertSame(SaveRefused::TooManySteps, $facade->save(null, 'm-1', 'o-1', null, array_fill(0, 51, $valid)));
+    }
+
+    public function testTheEndIsASemesterOfTheCalendarAndNotBeforeAStep(): void
+    {
+        $directories = new StubDirectories();
+        $directories->organizations = [new DirectoryOrganization('o-1', 'AV Alania Bonn', null)];
+        $facade = self::facade(self::ALL, $directories);
+
+        self::assertSame(SaveRefused::EndInvalid, $facade->save(null, 'm-1', 'o-1', '1944W', []));
+        self::assertSame(SaveRefused::StepAfterEnd, $facade->save(null, 'm-1', 'o-1', '2014S', [new StepView('2014W', 'Rezeption', null)]));
     }
 
     public function testWhatCannotBeReadIsAFailure(): void
@@ -140,14 +156,16 @@ final class AffiliationsFacadeTest extends TestCase
         $directories->organizations = [new DirectoryOrganization('o-1', 'AV Alania Bonn', null)];
         $facade = self::facade(self::ALL, $directories);
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
-        self::assertSame(SaveUnavailable::DatabaseFailed, $facade->save('m-1', 'o-1', []));
+        self::assertSame(SaveUnavailable::DatabaseFailed, $facade->save(null, 'm-1', 'o-1', null, []));
+        self::assertSame(RemoveUnavailable::DatabaseFailed, $facade->remove('m-1', 'a-1'));
         self::assertSame(MembersOfUnavailable::DatabaseFailed, $facade->membersOf('o-1'));
         self::assertSame(ForgetMemberUnavailable::DatabaseFailed, $facade->forgetMember('m-1'));
         self::assertSame(RefersToUnavailable::DatabaseFailed, $facade->refersTo('o-1'));
 
         $directories->organizations = OrganizationsFailure::Failed;
         self::assertSame(ProfileUnavailable::OrganizationsUnavailable, $facade->profile('m-1'));
-        self::assertSame(SaveUnavailable::OrganizationsUnavailable, $facade->save('m-1', 'o-1', []));
+        self::assertSame(SaveUnavailable::OrganizationsUnavailable, $facade->save(null, 'm-1', 'o-1', null, []));
+        self::assertSame(RemoveUnavailable::OrganizationsUnavailable, $facade->remove('m-1', 'a-1'));
         self::assertSame(ChoicesUnavailable::OrganizationsUnavailable, $facade->choices());
 
         $directories->members = MembersFailure::Failed;
@@ -155,7 +173,8 @@ final class AffiliationsFacadeTest extends TestCase
 
         $directories->isVisible = IsVisibleFailure::Failed;
         self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-1'));
-        self::assertSame(SaveUnavailable::MembersUnavailable, $facade->save('m-1', 'o-1', []));
+        self::assertSame(SaveUnavailable::MembersUnavailable, $facade->save(null, 'm-1', 'o-1', null, []));
+        self::assertSame(RemoveUnavailable::MembersUnavailable, $facade->remove('m-1', 'a-1'));
     }
 
     /**

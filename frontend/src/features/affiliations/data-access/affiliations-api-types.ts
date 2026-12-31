@@ -31,10 +31,30 @@ export interface paths {
     readonly get?: never;
     readonly put?: never;
     /**
-     * Record a member's membership in another association.
-     * @description Records that the member belongs to the organization, with the steps of the membership, which are kept by semester. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+     * Record or change a member's membership in another association.
+     * @description Records that the member belongs to the organization, with the steps of the membership, which are kept by semester, or changes the member's affiliation with the ID, which keeps it. A step whose title is blank or whose semester is none from 1945 on is refused with 400. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
      */
     readonly post: operations["v1/affiliations.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/affiliations.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Delete a member's membership in another association.
+     * @description Deletes the member's affiliation with its steps. Needs affiliations.all.manage, or affiliations.own.manage for the caller's own member.
+     */
+    readonly post: operations["v1/affiliations.remove"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -89,6 +109,8 @@ export interface components {
     readonly Affiliation: {
       readonly id: string;
       readonly organization: components["schemas"]["AffiliationOrganization"];
+      /** @description The semester the membership ended in, as in AffiliationStep, or null while it lasts. */
+      readonly endedIn: string | null;
       /** @description By semester; those of the same semester in the order they were entered. */
       readonly steps: readonly components["schemas"]["AffiliationStep"][];
     };
@@ -106,9 +128,13 @@ export interface components {
     };
     /** @description The membership to record. */
     readonly AffiliationInput: {
+      /** @description The member's affiliation to change, or null for a new one. */
+      readonly id: string | null;
       readonly memberId: string;
       /** @description The organization of the register. */
       readonly organizationId: string;
+      /** @description The semester the membership ended in, as in AffiliationStep, or null while it lasts. */
+      readonly endedIn: string | null;
       /** @description The steps of the membership in any order; those of the same semester keep theirs. */
       readonly steps: readonly components["schemas"]["AffiliationStep"][];
     };
@@ -158,6 +184,11 @@ export interface components {
           readonly drawing: string | null;
         } | null;
       } | null;
+    };
+    /** @description Names an affiliation of a member. */
+    readonly AffiliationReference: {
+      readonly memberId: string;
+      readonly id: string;
     };
     /** @description What happened in a membership in one semester. */
     readonly AffiliationStep: {
@@ -320,7 +351,43 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AffiliationsForbiddenOrNotPermitted"];
-      /** @description AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownOrganization: the register has no organization with the ID. AlreadyAffiliated: the member already has a membership in the organization. */
+      /** @description AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownOrganization: the register has no organization with the ID. AlreadyAffiliated: the member already has another membership in the organization. UnknownAffiliation: the member has no affiliation with the ID, also if another member has. StepAfterEnd: a step lies after the semester the membership ended in; one in the same semester does not. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/affiliations.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AffiliationReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The section without the affiliation. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AffiliationsProfile"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AffiliationsForbiddenOrNotPermitted"];
+      /** @description AffiliationsErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). UnknownAffiliation: the member has no affiliation with the ID, also if another member has. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

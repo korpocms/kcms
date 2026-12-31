@@ -14,15 +14,18 @@ use Kcms\Features\Affiliations\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Affiliations\Domain\Extensions\MembersFailure;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationDirectory;
 use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
-use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsInFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
 use Kcms\Features\Affiliations\Domain\Internal\Assembly\AffiliationsAssembly;
 use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
 use Kcms\Features\Affiliations\Domain\Internal\OwnMember;
 use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure as ServiceRefersToFailure;
+use Kcms\Features\Affiliations\Domain\Internal\RemoveFailure as ServiceRemoveFailure;
+use Kcms\Features\Affiliations\Domain\Internal\SaveFailure as ServiceSaveFailure;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
+use Kcms\Features\Affiliations\Domain\Model\ParseSemesterFailure;
 use Kcms\Features\Affiliations\Domain\Model\ParseStepFailure;
+use Kcms\Features\Affiliations\Domain\Model\Semester;
 use Kcms\Features\Affiliations\Domain\Model\Step;
 use Psr\Log\LoggerInterface;
 
@@ -72,12 +75,14 @@ final class AffiliationsFacade
 
     /**
      * Records that the member belongs to the organization, with the steps
-     * of the membership in any order, and returns the section with it.
+     * of the membership in any order, and returns the section with it. id
+     * names the member's membership to change, or is null for a new one;
+     * endedIn is null while the membership lasts.
      *
      * @param list<StepView> $steps
      */
     #[\NoDiscard]
-    public function save(string $memberId, string $organizationId, array $steps): AffiliationsView|SaveFailure
+    public function save(?string $id, string $memberId, string $organizationId, ?string $endedIn, array $steps): AffiliationsView|SaveFailure
     {
         $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage));
         if (null !== $denied) {
@@ -94,22 +99,59 @@ final class AffiliationsFacade
         if (!array_any($organizations, static fn (DirectoryOrganization $organization): bool => $organization->id === $organizationId)) {
             return SaveRefused::UnknownOrganization;
         }
+        $parsedEnd = null === $endedIn ? null : Semester::parse($endedIn);
+        if ($parsedEnd instanceof ParseSemesterFailure) {
+            return SaveRefused::EndInvalid;
+        }
         $parsedSteps = self::parseSteps($steps);
         if ($parsedSteps instanceof StepRefused) {
             return $parsedSteps;
         }
-        $refused = $this->assembly()->affiliations()->add($memberId, $organizationId, $parsedSteps);
+        $refused = $this->assembly()->affiliations()->save($id, $memberId, $organizationId, $parsedEnd, $parsedSteps);
         if (null !== $refused) {
             return match ($refused) {
-                AddFailure::AlreadyAffiliated => SaveRefused::AlreadyAffiliated,
-                AddFailure::TooManySteps => SaveRefused::TooManySteps,
-                AddFailure::DatabaseFailed => SaveUnavailable::DatabaseFailed,
-                AddFailure::RandomnessFailed => SaveUnavailable::RandomnessFailed,
+                ServiceSaveFailure::UnknownAffiliation => SaveRefused::UnknownAffiliation,
+                ServiceSaveFailure::AlreadyAffiliated => SaveRefused::AlreadyAffiliated,
+                ServiceSaveFailure::TooManySteps => SaveRefused::TooManySteps,
+                ServiceSaveFailure::StepAfterEnd => SaveRefused::StepAfterEnd,
+                ServiceSaveFailure::DatabaseFailed => SaveUnavailable::DatabaseFailed,
+                ServiceSaveFailure::RandomnessFailed => SaveUnavailable::RandomnessFailed,
             };
         }
         $view = $this->view($memberId, $organizations);
 
         return $view instanceof AffiliationsOfFailure ? SaveUnavailable::DatabaseFailed : $view;
+    }
+
+    /**
+     * Deletes the member's membership with its steps and returns the
+     * section without it.
+     */
+    #[\NoDiscard]
+    public function remove(string $memberId, string $id): AffiliationsView|RemoveFailure
+    {
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberId, AffiliationsPermission::OwnManage, AffiliationsPermission::AllManage));
+        if (null !== $denied) {
+            return new RemoveDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberId);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? RemoveUnavailable::MembersUnavailable : RemoveRefused::UnknownMember;
+        }
+        $organizations = $this->organizations->organizations();
+        if ($organizations instanceof OrganizationsFailure) {
+            return RemoveUnavailable::OrganizationsUnavailable;
+        }
+        $refused = $this->assembly()->affiliations()->remove($memberId, $id);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceRemoveFailure::UnknownAffiliation => RemoveRefused::UnknownAffiliation,
+                ServiceRemoveFailure::DatabaseFailed => RemoveUnavailable::DatabaseFailed,
+            };
+        }
+        $view = $this->view($memberId, $organizations);
+
+        return $view instanceof AffiliationsOfFailure ? RemoveUnavailable::DatabaseFailed : $view;
     }
 
     /**
@@ -226,7 +268,7 @@ final class AffiliationsFacade
         foreach ($organizations as $organization) {
             $affiliation = $byOrganization[$organization->id] ?? null;
             if (null !== $affiliation) {
-                $views[] = new AffiliationView($affiliation->id, self::organization($organization), self::steps($affiliation));
+                $views[] = new AffiliationView($affiliation->id, self::organization($organization), $affiliation->endedIn?->value, self::steps($affiliation));
             }
         }
         $principal = $this->security->principal();

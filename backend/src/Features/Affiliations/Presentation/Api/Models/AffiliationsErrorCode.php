@@ -14,4 +14,6 @@ enum AffiliationsErrorCode: int
     case UnknownMember = 1;
     case UnknownOrganization = 2;
     case AlreadyAffiliated = 3;
+    case UnknownAffiliation = 4;
+    case StepAfterEnd = 5;
 }
