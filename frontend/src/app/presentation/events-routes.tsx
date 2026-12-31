@@ -1,39 +1,45 @@
 import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { DatePanel } from "../../features/chargieren/presentation/entry/date-panel";
 import { NewDateEditor } from "../../features/chargieren/presentation/entry/new-date-editor";
 import { EventPageScreen } from "../../features/events/presentation/entry/event-page-screen";
 import { OccurrencesScreen } from "../../features/events/presentation/entry/occurrences-screen";
 import { appMessages } from "./messages/app-messages";
 import { ProblemPage } from "./problem-page";
-import { useNewChargierenDate } from "./use-new-chargieren-date";
+import { chargierenDateHref, memberHrefFor } from "./navigation";
+import { useChargierenDates } from "./use-chargieren-dates";
+import { useHostMark } from "./use-host-mark";
 
 const shell = getRouteApi("/shell");
 
 /**
- * The Verbindung's events at /app/events. Who manages Chargiertermine
- * enters a new one here and then gets to its page.
+ * The Verbindung's events at /app/events, with the Chargiertermine for
+ * those who see them. Who manages Chargiertermine enters a new one here
+ * and then gets to its page.
  */
 export function EventsRoute(): ReactElement {
-  const { user } = shell.useRouteContext();
+  const { user, eventsFilter } = shell.useRouteContext();
   const messages = useMessages(appMessages).events;
   const navigate = useNavigate();
-  const newDate = useNewChargierenDate(
+  const dates = useChargierenDates(
+    user,
+    eventsFilter,
     messages.newChargierenDate,
-    user.managesChargieren,
   );
+  const openDatePage = (slug: string): void => {
+    void navigate({ to: "/chargieren/$slug", params: { slug } });
+  };
   const editor = (): ReactNode => {
-    switch (newDate.entry) {
+    switch (dates.entry) {
       case "closed":
         return null;
       case "open":
         return (
           <NewDateEditor
             timeZone={user.timeZone}
-            onCreated={(slug) => {
-              void navigate({ to: "/chargieren/$slug", params: { slug } });
-            }}
-            onClose={newDate.close}
+            onCreated={openDatePage}
+            onClose={dates.onCloseEntry}
           />
         );
     }
@@ -44,7 +50,15 @@ export function EventsRoute(): ReactElement {
         onOpenEvent={(slug) => {
           void navigate({ to: "/events/$slug", params: { slug } });
         }}
-        further={newDate.further}
+        further={dates.further}
+      />
+      <DatePanel
+        slug={dates.openSlug}
+        dateHref={chargierenDateHref}
+        useHostMark={useHostMark}
+        memberHref={memberHrefFor(user)}
+        onClose={dates.onClosePanel}
+        onOpenPage={openDatePage}
       />
       {editor()}
     </>

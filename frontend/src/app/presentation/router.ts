@@ -10,6 +10,7 @@ import { validateHealthSearch } from "../../features/system/presentation/entry/h
 import { afterLogin, appReturnAddress, returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
+import type { EventsFilterStore } from "./events-filter";
 import { ChargenRoute } from "./chargen-route";
 import { ChargierenDateRoute } from "./chargieren-route";
 import { CircularsRoute } from "./circulars-route";
@@ -136,6 +137,8 @@ export type AppUser = {
 export type AppRouterContext = {
   /** The theme the user chose for this browser. */
   readonly colorScheme: ColorSchemeStore;
+  /** Which dates the Veranstaltungen show in this browser. */
+  readonly eventsFilter: EventsFilterStore;
   /** Whether an upload or a download keeps the user waiting. */
   readonly transferNotice: TransferNoticeStore;
   /**

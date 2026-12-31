@@ -61,6 +61,7 @@ import { createSystemFacade } from "../../features/system/domain/public-api/syst
 import { SystemFacadeProvider } from "../../features/system/presentation/entry/system-facade-context";
 import { App } from "../presentation/app";
 import { createColorSchemeStore } from "../presentation/color-scheme";
+import { createEventsFilterStore } from "../presentation/events-filter";
 import { createAppRouter } from "../presentation/router";
 import { createTransferNoticeStore } from "../presentation/transfer-notice";
 
@@ -94,6 +95,7 @@ export function composeApp(): ReactElement {
   const readCache = createReadCache();
   const router = createAppRouter({
     colorScheme,
+    eventsFilter: createEventsFilterStore(localPreference("events-filter")),
     transferNotice: createTransferNoticeStore(network.transferNotice),
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(readCache, installationFacade),

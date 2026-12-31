@@ -5,11 +5,13 @@ import {
   compactStartText,
   dayText,
   hoursText,
+  startText,
   type TimeWords,
   weekdayText,
 } from "../../../../core/i18n/public-api/time-text";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomChoiceMenu } from "../../../../design-system/atoms/choice-menu/atom-choice-menu.tsx";
 import type { ChipToneRole } from "../../../../design-system/atoms/chip/roles/chip-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
@@ -24,7 +26,10 @@ import {
   OrgEndlessScroll,
 } from "../../../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { germanHolidays } from "./german-holidays.ts";
-import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
+import {
+  type MonthGridChip,
+  OrgMonthGrid,
+} from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
 import type { PageHeaderAction } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateFeed } from "../../../../design-system/templates/feed/template-feed.tsx";
 import type {
@@ -49,6 +54,7 @@ import {
  * in the instance's time zone; empty texts are not shown.
  */
 export type OccurrenceItem = {
+  readonly kind: "event";
   readonly id: string;
   /** The address of the event's page. */
   readonly href: string;
@@ -69,16 +75,47 @@ export type OccurrenceItem = {
 };
 
 /**
+ * A date of another feature among the events, set back behind them. The
+ * start is in the instance's time zone, and its end is not shown; empty
+ * texts are not shown either.
+ */
+export type FurtherItem = {
+  readonly kind: "further";
+  readonly id: string;
+  /** The address of its page. */
+  readonly href: string;
+  /** Shows it in the side panel of its feature. */
+  readonly onOpen: () => void;
+  readonly title: string;
+  /** Who holds it; follows the title in the list. */
+  readonly organizer: string;
+  readonly start: ClockReading;
+  readonly isAllDay: boolean;
+  readonly locationName: string;
+  readonly dressCode: string;
+  readonly badges: readonly {
+    readonly label: string;
+    readonly tone: BadgeToneRole;
+  }[];
+  /** Ticks it in the calendar and says what the tick means. */
+  readonly markLabel?: string;
+  readonly isCancelled: boolean;
+  readonly isPast: boolean;
+};
+
+/**
  * The dates of one day.
  */
 export type OccurrenceDay = {
   readonly date: string;
-  readonly occurrences: readonly OccurrenceItem[];
+  readonly occurrences: readonly (OccurrenceItem | FurtherItem)[];
 };
 
 /**
  * One month: loading, failed, or its days with dates. With marker, the
- * line for today stands before the date at index.
+ * line for today stands before the date at index. further-failed is a
+ * month of which only the further dates were asked for; with that notice,
+ * a month shows its events without them.
  */
 export type OccurrenceMonth = {
   readonly key: string;
@@ -88,8 +125,10 @@ export type OccurrenceMonth = {
   readonly content:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
+    | { readonly kind: "further-failed" }
     | {
         readonly kind: "loaded";
+        readonly notice?: "further-failed";
         readonly days: readonly OccurrenceDay[];
         readonly marker:
           | { readonly kind: "none" }
@@ -139,12 +178,31 @@ export type OccurrencesState = {
       };
 };
 
+/** Whether the page shows the events, the further dates, or both. */
+export type FurtherFilter = "all" | "events" | "further";
+
 /**
- * Dates of another feature beside the events, which app places here. With
- * create, the page offers to enter one: behind the button for a new
- * event, or as the button for those who do not manage events.
+ * What the page offers for dates of another feature beside the events,
+ * which app places here: the filter with its texts, and the address of
+ * the date open in the side panel of that feature. With create, the page
+ * offers to enter one: behind the button for a new event, or as the
+ * button for those who do not manage events.
  */
-export type FurtherDates = {
+export type FurtherControls = {
+  readonly filter: FurtherFilter;
+  readonly onFilterChange: (filter: FurtherFilter) => void;
+  readonly filterLabels: {
+    /** What the filter is for, for assistive technology. */
+    readonly menu: string;
+    readonly all: string;
+    readonly events: string;
+    readonly further: string;
+  };
+  /** Shows for a month without any while only they are shown. */
+  readonly emptyText: string;
+  /** Shows for a month whose further dates could not be loaded. */
+  readonly failedText: string;
+  readonly openHref?: string;
   readonly create?: { readonly label: string; readonly onPress: () => void };
 };
 
@@ -152,7 +210,7 @@ type Messages = (typeof eventsMessages)["de-DE"];
 
 type Props = {
   state: OccurrencesState;
-  further?: FurtherDates;
+  further?: FurtherControls;
   onViewChange: (view: string) => void;
   onReachStart: () => void;
   onReachEnd: () => void;
@@ -175,11 +233,14 @@ type Props = {
 /** Separates the semester from the month in view. */
 const SEPARATOR = " · ";
 
-/** Separates time and place in a calendar entry. */
+/** Separates texts beside each other, such as time and place. */
 const META_SEPARATOR = " · ";
 
 /** Holds the height of a line of text that is still loading. */
 const NO_BREAK_SPACE = "\u00a0";
+
+/** The choices of the filter, in their order. */
+const FILTERS = ["all", "events", "further"] as const;
 
 /** The values of the two views in the view choice. */
 const VIEWS = { list: "list", calendar: "calendar" } as const;
@@ -200,6 +261,7 @@ export function OccurrencesView(props: Props): ReactElement {
         primaryAction: newAction(props, messages),
         controls: (
           <>
+            {filterMenu(props.further)}
             {todayButton(props, messages)}
             <MolMonthPicker
               label={messages.time.monthTitle(
@@ -243,7 +305,7 @@ export function OccurrencesView(props: Props): ReactElement {
         <>
           <OrgEndlessScroll
             sections={props.state.months.map((month) =>
-              section(month, props.state, messages),
+              section(month, props.state, props.further, messages),
             )}
             onReachStart={props.onReachStart}
             onReachEnd={props.onReachEnd}
@@ -323,6 +385,27 @@ function editor(props: Props): ReactNode {
           onVisibilityChange={props.onVisibilityChange}
           onDialogSubmit={props.onDialogSubmit}
           onDialogClose={props.onDialogClose}
+        />
+      );
+  }
+}
+
+/** The filter, for those who see further dates. */
+function filterMenu(further: FurtherControls | undefined): ReactNode {
+  switch (typeof further) {
+    case "undefined":
+      return null;
+    case "object":
+      return (
+        <AtomChoiceMenu
+          label={further.filterLabels.menu}
+          glyph={glyphs.filter}
+          options={FILTERS.map((id) => ({
+            id,
+            label: further.filterLabels[id],
+          }))}
+          selectedId={further.filter}
+          onChange={further.onFilterChange}
         />
       );
   }
@@ -426,13 +509,14 @@ function managementProps(event: ManagedEvent, props: Props) {
 function section(
   month: OccurrenceMonth,
   state: OccurrencesState,
+  further: FurtherControls | undefined,
   messages: Messages,
 ): EndlessScrollSection {
   switch (state.view) {
     case "list":
-      return listSection(month, state, messages);
+      return listSection(month, state, further, messages);
     case "calendar":
-      return calendarSection(month, state, messages);
+      return calendarSection(month, state, further, messages);
   }
 }
 
@@ -443,6 +527,7 @@ function monthTitle(month: OccurrenceMonth, messages: Messages): string {
 function listSection(
   month: OccurrenceMonth,
   state: OccurrencesState,
+  further: FurtherControls | undefined,
   messages: Messages,
 ): EndlessScrollSection {
   const title = monthTitle(month, messages);
@@ -451,7 +536,7 @@ function listSection(
     content: (
       <>
         <AtomText text={title} font="title" element="h2" />
-        {listContent(month, title, state, messages)}
+        {listContent(month, title, state, further, messages)}
       </>
     ),
   };
@@ -461,6 +546,7 @@ function listContent(
   month: OccurrenceMonth,
   title: string,
   state: OccurrencesState,
+  further: FurtherControls | undefined,
   messages: Messages,
 ): ReactNode {
   const content = month.content;
@@ -469,23 +555,28 @@ function listContent(
       return <AtomSkeleton shape="block" label={messages.common.loading} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "further-failed":
+      return furtherFailed(further);
     case "loaded":
       return (
-        <OrgAgenda
-          label={title}
-          emptyText={messages.occurrences.empty}
-          entries={content.days.flatMap((day) =>
-            day.occurrences.map((occurrence) =>
-              agendaEntry(
-                occurrence,
-                state.canSeeInternal,
-                openHref(state.panel),
-                messages,
+        <>
+          {monthNotice(content.notice, further)}
+          <OrgAgenda
+            label={title}
+            emptyText={emptyText(further, messages)}
+            entries={content.days.flatMap((day) =>
+              day.occurrences.map((occurrence) =>
+                agendaEntry(
+                  occurrence,
+                  state.canSeeInternal,
+                  openHref(state.panel, further),
+                  messages,
+                ),
               ),
-            ),
-          )}
-          marker={todayMarker(content.marker, state, messages)}
-        />
+            )}
+            marker={todayMarker(content.marker, state, messages)}
+          />
+        </>
       );
   }
 }
@@ -508,17 +599,116 @@ function todayMarker(
   }
 }
 
-/** The address of the event open in the panel, or none. */
-function openHref(panel: OccurrencesState["panel"]): string | undefined {
+/** Says that the month misses the further dates, which failed to load. */
+function monthNotice(
+  notice: "further-failed" | undefined,
+  further: FurtherControls | undefined,
+): ReactNode {
+  switch (notice) {
+    case undefined:
+      return null;
+    case "further-failed":
+      return furtherFailed(further);
+  }
+}
+
+function furtherFailed(further: FurtherControls | undefined): ReactNode {
+  switch (typeof further) {
+    case "undefined":
+      return null;
+    case "object":
+      return <MolNotice tone="danger" text={further.failedText} />;
+  }
+}
+
+/** What a month without dates says, by what the filter shows. */
+function emptyText(
+  further: FurtherControls | undefined,
+  messages: Messages,
+): string {
+  switch (typeof further) {
+    case "undefined":
+      return messages.occurrences.empty;
+    case "object":
+      return filteredEmptyText(further, messages);
+  }
+}
+
+function filteredEmptyText(
+  further: FurtherControls,
+  messages: Messages,
+): string {
+  switch (further.filter) {
+    case "all":
+    case "events":
+      return messages.occurrences.empty;
+    case "further":
+      return further.emptyText;
+  }
+}
+
+/** The address of the event or further date open in a panel, or none. */
+function openHref(
+  panel: OccurrencesState["panel"],
+  further: FurtherControls | undefined,
+): string | undefined {
   switch (panel.kind) {
     case "closed":
-      return undefined;
+      return further?.openHref;
     case "open":
       return panel.href;
   }
 }
 
 function agendaEntry(
+  occurrence: OccurrenceItem | FurtherItem,
+  canSeeInternal: boolean,
+  selectedHref: string | undefined,
+  messages: Messages,
+): AgendaEntry {
+  switch (occurrence.kind) {
+    case "event":
+      return eventEntry(occurrence, canSeeInternal, selectedHref, messages);
+    case "further":
+      return furtherEntry(occurrence, selectedHref, messages);
+  }
+}
+
+/** "125. Stiftungsfest · KStV Rheno-Palatia Köln", without an end time. */
+function furtherEntry(
+  date: FurtherItem,
+  selectedHref: string | undefined,
+  messages: Messages,
+): AgendaEntry {
+  return {
+    id: date.id,
+    weekday: weekdayText(date.start, messages.time),
+    day: String(date.start.day).padStart(2, "0"),
+    title: joined(date.title, date.organizer),
+    href: date.href,
+    onOpen: date.onOpen,
+    lines: [
+      joined(startTime(date, messages.time), date.locationName),
+      date.dressCode,
+    ].filter((line) => line !== ""),
+    badges: date.badges,
+    isQuiet: true,
+    isStruck: date.isCancelled,
+    isMuted: date.isPast,
+    isSelected: date.href === selectedHref,
+  };
+}
+
+function startTime(date: FurtherItem, words: TimeWords): string {
+  switch (date.isAllDay) {
+    case true:
+      return words.allDay;
+    case false:
+      return startText(date.start, words, false);
+  }
+}
+
+function eventEntry(
   occurrence: OccurrenceItem,
   canSeeInternal: boolean,
   selectedHref: string | undefined,
@@ -600,6 +790,7 @@ function visibilityBadge(
 function calendarSection(
   month: OccurrenceMonth,
   state: OccurrencesState,
+  further: FurtherControls | undefined,
   messages: Messages,
 ): EndlessScrollSection {
   const title = monthTitle(month, messages);
@@ -608,7 +799,7 @@ function calendarSection(
     content: (
       <>
         <AtomText text={title} font="title" element="h2" />
-        {calendarContent(month, title, state, messages)}
+        {calendarContent(month, title, state, further, messages)}
       </>
     ),
   };
@@ -618,6 +809,7 @@ function calendarContent(
   month: OccurrenceMonth,
   title: string,
   state: OccurrencesState,
+  further: FurtherControls | undefined,
   messages: Messages,
 ): ReactNode {
   const content = month.content;
@@ -626,33 +818,64 @@ function calendarContent(
       return <AtomSkeleton shape="block" label={messages.common.loading} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "further-failed":
+      return furtherFailed(further);
     case "loaded":
       return (
-        <OrgMonthGrid
-          label={title}
-          year={month.year}
-          month={month.month}
-          weekdayNames={messages.time.weekdaysFromMonday}
-          today={state.today.date}
-          holidays={holidayNames(month.year, messages)}
-          onDayOpen={state.onDayOpen}
-          days={content.days.map((day) => ({
-            date: day.date,
-            chips: day.occurrences.map((occurrence) => ({
-              id: occurrence.id,
-              label: occurrence.title,
-              meta: chipMeta(occurrence, messages.time),
-              href: occurrence.href,
-              onOpen: occurrence.onOpen,
-              tone: visibilityTone(occurrence.visibility),
-              isAllDay: occurrence.isAllDay,
-              isStruck: occurrence.isCancelled,
-              isMuted: isFaded(occurrence),
-              isSelected: occurrence.href === openHref(state.panel),
-            })),
-          }))}
-        />
+        <>
+          {monthNotice(content.notice, further)}
+          <OrgMonthGrid
+            label={title}
+            year={month.year}
+            month={month.month}
+            weekdayNames={messages.time.weekdaysFromMonday}
+            today={state.today.date}
+            holidays={holidayNames(month.year, messages)}
+            onDayOpen={state.onDayOpen}
+            days={content.days.map((day) => ({
+              date: day.date,
+              chips: day.occurrences.map((occurrence) =>
+                chip(occurrence, openHref(state.panel, further), messages.time),
+              ),
+            }))}
+          />
+        </>
       );
+  }
+}
+
+function chip(
+  occurrence: OccurrenceItem | FurtherItem,
+  selectedHref: string | undefined,
+  words: TimeWords,
+): MonthGridChip {
+  const entry = {
+    id: occurrence.id,
+    label: occurrence.title,
+    href: occurrence.href,
+    onOpen: occurrence.onOpen,
+    isStruck: occurrence.isCancelled,
+    isMuted: isFaded(occurrence),
+    isSelected: occurrence.href === selectedHref,
+  };
+  switch (occurrence.kind) {
+    case "event":
+      return {
+        ...entry,
+        meta: chipMeta(occurrence, words),
+        tone: visibilityTone(occurrence.visibility),
+        isAllDay: occurrence.isAllDay,
+      };
+    case "further":
+      return {
+        ...entry,
+        // Also "ganztägig": without the tint of an all-day event, so it
+        // stays quiet.
+        meta: joined(compactStartText(occurrence, words), occurrence.organizer),
+        tone: "neutral",
+        isQuiet: true,
+        markLabel: occurrence.markLabel,
+      };
   }
 }
 
@@ -678,21 +901,22 @@ function chipMeta(
     case true:
       return undefined;
     case false:
-      return withPlace(time, occurrence.locationName);
+      return joined(time, occurrence.locationName);
   }
 }
 
-function withPlace(time: string, place: string): string {
-  switch (place === "") {
+/** Two texts beside each other, or the first alone without the second. */
+function joined(text: string, addition: string): string {
+  switch (addition === "") {
     case true:
-      return time;
+      return text;
     case false:
-      return `${time}${META_SEPARATOR}${place}`;
+      return `${text}${META_SEPARATOR}${addition}`;
   }
 }
 
 /** Called-off entries fade like past ones; their title is crossed out. */
-function isFaded(occurrence: OccurrenceItem): boolean {
+function isFaded(occurrence: OccurrenceItem | FurtherItem): boolean {
   switch (occurrence.isCancelled) {
     case true:
       return true;

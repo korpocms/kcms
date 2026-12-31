@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   latestData,
+  type Read,
   type ReadState,
 } from "../../../../core/query/public-api/read";
 import { useRead, useReads } from "../../../../core/query/public-api/use-read";
@@ -12,14 +13,22 @@ import type {
 } from "../../domain/public-api/events-facade";
 import { dayOf, wallClock } from "../../../../core/clock/public-api/wall-clock";
 import type {
-  FurtherDates,
-  OccurrenceDay,
+  FurtherFilter,
   OccurrenceItem,
   OccurrenceMonth,
   OccurrencesState,
 } from "../views/occurrences-view";
 import type { EventPageState } from "../views/event-page-view";
 import { eventPageRead, occurrencesRead } from "./event-queries";
+import {
+  byDay,
+  datesToShow,
+  type FurtherDates,
+  furtherItem,
+  inOrder,
+  type LoadedDates,
+  monthSpan,
+} from "./further-dates";
 import { managedEvent, useEventEditor } from "./use-event-editor";
 import { eventPageItem } from "./use-event-page-view-model";
 import {
@@ -38,7 +47,9 @@ export const EVENT_PAGES = "/app/events/";
  * The state and actions of the page of the Verbindung's events: the
  * months around the current one, loaded in chunks as the user scrolls,
  * and for those who manage events the dialogs that change them.
- * onOpenEvent opens the page of the event with the slug.
+ * onOpenEvent opens the page of the event with the slug. With further,
+ * its dates join the events, as its filter says; they load for the same
+ * months and never keep the events waiting.
  */
 export function useOccurrencesViewModel(
   facade: EventsFacade,
@@ -56,9 +67,24 @@ export function useOccurrencesViewModel(
   // The month at the top of the view, which the month picker shows.
   const [shownMonth, setShownMonth] = useState<number>();
   const shown = shownMonth ?? range.currentMonth;
-  const chunks = useChunks(facade, range.chunks, range.chunkOf(shown));
+  const chunks = useChunks(
+    (days) => occurrencesRead(facade, days),
+    range.chunks,
+    range.chunkOf(shown),
+  );
   const loaded = chunks.flatMap((chunk) => latestData(chunk) ?? []);
-  const timeZone = loaded[0]?.timeZone ?? "UTC";
+  // They load whatever the filter shows, so the page keeps its length
+  // when it changes.
+  const furtherChunks = useChunks(
+    further?.read,
+    range.chunks,
+    range.chunkOf(shown),
+  );
+  const furtherLoaded = furtherChunks.flatMap(
+    (chunk) => latestData(chunk) ?? [],
+  );
+  const filter: FurtherFilter = further?.filter ?? "events";
+  const timeZone = loaded[0]?.timeZone ?? furtherLoaded[0]?.timeZone ?? "UTC";
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
   const canManage = loaded[0]?.canManage ?? false;
   const editor = useEventEditor(facade, {
@@ -73,27 +99,27 @@ export function useOccurrencesViewModel(
   };
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
-  // The page ends at the months of the first and the last event, but
+  // An event and a further date are never open at once.
+  const openEvent = (slug: string): void => {
+    further?.onClose();
+    setOpenSlug(slug);
+  };
+  const openFurther = (slug: string): void => {
+    setOpenSlug(undefined);
+    further?.onOpen(slug);
+  };
+  // The page ends at the months of the first and the last date, but
   // always holds the current month; unknown until the first dates load.
   const span = loaded[0];
+  const waitsForFurther =
+    further !== undefined &&
+    furtherLoaded.length === 0 &&
+    !furtherChunks.some((chunk) => chunk.kind === "failed");
   const bounds =
-    span === undefined
+    span === undefined || waitsForFurther
       ? undefined
-      : {
-          first: Math.min(
-            span.firstDay === null
-              ? range.currentMonth
-              : monthOfDay(span.firstDay),
-            range.currentMonth,
-          ),
-          last: Math.max(
-            span.lastDay === null
-              ? range.currentMonth
-              : monthOfDay(span.lastDay),
-            range.currentMonth,
-          ),
-        };
-  const withinEvents = (month: number): boolean =>
+      : monthSpan([span, ...furtherLoaded.slice(0, 1)], range.currentMonth);
+  const withinSpan = (month: number): boolean =>
     bounds === undefined || (month >= bounds.first && month <= bounds.last);
   const clamp = (month: number): number =>
     bounds === undefined
@@ -111,35 +137,48 @@ export function useOccurrencesViewModel(
     );
 
   const monthState = (month: number): OccurrenceMonth => {
-    const chunk = chunks[range.chunkOf(month)];
+    const index = range.chunkOf(month);
     const base = { key: monthKey(month), ...yearMonth(month) };
-    switch (chunk?.kind) {
-      case undefined:
-      case "idle":
+    const events = chunks[index] ?? NOT_ASKED;
+    const others = furtherChunks[index] ?? NOT_ASKED;
+    const shownDates = datesToShow(filter, events, others);
+    switch (shownDates.kind) {
       case "loading":
-        return { ...base, content: { kind: "loading" } };
       case "failed":
-        return { ...base, content: { kind: "failed" } };
+      case "further-failed":
+        return { ...base, content: { kind: shownDates.kind } };
       case "loaded":
-        return { ...base, content: loadedMonth(month, chunk.data) };
+        return { ...base, content: loadedMonth(month, shownDates) };
     }
   };
   const loadedMonth = (
     month: number,
-    list: OccurrenceListEntry,
+    { events, further: others, notice }: LoadedDates<OccurrenceListEntry>,
   ): OccurrenceMonth["content"] => {
-    const entries = list.occurrences.filter(
-      (occurrence) => monthOfDay(occurrence.date) === month,
+    const items = inOrder(
+      [
+        ...(events?.occurrences ?? []).map((occurrence) => ({
+          date: occurrence.date,
+          startsAt: occurrence.startsAt,
+          item: occurrenceItem(occurrence, timeZone, now, openEvent),
+        })),
+        ...(others?.dates ?? []).map((date) => ({
+          date: date.date,
+          startsAt: date.startsAt,
+          item: furtherItem(date, timeZone, openFurther),
+        })),
+      ].filter(({ date }) => monthOfDay(date) === month),
     );
-    const upcoming = entries.findIndex((entry) => entry.date >= today);
+    const upcoming = items.findIndex(({ date }) => date >= today);
     return {
       kind: "loaded",
-      days: byDay(entries, list.timeZone, now, setOpenSlug),
+      notice,
+      days: byDay(items),
       marker:
         monthOfDay(today) === month
           ? {
               kind: "today",
-              index: upcoming === -1 ? entries.length : upcoming,
+              index: upcoming === -1 ? items.length : upcoming,
             }
           : { kind: "none" },
     };
@@ -148,7 +187,7 @@ export function useOccurrencesViewModel(
 
   const state: OccurrencesState = {
     view,
-    months: range.months.filter(withinEvents).map(monthState),
+    months: range.months.filter(withinSpan).map(monthState),
     today: { date: today, clock: wallClock(now, timeZone) },
     canSeeInternal,
     canManage,
@@ -181,13 +220,13 @@ export function useOccurrencesViewModel(
 
   return {
     state,
-    // Until the first dates load, it is unknown whether the user manages
-    // events, which decides where the page offers further dates.
-    further: chunks.some(
-      (chunk) => chunk.kind === "loaded" || chunk.kind === "failed",
-    )
-      ? further
-      : undefined,
+    // Until the first events load, it is unknown whether the user manages
+    // events, which decides where the page offers a further date.
+    further:
+      further === undefined ||
+      chunks.some((chunk) => chunk.kind === "loaded" || chunk.kind === "failed")
+        ? further
+        : { ...further, create: undefined },
     onViewChange: (next: string) =>
       setView(next === "calendar" ? "calendar" : "list"),
     onReachStart: () => {
@@ -224,19 +263,22 @@ export function useOccurrencesViewModel(
 const NOT_ASKED = { kind: "idle" } as const;
 
 /**
- * The dates of each chunk. Only the chunks around the one at centre load,
- * so a jump to another month cancels those it skips; they are idle until
- * they come close. A chunk that has loaded stays.
+ * The dates of each chunk, or idle ones without a read. Only the chunks
+ * around the one at centre load, so a jump to another month cancels those
+ * it skips; they are idle until they come close. A chunk that has loaded
+ * stays.
  */
-function useChunks(
-  facade: EventsFacade,
+function useChunks<Data>(
+  read: ((chunk: MonthChunk) => Read<Data>) | undefined,
   chunks: readonly MonthChunk[],
   centre: number,
-): readonly ReadState<OccurrenceListEntry>[] {
+): readonly ReadState<Data>[] {
   // The chunks that have loaded, by their first day.
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
-  const asked = chunksToLoad(chunks, centre, kept);
-  const states = useReads(asked.map((chunk) => occurrencesRead(facade, chunk)));
+  const asked = read === undefined ? [] : chunksToLoad(chunks, centre, kept);
+  const states = useReads(
+    read === undefined ? [] : asked.map((chunk) => read(chunk)),
+  );
   const byFirstDay = new Map(
     states.map((state, index) => [asked[index]?.from, state]),
   );
@@ -276,6 +318,7 @@ export function occurrenceItem(
   open: (slug: string) => void,
 ): OccurrenceItem {
   return {
+    kind: "event",
     id: `${occurrence.eventId}|${occurrence.date}`,
     slug: occurrence.slug,
     onOpen: () => open(occurrence.slug),
@@ -295,27 +338,4 @@ export function occurrenceItem(
       : Date.parse(occurrence.endsAt) < Date.parse(now),
     abbreviation: occurrence.obligation?.abbreviation ?? "",
   };
-}
-
-/** The dates arrive by start, so the days follow in order. */
-function byDay(
-  entries: readonly OccurrenceEntry[],
-  timeZone: string,
-  now: string,
-  open: (slug: string) => void,
-): OccurrenceDay[] {
-  const days: OccurrenceDay[] = [];
-  for (const entry of entries) {
-    const occurrence = occurrenceItem(entry, timeZone, now, open);
-    const last = days.at(-1);
-    if (last?.date === entry.date) {
-      days[days.length - 1] = {
-        ...last,
-        occurrences: [...last.occurrences, occurrence],
-      };
-    } else {
-      days.push({ date: entry.date, occurrences: [occurrence] });
-    }
-  }
-  return days;
 }

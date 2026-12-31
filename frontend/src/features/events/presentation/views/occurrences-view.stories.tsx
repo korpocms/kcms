@@ -1,6 +1,8 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  type FurtherControls,
+  type FurtherItem,
   type OccurrenceItem,
   type OccurrencesState,
   OccurrencesView,
@@ -8,6 +10,7 @@ import {
 import type { EventForm } from "./events-view";
 
 const stammtisch: OccurrenceItem = {
+  kind: "event",
   id: "ev-1|2026-12-08",
   href: "/app/events/2026-12-08-stammtisch",
   slug: "2026-12-08-stammtisch",
@@ -242,16 +245,116 @@ export const Manager = meta.story({
   },
 });
 
-const further = {
-  create: { label: "Neuer Chargiertermin", onPress: fn() },
+const create = { label: "Neuer Chargiertermin", onPress: fn() };
+
+const further: FurtherControls = {
+  filter: "all",
+  onFilterChange: fn(),
+  filterLabels: {
+    menu: "Anzeigen",
+    all: "Alle Termine",
+    events: "Nur Veranstaltungen",
+    further: "Nur Chargiertermine",
+  },
+  emptyText: "Keine Chargiertermine.",
+  failedText: "Die Chargiertermine konnten nicht geladen werden.",
+};
+
+const kommers: FurtherItem = {
+  kind: "further",
+  id: "d-1",
+  href: "/app/chargieren/2026-12-05-kommers",
+  onOpen: fn(),
+  title: "Kommers",
+  organizer: "KStV Askania-Burgundia Bonn",
+  start: { year: 2026, month: 12, day: 5, weekday: 6, hour: 20, minute: 15 },
+  isAllDay: false,
+  locationName: "Askanenhaus",
+  dressCode: "Vollwichs",
+  badges: [{ label: "du warst dabei", tone: "primary" }],
+  markLabel: "du chargierst mit",
+  isCancelled: false,
+  isPast: true,
+};
+
+const stiftungsfest: FurtherItem = {
+  ...kommers,
+  id: "d-2",
+  href: "/app/chargieren/2026-12-25-125-stiftungsfest",
+  onOpen: fn(),
+  title: "125. Stiftungsfest",
+  organizer: "KStV Rheno-Palatia Köln",
+  start: { year: 2026, month: 12, day: 25, weekday: 5, hour: 19, minute: 0 },
+  locationName: "Festsaal am Rheinufer",
+  badges: [{ label: "2 Chargierte", tone: "neutral" }],
+  markLabel: undefined,
+  isPast: false,
+};
+
+const versammlung: FurtherItem = {
+  ...stiftungsfest,
+  id: "d-3",
+  href: "/app/chargieren/2026-12-28-kv-vv",
+  onOpen: fn(),
+  title: "KV-VV",
+  organizer: "",
+  start: { year: 2026, month: 12, day: 28, weekday: 1, hour: 0, minute: 0 },
+  isAllDay: true,
+  locationName: "Würzburg",
+  dressCode: "",
+  badges: [{ label: "du chargierst mit", tone: "primary" }],
+  markLabel: "du chargierst mit",
+};
+
+const kneipe: FurtherItem = {
+  ...stiftungsfest,
+  id: "d-4",
+  href: "/app/chargieren/2026-12-30-kneipe",
+  onOpen: fn(),
+  title: "Kneipe",
+  organizer: "AV Frisia-Hercynia Hannover",
+  start: { year: 2026, month: 12, day: 30, weekday: 3, hour: 20, minute: 15 },
+  locationName: "",
+  dressCode: "Kleines Couleur",
+  badges: [{ label: "abgesagt", tone: "neutral" }],
+  isCancelled: true,
+};
+
+const [, january, february] = state.months;
+
+const mixed: OccurrencesState = {
+  ...state,
+  months: [
+    {
+      key: "2026-12",
+      year: 2026,
+      month: 12,
+      content: {
+        kind: "loaded",
+        days: [
+          { date: "2026-12-05", occurrences: [kommers] },
+          { date: "2026-12-08", occurrences: [stammtisch] },
+          { date: "2026-12-25", occurrences: [stiftungsfest, vortrag] },
+          { date: "2026-12-27", occurrences: [convent] },
+          { date: "2026-12-28", occurrences: [versammlung] },
+          { date: "2026-12-30", occurrences: [kneipe] },
+        ],
+        marker: { kind: "today", index: 2 },
+      },
+    },
+    ...[january, february].filter((month) => month !== undefined),
+  ],
 };
 
 /** Further dates stand behind the button for a new event. */
 export const ManagerWithFurtherDates = meta.story({
-  args: { state: { ...state, canManage: true }, further },
+  args: {
+    state: { ...state, canManage: true },
+    further: { ...further, create },
+  },
   play: async ({ args, canvas, canvasElement }) => {
-    const [create] = canvas.getAllByRole("button", { name: "Neuer Termin" });
-    await userEvent.click(create);
+    const [button] = canvas.getAllByRole("button", { name: "Neuer Termin" });
+    await userEvent.click(button);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
     const [menu] = canvas.getAllByRole("button", {
       name: "Weitere Termine anlegen",
@@ -261,19 +364,145 @@ export const ManagerWithFurtherDates = meta.story({
     await userEvent.click(
       await page.findByRole("menuitem", { name: "Neuer Chargiertermin" }),
     );
-    await expect(further.create.onPress).toHaveBeenCalled();
+    await expect(create.onPress).toHaveBeenCalled();
+  },
+});
+
+/** Further dates stand quietly among the events, without an end time. */
+export const ListWithFurtherDates = meta.story({
+  args: { state: mixed, further },
+  play: async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link", {
+      name: "125. Stiftungsfest · KStV Rheno-Palatia Köln",
+    });
+    await userEvent.click(link);
+    await expect(stiftungsfest.onOpen).toHaveBeenCalled();
+    await expect(
+      canvas.getAllByText("19 Uhr s.t. · Festsaal am Rheinufer")[0],
+    ).toBeVisible();
+    // Without a host, the name stands alone.
+    await expect(
+      canvas.getAllByRole("link", { name: "KV-VV" })[0],
+    ).toBeVisible();
+    await expect(canvas.getAllByText("ganztägig · Würzburg")[0]).toBeVisible();
+    const [cancelled] = canvas.getAllByRole("link", { name: /^Kneipe/ });
+    await expect(cancelled).toHaveStyle({
+      textDecorationLine: "line-through",
+    });
+  },
+});
+
+export const CalendarWithFurtherDates = meta.story({
+  args: { state: { ...mixed, view: "calendar" }, further },
+  play: async ({ canvas }) => {
+    const [own] = canvas.getAllByRole("link", { name: /^KV-VV ganztägig/ });
+    await expect(
+      within(own).getByRole("img", { name: "du chargierst mit" }),
+    ).toBeVisible();
+    const [other] = canvas.getAllByRole("link", {
+      name: /^125. Stiftungsfest 19 s.t. · KStV Rheno-Palatia Köln/,
+    });
+    await expect(within(other).queryByRole("img")).toBeNull();
+    await userEvent.click(other);
+    await expect(stiftungsfest.onOpen).toHaveBeenCalled();
+  },
+});
+
+export const FurtherDateSelected = meta.story({
+  args: {
+    state: { ...mixed, view: "calendar" },
+    further: { ...further, openHref: stiftungsfest.href },
+  },
+  play: async ({ canvas }) => {
+    const [open] = canvas.getAllByRole("link", { name: /^125. Stiftungs/ });
+    await expect(open).toHaveAttribute("aria-current", "true");
+    const [event] = canvas.getAllByRole("link", { name: /^Vortrag/ });
+    await expect(event).not.toHaveAttribute("aria-current");
+  },
+});
+
+export const Filter = meta.story({
+  parameters: { overlay: true },
+  args: { state: mixed, further },
+  play: async ({ canvas, canvasElement }) => {
+    const [filter] = canvas.getAllByRole("button", {
+      name: "Anzeigen: Alle Termine",
+    });
+    await userEvent.click(filter);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(
+      await page.findByRole("menuitemradio", { name: "Alle Termine" }),
+    ).toBeChecked();
+    await userEvent.click(
+      page.getByRole("menuitemradio", { name: "Nur Chargiertermine" }),
+    );
+    await expect(further.onFilterChange).toHaveBeenCalledWith("further");
+    await userEvent.click(filter);
+    await page.findByRole("menu", { name: /^Anzeigen/ });
+  },
+});
+
+/** Alone, a month without further dates says so in their words. */
+export const FurtherDatesFiltered = meta.story({
+  args: { state, further: { ...further, filter: "further" } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine Chargiertermine.")[0],
+    ).toBeVisible();
+    await expect(canvas.queryAllByText("Keine Veranstaltungen.")).toHaveLength(
+      0,
+    );
+  },
+});
+
+/** The events stay when the further dates could not be loaded. */
+export const FurtherDatesFailed = meta.story({
+  args: {
+    state: {
+      ...state,
+      months: [
+        {
+          key: "2026-12",
+          year: 2026,
+          month: 12,
+          content: {
+            kind: "loaded",
+            notice: "further-failed",
+            days: [{ date: "2026-12-25", occurrences: [vortrag] }],
+            marker: { kind: "none" },
+          },
+        },
+        {
+          key: "2027-01",
+          year: 2027,
+          month: 1,
+          content: { kind: "further-failed" },
+        },
+      ],
+    },
+    further,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("alert")[0]).toHaveTextContent(
+      "Die Chargiertermine konnten nicht geladen werden.",
+    );
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "Vortrag: Geschichte der Verbindung",
+      })[0],
+    ).toBeVisible();
   },
 });
 
 /** Who manages only the further dates gets a plain button for them. */
 export const FurtherDatesOnly = meta.story({
-  args: { further },
+  args: { further: { ...further, create } },
   play: async ({ canvas }) => {
-    const [create] = canvas.getAllByRole("button", {
+    const [button] = canvas.getAllByRole("button", {
       name: "Neuer Chargiertermin",
     });
-    await userEvent.click(create);
-    await expect(further.create.onPress).toHaveBeenCalled();
+    await userEvent.click(button);
+    await expect(create.onPress).toHaveBeenCalled();
     await expect(
       canvas.queryAllByRole("button", { name: "Neuer Termin" }),
     ).toHaveLength(0);
@@ -390,6 +619,9 @@ export const CreateDialog = meta.story({
 
 export const Visitor = meta.story({
   play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: /^Anzeigen/ }),
+    ).toHaveLength(0);
     await expect(
       canvas.queryAllByRole("button", { name: "Neuer Termin" }),
     ).toHaveLength(0);
