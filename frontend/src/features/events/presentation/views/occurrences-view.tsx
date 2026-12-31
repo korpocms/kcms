@@ -139,10 +139,20 @@ export type OccurrencesState = {
       };
 };
 
+/**
+ * Dates of another feature beside the events, which app places here. With
+ * create, the page offers to enter one: behind the button for a new
+ * event, or as the button for those who do not manage events.
+ */
+export type FurtherDates = {
+  readonly create?: { readonly label: string; readonly onPress: () => void };
+};
+
 type Messages = (typeof eventsMessages)["de-DE"];
 
 type Props = {
   state: OccurrencesState;
+  further?: FurtherDates;
   onViewChange: (view: string) => void;
   onReachStart: () => void;
   onReachEnd: () => void;
@@ -187,7 +197,7 @@ export function OccurrencesView(props: Props): ReactElement {
       header={{
         title: occurrences.title,
         description: semesterLine(props.state, messages),
-        primaryAction: newEventAction(props, messages),
+        primaryAction: newAction(props, messages),
         controls: (
           <>
             {todayButton(props, messages)}
@@ -264,16 +274,39 @@ function semesterLine(state: OccurrencesState, messages: Messages): string {
   }
 }
 
-/** Creating events is offered only to those who manage them. */
-function newEventAction(
+/**
+ * Creating events is offered only to those who manage them, together with
+ * the further dates the user may enter.
+ */
+function newAction(
   props: Props,
   messages: Messages,
 ): PageHeaderAction | undefined {
+  const further = props.further?.create;
+  const event = { label: messages.events.create, onPress: props.onCreate };
   switch (props.state.canManage) {
     case false:
-      return undefined;
+      return further;
     case true:
-      return { label: messages.events.create, onPress: props.onCreate };
+      switch (typeof further) {
+        case "undefined":
+          return event;
+        case "object":
+          return {
+            kind: "split",
+            ...event,
+            menuLabel: messages.occurrences.createFurther,
+            groups: [
+              [
+                {
+                  id: "further",
+                  label: further.label,
+                  onAction: further.onPress,
+                },
+              ],
+            ],
+          };
+      }
   }
 }
 

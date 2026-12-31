@@ -242,6 +242,44 @@ export const Manager = meta.story({
   },
 });
 
+const further = {
+  create: { label: "Neuer Chargiertermin", onPress: fn() },
+};
+
+/** Further dates stand behind the button for a new event. */
+export const ManagerWithFurtherDates = meta.story({
+  args: { state: { ...state, canManage: true }, further },
+  play: async ({ args, canvas, canvasElement }) => {
+    const [create] = canvas.getAllByRole("button", { name: "Neuer Termin" });
+    await userEvent.click(create);
+    await expect(args.onCreate).toHaveBeenCalledTimes(1);
+    const [menu] = canvas.getAllByRole("button", {
+      name: "Weitere Termine anlegen",
+    });
+    await userEvent.click(menu);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await page.findByRole("menuitem", { name: "Neuer Chargiertermin" }),
+    );
+    await expect(further.create.onPress).toHaveBeenCalled();
+  },
+});
+
+/** Who manages only the further dates gets a plain button for them. */
+export const FurtherDatesOnly = meta.story({
+  args: { further },
+  play: async ({ canvas }) => {
+    const [create] = canvas.getAllByRole("button", {
+      name: "Neuer Chargiertermin",
+    });
+    await userEvent.click(create);
+    await expect(further.create.onPress).toHaveBeenCalled();
+    await expect(
+      canvas.queryAllByRole("button", { name: "Neuer Termin" }),
+    ).toHaveLength(0);
+  },
+});
+
 export const ManagerPanel = meta.story({
   args: {
     state: {

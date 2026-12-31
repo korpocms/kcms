@@ -12,6 +12,7 @@ import type {
 } from "../../domain/public-api/events-facade";
 import { dayOf, wallClock } from "../../../../core/clock/public-api/wall-clock";
 import type {
+  FurtherDates,
   OccurrenceDay,
   OccurrenceItem,
   OccurrenceMonth,
@@ -42,6 +43,7 @@ export const EVENT_PAGES = "/app/events/";
 export function useOccurrencesViewModel(
   facade: EventsFacade,
   onOpenEvent: (slug: string) => void,
+  further: FurtherDates | undefined,
 ) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
   // The event shown in the side panel, by its slug.
@@ -179,6 +181,13 @@ export function useOccurrencesViewModel(
 
   return {
     state,
+    // Until the first dates load, it is unknown whether the user manages
+    // events, which decides where the page offers further dates.
+    further: chunks.some(
+      (chunk) => chunk.kind === "loaded" || chunk.kind === "failed",
+    )
+      ? further
+      : undefined,
     onViewChange: (next: string) =>
       setView(next === "calendar" ? "calendar" : "list"),
     onReachStart: () => {
