@@ -111,7 +111,7 @@ Adopt option 1.
 | --- | --- | --- |
 | `Default` | `0` | Every request without another priority. |
 | `Transfer` | `-10` | Uploads and downloads. |
-| `Background` | `-20` | What nobody waits for: member photos and the occurrences of events. |
+| `Background` | `-20` | What nobody waits for: member photos, the occurrences of events, and triggers of scheduled work. |
 
 -   A request holds its slot only while it runs, never while it waits for
     a retry or for the end of an update pause.
@@ -146,7 +146,8 @@ Adopt option 1.
     time starts when the request gets its slot, not while it waits.
 -   Uploads and downloads have no limit unless their call sets one.
 -   Operations that take longer set their own: sending a circular 120
-    seconds, operations that send a single mail 30 seconds, and
+    seconds, looking for updates and starting one 60 seconds, triggering
+    scheduled work 45 seconds, operations that send a single mail 30 seconds, and
     configuring the database and migrating during setup 60 seconds.
 -   After a timeout the outcome is unknown: the server may have handled
     the request. It is a failure of its own, apart from a request the app
@@ -177,6 +178,10 @@ A failed request is sent again once, unless its call says otherwise:
     client waits for `Retry-After`, at most 10 seconds, up to 5 times.
     This is always safe, so it also applies to operations without
     retries and does not count as one.
+-   **Showing the pause:** a call with `returnsUpdatePause` gets this
+    `503` back at once. Only the Updates page needs it, for its requests
+    while it follows an update, as it shows the pause and asks again
+    anyway (ADR 018).
 
 ### Cancellation
 
@@ -268,5 +273,10 @@ signed-in users.
                           throwing wrappers are
                           gone; complete the
                           table of limits
+
+  2026-12-31              Return the pause of an  Project stakeholders
+                          update to calls that show
+                          it; name the timeouts of
+                          updates
 
   -----------------------------------------------------------------------

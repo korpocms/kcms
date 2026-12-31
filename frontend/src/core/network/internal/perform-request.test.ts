@@ -192,6 +192,22 @@ describe("the pause of an update", () => {
     expect(await request).toEqual(SUCCESS.result);
   });
 
+  it("is returned at once if the call asks for it", async () => {
+    const pause = serverError(503, { retryAfter: 3 });
+    const send = answering(pause);
+    expect(
+      await setUp()({ ...SETTINGS, returnsUpdatePause: true }, send),
+    ).toEqual(pause.result);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not stop the retries of a call that asks for it", async () => {
+    const send = answering(serverError(503));
+    const request = setUp()({ ...SETTINGS, returnsUpdatePause: true }, send);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await request).toEqual(SUCCESS.result);
+  });
+
   it("waits at most 10 seconds, five times", async () => {
     const pause = serverError(503, { retryAfter: 60 });
     const send = answering(pause, pause, pause, pause, pause, pause);

@@ -99,6 +99,7 @@ export function createRpcClient(
           retries: options.retries ?? DEFAULT_RETRIES,
           timeoutSeconds: options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS,
           signal: options.signal,
+          returnsUpdatePause: options.returnsUpdatePause,
         },
         async (signal) =>
           attemptOf<Response>(await send(addressOf(operation), body, signal)),
