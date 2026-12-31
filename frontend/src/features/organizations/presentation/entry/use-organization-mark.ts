@@ -1,8 +1,8 @@
 import { latestData } from "../../../../core/query/public-api/read";
 import { useRead } from "../../../../core/query/public-api/use-read";
-import type { BandPartEntry } from "../../domain/public-api/organizations-facade";
 import { organizationsRead } from "../view-models/organization-queries";
 import { useOrganizationsFacade } from "./organizations-facade-context";
+import { type OrganizationBand, useBandOf } from "./use-band-of";
 
 /**
  * How another feature shows an organization it refers to: the slug of
@@ -10,10 +10,7 @@ import { useOrganizationsFacade } from "./organizations-facade-context";
  */
 export type OrganizationMark = {
   readonly slug: string;
-  readonly band: {
-    readonly parts: readonly BandPartEntry[];
-    readonly text: string;
-  } | null;
+  readonly band: OrganizationBand | null;
 };
 
 /**
@@ -26,18 +23,12 @@ export function useOrganizationMark(
   organizationId: string | null,
 ): OrganizationMark | undefined {
   const facade = useOrganizationsFacade();
+  const bandOf = useBandOf();
   const organization = latestData(
     useRead(organizationId === null ? null : organizationsRead(facade)),
   )?.find((entry) => entry.id === organizationId);
   if (organization === undefined) {
     return undefined;
   }
-  const { slug, colours } = organization;
-  return {
-    slug,
-    band:
-      colours === null
-        ? null
-        : { parts: facade.band(colours), text: facade.colourText(colours) },
-  };
+  return { slug: organization.slug, band: bandOf(organization.colours) };
 }
