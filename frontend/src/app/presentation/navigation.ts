@@ -26,13 +26,17 @@ export type NavigationPath =
   | "/manage/semesters"
   | "/manage/organizations"
   | "/manage/registrations"
-  | "/manage/log"
-  | "/manage/health"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
   | "/configuration/users"
-  | "/configuration/general";
+  | "/configuration/general"
+  | SystemPath;
+
+/** The pages of the system group, in the order of its entries. */
+const SYSTEM_PATHS = ["/system/log", "/system/health"] as const;
+
+type SystemPath = (typeof SYSTEM_PATHS)[number];
 
 /**
  * The permissions of the signed-in user that decide which pages the
@@ -89,9 +93,9 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesEvents;
     case "/manage/registrations":
       return user.managesRegistrations;
-    case "/manage/log":
+    case "/system/log":
       return user.readsTechnicalLog;
-    case "/manage/health":
+    case "/system/health":
       return user.readsHealth;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
@@ -102,6 +106,14 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/configuration/general":
       return Object.values(user.configures).includes(true);
   }
+}
+
+/**
+ * The page /app/system leads to: the first of the group the user may
+ * open, or undefined when they may open none.
+ */
+export function systemStartPath(user: NavigationUser): SystemPath | undefined {
+  return SYSTEM_PATHS.find((path) => showsPage(user, path));
 }
 
 /** The address of the app's start page. */
@@ -175,7 +187,7 @@ export function technicalLogHref(correlation: string): string {
     minLevel: "debug",
     range: "all",
   });
-  return `/app/manage/log?${search.toString()}`;
+  return `/app/system/log?${search.toString()}`;
 }
 
 /** The address of the page of a Chargiertermin. */
@@ -299,7 +311,8 @@ export function menuBadgeLabel(
  * The entries of the app's navigation. isCurrent tells whether an app
  * path, or with includingSubpages a page below it, is the page shown now.
  * The management holds what changes every semester, the configuration
- * what is set up once; each is a group that opens below its entry.
+ * what is set up once, the system what keeps the installation running;
+ * each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
  * management entry and the registrations show. shows tells whether the
  * user may use a page; a group without such a page is left out. The
@@ -322,6 +335,7 @@ export function appNavigation(
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
+    readonly system: string;
   },
   manageLabels: {
     readonly members: string;
@@ -329,8 +343,6 @@ export function appNavigation(
     readonly organizations: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
-    readonly log: string;
-    readonly health: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -338,6 +350,10 @@ export function appNavigation(
     readonly obligations: string;
     readonly users: string;
     readonly general: string;
+  },
+  systemLabels: {
+    readonly log: string;
+    readonly health: string;
   },
   isCurrent: (
     path: NavigationPath | SubpagePath,
@@ -357,8 +373,6 @@ export function appNavigation(
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),
-    ...page(manageLabels.log, "/manage/log"),
-    ...page(manageLabels.health, "/manage/health"),
   ];
   const configureItems = [
     ...page(configureLabels.general, "/configuration/general"),
@@ -366,6 +380,10 @@ export function appNavigation(
     ...page(configureLabels.statuses, "/configuration/statuses"),
     ...page(configureLabels.positions, "/configuration/positions"),
     ...page(configureLabels.obligations, "/configuration/obligations"),
+  ];
+  const systemItems = [
+    ...page(systemLabels.log, "/system/log"),
+    ...page(systemLabels.health, "/system/health"),
   ];
   return [
     {
@@ -430,6 +448,15 @@ export function appNavigation(
             label: labels.configure,
             glyph: glyphs.sliders,
             items: configureItems,
+          },
+        ]),
+    ...(systemItems.length === 0
+      ? []
+      : [
+          {
+            label: labels.system,
+            glyph: glyphs.server,
+            items: systemItems,
           },
         ]),
   ];

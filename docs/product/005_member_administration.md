@@ -240,14 +240,15 @@ is set up once and seldom changed: Mitgliedsstatus, Funktionen,
 Verbindlichkeiten, Benutzerkonten, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
-configuration.
+configuration. "System" holds what keeps the installation itself running:
+Protokoll and Zustand.
 
 The navigation shows only the pages a user may work with. Someone who
 cannot change members does not see Mitglieder, and someone who cannot
 manage accounts does not see Benutzerkonten. When none of the pages of
-"Verwaltung" or "Konfiguration" is left, the whole entry is hidden. Hiding
-an entry is a convenience, not protection: the server still checks every
-permission.
+"Verwaltung", "Konfiguration", or "System" is left, the whole entry is
+hidden. Hiding an entry is a convenience, not protection: the server
+still checks every permission.
 
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the

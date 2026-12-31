@@ -9,6 +9,8 @@ import {
   resultHref,
   searchViewHref,
   showsPage,
+  systemStartPath,
+  technicalLogHref,
 } from "./navigation";
 import { appMessages } from "./messages/app-messages";
 
@@ -36,6 +38,15 @@ const BOARD: NavigationUser = {
   managesMembers: true,
   managesSemesters: true,
 };
+
+const ADMINISTRATOR: NavigationUser = {
+  ...BOARD,
+  administersUsers: true,
+  readsTechnicalLog: true,
+  readsHealth: true,
+};
+
+const LOG_READER: NavigationUser = { ...MEMBER, readsTechnicalLog: true };
 
 const TARGET: ResultTarget = {
   type: "member",
@@ -164,6 +175,7 @@ describe("appNavigation", () => {
       labels.navigation,
       labels.manage,
       labels.configure,
+      labels.system,
       () => false,
       undefined,
       (path) => showsPage(user, path),
@@ -183,6 +195,7 @@ describe("appNavigation", () => {
         labels.navigation,
         labels.manage,
         labels.configure,
+        labels.system,
         () => false,
         undefined,
         (path) => showsPage(user, path),
@@ -199,10 +212,66 @@ describe("appNavigation", () => {
       labels.navigation,
       labels.manage,
       labels.configure,
+      labels.system,
       (path) => path === "/chargieren/$slug",
       undefined,
       (path) => showsPage(MEMBER, path),
     ).filter((entry) => "isCurrent" in entry && entry.isCurrent);
     expect(current.map((entry) => entry.label)).toEqual(["Veranstaltungen"]);
+  });
+
+  const systemItems = (user: NavigationUser) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      labels.system,
+      () => false,
+      undefined,
+      (path) => showsPage(user, path),
+    ).flatMap((entry) =>
+      entry.label === "System" && "items" in entry
+        ? entry.items.map(({ label, href }) => ({ label, href }))
+        : [],
+    );
+  const log = { label: "Protokoll", href: "/app/system/log" };
+  const health = { label: "Zustand", href: "/app/system/health" };
+
+  it("shows an administrator the whole system group after the configuration", () => {
+    expect(systemItems(ADMINISTRATOR)).toEqual([log, health]);
+    const shown = entries(ADMINISTRATOR);
+    expect(shown.indexOf("System")).toBe(shown.indexOf("Konfiguration") + 1);
+  });
+
+  it("shows only the log to those who may only read the log", () => {
+    expect(systemItems(LOG_READER)).toEqual([log]);
+    expect(entries(LOG_READER)).not.toContain("Verwaltung");
+  });
+
+  it("leaves the system group out for those who may open none of its pages", () => {
+    expect(entries(MEMBER)).not.toContain("System");
+    expect(entries(BOARD)).not.toContain("System");
+  });
+});
+
+describe("systemStartPath", () => {
+  it("leads to the first page the user may open", () => {
+    expect(systemStartPath(ADMINISTRATOR)).toBe("/system/log");
+    expect(systemStartPath(LOG_READER)).toBe("/system/log");
+    expect(systemStartPath({ ...MEMBER, readsHealth: true })).toBe(
+      "/system/health",
+    );
+  });
+
+  it("leads nowhere for a user who may open none", () => {
+    expect(systemStartPath(MEMBER)).toBeUndefined();
+  });
+});
+
+describe("technicalLogHref", () => {
+  it("opens every entry of a request in the log", () => {
+    expect(technicalLogHref("abc")).toBe(
+      "/app/system/log?correlation=abc&minLevel=debug&range=all",
+    );
   });
 });

@@ -11,7 +11,6 @@ import {
   type TemplateSettingsSection,
 } from "../../design-system/templates/settings/template-settings.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
-import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
@@ -31,26 +30,15 @@ import {
   PositionsScreen,
 } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
-import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { MemberAffiliations } from "./member-affiliations";
 import { appMessages } from "./messages/app-messages";
-import { profileHref, technicalLogHref } from "./navigation";
+import { profileHref } from "./navigation";
 import { organizationHref } from "./organizations-route";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 import { SEMESTER_ORIGINS } from "./semester-origin";
 
 const shell = getRouteApi("/shell");
-
-const manageLog = getRouteApi("/shell/manage/log");
-
-const manageHealth = getRouteApi("/shell/manage/health");
-
-/**
- * The operation of the global search, whose p95 the Health page shows as
- * a headline figure (ADR 045).
- */
-const SEARCH_OPERATION = "v1/omnisearch.query";
 
 /**
  * The members at /app/manage/members, and the data record of one member
@@ -249,44 +237,6 @@ export function ManageUsersRoute(): ReactElement {
 /** The registration requests at /app/manage/registrations. */
 export function ManageRegistrationsRoute(): ReactElement {
   return <RequestsScreen />;
-}
-
-/**
- * The technical log at /app/manage/log, with its filter in the address.
- * Each change of the filter is a new history entry.
- */
-export function ManageLogRoute(): ReactElement {
-  const search = manageLog.useSearch();
-  const navigate = useNavigate();
-  return (
-    <LogScreen
-      search={search}
-      onSearchChange={(changed) => {
-        void navigate({ to: "/manage/log", search: changed });
-      }}
-    />
-  );
-}
-
-/**
- * The Health page at /app/manage/health, with its range in the address.
- * A slow request leads to every entry of it in the technical log.
- */
-export function ManageHealthRoute(): ReactElement {
-  const search = manageHealth.useSearch();
-  const navigate = useNavigate();
-  const { user } = shell.useRouteContext();
-  return (
-    <HealthScreen
-      search={search}
-      onSearchChange={(changed) => {
-        void navigate({ to: "/manage/health", search: changed });
-      }}
-      manages={user.managesHealth}
-      searchOperation={SEARCH_OPERATION}
-      logHref={technicalLogHref}
-    />
-  );
 }
 
 /**

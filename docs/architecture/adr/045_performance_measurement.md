@@ -354,6 +354,8 @@ Server-Timing: app;dur=184.2, db;dur=61.5;desc="14 queries"
     -   **Slowest requests:** the 20 slowest of the newest 1,000
         `warning` request log entries in the range, with their figures. The link to the technical view by correlation ID
         appears only for users who also hold `activity.log.read`.
+-   **Place:** the page is "Zustand" in the navigation group "System"
+    (PRD 005), at `/app/system/health`, below the log.
 -   **Charts:** the panels are drawn with uPlot through design system
     components (ADR 002). Every range, up to 90 days, keeps one data
     point per hour; a canvas draws the 21,600 heatmap cells of 90 days
@@ -514,6 +516,10 @@ Decided when the draft was discussed:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Place the Health page   Project stakeholders
+                          in the navigation group
+                          "System"
+
   2026-12-31              Derive the large files  Project stakeholders
                           sent at once from the
                           worker limit

@@ -75,6 +75,7 @@ export function ShellRoute(): ReactElement {
           messages.navigation,
           messages.manage,
           messages.configure,
+          messages.system,
           isCurrent,
           openRegistrations,
           (path) => showsPage(user, path),

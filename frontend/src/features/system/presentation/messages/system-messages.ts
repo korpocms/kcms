@@ -6,7 +6,7 @@ import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 export const systemMessages = defineCatalog({
   "de-DE": {
     health: {
-      title: "Systemzustand",
+      title: "Zustand",
       description:
         "Wie schnell und zuverlässig KCMS antwortet, Stunde für Stunde. Die Zeiten kommen aus den Messungen jeder Anfrage.",
       refresh: "Aktualisieren",

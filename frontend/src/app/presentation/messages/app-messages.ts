@@ -33,6 +33,7 @@ export const appMessages = defineCatalog({
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
       configure: "Konfiguration",
+      system: "System",
     },
     settings: {
       title: "Einstellungen",
@@ -69,8 +70,6 @@ export const appMessages = defineCatalog({
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
-      log: "Protokoll",
-      health: "Systemzustand",
     },
     configure: {
       statuses: "Mitgliedsstatus",
@@ -78,6 +77,10 @@ export const appMessages = defineCatalog({
       obligations: "Verbindlichkeiten",
       users: "Benutzerkonten",
       general: "Allgemein",
+    },
+    system: {
+      log: "Protokoll",
+      health: "Zustand",
     },
     configuration: {
       title: "Allgemein",

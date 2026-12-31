@@ -32,8 +32,6 @@ import { validateHomeSearch } from "./use-home-overview";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
-  ManageHealthRoute,
-  ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -45,6 +43,7 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { validateGlobalSearch } from "./global-search";
+import { systemStartPath } from "./navigation";
 import { NotFoundRoute } from "./not-found-route";
 import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
@@ -54,6 +53,7 @@ import { validateSemesterSearch } from "./semester-origin";
 import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
+import { SystemHealthRoute, SystemLogRoute } from "./system-routes";
 import type { TransferNoticeStore } from "./transfer-notice";
 
 /**
@@ -471,9 +471,8 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, registration requests, the technical
- * log, and the Health page (PRD 005, 006, 007, ADR 035, ADR 045). Its start page is the
- * member list.
+ * their Funktionsträger, organizations and registration requests (PRD
+ * 005, 006, 015). Its start page is the member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -539,31 +538,6 @@ const manageRegistrationsRoute = createRoute({
 });
 
 /**
- * The technical log (ADR 035). The API checks activity.log.read; the
- * navigation only hides the entry from users without it. The filter is
- * in the address, so a reload keeps it, going back restores the previous
- * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
- */
-const manageLogRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/log",
-  validateSearch: validateLogSearch,
-  component: ManageLogRoute,
-});
-
-/**
- * The Health page (ADR 045). The API checks system.health.read; the
- * navigation only hides the entry from users without it. The range is in
- * the address as ?range=…, so a reload keeps it.
- */
-const manageHealthRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/health",
-  validateSearch: validateHealthSearch,
-  component: ManageHealthRoute,
-});
-
-/**
  * The configuration of what is set up once: statuses, Funktionen,
  * Verbindlichkeiten, accounts, and the settings of the installation. Its
  * start page is the statuses.
@@ -615,6 +589,54 @@ const configurationGeneralRoute = createRoute({
   component: ConfigurationGeneralRoute,
 });
 
+/**
+ * The upkeep of the installation itself: the technical log and the Health
+ * page (ADR 035, ADR 045). Its start page is the first one the user may
+ * open; for a user who may open none, the address answers as a missing
+ * one.
+ */
+const systemRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/system",
+});
+
+const systemIndexRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/",
+  beforeLoad: ({ context }) => {
+    const start = systemStartPath(context.user);
+    if (start === undefined) {
+      throw notFound();
+    }
+    throw redirect({ to: start, replace: true });
+  },
+});
+
+/**
+ * The technical log (ADR 035). The API checks activity.log.read; the
+ * navigation only hides the entry from users without it. The filter is
+ * in the address, so a reload keeps it, going back restores the previous
+ * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
+ */
+const systemLogRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/log",
+  validateSearch: validateLogSearch,
+  component: SystemLogRoute,
+});
+
+/**
+ * The Health page (ADR 045). The API checks system.health.read; the
+ * navigation only hides the entry from users without it. The range is in
+ * the address as ?range=…, so a reload keeps it.
+ */
+const systemHealthRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/health",
+  validateSearch: validateHealthSearch,
+  component: SystemHealthRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -652,8 +674,6 @@ const routeTree = rootRoute.addChildren([
       manageOrganizationsRoute,
       manageOrganizationColoursRoute,
       manageRegistrationsRoute,
-      manageLogRoute,
-      manageHealthRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,
@@ -662,6 +682,11 @@ const routeTree = rootRoute.addChildren([
       configurationObligationsRoute,
       configurationUsersRoute,
       configurationGeneralRoute,
+    ]),
+    systemRoute.addChildren([
+      systemIndexRoute,
+      systemLogRoute,
+      systemHealthRoute,
     ]),
   ]),
 ]);

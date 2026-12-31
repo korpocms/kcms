@@ -284,20 +284,20 @@ const meta = preview.meta({
     onWorkerLimitChange: fn(),
     onWorkerLimitSave: fn(),
     logHref: (correlation: string) =>
-      `/app/manage/log?correlation=${correlation}`,
+      `/app/system/log?correlation=${correlation}`,
   },
 });
 
 export const Loaded = meta.story({
   play: async ({ args, canvas }) => {
     await expect(
-      canvas.getAllByRole("heading", { name: "Systemzustand" }),
+      canvas.getAllByRole("heading", { name: "Zustand" }),
     ).toHaveLength(2);
     await expect(canvas.getAllByText("182 ms")).toHaveLength(2);
     const [link] = canvas.getAllByRole("link", { name: "Im Protokoll" });
     await expect(link).toHaveAttribute(
       "href",
-      "/app/manage/log?correlation=9f3c2a714b8e4d2aa6f01c5e7b2d9a40",
+      "/app/system/log?correlation=9f3c2a714b8e4d2aa6f01c5e7b2d9a40",
     );
     const [operation] = canvas.getAllByRole("button", { name: /^page/ });
     if (operation === undefined) {
