@@ -8,9 +8,11 @@ use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\PackageType;
 
 /**
- * Parses the bytes of a repository index (ADR 015) strictly: unknown fields,
- * wrong types, and unsafe archive locations are rejected. Only
- * SignedIndexVerifier calls it, after the signature has been verified.
+ * Parses the bytes of a repository index (ADR 015). Missing fields, wrong
+ * types, and unsafe archive locations are rejected. Unknown fields are
+ * ignored, so later releases can add fields without cutting older
+ * installations off from updates. Only SignedIndexVerifier calls it, after
+ * the signature has been verified.
  *
  * The index format follows tools/release: format, repository, sequence,
  * optional expires in RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ), and packages.
@@ -22,16 +24,12 @@ final class IndexDocumentParser
 {
     public const int FORMAT = 1;
 
-    /** Root, packages, entry, provides, contracts, and their values. */
-    private const int MAX_DEPTH = 6;
+    /** The known fields need 6 levels, values included; the rest is room for unknown nested fields. */
+    private const int MAX_DEPTH = 32;
 
     private const array INDEX_FIELDS = ['format', 'repository', 'sequence', 'packages'];
 
-    private const array INDEX_OPTIONAL_FIELDS = ['expires'];
-
     private const array ENTRY_FIELDS = ['id', 'type', 'version', 'requires', 'location', 'size', 'sha256'];
-
-    private const array ENTRY_OPTIONAL_FIELDS = ['provides'];
 
     /** Types of the index format that this application does not install. */
     private const array SKIPPED_TYPES = ['plugin'];
@@ -55,9 +53,9 @@ final class IndexDocumentParser
         if (self::FORMAT !== ($fields['format'] ?? null)) {
             return IndexMalformed::UnsupportedFormat;
         }
-        $wrongFields = self::checkFields($fields, self::INDEX_FIELDS, self::INDEX_OPTIONAL_FIELDS, null);
-        if (null !== $wrongFields) {
-            return $wrongFields;
+        $missingFields = self::findMissingFields($fields, self::INDEX_FIELDS, null);
+        if (null !== $missingFields) {
+            return $missingFields;
         }
 
         $repository = $fields['repository'];
@@ -114,9 +112,9 @@ final class IndexDocumentParser
             return new IndexPackageMalformed(IndexPackageDefect::NotObject, $position);
         }
         $fields = get_object_vars($package);
-        $wrongFields = self::checkFields($fields, self::ENTRY_FIELDS, self::ENTRY_OPTIONAL_FIELDS, $position);
-        if (null !== $wrongFields) {
-            return $wrongFields;
+        $missingFields = self::findMissingFields($fields, self::ENTRY_FIELDS, $position);
+        if (null !== $missingFields) {
+            return $missingFields;
         }
 
         $id = $fields['id'];
@@ -185,9 +183,8 @@ final class IndexDocumentParser
      */
     private static function providedContracts(mixed $provides): array|IndexPackageDefect
     {
-        $fields = $provides instanceof \stdClass ? get_object_vars($provides) : null;
-        $contracts = $fields['contracts'] ?? null;
-        if (null === $fields || ['contracts'] !== array_keys($fields) || !is_array($contracts) || !array_is_list($contracts)) {
+        $contracts = $provides instanceof \stdClass ? get_object_vars($provides)['contracts'] ?? null : null;
+        if (!is_array($contracts) || !array_is_list($contracts)) {
             return IndexPackageDefect::InvalidProvides;
         }
 
@@ -253,19 +250,13 @@ final class IndexDocumentParser
     /**
      * @param array<array-key, mixed> $fields
      * @param list<string>            $required
-     * @param list<string>            $optional
      * @param null|int                $package  the position of the package, null for the index itself
      */
     #[\NoDiscard]
-    private static function checkFields(array $fields, array $required, array $optional, ?int $package): ?IndexFieldsMalformed
+    private static function findMissingFields(array $fields, array $required, ?int $package): ?IndexFieldsMalformed
     {
-        $names = array_map(strval(...), array_keys($fields));
-        $missing = array_values(array_diff($required, $names));
-        $unknown = array_values(array_diff($names, $required, $optional));
-        if ([] !== $missing || [] !== $unknown) {
-            return new IndexFieldsMalformed($package, $missing, $unknown);
-        }
+        $missing = array_values(array_diff($required, array_map(strval(...), array_keys($fields))));
 
-        return null;
+        return [] !== $missing ? new IndexFieldsMalformed($package, $missing) : null;
     }
 }

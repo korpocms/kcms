@@ -84,9 +84,9 @@ final class ErrorTextTest extends TestCase
 
         yield 'expired' => [new IndexExpired(new \DateTimeImmutable('2027-01-04T00:00:00Z')), 'The index expired at 2027-01-04T00:00:00Z.'];
 
-        yield 'missing index fields' => [new IndexFieldsRejected(null, ['sequence', 'packages'], ['mirror']), 'The index is missing: sequence, packages.'];
+        yield 'missing index fields' => [new IndexFieldsRejected(null, ['sequence', 'packages']), 'The index is missing: sequence, packages.'];
 
-        yield 'unknown package fields' => [new IndexFieldsRejected(2, [], ['signature']), 'The package 2 has unknown fields: signature.'];
+        yield 'missing package fields' => [new IndexFieldsRejected(2, ['sha256']), 'The package 2 is missing: sha256.'];
 
         yield 'package id' => [new IndexPackageRejected(IndexPackageDefect::InvalidId, 4), 'Package 4 has an invalid id.'];
 

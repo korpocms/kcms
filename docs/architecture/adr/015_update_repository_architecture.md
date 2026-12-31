@@ -91,6 +91,30 @@ the publisher offers. It contains at least:
 
 The index is signed as defined in ADR 016.
 
+### Unknown fields
+
+Installations ignore fields of the index that they do not know: in the
+index itself, in a package entry, and in `provides`. Missing required
+fields and invalid values of known fields still reject the whole index.
+
+All installations read the same index, and an installation can only
+learn a new field by updating through it. If a new field made older
+installations reject the index, they could no longer update at all. The
+publisher can therefore add optional information, such as release notes
+or a security marker, without a new index format. A change that older
+installations must not ignore needs a new value of `format`.
+
+Three limits remain:
+
+-   The signature envelope and its certificate allow no unknown fields.
+    They decide whether the index is trusted at all (ADR 016).
+-   The signature covers the raw bytes of the index, unknown fields
+    included, and is verified before the index is parsed.
+-   The index may be nested at most 32 levels deep, values included.
+
+The publisher's tooling stays strict and rejects unknown fields in its
+release records, because there an unknown field is a mistake.
+
 ### Packages are bound to their source
 
 Several sources may list the same package ID. The updater never picks
@@ -212,6 +236,11 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Ignore unknown fields   Project stakeholders
+                          of the index; keep the
+                          signature envelope
+                          strict
+
   2026-12-21              Mark the plugin parts   Project stakeholders
                           as deferred
   2026-12-21              Host the official       Project stakeholders
