@@ -26,8 +26,9 @@ use Random\RandomException;
  * The update check (ADR 015, ADR 016): reads the signed index of every
  * source, verifies it before anything of it is used, stores the accepted
  * sequence and key version, and records an update for the newest version
- * of each installed package that its bound source offers. Versions equal
- * to or lower than the installed one are never offered (ADR 017).
+ * of each installed package that its bound source offers and that runs on
+ * this PHP version, or for the newest one if none does. Versions equal to
+ * or lower than the installed one are never offered (ADR 017).
  *
  * The core is bound to the official source and is updated only outside
  * the development release.
@@ -53,6 +54,7 @@ final readonly class UpdateCheck
         private LoggerInterface $logger,
         private SignedIndexVerifier $verifier = new SignedIndexVerifier(),
         private UpdateSelection $selection = new UpdateSelection(),
+        private PhpRequirement $php = new PhpRequirement(),
     ) {}
 
     /**
@@ -95,7 +97,7 @@ final readonly class UpdateCheck
      * Reads and verifies the index of the source and records the outcome.
      * A rejected or unreachable index yields no candidates.
      *
-     * @return CheckUpdatesFailure|list<UpdateCandidate> the newest candidate of each package
+     * @return CheckUpdatesFailure|list<UpdateCandidate> the selected candidate of each package
      */
     #[\NoDiscard]
     private function check(RepositorySource $source): array|CheckUpdatesFailure
@@ -124,13 +126,7 @@ final readonly class UpdateCheck
             return $failure;
         }
 
-        $newest = [];
-        foreach ($this->selection->candidates($verified, $this->installed($source), $source->id, $source->official) as $candidate) {
-            // Candidates come sorted by version, so the last one of a package wins.
-            $newest[$candidate->entry->id] = $candidate;
-        }
-
-        return array_values($newest);
+        return $this->selection->newest($this->selection->candidates($verified, $this->installed($source), $source->id, $source->official), $this->php);
     }
 
     /**
@@ -165,15 +161,16 @@ final readonly class UpdateCheck
 
     /**
      * Whether the candidate may be recorded: its version is not known
-     * already, and no other update of the package is under way. Pending
-     * updates to older versions give way to it.
+     * already, unless that update was superseded, and no other update of
+     * the package is under way. Pending updates to other versions give way
+     * to it.
      *
      * @param list<PackageUpdate> $existing
      */
     private static function isNew(UpdateCandidate $candidate, array $existing): bool
     {
         foreach ($existing as $update) {
-            if ($update->toVersion() === $candidate->entry->version) {
+            if ($update->toVersion() === $candidate->entry->version && UpdateStatus::Superseded !== $update->status) {
                 return false;
             }
             if ($update->status->isOpen() && UpdateStatus::Pending !== $update->status) {
@@ -185,13 +182,20 @@ final readonly class UpdateCheck
     }
 
     /**
+     * Records the candidate as a pending update. The update of a version
+     * that was superseded before is reopened: each version has one update.
+     *
      * @param list<PackageUpdate> $existing
      */
     #[\NoDiscard]
     private function record(UpdateCandidate $candidate, array $existing): CheckUpdatesFailure|PackageUpdate
     {
         $now = $this->clock->now();
+        $superseded = null;
         foreach ($existing as $update) {
+            if ($update->toVersion() === $candidate->entry->version) {
+                $superseded = $update;
+            }
             if (UpdateStatus::Pending === $update->status) {
                 $failure = $this->save($update->withStatus(UpdateStatus::Superseded), $now);
                 if (null !== $failure) {
@@ -200,13 +204,17 @@ final readonly class UpdateCheck
             }
         }
 
-        $id = self::newId();
-        if (null === $id) {
-            $this->logger->error('Update not recorded', ['failure' => CheckUpdatesFailure::RandomnessFailed, 'package' => $candidate->entry->id]);
+        if (null === $superseded) {
+            $id = self::newId();
+            if (null === $id) {
+                $this->logger->error('Update not recorded', ['failure' => CheckUpdatesFailure::RandomnessFailed, 'package' => $candidate->entry->id]);
 
-            return CheckUpdatesFailure::RandomnessFailed;
+                return CheckUpdatesFailure::RandomnessFailed;
+            }
+            $update = PackageUpdate::found($id, $candidate, $now);
+        } else {
+            $update = $superseded->reopened($candidate, $now);
         }
-        $update = PackageUpdate::found($id, $candidate, $now);
         $failure = $this->save($update, $now);
         if (null !== $failure) {
             return $failure;

@@ -27,7 +27,7 @@ enum UpdateStatus: string
     /** It failed as often as allowed; automatic retries stopped (ADR 018). */
     case Abandoned = 'abandoned';
 
-    /** A newer version of the package was found before this update started. */
+    /** Another version of the package was selected before this update started; pending again if this one is selected again. */
     case Superseded = 'superseded';
 
     /**

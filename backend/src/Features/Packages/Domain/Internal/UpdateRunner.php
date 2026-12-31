@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\Domain\Internal;
 
-use Composer\Semver\Semver;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
@@ -56,6 +55,7 @@ final readonly class UpdateRunner
         private UpdateRecovery $recovery,
         private Clock $clock,
         private LoggerInterface $logger,
+        private PhpRequirement $php = new PhpRequirement(),
     ) {}
 
     /**
@@ -108,6 +108,10 @@ final readonly class UpdateRunner
 
                 case UpdateStatus::Pending:
                     if (null !== $update->retryAt && $update->retryAt > $now) {
+                        continue 2;
+                    }
+                    if (null !== $this->php->check($update->entry)) {
+                        // It waits for another PHP version or another release.
                         continue 2;
                     }
                     $update = $update->withStatus(UpdateStatus::Running);
@@ -273,16 +277,15 @@ final readonly class UpdateRunner
         if ($this->installation->isDevelopmentRelease()) {
             return $this->stepFailed($update, 'The development release is never replaced by an update.');
         }
-        $php = $update->entry->requires['php'] ?? null;
-        if (null !== $php) {
-            try {
-                $satisfied = Semver::satisfies(PHP_VERSION, $php);
-            } catch (\UnexpectedValueException) {
-                return $this->stepFailed($update, sprintf('The release requires PHP %s, which is no valid version constraint.', $php));
-            }
-            if (!$satisfied) {
-                return $this->stepFailed($update, sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
-            }
+        $unsuitable = $this->php->check($update->entry);
+        if (null !== $unsuitable) {
+            // The PHP version changed since the update started.
+            $constraint = PhpRequirement::constraint($update->entry);
+
+            return $this->stepFailed($update, match ($unsuitable) {
+                CheckPhpRequirementFailure::InvalidConstraint => sprintf('The release requires PHP %s, which is no valid version constraint.', $constraint),
+                CheckPhpRequirementFailure::NotSatisfied => sprintf('The release requires PHP %s; this server runs %s.', $constraint, $this->php->phpVersion),
+            });
         }
         $errors = $this->workspace->compileErrors($stage);
         if ($errors instanceof CompileErrorsFailure) {

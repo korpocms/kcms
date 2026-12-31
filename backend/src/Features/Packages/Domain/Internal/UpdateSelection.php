@@ -21,7 +21,7 @@ use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
  *   so a stable installation stays on releases and a test installation
  *   keeps receiving test builds. (proposed overnight, pending review)
  *
- * Which candidate to apply is decided by the caller.
+ * Of the candidates, newest() selects the one to record.
  */
 final class UpdateSelection
 {
@@ -61,6 +61,28 @@ final class UpdateSelection
         });
 
         return $candidates;
+    }
+
+    /**
+     * The newest version of each package that runs on this PHP version,
+     * or its newest one if none does, so administrators see what it needs.
+     *
+     * @param list<UpdateCandidate> $candidates sorted as candidates() returns them
+     *
+     * @return list<UpdateCandidate>
+     */
+    public function newest(array $candidates, PhpRequirement $php): array
+    {
+        $newest = [];
+        $suitable = [];
+        foreach ($candidates as $candidate) {
+            $newest[$candidate->entry->id] = $candidate;
+            if (null === $php->check($candidate->entry)) {
+                $suitable[$candidate->entry->id] = $candidate;
+            }
+        }
+
+        return array_values([...$newest, ...$suitable]);
     }
 
     private static function isUpdate(IndexEntry $entry, InstalledPackage $package, SemanticVersion $installedVersion): bool

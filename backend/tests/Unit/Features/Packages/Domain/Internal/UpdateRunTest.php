@@ -423,6 +423,35 @@ final class UpdateRunTest extends TestCase
         self::assertCount(1, $open);
     }
 
+    public function testAnUpdateForANewerPhpVersionIsNotStarted(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1', '>=99')], 1);
+        [$update] = self::found($check);
+
+        self::assertFalse($this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    public function testASupersededVersionThatIsSelectedAgainIsReopened(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 1);
+        [$first] = self::found($check);
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1'), self::entry(PackageType::Core, 'kcms-core', '0.1.2')], 2);
+        [$second] = self::found($check);
+        // Version 0.1.2 is withdrawn, and 0.1.1 was packed again.
+        $this->signIndex([[...self::entry(PackageType::Core, 'kcms-core', '0.1.1'), 'size' => 2]], 3);
+
+        [$reopened] = self::found($check);
+
+        self::assertSame($first->id, $reopened->id);
+        self::assertSame([UpdateStatus::Pending, 0, 2], [$reopened->status, $reopened->attempts, $reopened->entry->size]);
+        self::assertSame(UpdateStatus::Superseded, $this->updates->get($second->id)->status);
+        self::assertSame([], self::found($check), 'The reopened update is known.');
+    }
+
     public function testARejectedIndexIsRecordedWithoutUpdates(): void
     {
         $check = $this->check();
@@ -516,9 +545,9 @@ final class UpdateRunTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function entry(PackageType $type, string $id, string $version): array
+    private static function entry(PackageType $type, string $id, string $version, string $php = '>=8.5'): array
     {
-        return ['id' => $id, 'type' => $type->value, 'version' => $version, 'requires' => ['php' => '>=8.5'], 'location' => "packages/{$id}/{$id}-{$version}.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)];
+        return ['id' => $id, 'type' => $type->value, 'version' => $version, 'requires' => ['php' => $php], 'location' => "packages/{$id}/{$id}-{$version}.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)];
     }
 
     /**
