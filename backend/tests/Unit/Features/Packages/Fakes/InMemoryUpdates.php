@@ -9,7 +9,9 @@ use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\FindUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
+use Kcms\Features\Packages\Domain\Ports\RequestUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\SaveUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\SupersedeUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 
@@ -26,6 +28,9 @@ final class InMemoryUpdates implements UpdateStore
 
     /** A status whose save fails as if the database were gone. */
     public ?UpdateStatus $refusedStatus = null;
+
+    /** @var null|\Closure(): mixed what another request does right before the next conditional change */
+    public ?\Closure $meanwhile = null;
 
     #[\NoDiscard]
     public function ofPackage(string $packageId): array|UpdatesOfPackageFailure
@@ -84,11 +89,42 @@ final class InMemoryUpdates implements UpdateStore
         return true;
     }
 
+    #[\NoDiscard]
+    public function request(string $id, \DateTimeImmutable $now): bool|RequestUpdateFailure
+    {
+        return $this->unavailable ? RequestUpdateFailure::DatabaseFailed : $this->change($id, [UpdateStatus::Pending, UpdateStatus::Abandoned], UpdateStatus::Requested);
+    }
+
+    #[\NoDiscard]
+    public function supersede(string $id, \DateTimeImmutable $now): bool|SupersedeUpdateFailure
+    {
+        return $this->unavailable ? SupersedeUpdateFailure::DatabaseFailed : $this->change($id, [UpdateStatus::Pending], UpdateStatus::Superseded);
+    }
+
     /**
      * The saved update, which the test expects to exist.
      */
     public function get(string $id): PackageUpdate
     {
         return $this->updates[$id] ?? throw new \LogicException(sprintf('No update %s was saved.', $id));
+    }
+
+    /**
+     * @param list<UpdateStatus> $expected
+     */
+    private function change(string $id, array $expected, UpdateStatus $next): bool
+    {
+        $meanwhile = $this->meanwhile;
+        $this->meanwhile = null;
+        if (null !== $meanwhile) {
+            $meanwhile();
+        }
+        $update = $this->updates[$id] ?? null;
+        if (null === $update || !in_array($update->status, $expected, true)) {
+            return false;
+        }
+        $this->updates[$id] = $update->withStatus($next);
+
+        return true;
     }
 }

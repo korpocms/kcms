@@ -43,6 +43,7 @@ final readonly class UpdatesOverviewModel
             $update->changesUrl,
             match ($update->state) {
                 UpdateState::Available => 'available',
+                UpdateState::Waiting => 'waiting',
                 UpdateState::Preparing => 'preparing',
                 UpdateState::Failed => 'failed',
                 UpdateState::Unsuitable => 'unsuitable',

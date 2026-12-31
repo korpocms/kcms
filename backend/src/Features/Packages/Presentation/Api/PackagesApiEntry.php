@@ -8,7 +8,9 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesCheckController;
 use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesGetController;
+use Kcms\Features\Packages\Presentation\Api\Controllers\UpdatesInstallController;
 
 /**
  * The API operations of the Packages feature (Presentation/Api/openapi.yaml).
@@ -20,5 +22,7 @@ final readonly class PackagesApiEntry implements ApiRoutes
     public function registerRoutes(OperationRegistry $operations): void
     {
         $operations->register('v1/packages.updates.get', fn (): OperationHandler => new UpdatesGetController($this->packages));
+        $operations->register('v1/packages.updates.check', fn (): OperationHandler => new UpdatesCheckController($this->packages));
+        $operations->register('v1/packages.updates.install', fn (): OperationHandler => new UpdatesInstallController($this->packages));
     }
 }

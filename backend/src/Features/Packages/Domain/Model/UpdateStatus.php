@@ -9,8 +9,11 @@ namespace Kcms\Features\Packages\Domain\Model;
  */
 enum UpdateStatus: string
 {
-    /** Found by the update check; waits for the update run, or for its retry time after a failed attempt. */
+    /** Found by the update check, or failed; in automatic mode the update run starts it, after its retry time. */
     case Pending = 'pending';
+
+    /** An administrator asked for it; the update run starts it at once in both modes, for one attempt. */
+    case Requested = 'requested';
 
     /** The update run works through its steps. */
     case Running = 'running';
@@ -35,6 +38,6 @@ enum UpdateStatus: string
      */
     public function isOpen(): bool
     {
-        return in_array($this, [self::Pending, self::Running, self::Verifying, self::Settling], true);
+        return in_array($this, [self::Pending, self::Requested, self::Running, self::Verifying, self::Settling], true);
     }
 }

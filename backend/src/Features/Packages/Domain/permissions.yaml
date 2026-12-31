@@ -4,5 +4,5 @@
 ManageUpdates:
   name: packages.updates.manage
   label: Updates verwalten
-  description: Die installierte Version, verfügbare Updates und den Stand der Installation ansehen.
+  description: Den Stand der Updates ansehen, nach Updates suchen und sie installieren.
   adminOnly: true

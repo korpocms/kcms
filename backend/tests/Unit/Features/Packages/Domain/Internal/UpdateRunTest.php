@@ -19,9 +19,11 @@ use Kcms\Features\Packages\Domain\Model\PackageUpdate;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
+use Kcms\Features\Packages\Domain\Model\UpdateMode;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\MigrateCoreFailure;
+use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Ports\UnpauseFailure;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
@@ -30,7 +32,9 @@ use Kcms\Tests\Unit\Features\Packages\Fakes\FakeBackup;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeInstallation;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeMigrations;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeRepository;
+use Kcms\Tests\Unit\Features\Packages\Fakes\FakeUpdateMode;
 use Kcms\Tests\Unit\Features\Packages\Fakes\InMemoryUpdates;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -53,6 +57,8 @@ final class UpdateRunTest extends TestCase
 
     private FakeRepository $repository;
 
+    private FakeUpdateMode $mode;
+
     private FakeInstallation $installation;
 
     private FakeBackup $backup;
@@ -73,6 +79,7 @@ final class UpdateRunTest extends TestCase
         $this->clock = new FrozenClock();
         $this->updates = new InMemoryUpdates();
         $this->repository = new FakeRepository();
+        $this->mode = new FakeUpdateMode();
         $this->installation = new FakeInstallation($this->directory->path.'/kcms/releases/0.1.0');
         $this->backup = new FakeBackup();
         $this->migrations = new FakeMigrations();
@@ -379,6 +386,95 @@ final class UpdateRunTest extends TestCase
         self::assertFalse($this->runner()->run(static fn (): bool => true));
     }
 
+    public function testInManualModeAFoundUpdateWaits(): void
+    {
+        $this->mode->mode = UpdateMode::Manual;
+        $update = $this->coreUpdate();
+
+        self::assertFalse($this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    #[DataProvider('modes')]
+    public function testARequestedUpdateStartsInEitherMode(ReadUpdateModeFailure|UpdateMode $mode): void
+    {
+        $this->mode->mode = $mode;
+        $update = $this->coreUpdate();
+        self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+
+        self::assertTrue($this->runner()->run(static fn (): bool => true));
+
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
+    }
+
+    /**
+     * @return iterable<string, array{ReadUpdateModeFailure|UpdateMode}>
+     */
+    public static function modes(): iterable
+    {
+        yield 'automatic' => [UpdateMode::Automatic];
+
+        yield 'manual' => [UpdateMode::Manual];
+
+        yield 'unreadable' => [ReadUpdateModeFailure::FileInvalid];
+    }
+
+    public function testAnUnreadableModeStartsNoUpdateAndFailsTheRun(): void
+    {
+        $this->mode->mode = ReadUpdateModeFailure::FileUnreadable;
+        $update = $this->coreUpdate();
+
+        self::assertSame(RunUpdatesFailure::ModeUnreadable, $this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    public function testInManualModeARunningUpdateGoesOn(): void
+    {
+        $update = $this->coreUpdate();
+        $steps = 0;
+        (void) $this->runner()->run(static function () use (&$steps): bool {
+            return ++$steps <= 1;
+        });
+        $this->mode->mode = UpdateMode::Manual;
+
+        self::assertTrue($this->runner()->run(static fn (): bool => true));
+
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
+    }
+
+    public function testARequestIgnoresTheRetryTimeAndGivesOneAttempt(): void
+    {
+        $this->mode->mode = UpdateMode::Manual;
+        $update = $this->coreUpdate(tamper: true);
+
+        foreach ([UpdateStatus::Pending, UpdateStatus::Pending, UpdateStatus::Abandoned, UpdateStatus::Abandoned] as $attempt => $status) {
+            self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+            (void) $this->runner()->run(static fn (): bool => true);
+            $failed = $this->updates->get($update->id);
+            self::assertSame([$status, $attempt + 1], [$failed->status, $failed->attempts]);
+
+            self::assertFalse($this->runner()->run(static fn (): bool => true), 'It waits for the next request.');
+            $this->clock->advance(UpdateRecovery::RETRY_DELAY_SECONDS);
+            self::assertFalse($this->runner()->run(static fn (): bool => true), 'Also after the retry time.');
+        }
+    }
+
+    public function testARequestDuringTheCheckWinsAgainstANewerVersion(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 1);
+        [$requested] = self::found($check);
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.2')], 2);
+        $this->updates->meanwhile = fn (): mixed => $this->updates->request($requested->id, $this->clock->now());
+
+        self::assertSame([], self::found($check));
+        self::assertSame(UpdateStatus::Requested, $this->updates->get($requested->id)->status);
+        self::assertSame([], self::found($check), 'Later checks leave the requested update alone as well.');
+        self::assertSame([$requested->id], array_keys($this->updates->updates));
+    }
+
     public function testTheDevelopmentReleaseIsNeverReplaced(): void
     {
         $this->installation->development = true;
@@ -576,6 +672,7 @@ final class UpdateRunTest extends TestCase
         return new UpdateRunner(
             $this->updates,
             $this->repository,
+            $this->mode,
             $this->repository,
             $this->workspace(),
             $this->installation,

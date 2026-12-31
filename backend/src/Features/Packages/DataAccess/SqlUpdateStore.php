@@ -15,7 +15,9 @@ use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\FindUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
+use Kcms\Features\Packages\Domain\Ports\RequestUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\SaveUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\SupersedeUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
@@ -143,6 +145,39 @@ final readonly class SqlUpdateStore implements UpdateStore
             $this->logger->error('Update not claimed', ['update' => $id, 'failure' => $affected]);
 
             return ClaimUpdateFailure::DatabaseFailed;
+        }
+
+        return 1 === $affected;
+    }
+
+    #[\NoDiscard]
+    public function request(string $id, \DateTimeImmutable $now): bool|RequestUpdateFailure
+    {
+        // Without a start time: a started step counts as interrupted.
+        $affected = $this->persistence->executeStatement(
+            'UPDATE '.self::TABLE.' SET status = ?, step_started_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?)',
+            [UpdateStatus::Requested->value, self::time($now), $id, UpdateStatus::Pending->value, UpdateStatus::Abandoned->value],
+        );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not requested', ['update' => $id, 'failure' => $affected]);
+
+            return RequestUpdateFailure::DatabaseFailed;
+        }
+
+        return 1 === $affected;
+    }
+
+    #[\NoDiscard]
+    public function supersede(string $id, \DateTimeImmutable $now): bool|SupersedeUpdateFailure
+    {
+        $affected = $this->persistence->executeStatement(
+            'UPDATE '.self::TABLE.' SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+            [UpdateStatus::Superseded->value, self::time($now), $id, UpdateStatus::Pending->value],
+        );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not superseded', ['update' => $id, 'failure' => $affected]);
+
+            return SupersedeUpdateFailure::DatabaseFailed;
         }
 
         return 1 === $affected;

@@ -13,10 +13,11 @@ use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * v1/packages.updates.get through the kernel, on an installation of
- * version 0.1.0. Every response is checked against the bundled spec.
+ * The operations v1/packages.updates through the kernel, on an
+ * installation of version 0.1.0 whose update source does not answer. Every response is checked against the bundled spec.
  *
  * @internal
  *
@@ -28,7 +29,7 @@ final class UpdatesApiTest extends DatabaseTestCase
 
     private const string PASSWORD = 'correct horse battery staple';
 
-    private const array TABLES = ['packages_source', 'packages_update'];
+    private const array TABLES = ['packages_source', 'packages_update', 'core_scheduler_job'];
 
     private TemporaryDirectory $data;
 
@@ -52,6 +53,7 @@ final class UpdatesApiTest extends DatabaseTestCase
             $this->setAside[$table] = $connection->fetchAllAssociative('SELECT * FROM '.$table);
             $connection->executeStatement('DELETE FROM '.$table);
         }
+        $this->releaseSchedulerLock();
         $this->data = new TemporaryDirectory();
         $this->configuration = new ConfigurationStore($this->data->path.'/config');
         self::assertNull($this->configuration->write('installation', ['progress' => 'installed']));
@@ -63,6 +65,8 @@ final class UpdatesApiTest extends DatabaseTestCase
             'user' => (string) getenv('DB_USER'),
             'password' => (string) getenv('DB_PASSWORD'),
         ]));
+        self::assertNull($this->configuration->write('network', ['allowedPrivateHosts' => ['127.0.0.1:1']]));
+        self::assertNull($this->configuration->write('repositories', ['sources' => [['url' => 'http://127.0.0.1:1/', 'repository' => 'kcms-test', 'rootPublicKey' => 'key', 'official' => true]]]));
         $access = $this->kernel()->access();
         self::assertNotNull($access);
         self::assertNull($access->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
@@ -84,6 +88,7 @@ final class UpdatesApiTest extends DatabaseTestCase
                 $connection->insert($table, $row);
             }
         }
+        $this->releaseSchedulerLock();
         $this->restoreAccessRows();
         $this->data->remove();
         parent::tearDown();
@@ -99,7 +104,6 @@ final class UpdatesApiTest extends DatabaseTestCase
 
     public function testAnAdministratorReadsTheStateOfAFailedUpdate(): void
     {
-        self::assertNull($this->configuration->write('repositories', ['sources' => [['url' => 'https://packages.example/', 'repository' => 'kcms-test', 'rootPublicKey' => 'key', 'official' => true]]]));
         $token = $this->login();
         self::assertSame(200, $this->call('v1/packages.updates.get', token: $token)->status, 'The first read adds the configured source.');
         $connection = $this->persistence->connection();
@@ -138,20 +142,100 @@ final class UpdatesApiTest extends DatabaseTestCase
         self::assertSame(['development', null], [$updates['installedVersion'], $updates['update']]);
     }
 
-    public function testOnlyAdministratorsReadTheState(): void
+    public function testACheckAnswersWithTheStateAfterIt(): void
     {
-        self::assertSame(401, $this->call('v1/packages.updates.get')->status);
+        $updates = self::body($this->call('v1/packages.updates.check', token: $this->login()));
+
+        self::assertIsArray($updates['lastCheck']);
+        self::assertTrue($updates['lastCheck']['failed'], 'The source does not answer.');
+    }
+
+    public function testACheckIsRefusedWhileOtherWorkRuns(): void
+    {
+        $token = $this->login();
+        $this->holdSchedulerLock();
+
+        self::assertSame(1, self::code($this->call('v1/packages.updates.check', token: $token)));
+    }
+
+    public function testInManualModeAFailedUpdateWaitsForTheNextRequest(): void
+    {
+        self::assertNull($this->configuration->write('updates', ['mode' => 'manual']));
+        $this->insertUpdate('u-1', '0.1.1', 'pending', null, [], null, '2026-12-31 11:00:00');
+        $token = $this->login();
+
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+        self::assertSame('available', $this->state($token), 'In manual mode a tick starts nothing.');
+
+        self::assertSame(200, $this->call('v1/packages.updates.install', ['updateId' => 'u-1'], $token)->status);
+        self::assertSame('failed', $this->state($token), 'The first step runs at once, and the source does not answer.');
+
+        self::assertSame(200, $this->call('v1/packages.updates.install', ['updateId' => 'u-1'], $token)->status);
+        self::assertEquals(2, $this->persistence->connection()->fetchOne('SELECT attempts FROM packages_update WHERE id = ?', ['u-1']));
+    }
+
+    public function testAnUpdateRequestedWhileOtherWorkRunsStartsWithTheNextTick(): void
+    {
+        $this->insertUpdate('u-1', '0.1.1', 'abandoned', 'migrate: No.', ['failedStep' => 'migrate', 'failedAt' => '2026-12-31T11:00:00+00:00'], null, '2026-12-31 11:00:00');
+        $token = $this->login();
+        self::assertSame(200, $this->call('v1/system.tick')->status, 'The run is due again only in a minute.');
+        $this->holdSchedulerLock();
+
+        self::assertSame(200, $this->call('v1/packages.updates.install', ['updateId' => 'u-1'], $token)->status);
+        self::assertSame('waiting', $this->state($token));
+        $row = $this->persistence->connection()->fetchAssociative('SELECT last_error, step_started_at FROM packages_update WHERE id = ?', ['u-1']);
+        self::assertSame(['last_error' => 'migrate: No.', 'step_started_at' => null], $row);
+        self::assertSame(3, self::code($this->call('v1/packages.updates.install', ['updateId' => 'u-1'], $token)), 'It is requested already.');
+
+        $this->releaseSchedulerLock();
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+
+        self::assertSame('failed', $this->state($token));
+        self::assertStringStartsWith('download: ', self::text($this->persistence->connection()->fetchOne('SELECT last_error FROM packages_update WHERE id = ?', ['u-1'])));
+    }
+
+    public function testAnUpdateThatCannotBeInstalledIsRefused(): void
+    {
+        $token = $this->login();
+        $this->insertUpdate('u-1', '0.1.1', 'superseded', null, [], null, '2026-12-31 11:00:00');
+        self::assertSame(2, self::code($this->call('v1/packages.updates.install', ['updateId' => 'u-1'], $token)));
+
+        $this->insertUpdate('u-2', '0.1.2', 'pending', null, [], null, '2026-12-31 11:00:00', '>=99');
+        self::assertSame(4, self::code($this->call('v1/packages.updates.install', ['updateId' => 'u-2'], $token)));
+
+        self::assertSame(400, $this->call('v1/packages.updates.install', [], $token)->status);
+    }
+
+    /**
+     * @param array<string, string> $body
+     */
+    #[DataProvider('operations')]
+    public function testOnlyAdministratorsUseTheOperations(string $operation, array $body): void
+    {
+        self::assertSame(401, $this->call($operation, $body)->status);
 
         $token = $this->login();
         $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
 
-        self::assertSame(403, $this->call('v1/packages.updates.get', token: $token)->status);
+        self::assertSame(403, $this->call($operation, $body, $token)->status);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function operations(): iterable
+    {
+        yield 'get' => ['v1/packages.updates.get', []];
+
+        yield 'check' => ['v1/packages.updates.check', []];
+
+        yield 'install' => ['v1/packages.updates.install', ['updateId' => 'u-1']];
     }
 
     /**
      * @param array<string, string> $progress
      */
-    private function insertUpdate(string $id, string $version, string $status, ?string $lastError, array $progress, ?string $retryAt, string $updatedAt): void
+    private function insertUpdate(string $id, string $version, string $status, ?string $lastError, array $progress, ?string $retryAt, string $updatedAt, string $php = '>=8.5'): void
     {
         $this->persistence->connection()->insert('packages_update', [
             'id' => $id,
@@ -160,7 +244,7 @@ final class UpdatesApiTest extends DatabaseTestCase
             'from_version' => '0.0.9',
             'to_version' => $version,
             'source_id' => 'source-1',
-            'entry' => json_encode(['id' => 'kcms-core', 'type' => 'core', 'version' => $version, 'requires' => ['php' => '>=8.5'], 'provides' => [], 'location' => 'packages/a.zip', 'size' => 1, 'sha256' => str_repeat('0', 64)], JSON_THROW_ON_ERROR),
+            'entry' => json_encode(['id' => 'kcms-core', 'type' => 'core', 'version' => $version, 'requires' => ['php' => $php], 'provides' => [], 'location' => 'packages/a.zip', 'size' => 1, 'sha256' => str_repeat('0', 64)], JSON_THROW_ON_ERROR),
             'status' => $status,
             'step' => 'download',
             'attempts' => null === $lastError ? 0 : 1,
@@ -170,6 +254,27 @@ final class UpdatesApiTest extends DatabaseTestCase
             'created_at' => '2026-12-01 08:00:00',
             'updated_at' => $updatedAt,
         ]);
+    }
+
+    /**
+     * As a run in another request does.
+     */
+    private function holdSchedulerLock(): void
+    {
+        $this->persistence->connection()->executeStatement("UPDATE core_scheduler_lock SET token = 'test', expires_at = '2099-01-01 00:00:00'");
+    }
+
+    private function releaseSchedulerLock(): void
+    {
+        $this->persistence->connection()->executeStatement("UPDATE core_scheduler_lock SET token = NULL, expires_at = '1970-01-01 00:00:00'");
+    }
+
+    private function state(string $token): string
+    {
+        $update = self::body($this->call('v1/packages.updates.get', token: $token))['update'];
+        self::assertIsArray($update);
+
+        return self::text($update['state']);
     }
 
     private function login(): string
@@ -215,5 +320,25 @@ final class UpdatesApiTest extends DatabaseTestCase
         self::assertIsArray($body);
 
         return $body;
+    }
+
+    /**
+     * The business error code of a refusal.
+     */
+    private static function code(Response $response): int
+    {
+        self::assertSame(422, $response->status, $response->body);
+        $problem = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($problem);
+        self::assertIsInt($problem['code']);
+
+        return $problem['code'];
+    }
+
+    private static function text(mixed $value): string
+    {
+        self::assertIsString($value);
+
+        return $value;
     }
 }

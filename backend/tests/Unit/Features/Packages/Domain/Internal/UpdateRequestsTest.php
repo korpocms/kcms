@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
+use Kcms\Features\Packages\Domain\Internal\InstallFailure;
 use Kcms\Features\Packages\Domain\Internal\OverviewFailure;
 use Kcms\Features\Packages\Domain\Internal\PhpRequirement;
 use Kcms\Features\Packages\Domain\Internal\UpdateRecovery;
@@ -22,6 +23,7 @@ use Kcms\Features\Packages\Domain\Model\UpdateMode;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
+use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeInstallation;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeRepository;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeUpdateMode;
@@ -206,6 +208,109 @@ final class UpdateRequestsTest extends TestCase
         self::assertSame(OverviewFailure::ModeUnreadable, $this->requests()->overview());
     }
 
+    public function testARequestedUpdateIsWaiting(): void
+    {
+        $this->has('0.1.1', UpdateStatus::Requested, lastError: 'migrate: No.');
+
+        self::assertEquals(new CurrentUpdate($this->updates->get('update-0.1.1'), CurrentUpdateState::Waiting), $this->current());
+    }
+
+    #[DataProvider('installable')]
+    public function testInstallingRequestsTheUpdateAndKeepsWhyItFailed(UpdateStatus $status, ?string $lastError, UpdateMode $mode): void
+    {
+        $this->mode->mode = $mode;
+        $this->has('0.1.1', $status, lastError: $lastError);
+
+        self::assertNull($this->requests()->install('update-0.1.1'));
+
+        $update = $this->updates->get('update-0.1.1');
+        self::assertSame([UpdateStatus::Requested, $lastError, null], [$update->status, $update->lastError, $update->stepStartedAt]);
+    }
+
+    /**
+     * @return iterable<string, array{UpdateStatus, ?string, UpdateMode}>
+     */
+    public static function installable(): iterable
+    {
+        yield 'found, manual' => [UpdateStatus::Pending, null, UpdateMode::Manual];
+
+        yield 'found, automatic' => [UpdateStatus::Pending, null, UpdateMode::Automatic];
+
+        yield 'failed' => [UpdateStatus::Pending, 'migrate: No.', UpdateMode::Automatic];
+
+        yield 'given up' => [UpdateStatus::Abandoned, 'migrate: No.', UpdateMode::Automatic];
+    }
+
+    #[DataProvider('refused')]
+    public function testAnUpdateThatCannotBeInstalledIsRefused(InstallFailure $expected, UpdateStatus $status, string $version = '0.1.1', string $php = '>=8.5'): void
+    {
+        $this->has($version, $status, php: $php);
+
+        self::assertSame($expected, $this->requests()->install('update-'.$version));
+        self::assertSame($status, $this->updates->get('update-'.$version)->status);
+    }
+
+    /**
+     * @return iterable<string, array{0: InstallFailure, 1: UpdateStatus, 2?: string, 3?: string}>
+     */
+    public static function refused(): iterable
+    {
+        yield 'superseded' => [InstallFailure::Superseded, UpdateStatus::Superseded];
+
+        yield 'installed' => [InstallFailure::Superseded, UpdateStatus::Completed, '0.1.0'];
+
+        yield 'older than the installed version' => [InstallFailure::Superseded, UpdateStatus::Abandoned, '0.0.9'];
+
+        yield 'requested' => [InstallFailure::AlreadyRunning, UpdateStatus::Requested];
+
+        yield 'running' => [InstallFailure::AlreadyRunning, UpdateStatus::Running];
+
+        yield 'verifying' => [InstallFailure::AlreadyRunning, UpdateStatus::Verifying];
+
+        yield 'unsuitable' => [InstallFailure::Unsuitable, UpdateStatus::Pending, '0.1.1', '>=8.6'];
+    }
+
+    public function testOnlyTheUpdateThatIsShownIsInstalled(): void
+    {
+        $this->has('0.1.1', UpdateStatus::Abandoned, lastError: 'verify: No.');
+        $this->has('0.1.2', UpdateStatus::Pending);
+
+        self::assertSame(InstallFailure::Superseded, $this->requests()->install('update-0.1.1'));
+        self::assertSame(InstallFailure::Superseded, $this->requests()->install('unknown'));
+
+        $this->has('0.1.2', UpdateStatus::Running);
+        self::assertSame(InstallFailure::AlreadyRunning, $this->requests()->install('update-0.1.1'));
+    }
+
+    #[DataProvider('changes')]
+    public function testAChangeSinceTheUpdateWasReadIsNamed(InstallFailure $expected, UpdateStatus $meanwhile): void
+    {
+        $this->has('0.1.1', UpdateStatus::Pending);
+        $this->updates->meanwhile = function () use ($meanwhile): void {
+            $this->has('0.1.1', $meanwhile);
+        };
+
+        self::assertSame($expected, $this->requests()->install('update-0.1.1'));
+        self::assertSame($meanwhile, $this->updates->get('update-0.1.1')->status);
+    }
+
+    /**
+     * @return iterable<string, array{InstallFailure, UpdateStatus}>
+     */
+    public static function changes(): iterable
+    {
+        yield 'a run started it' => [InstallFailure::AlreadyRunning, UpdateStatus::Running];
+
+        yield 'a check superseded it' => [InstallFailure::Superseded, UpdateStatus::Superseded];
+    }
+
+    public function testAnUnavailableStoreRefusesTheInstallation(): void
+    {
+        $this->updates->unavailable = true;
+
+        self::assertSame(InstallFailure::UpdatesUnavailable, $this->requests()->install('update-0.1.1'));
+    }
+
     /**
      * @param array<string, string> $progress
      */
@@ -230,7 +335,7 @@ final class UpdateRequestsTest extends TestCase
 
     private function requests(): UpdateRequests
     {
-        return new UpdateRequests($this->updates, $this->repository, $this->mode, $this->installation, new NullLogger(), new PhpRequirement('8.5.3'));
+        return new UpdateRequests($this->updates, $this->repository, $this->mode, $this->installation, new FrozenClock(), new NullLogger(), new PhpRequirement('8.5.3'));
     }
 
     private function overview(): CoreUpdates

@@ -12,6 +12,9 @@ enum UpdateState
     /** Starts by itself soon in automatic mode; can be installed in manual mode. */
     case Available;
 
+    /** Requested and not started yet. */
+    case Waiting;
+
     case Preparing;
 
     /** The last attempt failed; the site runs on the previous version. */

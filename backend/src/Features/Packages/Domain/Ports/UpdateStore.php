@@ -32,7 +32,9 @@ interface UpdateStore
     public function find(string $id): FindUpdateFailure|PackageUpdate;
 
     /**
-     * Inserts or updates the update. Null on success.
+     * Inserts or updates the update. Null on success. It writes the whole
+     * update, so save one that is pending or abandoned only to start it:
+     * request() may have changed it since it was read.
      */
     #[\NoDiscard]
     public function save(PackageUpdate $update, \DateTimeImmutable $now): ?SaveUpdateFailure;
@@ -45,4 +47,24 @@ interface UpdateStore
      */
     #[\NoDiscard]
     public function claim(string $id, UpdateStatus $expected, UpdateStatus $next, \DateTimeImmutable $now): bool|ClaimUpdateFailure;
+
+    /**
+     * Requests the update for an administrator, only if it is still
+     * pending or abandoned. Everything else stays, such as its last error.
+     * It needs no lock: whatever runs at the same time either sees the
+     * request or has already begun the update.
+     *
+     * @return bool|RequestUpdateFailure whether this caller requested it
+     */
+    #[\NoDiscard]
+    public function request(string $id, \DateTimeImmutable $now): bool|RequestUpdateFailure;
+
+    /**
+     * Supersedes the update, only if it is still pending, so a request
+     * made since it was read wins.
+     *
+     * @return bool|SupersedeUpdateFailure whether it was superseded
+     */
+    #[\NoDiscard]
+    public function supersede(string $id, \DateTimeImmutable $now): bool|SupersedeUpdateFailure;
 }

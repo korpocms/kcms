@@ -1269,6 +1269,8 @@ final class Kernel implements Entry
                 $this->configuration(),
                 $this->documentRoot(),
                 $this->http,
+                // Lazy: the scheduler is built with the jobs of this facade.
+                $this->scheduler(...),
             );
             $this->packagesResolved = true;
         }

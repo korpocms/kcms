@@ -63,8 +63,9 @@ final class PackagesAssembly
         return new UpdateRequests(
             $this->updates(),
             $this->sources(),
-            new FileUpdateModeStore($this->configurationStore(), $this->logger),
+            $this->mode(),
             $this->installation(),
+            $this->clock,
             $this->logger,
         );
     }
@@ -74,6 +75,7 @@ final class PackagesAssembly
         return new UpdateRunner(
             $this->updates(),
             $this->sources(),
+            $this->mode(),
             new NetworkRepositoryClient($this->http),
             $this->workspace(),
             $this->installation(),
@@ -110,6 +112,11 @@ final class PackagesAssembly
     private function sources(): SqlSourceStore
     {
         return $this->sources ??= new SqlSourceStore($this->persistence, $this->configurationStore(), $this->logger);
+    }
+
+    private function mode(): FileUpdateModeStore
+    {
+        return new FileUpdateModeStore($this->configurationStore(), $this->logger);
     }
 
     private function configurationStore(): ConfigurationStore

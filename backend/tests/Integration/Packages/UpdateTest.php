@@ -13,7 +13,7 @@ use Kcms\Tests\Unit\Core\TemporaryDirectory;
  * Updates end to end (ADR 016, ADR 017, ADR 018): a signed test repository
  * served by `php -S` on a private address the configuration allows, an
  * installation with the ADR 025 layout in a temporary directory, and the
- * cron script as the only trigger. Each cron run is a fresh PHP process,
+ * cron script or the requests of an administrator as the triggers. Each cron run is a fresh PHP process,
  * so the first run after the switch runs on the new release, as a request
  * would.
  *
@@ -40,6 +40,10 @@ final class UpdateTest extends DatabaseTestCase
     private const string BROKEN_TABLE = 'update_test_broken';
 
     private const array TEST_MIGRATIONS = ['Version20991230000000', 'Version20991231000000'];
+
+    private const string EMAIL = 'anna@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
 
     private TemporaryDirectory $directory;
 
@@ -69,6 +73,7 @@ final class UpdateTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->migrateCore();
+        $this->setAsideAccessRows();
         $connection = $this->persistence->connection();
         foreach (['packages_source', 'packages_update', 'packages_installed', 'core_scheduler_job'] as $table) {
             $this->setAside[$table] = $connection->fetchAllAssociative('SELECT * FROM '.$table);
@@ -84,6 +89,7 @@ final class UpdateTest extends DatabaseTestCase
         mkdir($this->directory->path.'/repository/packages', 0o777, true);
         $this->startRepository();
         $this->install();
+        $this->createAdministrator();
     }
 
     protected function tearDown(): void
@@ -104,6 +110,7 @@ final class UpdateTest extends DatabaseTestCase
                 $connection->insert($table, $row);
             }
         }
+        $this->restoreAccessRows();
         $this->directory->remove();
         parent::tearDown();
     }
@@ -160,6 +167,46 @@ final class UpdateTest extends DatabaseTestCase
         self::assertFalse($this->tableExists(self::BROKEN_TABLE), 'The snapshot restore drops the table the migration created.');
         self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT version FROM core_migrations WHERE version LIKE ?', ['%Version2099%']));
         self::assertSame('0.1.0', $this->pathsFile()['release']);
+        self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
+    }
+
+    public function testAnAdministratorRetriesAFailedUpdateUntilTheNewVersionAnswers(): void
+    {
+        self::assertNull(new ConfigurationStore($this->root.'/kcms/data/config')->write('updates', ['mode' => 'manual']));
+        $location = $this->coreRelease('0.1.1', addedMigration: true);
+        $this->publish(['0.1.1' => $location]);
+        $archive = $this->directory->path.'/repository/'.$location;
+        rename($archive, $archive.'.away');
+        $token = $this->login();
+
+        $found = self::shownUpdate($this->request('v1/packages.updates.check', '{}', $token));
+        self::assertSame(['0.1.1', 'available'], [$found['version'], $found['state']]);
+        self::assertIsString($found['id']);
+        $install = json_encode(['updateId' => $found['id']], JSON_THROW_ON_ERROR);
+        self::assertSame(200, $this->tick());
+        self::assertSame('available', self::shownUpdate($this->request('v1/packages.updates.get', '{}', $token))['state'], 'In manual mode it waits.');
+
+        self::assertSame(200, $this->request('v1/packages.updates.install', $install, $token)[0]);
+        $failed = self::shownUpdate($this->request('v1/packages.updates.get', '{}', $token));
+        self::assertSame('failed', $failed['state']);
+        self::assertIsArray($failed['failure']);
+        self::assertSame('download', $failed['failure']['step']);
+        self::assertArrayNotHasKey('retryAt', $failed['failure']);
+
+        // The archive is back, and the administrator tries again.
+        rename($archive.'.away', $archive);
+        self::assertSame(200, $this->request('v1/packages.updates.install', $install, $token)[0]);
+        $installed = null;
+        for ($tick = 0; $tick < 20 && '0.1.1' !== $installed; ++$tick) {
+            self::assertSame(200, $this->tick());
+            [$status, $overview] = $this->request('v1/packages.updates.get', '{}', $token);
+            self::assertContains($status, [200, 503], 'The page sees the progress or the pause.');
+            $installed = $overview['installedVersion'] ?? null;
+        }
+
+        self::assertSame('0.1.1', $installed, 'The ticks lead the update to its end.');
+        self::assertSame(['completed', 'done'], $this->updateState('0.1.1'));
+        self::assertTrue($this->tableExists(self::ADDED_TABLE));
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
     }
 
@@ -312,25 +359,98 @@ final class UpdateTest extends DatabaseTestCase
         self::assertSame(0, $status, 'The cron script failed: '.$output);
     }
 
+    private function createAdministrator(): void
+    {
+        $this->inNewProcess(sprintf(
+            'exit(null === $kernel->access()?->createFirstAdministrator(%s, "Anna", %s) ? 0 : 1);',
+            var_export(self::EMAIL, true),
+            var_export(self::PASSWORD, true),
+        ));
+    }
+
+    private function login(): string
+    {
+        [$status, , $cookie] = $this->request('v1/access.login', json_encode(['email' => self::EMAIL, 'password' => self::PASSWORD], JSON_THROW_ON_ERROR));
+        self::assertSame(200, $status);
+        self::assertSame(1, preg_match('/^__Host-kcms-session=([A-Za-z0-9_-]{43});/', $cookie, $match));
+
+        return $match[1];
+    }
+
     /**
-     * Sends the tick of the update notice page (ADR 018) to the API in a
-     * new PHP process, as a browser request would, and returns the status.
+     * Sends the tick of the update notice page (ADR 018) and returns the
+     * status.
      */
     private function tick(): int
+    {
+        return $this->request('v1/system.tick', '{}')[0];
+    }
+
+    /**
+     * Sends a request to the API in a new PHP process, as a browser would.
+     *
+     * @return array{int, array<mixed>, string} the status, the body, and the cookie it sets
+     */
+    private function request(string $operation, string $body, ?string $token = null): array
+    {
+        $headers = ['host' => 'kcms.invalid', 'origin' => 'https://kcms.invalid', 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $output = $this->inNewProcess(sprintf(
+            '$response = $kernel->respondToApi(new Kcms\Core\Http\PublicApi\Request("POST", %s, %s, %s, remoteAddress: "192.0.2.10"));'
+            .' echo json_encode([$response->status, $response->body, $response->header("Set-Cookie") ?? ""], JSON_THROW_ON_ERROR);',
+            var_export('/api/'.$operation, true),
+            var_export($headers, true),
+            var_export($body, true),
+        ));
+        $response = json_decode($output, true, 16, JSON_THROW_ON_ERROR);
+        self::assertIsArray($response);
+        [$status, $json, $cookie] = $response;
+        self::assertIsInt($status);
+        self::assertIsString($json);
+        self::assertIsString($cookie);
+        $decoded = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        return [$status, $decoded, $cookie];
+    }
+
+    /**
+     * Runs the code with the $kernel of the active release and returns its
+     * output.
+     */
+    private function inNewProcess(string $code): string
     {
         $script = <<<'PHP'
             $paths = require $argv[1];
             require $paths['code'].'/backend/bootstrap.php';
             require $paths['code'].'/backend/vendor/autoload.php';
-            $request = new Kcms\Core\Http\PublicApi\Request('POST', '/api/v1/system.tick', ['host' => 'kcms.invalid', 'origin' => 'https://kcms.invalid', 'content-type' => 'application/json'], '{}');
-            echo Kcms\App\Composition\Kernel::fromPathsFile($paths, dirname($argv[1]))->respondToApi($request)->status;
-            PHP;
-        $process = proc_open([PHP_BINARY, '-r', $script, '--', $this->root.'/kcms-paths.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        self::assertIsResource($process);
-        $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
-        self::assertSame(0, proc_close($process), 'The tick failed: '.$output);
+            $kernel = Kcms\App\Composition\Kernel::fromPathsFile($paths, dirname($argv[1]));
 
-        return (int) $output;
+            PHP;
+        $process = proc_open([PHP_BINARY, '-r', $script.$code, '--', $this->root.'/kcms-paths.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        $errors = (string) stream_get_contents($pipes[2]);
+        self::assertSame(0, proc_close($process), 'The request failed: '.$output.$errors);
+
+        return $output;
+    }
+
+    /**
+     * The update of an overview.
+     *
+     * @param array{int, array<mixed>, string} $response
+     *
+     * @return array<mixed>
+     */
+    private static function shownUpdate(array $response): array
+    {
+        self::assertSame(200, $response[0]);
+        self::assertIsArray($response[1]['update']);
+
+        return $response[1]['update'];
     }
 
     private function startRepository(): void

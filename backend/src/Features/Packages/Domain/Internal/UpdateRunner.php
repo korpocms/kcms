@@ -7,6 +7,7 @@ namespace Kcms\Features\Packages\Domain\Internal;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
+use Kcms\Features\Packages\Domain\Model\UpdateMode;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
@@ -21,8 +22,10 @@ use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
 use Kcms\Features\Packages\Domain\Ports\PlaceReleaseFailure;
 use Kcms\Features\Packages\Domain\Ports\ReadManifestFailure;
+use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
+use Kcms\Features\Packages\Domain\Ports\UpdateModeStore;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Kcms\Features\Packages\Domain\Ports\WorkDirectoryFailure;
 use Psr\Log\LoggerInterface;
@@ -31,6 +34,10 @@ use Psr\Log\LoggerInterface;
  * The update run (ADR 017, ADR 018): works through the steps of one update
  * at a time, saves the progress after each step, and stops when the time
  * of the scheduler run is up, so the next run continues where it stopped.
+ *
+ * An update that an administrator requested starts at once. One that only
+ * waits starts in automatic mode, after its retry time, and if it runs on
+ * this PHP version.
  *
  * Each step is marked as started before it runs. A step that is still
  * marked when the next run begins was interrupted, for example by a fatal
@@ -47,6 +54,7 @@ final readonly class UpdateRunner
     public function __construct(
         private UpdateStore $updates,
         private SourceStore $sources,
+        private UpdateModeStore $mode,
         private RepositoryClient $repository,
         private PackageWorkspace $workspace,
         private ActiveInstallation $installation,
@@ -76,6 +84,7 @@ final readonly class UpdateRunner
             return RunUpdatesFailure::UpdatesUnavailable;
         }
 
+        $modeUnreadable = false;
         foreach ($open as $update) {
             $now = $this->clock->now();
 
@@ -114,16 +123,21 @@ final readonly class UpdateRunner
                         // It waits for another PHP version or another release.
                         continue 2;
                     }
-                    $update = $update->withStatus(UpdateStatus::Running);
-                    $failure = $this->updates->save($update, $now);
-                    if (null !== $failure) {
-                        $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $failure]);
+                    $mode = $this->mode->read();
+                    if ($mode instanceof ReadUpdateModeFailure) {
+                        // Updates that are requested or under way still go on.
+                        $modeUnreadable = true;
 
-                        return RunUpdatesFailure::UpdatesUnavailable;
+                        continue 2;
                     }
-                    $this->logger->info('Update started', ['package' => $update->packageId(), 'from' => $update->fromVersion, 'to' => $update->toVersion(), 'attempt' => $update->attempts + 1]);
+                    if (UpdateMode::Manual === $mode) {
+                        continue 2;
+                    }
 
-                    return $this->continue($update, $hasTime);
+                    return $this->start($update, $hasTime);
+
+                case UpdateStatus::Requested:
+                    return $this->start($update, $hasTime);
 
                 case UpdateStatus::Running:
                     return $this->continue($update, $hasTime);
@@ -133,7 +147,25 @@ final readonly class UpdateRunner
             }
         }
 
-        return false;
+        return $modeUnreadable ? RunUpdatesFailure::ModeUnreadable : false;
+    }
+
+    /**
+     * @param \Closure(): bool $hasTime
+     */
+    #[\NoDiscard]
+    private function start(PackageUpdate $update, \Closure $hasTime): bool|RunUpdatesFailure
+    {
+        $update = $update->withStatus(UpdateStatus::Running);
+        $failure = $this->updates->save($update, $this->clock->now());
+        if (null !== $failure) {
+            $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $failure]);
+
+            return RunUpdatesFailure::UpdatesUnavailable;
+        }
+        $this->logger->info('Update started', ['package' => $update->packageId(), 'from' => $update->fromVersion, 'to' => $update->toVersion(), 'attempt' => $update->attempts + 1]);
+
+        return $this->continue($update, $hasTime);
     }
 
     /**

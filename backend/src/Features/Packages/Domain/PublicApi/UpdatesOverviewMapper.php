@@ -42,6 +42,7 @@ final readonly class UpdatesOverviewMapper
             sprintf(self::CHANGES_URL, rawurlencode($installedVersion), rawurlencode($current->update->toVersion())),
             match ($current->state) {
                 CurrentUpdateState::Available => UpdateState::Available,
+                CurrentUpdateState::Waiting => UpdateState::Waiting,
                 CurrentUpdateState::Preparing => UpdateState::Preparing,
                 CurrentUpdateState::Failed => UpdateState::Failed,
                 CurrentUpdateState::Unsuitable => UpdateState::Unsuitable,

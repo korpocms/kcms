@@ -21,6 +21,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/packages.updates.check": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Look for updates now.
+     * @description Checks the update source and answers with the state of the updates after it. A source that is unreachable is no error; the last check says so. In automatic mode, an update that is found starts by itself soon. Needs packages.updates.manage.
+     */
+    readonly post: operations["v1/packages.updates.check"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/packages.updates.install": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Install an update.
+     * @description Requests the update for one attempt, in either mode and also after failed attempts, and runs its first step if no other scheduled work runs. The next steps run with the scheduled work, which v1/system.tick triggers; v1/packages.updates.get tells how the update goes. During its pause, every other operation answers 503 with Retry-After (ADR 018). Needs packages.updates.manage.
+     */
+    readonly post: operations["v1/packages.updates.install"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -74,6 +114,10 @@ export interface components {
        */
       readonly retryAt?: string;
     };
+    readonly UpdateInstall: {
+      /** @description The id of the update that v1/packages.updates.get shows. */
+      readonly updateId: string;
+    };
     /** @description The state of the updates of KCMS. */
     readonly UpdatesOverview: {
       /** @description The installed version, or "development" for the development release, which no update replaces. */
@@ -109,7 +153,7 @@ export interface components {
         /** @description The page that lists the changes since the installed version. */
         readonly changesUrl: string;
         /**
-         * @description available: it starts by itself soon in automatic mode, or can be installed in manual mode. waiting: it was requested and has not started yet. preparing: it is under way. failed: the last attempt failed, and the site runs on the previous version. unsuitable: this server does not run the PHP version it needs, so it never starts.
+         * @description available: it can be installed, and starts by itself soon in automatic mode. waiting: it was requested and has not started yet. preparing: it is under way. failed: the last attempt failed, and the site runs on the previous version. unsuitable: this server does not run the PHP version it needs, so it never starts.
          * @enum {string}
          */
         readonly state:
@@ -185,6 +229,78 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["UpdatesForbidden"];
+    };
+  };
+  readonly "v1/packages.updates.check": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The state of the updates after the check. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["UpdatesOverview"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["UpdatesForbidden"];
+      /** @description PackagesErrorCode Busy: other scheduled work runs right now, so the check did not. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/packages.updates.install": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["UpdateInstall"];
+      };
+    };
+    readonly responses: {
+      /** @description The update is requested. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["UpdatesForbidden"];
+      /** @description PackagesErrorCode Superseded: it is not the update to install, such as after a newer version was found. AlreadyRunning: an update is requested or under way. Unsuitable: this server does not run the PHP version it needs. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
 }

@@ -17,6 +17,7 @@ use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
 use Kcms\Features\Packages\Domain\Ports\FetchFailure;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
+use Kcms\Features\Packages\Domain\Ports\SupersedeUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
@@ -80,6 +81,13 @@ final readonly class UpdateCheck
                     return $existing;
                 }
                 if (!self::isNew($candidate, $existing)) {
+                    continue;
+                }
+                $superseded = $this->supersedePending($existing);
+                if ($superseded instanceof CheckUpdatesFailure) {
+                    return $superseded;
+                }
+                if (!$superseded) {
                     continue;
                 }
                 $update = $this->record($candidate, $existing);
@@ -182,6 +190,34 @@ final readonly class UpdateCheck
     }
 
     /**
+     * Makes way for another version.
+     *
+     * @param list<PackageUpdate> $existing
+     *
+     * @return bool|CheckUpdatesFailure false if an administrator requested an update meanwhile, which comes first
+     */
+    #[\NoDiscard]
+    private function supersedePending(array $existing): bool|CheckUpdatesFailure
+    {
+        foreach ($existing as $update) {
+            if (UpdateStatus::Pending !== $update->status) {
+                continue;
+            }
+            $superseded = $this->updates->supersede($update->id, $this->clock->now());
+            if ($superseded instanceof SupersedeUpdateFailure) {
+                $this->logger->error('Update not saved', ['package' => $update->packageId(), 'failure' => $superseded]);
+
+                return CheckUpdatesFailure::UpdatesUnavailable;
+            }
+            if (!$superseded) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Records the candidate as a pending update. The update of a version
      * that was superseded before is reopened: each version has one update.
      *
@@ -195,12 +231,6 @@ final readonly class UpdateCheck
         foreach ($existing as $update) {
             if ($update->toVersion() === $candidate->entry->version) {
                 $superseded = $update;
-            }
-            if (UpdateStatus::Pending === $update->status) {
-                $failure = $this->save($update->withStatus(UpdateStatus::Superseded), $now);
-                if (null !== $failure) {
-                    return $failure;
-                }
             }
         }
 

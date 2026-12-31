@@ -52,7 +52,7 @@ enum PackagesPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::ManageUpdates => 'Die installierte Version, verfügbare Updates und den Stand der Installation ansehen.',
+            self::ManageUpdates => 'Den Stand der Updates ansehen, nach Updates suchen und sie installieren.',
         };
     }
 

@@ -8,10 +8,19 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Network\PublicApi\HttpClient;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Scheduler\PublicApi\Job;
+use Kcms\Core\Scheduler\PublicApi\JobOutcome;
+use Kcms\Core\Scheduler\PublicApi\JobRun;
+use Kcms\Core\Scheduler\PublicApi\RunJobsFailure;
+use Kcms\Core\Scheduler\PublicApi\RunReport;
+use Kcms\Core\Scheduler\PublicApi\RunStatus;
+use Kcms\Core\Scheduler\PublicApi\Scheduler;
+use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Packages\Domain\Internal\Assembly\PackagesAssembly;
+use Kcms\Features\Packages\Domain\Internal\InstallFailure;
 use Kcms\Features\Packages\Domain\Internal\OverviewFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
@@ -19,14 +28,22 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The updates of the core (ADR 017, ADR 018). Updates run as scheduled
- * work without a caller; administrators read their state (PRD 003).
+ * work without a caller; administrators read their state, look for new
+ * ones, and install them (PRD 003).
  */
 final class PackagesFacade
 {
+    /**
+     * The budget of the run that starts a requested update: enough for one
+     * step, so the answer comes soon.
+     */
+    private const float INSTALL_BUDGET_SECONDS = UpdateRunJob::MIN_STEP_SECONDS + 1.0;
+
     private ?PackagesAssembly $assembly = null;
 
     /**
-     * @param string $documentRoot the directory of the front controllers and the paths file, which updates switch
+     * @param string                 $documentRoot the directory of the front controllers and the paths file, which updates switch
+     * @param \Closure(): ?Scheduler $scheduler    lazy: the scheduler is built with the jobs of this facade
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -36,6 +53,7 @@ final class PackagesFacade
         private readonly InstallationConfiguration $configuration,
         private readonly string $documentRoot,
         private readonly HttpClient $http,
+        private readonly \Closure $scheduler,
     ) {}
 
     /**
@@ -75,6 +93,59 @@ final class PackagesFacade
         }
 
         return UpdatesOverviewMapper::overview($overview);
+    }
+
+    /**
+     * Looks for updates now and returns the state after it. In automatic
+     * mode an update that it finds starts by itself soon.
+     */
+    #[\NoDiscard]
+    public function checkForUpdates(): CheckForUpdatesFailure|UpdatesOverview
+    {
+        $denied = $this->security->require(PackagesPermission::ManageUpdates);
+        if (null !== $denied) {
+            return new CheckForUpdatesDenied($denied->principalIsAnonymous);
+        }
+        $report = $this->runJob(UpdateCheckJob::ID);
+        if (RunStatus::Locked === $report->status) {
+            return CheckForUpdatesRefused::Busy;
+        }
+        if (!array_any($report->jobs, static fn (JobRun $run): bool => JobOutcome::Failed !== $run->outcome)) {
+            return CheckForUpdatesRefused::CheckFailed;
+        }
+        $overview = $this->assembly()->updateRequests()->overview();
+
+        return $overview instanceof OverviewFailure ? CheckForUpdatesRefused::OverviewUnreadable : UpdatesOverviewMapper::overview($overview);
+    }
+
+    /**
+     * Requests the update and runs its first step. The following triggers
+     * of the scheduler run the others, such as the ticks of the page that
+     * asked for it (ADR 018). If other work runs right now, the next
+     * trigger starts the update instead.
+     */
+    #[\NoDiscard]
+    public function installUpdate(string $updateId): ?InstallUpdateFailure
+    {
+        $denied = $this->security->require(PackagesPermission::ManageUpdates);
+        if (null !== $denied) {
+            return new InstallUpdateDenied($denied->principalIsAnonymous);
+        }
+        $failure = $this->assembly()->updateRequests()->install($updateId);
+        if (null !== $failure) {
+            return match ($failure) {
+                InstallFailure::Superseded => InstallUpdateRefused::Superseded,
+                InstallFailure::AlreadyRunning => InstallUpdateRefused::AlreadyRunning,
+                InstallFailure::Unsuitable => InstallUpdateRefused::Unsuitable,
+                InstallFailure::UpdatesUnavailable => InstallUpdateRefused::UpdatesUnavailable,
+            };
+        }
+        $report = $this->runJob(UpdateRunJob::ID, TimeBudget::of($this->clock, self::INSTALL_BUDGET_SECONDS));
+        if (RunStatus::Locked === $report->status) {
+            $this->scheduler()->runSoon(UpdateRunJob::ID);
+        }
+
+        return null;
     }
 
     /**
@@ -121,6 +192,18 @@ final class PackagesFacade
             $failure instanceof SmokeTestOperationFailed => sprintf('The API operation %s answered %d.', $failure->operation, $failure->status),
             $failure instanceof SmokeTestPageFailed => sprintf('The public page answered %d.', $failure->status),
         };
+    }
+
+    private function runJob(string $jobId, ?TimeBudget $budget = null): RunReport
+    {
+        $report = $this->scheduler()->runJobs([$jobId], $budget);
+
+        return $report instanceof RunJobsFailure ? throw new Unrecoverable('the scheduler has the jobs of this facade') : $report;
+    }
+
+    private function scheduler(): Scheduler
+    {
+        return ($this->scheduler)() ?? throw new Unrecoverable('the scheduler exists whenever this facade does: both need only the database');
     }
 
     private function assembly(): PackagesAssembly

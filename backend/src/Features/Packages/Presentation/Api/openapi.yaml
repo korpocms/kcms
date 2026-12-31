@@ -1,5 +1,5 @@
-# Operations of the Packages feature: the state of the updates of KCMS
-# (PRD 003, ADR 018).
+# Operations of the Packages feature: the state of the updates of KCMS,
+# looking for updates, and installing one (PRD 003, ADR 018).
 paths:
   /v1/packages.updates.get:
     post:
@@ -29,6 +29,84 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/UpdatesForbidden"
+  /v1/packages.updates.check:
+    post:
+      operationId: v1/packages.updates.check
+      summary: Look for updates now.
+      description: >-
+        Checks the update source and answers with the state of the updates
+        after it. A source that is unreachable is no error; the last check
+        says so. In automatic mode, an update that is found starts by
+        itself soon. Needs packages.updates.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The state of the updates after the check.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdatesOverview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/UpdatesForbidden"
+        "422":
+          description: >-
+            PackagesErrorCode Busy: other scheduled work runs right now,
+            so the check did not.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/packages.updates.install:
+    post:
+      operationId: v1/packages.updates.install
+      summary: Install an update.
+      description: >-
+        Requests the update for one attempt, in either mode and also after
+        failed attempts, and runs its first step if no other scheduled
+        work runs. The next steps run with the scheduled work, which
+        v1/system.tick triggers; v1/packages.updates.get tells how the
+        update goes. During its pause, every other operation answers 503
+        with Retry-After (ADR 018). Needs packages.updates.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInstall"
+      responses:
+        "200":
+          description: The update is requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/UpdatesForbidden"
+        "422":
+          description: >-
+            PackagesErrorCode Superseded: it is not the update to install,
+            such as after a newer version was found. AlreadyRunning: an
+            update is requested or under way. Unsuitable: this server does
+            not run the PHP version it needs.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -52,6 +130,28 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
+    PackagesErrorCode:
+      type: integer
+      description: The business error codes of the Packages feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+      x-enum-varnames:
+        - Busy
+        - Superseded
+        - AlreadyRunning
+        - Unsuitable
+    UpdateInstall:
+      type: object
+      properties:
+        updateId:
+          type: string
+          description: The id of the update that v1/packages.updates.get shows.
+      required:
+        - updateId
+      additionalProperties: false
     UpdatesOverview:
       type: object
       description: The state of the updates of KCMS.
@@ -118,8 +218,8 @@ components:
             state:
               type: string
               description: >-
-                available: it starts by itself soon in automatic mode, or
-                can be installed in manual mode. waiting: it was requested
+                available: it can be installed, and starts by itself soon
+                in automatic mode. waiting: it was requested
                 and has not started yet. preparing: it is under way.
                 failed: the last attempt failed, and the site runs on the
                 previous version. unsuitable: this server does not run the
