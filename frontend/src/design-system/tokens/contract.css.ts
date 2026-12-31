@@ -110,6 +110,7 @@ export const vars = createThemeContract({
       regular: null,
       wide: null,
       sidebar: null,
+      navigation: null,
       sideCard: null,
     },
     menu: { minWidth: null, width: null },

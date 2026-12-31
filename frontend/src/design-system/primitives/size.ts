@@ -15,6 +15,7 @@ export const size = {
   128: "8rem",
   160: "10rem",
   240: "15rem",
+  272: "17rem",
   320: "20rem",
   400: "25rem",
   420: "26.25rem",

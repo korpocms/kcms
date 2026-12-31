@@ -179,8 +179,10 @@ export type ThemeValues = {
       readonly regular: string;
       /** The widest a list of records grows, such as a table. */
       readonly wide: string;
-      /** The width of the navigation beside the content. */
+      /** The least width of a column beside the content, such as an aside. */
       readonly sidebar: string;
+      /** The width of the navigation beside the content; its longest entry fits. */
+      readonly navigation: string;
       /** The width of the side card beside the page, such as a record. */
       readonly sideCard: string;
     };
@@ -319,6 +321,7 @@ export const themeIndependentValues: Omit<
       regular: size[768],
       wide: size[1536],
       sidebar: size[240],
+      navigation: size[272],
       sideCard: size[420],
     },
     menu: { minWidth: size[160], width: size[320] },

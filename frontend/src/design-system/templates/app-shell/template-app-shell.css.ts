@@ -83,7 +83,7 @@ export const sidebar = style({
       display: "flex",
       flexDirection: "column",
       gap: vars.space.stack.loose,
-      flex: `1 1 ${vars.size.content.sidebar}`,
+      flex: `1 1 ${vars.size.content.navigation}`,
       position: "sticky",
       insetBlockStart: 0,
       alignSelf: "flex-start",
