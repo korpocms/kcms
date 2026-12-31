@@ -38,6 +38,7 @@ use Kcms\Features\Files\Domain\Internal\GrantsOfFailure as ServiceGrantsOfFailur
 use Kcms\Features\Files\Domain\Internal\ListFailure as ServiceListFailure;
 use Kcms\Features\Files\Domain\Internal\MediaTypes;
 use Kcms\Features\Files\Domain\Internal\MoveFailure as ServiceMoveFailure;
+use Kcms\Features\Files\Domain\Internal\NodeAtFailure as ServiceNodeAtFailure;
 use Kcms\Features\Files\Domain\Internal\PreviewDeleteFailure as ServicePreviewDeleteFailure;
 use Kcms\Features\Files\Domain\Internal\PreviewMoveFailure as ServicePreviewMoveFailure;
 use Kcms\Features\Files\Domain\Internal\RenameFailure as ServiceRenameFailure;
@@ -59,11 +60,11 @@ use Psr\Log\LoggerInterface;
  * share (PRD 009, ADR 040).
  *
  * Every logged-in principal may call it; what it may see and change
- * follows the grants of the directories, which PathAccess decides. Its
- * only catalog permission, files.manage, passes every check, and only it
- * creates roots. A node the principal may not read answers like a
- * missing one (ADR 039); an anonymous principal is denied, so the app
- * asks for a login.
+ * follows the grants of the directories, which PathAccess decides. The
+ * permission files.manage passes every check, and only it creates roots;
+ * files.webdav opens the Dateiablage on devices (ADR 052). A node the
+ * principal may not read answers like a missing one (ADR 039); an
+ * anonymous principal is denied, so the app asks for a login.
  *
  * As GroupGrants of ADR 036 it lists and revokes the grants of a group
  * for files.manage, such as when a status is deleted.
@@ -135,6 +136,38 @@ final class FilesFacade implements GroupGrants
         }
 
         return new ListingView($directory, $entries);
+    }
+
+    /**
+     * The entry with these names from its root down, for a device that
+     * opens the Dateiablage by path (ADR 052); without names, the level
+     * above the roots. Needs files.webdav, which files.manage does not
+     * include. The other methods do not check it, so every request of
+     * a device asks here first.
+     *
+     * @param list<string> $names decoded, in any Unicode form and letter case
+     */
+    #[\NoDiscard]
+    public function entryAt(array $names): EntryAt|EntryAtFailure
+    {
+        $denied = $this->security->require(FilesPermission::Mount);
+        if (null !== $denied) {
+            return new EntryAtDenied($denied->principalIsAnonymous);
+        }
+        if ([] === $names) {
+            return new EntryAt(null);
+        }
+        $node = $this->assembly()->nodes()->nodeAt($names, $this->security->principal(), $this->isManager());
+        if ($node instanceof ServiceNodeAtFailure) {
+            return match ($node) {
+                ServiceNodeAtFailure::UnknownEntry => EntryAtRefused::UnknownEntry,
+                ServiceNodeAtFailure::DatabaseFailed => EntryAtRefused::DatabaseFailed,
+            };
+        }
+
+        $entry = $this->entries([$node])[0] ?? null;
+
+        return null === $entry ? EntryAtRefused::DatabaseFailed : new EntryAt($entry);
     }
 
     /**
@@ -303,8 +336,7 @@ final class FilesFacade implements GroupGrants
             $file->name->value(),
             $mediaType,
             MediaTypes::isInline($mediaType),
-            // Replacing keeps the ID, so the change time and size tell versions apart.
-            sprintf('%s-%s-%d', $file->id, $file->updatedAt->format('YmdHis'), $file->size ?? 0),
+            self::etagOf($file),
         );
     }
 
@@ -902,9 +934,19 @@ final class FilesFacade implements GroupGrants
                 $node->size,
                 $node->updatedAt,
                 $names[$node->updatedBy] ?? self::UNKNOWN_PERSON,
+                $node->isDirectory() ? null : self::etagOf($node),
             ),
             $nodes,
         );
+    }
+
+    /**
+     * The entity tag of a file, without quotes. Replacing keeps the ID, so
+     * the change time and size tell versions apart.
+     */
+    private static function etagOf(Node $file): string
+    {
+        return sprintf('%s-%s-%d', $file->id, $file->updatedAt->format('YmdHis'), $file->size ?? 0);
     }
 
     private function assembly(): FilesAssembly

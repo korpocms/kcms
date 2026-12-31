@@ -14,7 +14,8 @@
     [037_typed_failures_instead_of_exceptions.md](./037_typed_failures_instead_of_exceptions.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
     [041_content_delivery_entry.md](./041_content_delivery_entry.md);
-    [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md)
+    [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md);
+    [052_files_over_webdav.md](./052_files_over_webdav.md)
 
 ## Context
 
@@ -150,8 +151,9 @@ Adopt option 4 in a new feature `Files` with the UI name
     uploading, renaming, moving, deleting, and the grants of `D`'s
     subdirectories.
 -   `D`'s own grants are changed by writers of `D`'s parent.
--   Roots and their grants need `files.manage`, the feature's only
-    catalog permission.
+-   Roots and their grants need `files.manage`. The feature's only other
+    catalog permission, `files.webdav`, opens the Dateiablage on devices
+    and changes no access (ADR 052).
 -   Everyone who can read a directory sees its grants. Grants whose
     group is unknown to `GroupDirectory` are stale and shown only to
     those who may change them.
@@ -321,7 +323,8 @@ to missing files.
 
 -   Public media of pages and events are a separate feature, `Media`,
     with its own rules (ADR 019).
--   Files are delivered through `/content/files/` (ADR 041); uploads
+-   Files are delivered through `/content/files/` (ADR 041) and, to
+    devices, read-only through `/dav/files/` (ADR 052); uploads
     use `multipart/form-data` (ADR 032).
 
 ## Implementation Notes
@@ -396,7 +399,8 @@ to missing files.
     `revokeAll` for `members.status:<id>` inside the deletion's
     transaction.
 -   The ETag of a file is derived from its ID, `updated_at`, and size,
-    since replacing keeps the ID.
+    since replacing keeps the ID. Downloads and the entries of a listing
+    carry the same one.
 -   `PersonNames` names an account by its member record and else by
     the display name of its Access account, so an account without a
     member, such as the first administrator, still has a name. An
@@ -434,6 +438,9 @@ to missing files.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Add files.webdav for    Project stakeholders
+                          reading over WebDAV
+                          (ADR 052)
   2026-12-24              Rename members.manage   Project stakeholders
                           to members.all.manage
                           (ADR 036)

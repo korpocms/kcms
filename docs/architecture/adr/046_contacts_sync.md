@@ -14,7 +14,8 @@
     [037_typed_failures_instead_of_exceptions.md](./037_typed_failures_instead_of_exceptions.md);
     [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md);
     [041_content_delivery_entry.md](./041_content_delivery_entry.md);
-    [045_performance_measurement.md](./045_performance_measurement.md)
+    [045_performance_measurement.md](./045_performance_measurement.md);
+    [052_files_over_webdav.md](./052_files_over_webdav.md)
 
 ## Context
 
@@ -96,7 +97,9 @@ Adopt option 2.
 -   The feeds of ADR 038 stay, for Google Calendar and Outlook, which
     cannot be relied on to sync with CalDAV.
 -   No tasks, no invitations, and no free-busy times.
--   No access to files over WebDAV.
+-   Files over WebDAV are decided in ADR 052. They share the entry and
+    the device passwords, and differ in how they answer when an access
+    has ended.
 
 ### The entry
 
@@ -168,7 +171,8 @@ so an app never mistakes an unfiltered answer for a filtered one:
 -   Only its SHA-256 hash is stored. The password is shown once.
 -   An account has at most 10 active devices.
 -   The last use is written at most every 15 minutes.
--   A device password is valid only below `/dav/`.
+-   A device password is valid only below `/dav/`. It also opens the files
+    of an account that holds `files.webdav` (ADR 052).
 -   The setup shows a username, because apps ask for one, but the server
     does not check it.
 -   Changing the account password does not revoke the devices.
@@ -385,7 +389,8 @@ correct.
 
 -   A device password gives read access to the events its account may see
     and, with `members.contacts.sync`, to the contacts of all current
-    members. It is shown once, stored as a hash, never logged, and
+    members, and with `files.webdav` to the files its account may read
+    (ADR 052). It is shown once, stored as a hash, never logged, and
     revocable on its own.
 -   The QR code holds the password. It is made in the browser, so no
     other service sees it.
@@ -420,6 +425,8 @@ correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Refer to ADR 052 for    Project stakeholders
+                          files over WebDAV
   2026-12-31              Add the own             Project stakeholders
                           Chargiertermine to the
                           calendar

@@ -328,6 +328,34 @@ final class KernelTest extends TestCase
         self::assertNull($response->header('WWW-Authenticate'));
     }
 
+    public function testTheFilesAnswerLikeContactsSyncBeforeTheLogin(): void
+    {
+        $answer = fn (string $method, string $path, string $scheme = 'https'): Response => $this->kernel()->respondToDav(new Request($method, $path, ['host' => 'kcms.test'], scheme: $scheme));
+        self::assertSame(503, $answer('OPTIONS', '/dav/files/')->status);
+        $this->markInstalled();
+
+        self::assertSame(403, $answer('OPTIONS', '/dav/files/', 'http')->status);
+        foreach (['/dav/files', '/dav/files/', '/dav/files/Kasse/plan.pdf'] as $path) {
+            $options = $answer('OPTIONS', $path);
+            self::assertSame([200, '1, 3', 'OPTIONS, GET, HEAD, PROPFIND'], [$options->status, $options->header('DAV'), $options->header('Allow')]);
+            $missing = $answer('PROPFIND', $path);
+            self::assertSame([401, 'Basic realm="KCMS", charset="UTF-8"'], [$missing->status, $missing->header('WWW-Authenticate')]);
+        }
+        self::assertSame('1, 3, addressbook, calendar-access', $answer('OPTIONS', '/dav/filesystem')->header('DAV'));
+        self::assertNull($this->kernel()->configuration()->writeUpdatePause(5));
+        self::assertSame(503, $answer('PROPFIND', '/dav/files/')->status);
+    }
+
+    public function testTheRequestLogTellsFilesFromContactsSync(): void
+    {
+        $this->markInstalled();
+
+        $this->kernel()->serveDav(new Request('PROPFIND', '/dav/files/Kasse/Geheim.pdf'), static function (): void {});
+
+        self::assertSame([['info', 'request', ['method' => 'PROPFIND', 'operation' => 'dav:files', 'status' => 401]]], $this->requestEntries());
+        self::assertStringNotContainsString('Geheim', (string) file_get_contents($this->errorLog));
+    }
+
     public function testTheDevicePasswordIsNeverLogged(): void
     {
         $this->markInstalled();

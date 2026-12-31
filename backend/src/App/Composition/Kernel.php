@@ -67,6 +67,7 @@ use Kcms\Core\Database\PublicApi\DatabasePerformanceStore;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Dav\PublicApi\DavServer;
+use Kcms\Core\Dav\PublicApi\DavTreeServer;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\ContentEntry;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
@@ -134,10 +135,12 @@ use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
 use Kcms\Features\Events\Presentation\Dav\CalendarCollection;
+use Kcms\Features\Files\Domain\PublicApi\EntryAtRefused;
 use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
 use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
 use Kcms\Features\Files\Presentation\Api\FilesApiEntry;
 use Kcms\Features\Files\Presentation\Content\FilesContentEntry;
+use Kcms\Features\Files\Presentation\Dav\FilesTree;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
@@ -550,8 +553,8 @@ final class Kernel implements Entry
     }
 
     /**
-     * Handles a request of a contacts or calendar app below /dav/
-     * (ADR 046).
+     * Handles a request below /dav/: of a contacts or calendar app
+     * (ADR 046), or of a device that opens the Dateiablage (ADR 052).
      */
     public function handleDav(): void
     {
@@ -567,23 +570,28 @@ final class Kernel implements Entry
      */
     public function serveDav(Request $request, \Closure $send, ?RequestStart $start = null): void
     {
-        $this->serve($request, $this->respondToDav(...), static fn (): string => 'dav', $send, $start);
+        $this->serve($request, $this->respondToDav(...), static fn (Request $request): string => self::isFilesRequest($request) ? 'dav:files' : 'dav', $send, $start);
     }
 
     /**
      * The response to a request of an app that syncs the contacts or the
-     * calendar (ADR 046). These apps send no session but the password of a device with every request, so
-     * plain HTTP answers 403 except on the developer's own machine. No
-     * cookie is read, so no Origin check is needed. OPTIONS tells what the
-     * address offers and needs no login.
+     * calendar (ADR 046), or of one that opens the Dateiablage (ADR 052).
+     * These apps send no session but the password of a device with every
+     * request, so plain HTTP answers 403 except on the developer's own
+     * machine. No cookie is read, so no Origin check is needed. OPTIONS
+     * tells what the address offers and needs no login.
      *
      * An app deletes its copies when a collection is empty, so a failure
      * or an update pause answers 500 or 503, never an empty collection.
+     * A removed device or a blocked account gets empty contacts and an
+     * empty calendar on purpose. The files answer 401 instead, so apps
+     * that sync folders keep their copies.
      */
     public function respondToDav(Request $request): Response
     {
+        $isFilesRequest = self::isFilesRequest($request);
         if ('https' !== $request->scheme && !$request->isLocalHost()) {
-            return Problem::forbidden('Contacts and calendars are only served over HTTPS.')->toResponse();
+            return Problem::forbidden($isFilesRequest ? 'Files are only served over HTTPS.' : 'Contacts and calendars are only served over HTTPS.')->toResponse();
         }
         $pause = $this->configuration->updatePause();
         if ($pause instanceof UpdatePauseFailure) {
@@ -600,7 +608,7 @@ final class Kernel implements Entry
             return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
         }
         if ('OPTIONS' === $request->method) {
-            return DavServer::options();
+            return $isFilesRequest ? DavTreeServer::options() : DavServer::options();
         }
         // The two details differ on purpose: they show whether the web
         // server passes the Authorization header on to PHP.
@@ -620,8 +628,13 @@ final class Kernel implements Entry
         }
         $this->security()->authenticate($principal);
         $this->log->setActor($principal->user?->value);
+        if (!$isFilesRequest) {
+            return $this->davResponse($request);
+        }
 
-        return $this->davResponse($request);
+        return $principal->isAnonymous()
+            ? self::davUnauthorized('The device was removed or its account is blocked.')
+            : $this->davFilesResponse($request);
     }
 
     /**
@@ -1659,8 +1672,28 @@ final class Kernel implements Entry
     }
 
     /**
-     * A 401 that makes contacts and calendar apps ask for the username and the device
-     * password (RFC 7617).
+     * The answer to a device that opens the Dateiablage, whose principal is
+     * authenticated.
+     */
+    private function davFilesResponse(Request $request): Response
+    {
+        $files = $this->files();
+
+        return null === $files ? $this->requestFailed(EntryAtRefused::DatabaseFailed) : new DavTreeServer(FilesTree::PATH, new FilesTree($files))->respond($request);
+    }
+
+    /**
+     * Whether the request is for the Dateiablage at /dav/files or anything
+     * below it.
+     */
+    private static function isFilesRequest(Request $request): bool
+    {
+        return str_starts_with($request->path.'/', FilesTree::PATH);
+    }
+
+    /**
+     * A 401 that makes the apps below /dav/ ask for the username and the
+     * device password (RFC 7617).
      */
     private static function davUnauthorized(string $detail): Response
     {
@@ -1877,13 +1910,14 @@ final class Kernel implements Entry
     /**
      * The budget of an operation key (ADR 045): content delivery and
      * calendar feeds take as long as their file or feed is large, contacts
-     * sync as long as the address book is, and have none; an API operation
-     * has the budget it registered; every other key has the default.
+     * sync as long as the address book is, and files over WebDAV as long
+     * as the file or folder is, and have none; an API operation has the
+     * budget it registered; every other key has the default.
      */
     private function budget(string $operation): Budget
     {
         return match (true) {
-            str_starts_with($operation, 'content:'), in_array($operation, ['feed', 'dav'], true) => Budget::none(),
+            str_starts_with($operation, 'content:'), in_array($operation, ['feed', 'dav', 'dav:files'], true) => Budget::none(),
             str_contains($operation, '/') => $this->operations(true)->budget($operation),
             default => Budget::default(),
         };

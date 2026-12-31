@@ -110,3 +110,5 @@ and link to its replacement.
     --- In-App Navigation for Links
 -   [051_client_side_request_queue.md](./051_client_side_request_queue.md)
     --- Client-Side Request Queue
+-   [052_files_over_webdav.md](./052_files_over_webdav.md)
+    --- Files over WebDAV
