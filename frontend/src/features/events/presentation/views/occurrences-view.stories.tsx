@@ -271,7 +271,10 @@ const kommers: FurtherItem = {
   isAllDay: false,
   locationName: "Askanenhaus",
   dressCode: "Vollwichs",
-  badges: [{ label: "du warst dabei", tone: "primary" }],
+  badges: [
+    { label: "du warst dabei", tone: "primary" },
+    { label: "3 Chargierte", tone: "neutral" },
+  ],
   markLabel: "du chargierst mit",
   isCancelled: false,
   isPast: true,
@@ -302,7 +305,10 @@ const versammlung: FurtherItem = {
   isAllDay: true,
   locationName: "Würzburg",
   dressCode: "",
-  badges: [{ label: "du chargierst mit", tone: "primary" }],
+  badges: [
+    { label: "du chargierst mit", tone: "primary" },
+    { label: "1 Chargierter", tone: "neutral" },
+  ],
   markLabel: "du chargierst mit",
 };
 
@@ -316,7 +322,10 @@ const kneipe: FurtherItem = {
   start: { year: 2026, month: 12, day: 30, weekday: 3, hour: 20, minute: 15 },
   locationName: "",
   dressCode: "Kleines Couleur",
-  badges: [{ label: "abgesagt", tone: "neutral" }],
+  badges: [
+    { label: "abgesagt", tone: "neutral" },
+    { label: "1 Chargierter", tone: "neutral" },
+  ],
   isCancelled: true,
 };
 

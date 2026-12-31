@@ -25,3 +25,25 @@ export function attendanceOf(
     ? { kind: "nobody" }
     : { kind: "others", count: date.participantCount };
 }
+
+/**
+ * What a list with room for more says: how many take part also beside a
+ * cancelled Chargiertermin and the user's own.
+ */
+export function attendancesOf(
+  date: ListedDateEntry,
+  isDatePast: boolean,
+): readonly Attendance[] {
+  const attendance = attendanceOf(date, isDatePast);
+  switch (attendance.kind) {
+    case "others":
+    case "nobody":
+      return [attendance];
+    case "cancelled":
+    case "takes-part":
+    case "took-part":
+      return date.participantCount === 0
+        ? [attendance]
+        : [attendance, { kind: "others", count: date.participantCount }];
+  }
+}

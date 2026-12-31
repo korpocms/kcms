@@ -4,7 +4,7 @@ import type {
   DayRangeEntry,
 } from "../../domain/public-api/chargieren-facade";
 import { furtherDatesRead } from "../view-models/chargieren-queries";
-import { attendanceOf, isPast } from "../view-models/further-date";
+import { attendancesOf, isPast } from "../view-models/further-date";
 import {
   type FurtherDateTexts,
   useFurtherDateTexts,
@@ -63,7 +63,7 @@ function furtherDateList(
         isAllDay: date.isAllDay,
         locationName: date.location,
         dressCode: date.dressCode,
-        badges: [texts.badge(attendanceOf(date, isDatePast))],
+        badges: attendancesOf(date, isDatePast).map(texts.badge),
         markLabel: date.isParticipant ? texts.markLabel : undefined,
         isCancelled: date.isCancelled,
         isPast: isDatePast,
