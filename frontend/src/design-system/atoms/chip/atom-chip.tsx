@@ -29,9 +29,8 @@ import type { ChipToneRole } from "./roles/chip-tone-role.ts";
  * past or called off; isStruck crosses out its label. isQuiet gives it a
  * thin outline and muted text instead of its tone, so it stays behind the
  * entries around it. isSelected fills it with the primary colour, such as
- * the entry open in a panel. isMarked adds a tick at its end, such as when
- * the user takes part; markLabel tells assistive technology what the tick
- * means, and without it no tick is drawn.
+ * the entry open in a panel. markLabel adds a tick at its end, such as when
+ * the user takes part, and tells assistive technology what it means.
  */
 export function AtomChip(props: {
   label: string;
@@ -42,13 +41,12 @@ export function AtomChip(props: {
   isStruck?: boolean;
   isMuted?: boolean;
   isQuiet?: boolean;
-  isMarked?: boolean;
   markLabel?: string;
   isSelected?: boolean;
 }): ReactElement {
   const tone = props.tone ?? "neutral";
   const isAllDay = props.isAllDay === true;
-  const isMarked = props.isMarked === true && props.markLabel !== undefined;
+  const isMarked = props.markLabel !== undefined;
   // Tells assistive technology which entry the record panel shows.
   const current = props.isSelected === true ? "true" : undefined;
   const className = `${chip} ${isAllDay ? allDay[tone] : timed[tone]} ${props.isQuiet === true ? quiet : ""} ${isMarked ? marked : ""} ${props.isMuted === true ? muted : ""} ${props.isSelected === true ? selected : ""}`;

@@ -79,7 +79,6 @@ export const Quiet: Story = {
 /** The tick marks an entry the user takes part in, and says so. */
 export const Marked: Story = {
   args: {
-    isMarked: true,
     markLabel: "du chargierst mit",
     href: "#kv-vv",
     label: "KV-VV",

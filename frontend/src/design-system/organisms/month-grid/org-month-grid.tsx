@@ -23,7 +23,7 @@ import {
  * time. With onOpen, a plain click opens it in place, such as in a panel,
  * instead of following href; isSelected marks the entry open there.
  * isQuiet sets it behind the other entries, such as a date elsewhere;
- * isMarked ticks it, and markLabel says what the tick means.
+ * markLabel ticks it and says what the tick means.
  */
 export type MonthGridChip = {
   readonly id: string;
@@ -35,7 +35,6 @@ export type MonthGridChip = {
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
   readonly isQuiet?: boolean;
-  readonly isMarked?: boolean;
   readonly markLabel?: string;
   readonly isSelected?: boolean;
   readonly onOpen?: () => void;
@@ -129,7 +128,6 @@ export function OrgMonthGrid(props: {
                       isStruck={chip.isStruck}
                       isMuted={chip.isMuted}
                       isQuiet={chip.isQuiet}
-                      isMarked={chip.isMarked}
                       markLabel={chip.markLabel}
                       isSelected={chip.isSelected}
                     />
