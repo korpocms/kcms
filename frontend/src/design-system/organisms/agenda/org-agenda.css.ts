@@ -47,20 +47,24 @@ export const selectedEntry = style({
   },
 });
 
-// A small calendar leaf: the day over its weekday, in a square block.
-// The open entry fills it with the primary colour, its texts taking the
-// block's colour.
+// A small calendar leaf: the day over its weekday, in a square block
+// that widens for a date with its month. Digits of one width keep the
+// leaves of a list equally wide, so the titles line up. The open entry
+// fills it with the primary colour, its texts taking the block's colour.
 export const date = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
   flexShrink: 0,
-  inlineSize: vars.size.interaction.touch,
+  boxSizing: "border-box",
+  minInlineSize: vars.size.interaction.touch,
   minBlockSize: vars.size.interaction.touch,
+  paddingInline: vars.space.stack.tight,
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surfaceMuted,
   color: vars.color.onSurface,
+  fontVariantNumeric: "tabular-nums",
   selectors: {
     [`${mutedEntry} > &`]: {
       backgroundColor: "transparent",

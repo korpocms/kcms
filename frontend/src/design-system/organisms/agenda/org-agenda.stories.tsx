@@ -89,3 +89,27 @@ export const Selected: Story = {
     ).toHaveLength(2);
   },
 };
+
+/** Dates with their month widen every leaf alike, so the titles line up. */
+export const FullDates: Story = {
+  args: {
+    entries: meta.args.entries.map((entry, index) => ({
+      ...entry,
+      day: ["01.01.", "25.05.", "11.11."][index] ?? entry.day,
+    })),
+  },
+  play: async ({ canvas }) => {
+    const leaves = ["01.01.", "25.05.", "11.11."].map((day) => {
+      const [text] = canvas.getAllByText(day);
+      const leaf = text?.parentElement;
+      return {
+        text: text?.getBoundingClientRect().width ?? 0,
+        leaf: leaf?.getBoundingClientRect().width ?? 0,
+      };
+    });
+    for (const { text, leaf } of leaves) {
+      await expect(text).toBeLessThan(leaf);
+      await expect(leaf).toBeCloseTo(leaves[0]?.leaf ?? 0, 0);
+    }
+  },
+};
