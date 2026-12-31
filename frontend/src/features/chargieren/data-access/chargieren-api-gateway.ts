@@ -9,6 +9,7 @@ import type {
   DeleteOutcome,
   SaveOutcome,
   SaveRefusal,
+  Visits,
 } from "../domain/model/chargieren";
 import type { ChargierenGateway } from "../domain/ports/chargieren-gateway";
 import type { components, operations } from "./chargieren-api-types";
@@ -79,6 +80,14 @@ export function createChargierenApiGateway(rpc: RpcClient): ChargierenGateway {
       const body: Body<"v1/chargieren.choices"> = {};
       return rpc.call<Schemas["ChargierenChoices"]>(
         "v1/chargieren.choices",
+        body,
+        { signal },
+      );
+    },
+    visits(hostId, signal): Promise<RequestResult<Visits>> {
+      const body: Body<"v1/chargieren.visits"> = { hostId };
+      return rpc.call<Schemas["ChargierenVisits"]>(
+        "v1/chargieren.visits",
         body,
         { signal },
       );

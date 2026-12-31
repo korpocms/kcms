@@ -20,23 +20,26 @@ import { organizationRead } from "./organization-queries";
 /**
  * The state of the page of the organization with the slug.
  * organizationHref is the address of another organization's page, such
- * as its mother's.
+ * as its mother's. organizationId is its ID once known.
  */
 export function useOrganizationPageViewModel(
   facade: OrganizationsFacade,
   slug: string,
   organizationHref: (slug: string) => string,
-): { readonly state: OrganizationPageState } {
+): {
+  readonly state: OrganizationPageState;
+  readonly organizationId: string | null;
+} {
   const page = useRead(organizationRead(facade, slug));
   switch (page.kind) {
     case "idle":
     case "loading":
-      return { state: { kind: "loading" } };
+      return { state: { kind: "loading" }, organizationId: null };
     case "failed":
-      return { state: { kind: "failed" } };
+      return { state: { kind: "failed" }, organizationId: null };
     case "loaded":
       return page.data === null
-        ? { state: { kind: "unknown" } }
+        ? { state: { kind: "unknown" }, organizationId: null }
         : {
             state: {
               kind: "loaded",
@@ -46,6 +49,7 @@ export function useOrganizationPageViewModel(
                 organizationHref,
               ),
             },
+            organizationId: page.data.id,
           };
   }
 }

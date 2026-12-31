@@ -98,18 +98,19 @@ type PageMessages = Messages["page"];
  * The page of one organization (PRD 015): its band and name, then what
  * the register knows about it, its colours, its contact details for a
  * user who may see them, its history, and its Wahlspruch and songs, each
- * song folded until it is opened. onBack leads to the
- * Korporationsverzeichnis.
+ * song folded until it is opened. sections are those of other features
+ * and follow at the end. onBack leads to the Korporationsverzeichnis.
  */
 export function OrganizationPageView(props: {
   state: OrganizationPageState;
+  sections: ReactNode;
   onBack: () => void;
 }): ReactElement {
   const messages = useMessages(organizationsMessages);
   return (
     <TemplateProfile
       header={header(props.state, props.onBack, messages)}
-      sections={sections(props.state, messages.page)}
+      sections={sections(props.state, props.sections, messages.page)}
     />
   );
 }
@@ -141,6 +142,7 @@ function header(
 
 function sections(
   state: OrganizationPageState,
+  further: ReactNode,
   messages: PageMessages,
 ): ReactNode {
   switch (state.kind) {
@@ -171,6 +173,7 @@ function sections(
           {contact(state.organization.contact, messages)}
           {history(state.organization, messages)}
           {mottoAndSongs(state.organization, messages)}
+          {further}
         </>
       );
   }

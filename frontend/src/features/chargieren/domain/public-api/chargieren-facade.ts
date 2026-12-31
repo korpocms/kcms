@@ -8,6 +8,8 @@ import type {
   DeleteOutcome,
   Host,
   SaveOutcome,
+  Visit,
+  Visits,
 } from "../model/chargieren";
 
 /** A Chargiertermin with its participants. */
@@ -21,6 +23,12 @@ export type HostEntry = Host;
 
 /** The hosts and members a Chargiertermin can be given. */
 export type ChoicesEntry = Choices;
+
+/** A Chargiertermin as the page of its host lists it. */
+export type VisitEntry = Visit;
+
+/** Every Chargiertermin of a host, newest first. */
+export type VisitsEntry = Visits;
 
 /** How saving a Chargiertermin ended: saved, refused, or failed. */
 export type DateSaveOutcome = SaveOutcome;
@@ -50,6 +58,14 @@ export type ChargierenFacade = {
   delete(id: string): Promise<DateDeleteOutcome>;
   /** What to choose from, for those who manage Chargiertermine. */
   choices(signal: AbortSignal): Promise<RequestResult<ChoicesEntry>>;
+  /**
+   * Every Chargiertermin the organization hosts, cancelled ones too,
+   * newest first.
+   */
+  visits(
+    hostId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<VisitsEntry>>;
 };
 
 export function createChargierenFacade(rpc: RpcClient): ChargierenFacade {
@@ -59,5 +75,6 @@ export function createChargierenFacade(rpc: RpcClient): ChargierenFacade {
     save: (id, date) => assembly.gateway().save(id, date),
     delete: (id) => assembly.gateway().delete(id),
     choices: (signal) => assembly.gateway().choices(signal),
+    visits: (hostId, signal) => assembly.gateway().visits(hostId, signal),
   };
 }

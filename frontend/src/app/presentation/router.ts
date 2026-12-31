@@ -81,6 +81,8 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may see Chargiertermine: chargieren.view. */
+  readonly seesChargieren: boolean;
   /** Whether they may enter and change Chargiertermine: chargieren.manage. */
   readonly managesChargieren: boolean;
   /** Whether they may read the technical log: activity.log.read. */

@@ -168,6 +168,11 @@ export function technicalLogHref(correlation: string): string {
   return `/app/manage/log?${search.toString()}`;
 }
 
+/** The address of the page of a Chargiertermin. */
+export function chargierenDateHref(slug: string): string {
+  return `/app/chargieren/${encodeURIComponent(slug)}`;
+}
+
 /**
  * The address of a semester's page.
  */

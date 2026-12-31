@@ -113,3 +113,20 @@ describe("deleting a Chargiertermin", () => {
     });
   });
 });
+
+describe("listing the visits to a host", () => {
+  it("asks for the host and passes the answer on", async () => {
+    const { signal } = new AbortController();
+    const answer = {
+      kind: "success" as const,
+      data: { timeZone: "Europe/Berlin", visits: [] },
+    };
+    const { call, gateway } = gatewayFor(answer);
+    expect(await gateway.visits("o-1", signal)).toBe(answer);
+    expect(call).toHaveBeenCalledWith(
+      "v1/chargieren.visits",
+      { hostId: "o-1" },
+      { signal },
+    );
+  });
+});

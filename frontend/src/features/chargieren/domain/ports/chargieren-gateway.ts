@@ -5,6 +5,7 @@ import type {
   DateInput,
   DeleteOutcome,
   SaveOutcome,
+  Visits,
 } from "../model/chargieren";
 
 /**
@@ -29,4 +30,6 @@ export type ChargierenGateway = {
   delete(id: string): Promise<DeleteOutcome>;
   /** What to choose from, for those who manage Chargiertermine. */
   choices(signal: AbortSignal): Promise<RequestResult<Choices>>;
+  /** Every Chargiertermin the organization hosts, newest first. */
+  visits(hostId: string, signal: AbortSignal): Promise<RequestResult<Visits>>;
 };

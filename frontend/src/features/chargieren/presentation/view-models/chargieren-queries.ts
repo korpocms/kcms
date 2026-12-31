@@ -13,6 +13,12 @@ export const dateRead = (facade: ChargierenFacade, slug: string) =>
     run: (signal) => facade.date(slug, signal),
   });
 
+export const visitsRead = (facade: ChargierenFacade, hostId: string) =>
+  defineRead({
+    key: [...CHARGIEREN_KEY, "visits", hostId],
+    run: (signal) => facade.visits(hostId, signal),
+  });
+
 /** Outside CHARGIEREN_KEY: no Chargiertermin changes the choices. */
 export const choicesRead = (facade: ChargierenFacade) =>
   defineRead({

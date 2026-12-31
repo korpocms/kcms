@@ -1,5 +1,6 @@
 import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import {
   type OrganizationPageItem,
   type OrganizationPageLink,
@@ -81,6 +82,7 @@ const meta = preview.meta({
   },
   args: {
     state: { kind: "loaded", organization: askania },
+    sections: null,
     onBack: fn(),
   },
 });
@@ -218,6 +220,23 @@ export const Merged = meta.story({
     await expect(
       canvas.getAllByRole("link", { name: "KStV Askania-Burgundia · Bonn" })[0],
     ).toHaveAttribute("href", "#askania");
+  },
+});
+
+/** The sections of other features follow the page's own. */
+export const WithFurtherSection = meta.story({
+  args: {
+    sections: (
+      <OrgDataSection
+        title="Weiterer Abschnitt"
+        rows={[{ label: "Aus", value: "einem anderen Bereich" }]}
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 2 }).at(-1),
+    ).toHaveTextContent("Weiterer Abschnitt");
   },
 });
 

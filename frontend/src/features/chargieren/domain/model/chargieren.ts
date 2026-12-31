@@ -39,6 +39,23 @@ export type ChargierenDate = {
   readonly canManage: boolean;
 };
 
+/** A Chargiertermin as the page of its host lists it. */
+export type Visit = {
+  readonly id: string;
+  readonly slug: string;
+  /** The day in the time zone of the installation, YYYY-MM-DD. */
+  readonly date: string;
+  readonly name: string;
+  readonly isCancelled: boolean;
+  readonly participantCount: number;
+};
+
+/** Every Chargiertermin of a host, newest first. */
+export type Visits = {
+  readonly timeZone: string;
+  readonly visits: readonly Visit[];
+};
+
 /** Every field of a Chargiertermin as it is saved. */
 export type DateInput = {
   readonly name: string;

@@ -31,6 +31,16 @@ export const chargierenMessages = defineCatalog({
         "Abgesagt. Der Termin und seine Chargenabordnung bleiben sichtbar.",
       actions: (name: string): string => `Aktionen für ${name}`,
     },
+    visits: {
+      title: "Unsere Besuche",
+      empty: "Bisher kein Chargiertermin bei dieser Korporation.",
+      participants: (count: number): string =>
+        count === 0
+          ? "Keine Chargierten"
+          : count === 1
+            ? "1 Chargierter"
+            : `${count} Chargierte`,
+    },
     editor: {
       newTitle: "Neuer Chargiertermin",
       editTitle: "Chargiertermin bearbeiten",
