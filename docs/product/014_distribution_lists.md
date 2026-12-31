@@ -34,8 +34,8 @@ this redesign.
 
 ## Success
 
-Whoever writes a Rundbrief picks the people it goes to from one list of
-named Verteiler, without asking who asked for more or less mail.
+Whoever writes a Rundbrief picks one named Verteiler, such as the
+Bierkasse, without asking who asked for more or less mail.
 Members decide themselves which lists they are on wherever the
 association allows it, and cannot leave lists they must be on.
 Nobody keeps a separate list by hand for the semester publication or
@@ -44,31 +44,24 @@ the drinks bill.
 ## Proposed Solution
 
 A **Verteiler** is a named list of people, configured per installation.
-Every status is a Verteiler of its own. Other Verteiler, such as
-"Aktivenpost", "Bierkasse", "Zeitung digital", or "Hannover", are set
-up by whoever holds "Verteiler einrichten".
+Verteiler such as "Aktivenpost", "Bierkasse", "Zeitung digital", or
+"Hannover" are set up by whoever holds "Verteiler einrichten".
 
-Whether a person is on a configured Verteiler follows from a rule per
+Whether a person is on a Verteiler follows from a rule per
 status and per position: always, unless they left it, if they joined it, if someone
 added them by hand, or never. Members see every Verteiler they are
 eligible for in their profile and switch those their rule allows.
 Whoever holds "Verteiler-Mitglieder verwalten" adds and removes people
 by hand where the rule allows it.
 
-Rundbriefe go to any combination of Verteiler (PRD 010).
+A Rundbrief goes either to one Verteiler or to a selection of statuses
+(PRD 010).
 
 ## Solution Details
 
-### Every status is a Verteiler
+### Rules per status and position decide who is on a Verteiler
 
-Every member status is a Verteiler with the name of the status, such as
-"Bursch aktiv". Its members are the current members of that status.
-It exists as long as the status, cannot be changed, and is not shown in
-profiles, because the profile already shows the status.
-
-### Rules per status and position decide who is on a configured Verteiler
-
-A configured Verteiler has a name and a rule for every status. The
+A Verteiler has a name and a rule for every status. The
 rule says whether a member of the status is on the list and who may
 change it:
 
@@ -126,7 +119,7 @@ later status or position allows "Von Hand".
 ### Members choose their Verteiler in their profile
 
 The profile has a section "Verteiler" (ADR 036). It lists every
-configured Verteiler whose rule for the member is not "Nie", except
+Verteiler whose rule for the member is not "Nie", except
 hidden ones:
 
 - "Abmeldbar" and "Anmeldbar" show a switch.
@@ -143,7 +136,7 @@ regions does not return.
 
 ### Verteiler are set up in the management area
 
-"Verwaltung › Verteiler" lists the configured Verteiler with their
+"Verwaltung › Verteiler" lists the Verteiler with their
 number of members. Whoever holds "Verteiler einrichten" creates,
 renames, hides, and deletes Verteiler and sets their rules per status
 and position. A hidden
@@ -192,12 +185,21 @@ Sending a Rundbrief to a Verteiler needs only "Rundbriefe senden"
     their regions themselves, as before.
 -   **A permission per Verteiler for sending.** Rejected: whoever may
     send Rundbriefe may send to every Verteiler.
+-   **Every status as a built-in Verteiler.** Rejected: it let one
+    picker mix statuses and lists, but a Rundbrief goes to one
+    Verteiler or to statuses, never to a mix. Built-in lists that cannot
+    be changed and are not shown in profiles only made the model harder
+    to explain.
+-   **Combining several Verteiler, or narrowing statuses down by a
+    Verteiler.** Rejected: the rules of a Verteiler already say who is
+    on it, and a Rundbrief to a list always goes to a single one. "Alte
+    Herren in Hannover" cannot be expressed; it was never needed.
 
 ## Scope
 
--   In scope: status Verteiler, configured Verteiler with rules per
-    status and position, hidden Verteiler, the profile section, adding
-    by hand, and the three permissions.
+-   In scope: Verteiler with rules per status and position, hidden
+    Verteiler, the profile section, adding by hand, and the three
+    permissions.
 -   Deferred:
     -   an address export of the members not on a Verteiler, such as
         the print run of the semester publication (follow-up PRD)
