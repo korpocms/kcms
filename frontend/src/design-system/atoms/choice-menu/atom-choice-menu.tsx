@@ -21,9 +21,9 @@ import { choice, mark } from "./atom-choice-menu.css.ts";
 /**
  * A button that shows the chosen one of a few options and opens a menu to
  * choose another, such as what a calendar shows. label says what is
- * chosen, such as "Anzeigen"; before the chosen option, it
- * names the button and its menu for assistive technology. The chosen option is
- * ticked; choosing one calls onChange with its id and closes the menu.
+ * chosen, such as "Anzeigen"; assistive technology reads it before the
+ * chosen option. The chosen option is ticked; choosing one calls onChange
+ * with its id and closes the menu.
  */
 export function AtomChoiceMenu<Id extends string>(props: {
   label: string;

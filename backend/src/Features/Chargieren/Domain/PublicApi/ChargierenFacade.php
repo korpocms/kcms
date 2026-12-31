@@ -40,9 +40,9 @@ use Psr\Log\LoggerInterface;
 /**
  * The Chargiertermine (PRD 016): dates other Verbindungen host, to which
  * the Verbindung sends its Chargen. Reading and signing up oneself needs
- * chargieren.view, changing chargieren.manage. Hosts and participants are references to the features
- * that own them, which name them through the directories; one that no
- * longer exists is left out.
+ * chargieren.view, changing chargieren.manage. Hosts and participants are
+ * references to the features that own them, which name them through the
+ * directories; one that no longer exists is left out.
  */
 final class ChargierenFacade
 {

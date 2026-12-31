@@ -53,7 +53,7 @@ function OpenDatePanel(props: {
   );
   return (
     <DatePanelView
-      // One the list shows can only be missing if it was just deleted.
+      // Missing when it was just deleted or the address names none.
       {...(viewModel === "missing" ? MISSING : viewModel)}
       href={props.href}
       onClose={props.onClose}
