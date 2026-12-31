@@ -41,6 +41,33 @@ export const chargierenMessages = defineCatalog({
             ? "1 Chargierter"
             : `${count} Chargierte`,
     },
+    participants: {
+      label: "Chargenabordnung",
+      title: (count: number): string =>
+        count === 0 ? "Chargenabordnung" : `Chargenabordnung (${count})`,
+      empty: "Noch niemand angemeldet.",
+      you: "Du",
+      signUp: "Ich chargiere mit",
+      signOff: "Abmelden",
+      closed:
+        "Der Termin ist abgesagt. Neue Anmeldungen sind nicht mehr möglich.",
+      remove: (name: string): string => `${name} entfernen`,
+      add: "Hinzufügen",
+      addTitle: "Chargierte hinzufügen",
+      addCount: (count: number): string =>
+        count === 0 ? "Hinzufügen" : `${count} hinzufügen`,
+      search: "Name suchen",
+      members: "Mitglieder",
+      alreadyIn: "schon dabei",
+      nobodyFound: "Niemand gefunden.",
+      membersFailed: "Die Mitglieder konnten nicht geladen werden.",
+      nowCancelled:
+        "Der Termin wurde inzwischen abgesagt. Es wurde niemand hinzugefügt.",
+      noMember:
+        "Mit deinem Konto ist kein Mitglied verknüpft. Deshalb kannst du dich nicht anmelden.",
+      unknownMember:
+        "Eine der gewählten Personen gibt es nicht mehr oder sie ist ausgetreten. Es wurde niemand hinzugefügt.",
+    },
     editor: {
       newTitle: "Neuer Chargiertermin",
       editTitle: "Chargiertermin bearbeiten",

@@ -82,6 +82,22 @@ export type SaveOutcome =
   | { readonly kind: SaveRefusal }
   | RequestFailure;
 
+/**
+ * Why who takes part in a Chargiertermin was not changed. Not "cancelled",
+ * which is an aborted request and never reported.
+ */
+export type ParticipationRefusal =
+  | "unknown-date"
+  | "no-member"
+  | "unknown-member"
+  | "date-cancelled";
+
+/** How changing who takes part in a Chargiertermin ended. */
+export type ParticipationOutcome =
+  | { readonly kind: "changed"; readonly date: ChargierenDate }
+  | { readonly kind: ParticipationRefusal }
+  | RequestFailure;
+
 /** How deleting a Chargiertermin ended. */
 export type DeleteOutcome =
   | { readonly kind: "deleted" }

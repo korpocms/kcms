@@ -7,6 +7,8 @@ import type {
   ChargierenDate,
   Choices,
   DeleteOutcome,
+  ParticipationOutcome,
+  ParticipationRefusal,
   SaveOutcome,
   SaveRefusal,
   Visits,
@@ -29,15 +31,41 @@ const SAVE_REFUSALS: ReadonlyMap<number, SaveRefusal> = new Map([
   [3, "unknown-host"],
 ]);
 
+/** The ChargierenErrorCode of changing who takes part, by code. */
+const PARTICIPATION_REFUSALS: ReadonlyMap<number, ParticipationRefusal> =
+  new Map([
+    [UNKNOWN_DATE, "unknown-date"],
+    [4, "no-member"],
+    [5, "unknown-member"],
+    [6, "date-cancelled"],
+  ]);
+
 /** Sent once: a repetition could create the Chargiertermin twice. */
 const ONCE = { retries: 0 };
 
 /**
  * The ChargierenGateway on the Chargieren operations of the API (PRD
- * 016). The refusals of saving and deleting get their kinds; every other
- * failure is passed on.
+ * 016). The refusals of changes get their kinds; every other failure is
+ * passed on.
  */
 export function createChargierenApiGateway(rpc: RpcClient): ChargierenGateway {
+  const changeParticipants = async <
+    Operation extends
+      | "v1/chargieren.signUp"
+      | "v1/chargieren.signOff"
+      | "v1/chargieren.addParticipants"
+      | "v1/chargieren.removeParticipant",
+  >(
+    operation: Operation,
+    body: Body<Operation>,
+  ): Promise<ParticipationOutcome> => {
+    const result = await rpc.call<Schemas["ChargierenDate"]>(operation, body);
+    if (result.kind === "success") {
+      return { kind: "changed", date: result.data };
+    }
+    const refusal = PARTICIPATION_REFUSALS.get(businessCode(result));
+    return refusal === undefined ? result : { kind: refusal };
+  };
   return {
     async date(slug, signal): Promise<RequestResult<ChargierenDate | null>> {
       const body: Body<"v1/chargieren.get"> = { slug };
@@ -92,6 +120,12 @@ export function createChargierenApiGateway(rpc: RpcClient): ChargierenGateway {
         { signal },
       );
     },
+    signUp: (id) => changeParticipants("v1/chargieren.signUp", { id }),
+    signOff: (id) => changeParticipants("v1/chargieren.signOff", { id }),
+    addParticipants: (id, memberIds) =>
+      changeParticipants("v1/chargieren.addParticipants", { id, memberIds }),
+    removeParticipant: (id, memberId) =>
+      changeParticipants("v1/chargieren.removeParticipant", { id, memberId }),
   };
 }
 

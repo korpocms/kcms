@@ -7,6 +7,8 @@ import type {
   DateInput,
   DeleteOutcome,
   Host,
+  Participant,
+  ParticipationOutcome,
   SaveOutcome,
   Visit,
   Visits,
@@ -29,6 +31,12 @@ export type VisitEntry = Visit;
 
 /** Every Chargiertermin of a host, newest first. */
 export type VisitsEntry = Visits;
+
+/** A member who takes part in a Chargiertermin or could. */
+export type ParticipantEntry = Participant;
+
+/** How changing who takes part ended: changed, refused, or failed. */
+export type DateParticipationOutcome = ParticipationOutcome;
 
 /** How saving a Chargiertermin ended: saved, refused, or failed. */
 export type DateSaveOutcome = SaveOutcome;
@@ -66,6 +74,20 @@ export type ChargierenFacade = {
     hostId: string,
     signal: AbortSignal,
   ): Promise<RequestResult<VisitsEntry>>;
+  /** Adds the user's own member to those who take part. */
+  signUp(id: string): Promise<DateParticipationOutcome>;
+  /** Removes the user's own member from those who take part. */
+  signOff(id: string): Promise<DateParticipationOutcome>;
+  /** Adds the members to those who take part, all or none. */
+  addParticipants(
+    id: string,
+    memberIds: readonly string[],
+  ): Promise<DateParticipationOutcome>;
+  /** Removes the member from those who take part. */
+  removeParticipant(
+    id: string,
+    memberId: string,
+  ): Promise<DateParticipationOutcome>;
 };
 
 export function createChargierenFacade(rpc: RpcClient): ChargierenFacade {
@@ -76,5 +98,11 @@ export function createChargierenFacade(rpc: RpcClient): ChargierenFacade {
     delete: (id) => assembly.gateway().delete(id),
     choices: (signal) => assembly.gateway().choices(signal),
     visits: (hostId, signal) => assembly.gateway().visits(hostId, signal),
+    signUp: (id) => assembly.gateway().signUp(id),
+    signOff: (id) => assembly.gateway().signOff(id),
+    addParticipants: (id, memberIds) =>
+      assembly.gateway().addParticipants(id, memberIds),
+    removeParticipant: (id, memberId) =>
+      assembly.gateway().removeParticipant(id, memberId),
   };
 }

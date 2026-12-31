@@ -18,6 +18,11 @@ import {
   type DateForm,
   notice,
 } from "./date-editor-view";
+import {
+  type Participation,
+  ParticipantsView,
+  signUpActions,
+} from "./participants-view";
 
 /** The dialogs of the page, for those who manage Chargiertermine. */
 export type DateManagement =
@@ -28,6 +33,7 @@ type Props = {
   state: DateState;
   hostMark: HostMark;
   management: DateManagement;
+  participation: Participation;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -37,8 +43,8 @@ type Props = {
 };
 
 /**
- * The page of one Chargiertermin with when, where, and who hosts it (PRD
- * 016); onBack leads to the Veranstaltungen.
+ * The page of one Chargiertermin with when, where, who hosts it, and who
+ * takes part (PRD 016); onBack leads to the Veranstaltungen.
  */
 export function DatePageView(props: Props): ReactElement {
   const messages = useMessages(chargierenMessages);
@@ -49,6 +55,7 @@ export function DatePageView(props: Props): ReactElement {
         <>
           {deleteNotice(props.management, messages)}
           <DateDetails state={props.state} hostMark={props.hostMark} />
+          <ParticipantsView participation={props.participation} />
           {editor(props)}
         </>
       }
@@ -90,19 +97,25 @@ function badges(
   }
 }
 
-/** Changing is secondary on the page; deleting stands behind the menu. */
+/**
+ * Signing up is the main action. Changing is secondary on the page;
+ * deleting stands behind the menu.
+ */
 function actions(
   name: string,
   props: Props,
   messages: Messages,
-): Pick<PageHeaderProps, "secondaryActions" | "menu"> {
+): Pick<PageHeaderProps, "primaryAction" | "secondaryActions" | "menu"> {
+  const signUp = signUpActions(props.participation, messages);
   switch (props.management.kind) {
     case "none":
-      return {};
+      return signUp;
     case "manage":
       return {
+        ...signUp,
         secondaryActions: [
           { label: messages.common.edit, onPress: props.onEdit },
+          ...signUp.secondaryActions,
         ],
         menu: {
           label: messages.page.actions(name),

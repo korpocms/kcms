@@ -3,6 +3,7 @@ import preview from "../../../../../.storybook/preview";
 import type { DateItem } from "./date-details-view";
 import type { DateEditorState, DateForm } from "./date-editor-view";
 import { DatePageView } from "./date-page-view";
+import type { Participation, SignUpOffer } from "./participants-view";
 
 const stiftungsfest: DateItem = {
   name: "125. Stiftungsfest",
@@ -35,6 +36,39 @@ const form: DateForm = {
   timeProblem: "none",
 };
 
+const participation = (
+  offer: SignUpOffer,
+  isCancelled = false,
+): Participation => ({
+  state: {
+    kind: "shown",
+    offer,
+    offerState: "enabled",
+    people: [
+      {
+        memberId: "m-1",
+        name: "Bernd Bauer",
+        href: "#bernd",
+        isOwn: offer === "sign-off",
+        isRemovable: false,
+        removeState: "enabled",
+      },
+    ],
+    isCancelled,
+    canAdd: false,
+    notice: "none",
+    dialog: { kind: "closed" },
+  },
+  onSignUp: fn(),
+  onSignOff: fn(),
+  onRemove: fn(),
+  onAdd: fn(),
+  onQueryChange: fn(),
+  onChosenChange: fn(),
+  onSubmit: fn(),
+  onClose: fn(),
+});
+
 const meta = preview.meta({
   title: "Features/Chargieren/DatePage",
   component: DatePageView,
@@ -46,6 +80,7 @@ const meta = preview.meta({
     state: { kind: "loaded", date: stiftungsfest },
     hostMark: { kind: "plain" },
     management: { kind: "none" },
+    participation: participation("sign-up"),
     onBack: fn(),
     onEdit: fn(),
     onDelete: fn(),
@@ -55,7 +90,7 @@ const meta = preview.meta({
   },
 });
 
-/** Who only sees Chargiertermine is offered no change. */
+/** Who only sees Chargiertermine is offered no change but to sign up. */
 export const Viewer = meta.story({
   play: async ({ canvas, args }) => {
     await expect(
@@ -82,9 +117,40 @@ export const Viewer = meta.story({
       canvas.queryAllByRole("button", { name: /^Aktionen/ }),
     ).toHaveLength(0);
     await userEvent.click(
+      canvas.getAllByRole("button", { name: "Ich chargiere mit" })[0],
+    );
+    await expect(args.participation.onSignUp).toHaveBeenCalledTimes(1);
+    await userEvent.click(
       canvas.getAllByRole("button", { name: "Veranstaltungen" })[0],
     );
     await expect(args.onBack).toHaveBeenCalled();
+  },
+});
+
+export const SignedUp = meta.story({
+  args: { participation: participation("sign-off") },
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getAllByText("Du")[0]).toBeVisible();
+    await expect(
+      canvas.queryAllByRole("button", { name: "Ich chargiere mit" }),
+    ).toHaveLength(0);
+    await userEvent.click(
+      canvas.getAllByRole("button", { name: "Abmelden" })[0],
+    );
+    await expect(args.participation.onSignOff).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** An account without a member cannot sign up, but sees everything. */
+export const WithoutMember = meta.story({
+  args: { participation: participation("none") },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: /chargiere mit|Abmelden/ }),
+    ).toHaveLength(0);
+    await expect(
+      canvas.getAllByRole("link", { name: "Bernd Bauer" })[0],
+    ).toBeVisible();
   },
 });
 
@@ -126,6 +192,7 @@ export const Cancelled = meta.story({
   args: {
     state: { kind: "loaded", date: { ...stiftungsfest, isCancelled: true } },
     management: { kind: "manage", editor },
+    participation: participation("none", true),
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("abgesagt")[0]).toBeVisible();
@@ -134,6 +201,9 @@ export const Cancelled = meta.story({
         "Abgesagt. Der Termin und seine Chargenabordnung bleiben sichtbar.",
       )[0],
     ).toBeVisible();
+    await expect(
+      canvas.queryAllByRole("button", { name: "Ich chargiere mit" }),
+    ).toHaveLength(0);
   },
 });
 
@@ -163,7 +233,10 @@ export const WithoutHost = meta.story({
 });
 
 export const Loading = meta.story({
-  args: { state: { kind: "loading" } },
+  args: {
+    state: { kind: "loading" },
+    participation: { ...participation("none"), state: { kind: "none" } },
+  },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("heading", { level: 1, name: "Wird geladen …" })[0],
@@ -172,7 +245,10 @@ export const Loading = meta.story({
 });
 
 export const Failed = meta.story({
-  args: { state: { kind: "failed" } },
+  args: {
+    state: { kind: "failed" },
+    participation: { ...participation("none"), state: { kind: "none" } },
+  },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole("alert")[0]).toHaveTextContent(
       "Die Daten konnten nicht geladen werden.",

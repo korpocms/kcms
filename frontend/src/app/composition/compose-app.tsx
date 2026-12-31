@@ -105,6 +105,7 @@ export function composeApp(): ReactElement {
         : {
             displayName: session.user.displayName,
             timeZone: session.timeZone,
+            seesMembers: session.permissions.includes(MembersPermission.View),
             managesMembers: session.permissions.includes(
               MembersPermission.AllManage,
             ),

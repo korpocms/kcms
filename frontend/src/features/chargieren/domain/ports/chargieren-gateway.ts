@@ -4,6 +4,7 @@ import type {
   Choices,
   DateInput,
   DeleteOutcome,
+  ParticipationOutcome,
   SaveOutcome,
   Visits,
 } from "../model/chargieren";
@@ -32,4 +33,18 @@ export type ChargierenGateway = {
   choices(signal: AbortSignal): Promise<RequestResult<Choices>>;
   /** Every Chargiertermin the organization hosts, newest first. */
   visits(hostId: string, signal: AbortSignal): Promise<RequestResult<Visits>>;
+  /** Adds the user's own member to those who take part. */
+  signUp(id: string): Promise<ParticipationOutcome>;
+  /** Removes the user's own member from those who take part. */
+  signOff(id: string): Promise<ParticipationOutcome>;
+  /** Adds the members to those who take part, all or none. */
+  addParticipants(
+    id: string,
+    memberIds: readonly string[],
+  ): Promise<ParticipationOutcome>;
+  /** Removes the member from those who take part. */
+  removeParticipant(
+    id: string,
+    memberId: string,
+  ): Promise<ParticipationOutcome>;
 };

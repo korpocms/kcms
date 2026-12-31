@@ -130,3 +130,40 @@ describe("listing the visits to a host", () => {
     );
   });
 });
+
+describe("changing who takes part", () => {
+  it("sends each change and returns the changed Chargiertermin", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: date });
+    const changed = { kind: "changed", date };
+    expect(await gateway.signUp("d-1")).toEqual(changed);
+    expect(await gateway.signOff("d-1")).toEqual(changed);
+    expect(await gateway.addParticipants("d-1", ["m-1", "m-2"])).toEqual(
+      changed,
+    );
+    expect(await gateway.removeParticipant("d-1", "m-1")).toEqual(changed);
+    expect(call.mock.calls).toEqual([
+      ["v1/chargieren.signUp", { id: "d-1" }],
+      ["v1/chargieren.signOff", { id: "d-1" }],
+      [
+        "v1/chargieren.addParticipants",
+        { id: "d-1", memberIds: ["m-1", "m-2"] },
+      ],
+      ["v1/chargieren.removeParticipant", { id: "d-1", memberId: "m-1" }],
+    ]);
+  });
+
+  it.each([
+    [1, "unknown-date"],
+    [4, "no-member"],
+    [5, "unknown-member"],
+    [6, "date-cancelled"],
+  ])("names the refusal of code %i", async (code, kind) => {
+    const { gateway } = gatewayFor(serverError(422, code));
+    expect(await gateway.addParticipants("d-1", ["m-1"])).toEqual({ kind });
+  });
+
+  it("passes other failures on", async () => {
+    const failure = serverError(500, null);
+    expect(await gatewayFor(failure).gateway.signUp("d-1")).toBe(failure);
+  });
+});

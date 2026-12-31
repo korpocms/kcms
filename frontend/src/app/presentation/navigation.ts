@@ -134,6 +134,16 @@ export function profileHref(memberId: string): string {
 }
 
 /**
+ * The address of a member's profile for a page that names members to users
+ * who may not see them (PRD 016), or null for those.
+ */
+export function memberHrefFor(user: {
+  readonly seesMembers: boolean;
+}): ((memberId: string) => string) | null {
+  return user.seesMembers ? profileHref : null;
+}
+
+/**
  * The address of a person opened on the people page, with the page's
  * query.
  */

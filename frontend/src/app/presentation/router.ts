@@ -65,6 +65,8 @@ export type AppUser = {
    * which search queries read dates (ADR 042).
    */
   readonly timeZone: string;
+  /** Whether they may see members and their profiles: members.view. */
+  readonly seesMembers: boolean;
   /** Whether they may change members and their statuses. */
   readonly managesMembers: boolean;
   /** Whether they may create members or record status changes. */
