@@ -37,8 +37,25 @@ mode, the system applies eligible updates without asking for approval
 for each one. In manual mode, the system presents available updates and
 waits for an administrator to start each update. Before starting an
 update, administrators see a concise change summary and any
-compatibility or action-required warnings. The first release does not
+compatibility or action-required warnings. For now, the change summary
+is a link to the changes on GitHub, and the only warning is that an
+update needs a newer PHP version. The first release does not
 include update scheduling or a configurable maintenance window.
+
+Administrators change the mode on the Updates page:
+
+- "Automatisch", the default: KCMS installs new versions by itself.
+- "Manuell": updates wait until an administrator installs them. The
+  setting says that this also holds for security updates.
+
+A change takes effect at once:
+
+- After a change to automatic, a version that waits is installed soon.
+  The setting says so before it is saved. A failed update is tried
+  again, but one that KCMS gave up on waits for an administrator.
+- A change to manual does not stop an update that has started.
+
+The mode cannot be changed while an update is being installed.
 
 ### Major updates wait only for plugins that are not ready
 
@@ -65,8 +82,7 @@ KCMS is up to date or where the update to a newer version stands:
 
 The page links to the changes of the new version, the source code, the
 licence, and the technical log. Administrators can look for updates at
-any time. Changing the mode is not built yet, so every installation runs
-in automatic mode.
+any time.
 
 An update that waits for an administrator, because of manual mode or
 because KCMS stopped trying, shows as a badge on "Updates" in the menu

@@ -103,6 +103,11 @@ mode nothing else starts one, so a failed update waits for the
 administrator instead of the next automatic attempt. A started update
 runs to its end in either mode.
 
+**The mode** is one setting of the installation, automatic by default.
+Administrators change it on the Updates page. It decides only whether an
+update that waits starts by itself, so a change never stops an update
+that is requested or under way.
+
 **The page drives the steps:** while the Updates page is open during an
 update, it triggers the next step itself, one trigger at a time, and
 asks every two seconds where the update stands. The update does not
@@ -168,8 +173,12 @@ First implementation (proposed overnight, pending review):
 -   A failure before the pause removes the staged files and leaves the
     site untouched. A failure after the pause restores the snapshot,
     reactivates the previous code release or plugin version, and ends
-    the pause. A failed update is retried after one hour and abandoned
-    after three attempts. The e-mail to administrators is not built yet.
+    the pause. In automatic mode a failed update is retried after one
+    hour; in both modes it is abandoned after three attempts.
+-   The e-mail to administrators and the entries in the activity log are
+    not built yet. Until then, the technical log (ADR 035) records every
+    start, failure, and completion, and the Updates page, its badge, and
+    the start page show an update that needs an administrator (PRD 003).
 -   A failure is stored with its step and time in the saved progress and
     with its technical text in `last_error`, so the Updates page
     (PRD 003) can explain it. For a failure stored before this, the step
@@ -191,6 +200,15 @@ First implementation (proposed overnight, pending review):
 -   Only the update that the Updates page shows can be started. The
     operation refuses one that a newer version replaced, one that runs
     already, and one that needs another PHP version.
+-   The mode is stored as `mode` in `config/updates.php` (ADR 019), with
+    the value `automatic` or `manual`. Without the file it is automatic.
+    `v1/packages.updates.mode.save` replaces the whole file, so saving
+    also repairs one that cannot be read.
+-   A change to automatic asks the scheduler to run
+    `packages.update-run` at the next trigger, also while cron runs
+    (ADR 033). It keeps the failed attempts and the time of the next
+    one: a failed update waits for that time, and an abandoned one for an
+    administrator.
 -   If the mode cannot be read, no update starts by itself; one that is
     requested or already runs continues.
 -   The Updates page relies only on the installed version to see that an
@@ -239,6 +257,9 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Let administrators      Project stakeholders
+                          choose the mode; record
+                          where it is stored
   2026-12-31              Let administrators      Project stakeholders
                           start an update in both
                           modes; let the Updates
