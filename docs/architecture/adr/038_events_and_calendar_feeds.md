@@ -212,15 +212,25 @@ Chargiertermine (PRD 016) are a feature of their own, not a kind of
 event; the events feature does not know them. They join the events in
 two places, both through `App`:
 
--   **Personal feed:** the events feature declares an extension port
-    for further feed entries of a principal, as it does for semesters.
-    `App/Workflows` implements it with the facade of the Chargieren
-    feature, which returns the Chargiertermine the account takes part
-    in and the principal may see. An entry carries a `UID`, a title,
-    a start and end or an all-day date, a location, a description, and
-    its cancellation; the events feature writes it into the same
-    calendar with the same rules as an event. The public feed never
-    asks the port.
+-   **Personal feed:** the events feature declares the extension port
+    `FurtherEntries` for the dates other features have for a principal,
+    as it does for semesters. `App/Workflows` implements it with the
+    facade of the Chargieren feature, which returns the Chargiertermine
+    the account takes part in, from one year back onward, and none
+    without `chargieren.view`; nothing is lent. An entry carries a `UID`,
+    a title, a start and end or an all-day date, a location, a dress
+    code, its cancellation, and its sequence; the events feature writes
+    it into the same calendar with the same rules as an event. The
+    calendar on devices (ADR 046) has the same entries. The port is never
+    asked for an anonymous principal, so neither the public feed nor the
+    feed of a blocked account has any.
+-   **`UID`:** that of an event is its bare ID. An entry's ID starts with
+    the name of its feature, `chargieren-<id>`, so the two never collide.
+    It never changes.
+-   **Failures:** entries that cannot be read, also because the name of a
+    host cannot, fail the whole feed and the calendar on devices with
+    `500`. They are never left out: calendar apps would delete their
+    copies.
 -   **The page "Veranstaltungen":** the frontend `app` layer composes
     the page from the events feature and the Chargieren feature. Each
     feature loads its own dates through its own API; the page merges
@@ -228,6 +238,20 @@ two places, both through `App`:
     the button for a new event into a split button when the user may
     manage both. The filter is remembered through the core storage
     module.
+
+A Chargiertermin refers to members and to an organization of the
+register by ID, without foreign keys. `App/Workflows` keeps these
+references true when something is deleted:
+
+-   **A deleted member** is removed from every Chargiertermin, through
+    the deletion port of the Members feature. Deleting a member lends
+    `chargieren.manage` for it.
+-   **An organization that is the host** of a Chargiertermin, also of a
+    past or cancelled one, cannot be deleted. The Organizations feature
+    asks through a port; deleting an organization lends `chargieren.view`
+    for the question. A failed answer refuses the deletion.
+-   **A deleted Chargiertermin** takes its participants with it and
+    leaves the feeds and devices of all of them.
 
 ### Times on screen
 
@@ -366,6 +390,13 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Describe the port for   Project stakeholders
+                          further entries, their
+                          UIDs, and what a failed
+                          read does; what happens
+                          to Chargiertermine when
+                          members or hosts are
+                          deleted
   2026-12-31              Move the app's times on Project stakeholders
                           screen to the core i18n
                           and clock modules

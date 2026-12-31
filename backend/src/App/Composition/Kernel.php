@@ -18,6 +18,7 @@ use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieContactRelations;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\ChargierenFeedEntries;
 use Kcms\App\Workflows\ChargierenMemberDeletion;
 use Kcms\App\Workflows\ChargierenOrganizationReferences;
 use Kcms\App\Workflows\EventsPhotoDirectory;
@@ -1083,6 +1084,8 @@ final class Kernel implements Entry
             new SemestersSemesterCalendar($semesters, $this->security()),
             // Lazy: building Photos needs this facade for its events.
             [new PhotosEventDeletion($this->lazyPhotos(), $this->security())],
+            // Lazy: only the feeds and the calendar on devices need it.
+            new ChargierenFeedEntries($this->lazyChargieren()),
         );
     }
 

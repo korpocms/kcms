@@ -124,6 +124,7 @@ Adopt option 2.
 -   `/dav/calendars/`: the collection of calendars.
 -   `/dav/calendars/events/`: the only calendar.
 -   `/dav/calendars/events/<event-id>.ics`: an event.
+-   `/dav/calendars/events/chargieren-<id>.ics`: a Chargiertermin.
 
 Only the collections of the requested home are read, so contacts that
 cannot be read never break the calendar, nor the other way round.
@@ -141,9 +142,10 @@ so an app never mistakes an unfiltered answer for a filtered one:
 ### Permission and content
 
 -   Every logged-in user may add devices and sync the calendar.
--   The calendar holds exactly the events of the account's personal feed
-    (ADR 038): from one year back onward, public events, and internal
-    ones with `events.internal.view`.
+-   The calendar holds exactly the entries of the account's personal feed
+    (ADR 038): from one year back onward, public events, internal ones
+    with `events.internal.view`, and, with `chargieren.view`, the
+    Chargiertermine the account takes part in.
 -   The permission `members.contacts.sync` allows the sync of the
     contacts. No other permission implies it, and installation grants it
     to nobody; administrators hold it like every permission (ADR 027).
@@ -180,8 +182,9 @@ them when the collection is empty:
 -   A blocked account gets an empty address book and an empty calendar,
     also without the public events that every visitor sees.
 -   A revoked device gets the same for 90 days, then `401`.
--   A lost `members.contacts.sync` empties the address book only, and a
-    lost `events.internal.view` removes the internal events.
+-   A lost `members.contacts.sync` empties the address book only, a lost
+    `events.internal.view` removes the internal events, and a lost
+    `chargieren.view` the Chargiertermine.
 -   An unknown password gets `401`.
 -   An error answers `500`, and an update pause or an unfinished setup
     `503`. Neither ever looks like an empty collection.
@@ -358,6 +361,11 @@ correct.
     visibility rule with the feed. It answers an anonymous principal with
     an empty list, because revoked devices and blocked accounts get this
     principal, which holds `events.view`.
+-   **Chargiertermine** come through the port of ADR 038 and are items
+    like events in every request. Signing up or off changes neither the
+    date nor its `SEQUENCE`, only whether the calendar has the item, and so
+    its `getctag`; a renamed host changes the title and so the `ETag`. When
+    they cannot be read, the calendar answers `500` as for events.
 -   **iCalendar:** every event is one `VCALENDAR` with one `VEVENT`, as in
     the feed, and without `METHOD`, which RFC 4791 forbids. Its
     `VTIMEZONE` covers the years of the event; the one of the feed moves
@@ -412,6 +420,9 @@ correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Add the own             Project stakeholders
+                          Chargiertermine to the
+                          calendar
   2026-12-30              Sync the calendar with  Project stakeholders
                           CalDAV; offer devices
                           to every logged-in user

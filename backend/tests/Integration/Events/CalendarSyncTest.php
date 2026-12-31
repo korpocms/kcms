@@ -17,9 +17,14 @@ use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\CreatedDevice;
+use Kcms\Features\Chargieren\Domain\Extensions\DirectoryHost;
+use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateInput;
+use Kcms\Features\Chargieren\Domain\PublicApi\DateView;
 use Kcms\Features\Events\Domain\PublicApi\EventInput;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventView;
+use Kcms\Features\Events\Domain\PublicApi\PersonalFeed;
 use Kcms\Features\Events\Presentation\Dav\CalendarCollection;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
@@ -28,7 +33,10 @@ use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FixedParallelRequestLimit;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Chargieren\Fakes\StubDirectories;
 use Kcms\Tests\Unit\Features\Events\Fakes\NoSemesters;
+use Kcms\Tests\Unit\Features\Events\Fakes\StubFurtherEntries;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\NullLogger;
 
 /**
@@ -37,7 +45,8 @@ use Psr\Log\NullLogger;
  * are known to ask for; they are written by hand, not captured.
  *
  * Ben sees internal events through the status of his own member. He has no
- * permission to sync contacts.
+ * permission to sync contacts. His Chargiertermine (PRD 016) are in the
+ * calendar as in his personal feed, so both are checked together.
  *
  * @internal
  *
@@ -46,6 +55,8 @@ use Psr\Log\NullLogger;
 final class CalendarSyncTest extends DatabaseTestCase
 {
     private const string CALENDAR = '/dav/calendars/events/';
+
+    private const string HOST = 'e0e00000-0000-4000-8000-000000000107';
 
     private const string OFFIZIELL = '0b11a700-0000-4000-8000-000000000002';
 
@@ -75,6 +86,9 @@ final class CalendarSyncTest extends DatabaseTestCase
     /** @var list<string> */
     private array $eventIds = [];
 
+    /** @var list<string> */
+    private array $dateIds = [];
+
     private string $benId;
 
     private string $benMemberId = '';
@@ -97,7 +111,7 @@ final class CalendarSyncTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->benMemberId = $member->id;
         $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', [$benId, $member->id]);
-        $this->permitInternal(true);
+        $this->permit('events.internal.view');
         $device = $this->access($benId, [])->createDevice('iPhone');
         self::assertInstanceOf(CreatedDevice::class, $device);
         $this->device = $device;
@@ -112,6 +126,11 @@ final class CalendarSyncTest extends DatabaseTestCase
         foreach ($this->eventIds as $id) {
             $connection->executeStatement('DELETE FROM events_event WHERE id = ?', [$id]);
         }
+        foreach ($this->dateIds as $id) {
+            $connection->executeStatement('DELETE FROM chargieren_date WHERE id = ?', [$id]);
+        }
+        $connection->executeStatement('DELETE FROM organizations_organization WHERE id = ?', [self::HOST]);
+        $connection->executeStatement('DELETE FROM events_feed_token WHERE user_ref = ?', [$this->benId]);
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
@@ -204,12 +223,12 @@ final class CalendarSyncTest extends DatabaseTestCase
         $etags = $this->etags();
         self::assertArrayHasKey(self::path($internal), $etags);
 
-        $this->permitInternal(false);
+        $this->permit();
         self::assertArrayHasKey(self::path($public), $this->etags());
         self::assertArrayNotHasKey(self::path($internal), $this->etags());
         self::assertSame(404, $this->sync('GET', self::path($internal))->status);
 
-        $this->permitInternal(true);
+        $this->permit('events.internal.view');
         self::assertSame($etags, $this->etags());
     }
 
@@ -264,6 +283,215 @@ final class CalendarSyncTest extends DatabaseTestCase
         self::assertSame(3, substr_count($first, '.ics</d:href>'));
         self::assertSame($first, $on('2151-01-01'), 'The next day, in another year.');
         self::assertSame($first, $on('2170-07-01'));
+    }
+
+    public function testAnOwnChargierterminIsPartOfEveryAnswer(): void
+    {
+        $this->permit('chargieren.view');
+        $this->host('Testkorporation');
+        $kneipe = $this->event('Weihnachtskneipe', isPublic: false);
+        $date = $this->date(['hostId' => self::HOST, 'location' => 'Festsaal, 1. Stock', 'dressCode' => 'Vollwichs']);
+        $other = $this->date(['name' => 'Ohne Ben']);
+        // The development data may have events of its own.
+        $others = array_keys($this->etags());
+        self::assertNotContains(self::path($kneipe), $others, 'Without events.internal.view the internal event is missing.');
+        $this->takePart($date);
+        $path = self::datePath($date);
+
+        self::assertEqualsCanonicalizing([...$others, $path], array_keys($this->etags()), 'His own date needs no permission for events.');
+        $item = $this->sync('GET', $path);
+        self::assertSame(200, $item->status);
+        self::assertSame($this->etags()[$path], $item->header('ETag'));
+        self::assertStringContainsString("UID:chargieren-{$date}\r\n", $item->body);
+        self::assertStringContainsString("SUMMARY:Testtermin Stiftungsfest · KStV Testkorporation Bonn\r\nSTATUS:CONFIRMED\r\n", self::unfolded($item->body));
+        self::assertStringContainsString("LOCATION:Festsaal\\, 1. Stock\r\nDESCRIPTION:Dresscode: Vollwichs\r\nDTSTART;TZID=Europe/Berlin:21890515T190000\r\nDTEND;TZID=Europe/Berlin:21890515T235959\r\n", self::unfolded($item->body));
+        self::assertSame($item->header('ETag'), self::text($this->sync('PROPFIND', $path, self::APPLE_LISTING, '0'), '//d:getetag'));
+
+        $loaded = $this->sync('REPORT', self::CALENDAR, self::multiget([$path, self::datePath($other), self::path($date), self::path($kneipe)]));
+        self::assertSame([$path], self::texts($loaded, '//d:response[d:propstat]/d:href'));
+        self::assertSame([self::datePath($other), self::path($date), self::path($kneipe)], self::texts($loaded, '//d:response[contains(d:status, "404")]/d:href'));
+        self::assertSame($item->header('ETag'), self::text($loaded, '//d:getetag'));
+        self::assertSame(str_replace("\r\n", "\n", $item->body), str_replace("\r\n", "\n", self::text($loaded, '//cal:calendar-data')));
+
+        $find = fn (string $start, string $end): array => self::texts($this->sync('REPORT', self::CALENDAR, self::query('<C:comp-filter name="VEVENT"><C:time-range start="'.$start.'" end="'.$end.'"/></C:comp-filter>')), '//d:response/d:href');
+        self::assertSame([$path], $find('21890515T215900Z', '21890601T000000Z'), 'It lasts until the end of its day.');
+        self::assertSame([], $find('21890515T220000Z', '21890601T000000Z'));
+        self::assertSame(array_keys($this->etags()), self::texts($this->sync('REPORT', self::CALENDAR, self::query('<C:comp-filter name="VEVENT"/>')), '//d:response/d:href'));
+
+        foreach (['PUT', 'DELETE', 'PROPPATCH', 'MOVE'] as $method) {
+            self::assertSame(403, $this->sync($method, $path, 'BEGIN:VCALENDAR')->status, $method);
+        }
+        self::assertSame($item->header('ETag'), $this->etags()[$path] ?? null, 'Nothing was written.');
+    }
+
+    public function testThePersonalFeedHasTheChargiertermineOfTheCalendarButThePublicFeedNone(): void
+    {
+        $this->permit('events.internal.view', 'chargieren.view');
+        $kneipe = $this->event('Weihnachtskneipe');
+        $date = $this->date();
+        $allDay = $this->date(['name' => 'Testtermin Ganztägig', 'startsAt' => '2189-10-24T22:00:00Z', 'isAllDay' => true, 'isCancelled' => true]);
+        $other = $this->date(['name' => 'Ohne Ben']);
+        $this->takePart($date);
+        // Nobody signs up for a cancelled date, but whoever did so before stays.
+        $this->persistence->connection()->executeStatement('INSERT INTO chargieren_participant (date_id, member_id) VALUES (?, ?)', [$allDay, $this->benMemberId]);
+
+        $feed = self::unfolded($this->personalFeed()->body);
+        self::assertStringContainsString("UID:{$kneipe}\r\n", $feed);
+        self::assertStringContainsString("UID:chargieren-{$date}\r\n", $feed);
+        self::assertStringContainsString("SUMMARY:Abgesagt: Testtermin Ganztägig\r\nSTATUS:CANCELLED\r\nTRANSP:TRANSPARENT\r\nCLASS:PRIVATE\r\nDTSTART;VALUE=DATE:21891025\r\nDTEND;VALUE=DATE:21891026\r\n", $feed);
+        self::assertStringNotContainsString($other, $feed);
+        $uids = static function (string $ics): array {
+            preg_match_all('/^UID:(.+?)\r$/m', $ics, $match);
+
+            return $match[1];
+        };
+        self::assertEqualsCanonicalizing(array_map(static fn (string $path): string => basename($path, '.ics'), array_keys($this->etags())), $uids($feed), 'The same entries.');
+
+        $public = $this->feed('/feeds/events.ics');
+        self::assertSame(200, $public->status);
+        self::assertStringContainsString("UID:{$kneipe}\r\n", $public->body);
+        self::assertStringNotContainsString('chargieren', $public->body);
+        self::assertStringNotContainsString('Testtermin', $public->body);
+
+        self::assertNull($this->administrator()->setBlocked($this->benId, true));
+        $blocked = $this->personalFeed();
+        self::assertSame(200, $blocked->status);
+        self::assertStringNotContainsString('chargieren', $blocked->body, 'A blocked account reads what a visitor does.');
+    }
+
+    public function testOtherFeaturesAreNeverAskedForAVisitor(): void
+    {
+        $further = new StubFurtherEntries([StubFurtherEntries::entry()]);
+        $facade = function (Principal $principal) use ($further): EventsFacade {
+            $security = new Security(new NullLogger());
+            $security->authenticate($principal);
+
+            return new EventsFacade($this->persistence, $this->kernel()->clock(), $security, new NullLogger(), new NoSemesters(), furtherEntries: $further);
+        };
+        $visitor = $facade(Principal::anonymous(['events.view', 'events.internal.view', 'chargieren.view']));
+
+        $feed = $visitor->feed();
+        self::assertIsString($feed);
+        self::assertStringNotContainsString('other-1', $feed);
+        self::assertSame([], $visitor->calendar());
+        self::assertSame(0, $further->asked);
+
+        $personal = $facade(Principal::user(TestUserReference::of('u-1'), ['events.view']))->feed();
+        self::assertIsString($personal);
+        self::assertStringContainsString("UID:other-1\r\n", $personal);
+    }
+
+    public function testADeviceNoticesEveryChangeOfItsChargiertermine(): void
+    {
+        $this->permit('chargieren.view');
+        $this->host('Testkorporation');
+        $this->event('Weihnachtskneipe');
+        $date = $this->date(['hostId' => self::HOST]);
+        $path = self::datePath($date);
+        $versions = [$this->version()];
+        $events = $this->etags();
+        $tags = [];
+        // Checks one step: whether the date is there, and that the calendar changed but no event did.
+        $step = function (string $step, bool $isThere) use (&$versions, &$tags, $path, $events): void {
+            $etags = $this->etags();
+            self::assertSame($isThere, isset($etags[$path]), $step);
+            self::assertSame($events, array_diff_key($etags, [$path => true]), $step);
+            self::assertSame($isThere ? 200 : 404, $this->sync('GET', $path)->status, $step);
+            self::assertSame($isThere, str_contains($this->personalFeed()->body, 'chargieren-'), $step);
+            self::assertNotSame(end($versions), $this->version(), $step);
+            self::assertSame($this->version(), $this->version(), $step.': nothing else changed.');
+            $versions[] = $this->version();
+            if ($isThere) {
+                $tags[$step] = $etags[$path];
+            }
+        };
+
+        $this->takePart($date);
+        $step('signed up', true);
+        $this->takePart($date, false);
+        $step('signed off', false);
+        self::assertSame($versions[0], $versions[2], 'The calendar is as it was.');
+        $this->takePart($date);
+        $step('signed up again', true);
+        self::assertSame($tags['signed up'], $tags['signed up again'], 'The same date, so its copy is still current.');
+
+        $this->date(['id' => $date, 'hostId' => self::HOST, 'name' => 'Testtermin Kommers']);
+        $step('renamed', true);
+        $this->persistence->connection()->executeStatement('UPDATE organizations_organization SET name = ? WHERE id = ?', ['Umbenannt', self::HOST]);
+        $step('host renamed', true);
+        $this->date(['id' => $date, 'hostId' => self::HOST, 'name' => 'Testtermin Kommers', 'isCancelled' => true]);
+        $step('cancelled', true);
+        self::assertCount(4, array_unique($tags));
+
+        $this->permit();
+        $step('permission lost', false);
+        $this->permit('chargieren.view');
+        $step('permission back', true);
+        $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = NULL WHERE id = ?', [$this->benMemberId]);
+        // Without his member Ben has no status either, which grants the permission.
+        $step('member unlinked', false);
+        $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', [$this->benId, $this->benMemberId]);
+        $step('member linked', true);
+        self::assertNull($this->chargieren()->delete($date));
+        $step('deleted', false);
+    }
+
+    public function testOnlyChargiertermineFromOneYearBackOnwardAreInTheCalendar(): void
+    {
+        $this->permit('chargieren.view');
+        $recent = $this->date(['startsAt' => new \DateTimeImmutable('-330 days')->format(\DateTimeInterface::ATOM)]);
+        $recentDay = $this->date(['startsAt' => new \DateTimeImmutable('-330 days')->format(\DateTimeInterface::ATOM), 'isAllDay' => true]);
+        $old = $this->date(['startsAt' => new \DateTimeImmutable('-400 days')->format(\DateTimeInterface::ATOM)]);
+        foreach ([$recent, $recentDay, $old] as $date) {
+            $this->takePart($date);
+        }
+
+        $etags = $this->etags();
+        self::assertArrayHasKey(self::datePath($recent), $etags);
+        self::assertArrayHasKey(self::datePath($recentDay), $etags);
+        self::assertArrayNotHasKey(self::datePath($old), $etags);
+    }
+
+    /**
+     * @param string $table  a table only the Chargiertermine need here
+     * @param string $column one of its columns that they read
+     */
+    #[TestWith(['chargieren_date', 'starts_at'])]
+    #[TestWith(['chargieren_participant', 'member_id'])]
+    #[TestWith(['organizations_organization', 'city'])]
+    public function testChargiertermineThatCannotBeReadAreAnErrorOfTheFeedAndTheCalendar(string $table, string $column): void
+    {
+        $connection = $this->persistence->connection();
+        $this->permit('chargieren.view');
+        $this->host('Testkorporation');
+        $kneipe = self::path($this->event('Weihnachtskneipe'));
+        $date = $this->date(['hostId' => self::HOST]);
+        $this->takePart($date);
+        self::assertSame(200, $this->personalFeed()->status);
+        $connection->executeStatement("ALTER TABLE {$table} RENAME COLUMN {$column} TO {$column}_gone");
+
+        try {
+            $responses = [
+                $this->personalFeed(),
+                $this->sync('PROPFIND', '/dav/calendars/', self::APPLE_CALENDARS),
+                $this->sync('PROPFIND', self::CALENDAR, self::APPLE_LISTING),
+                $this->sync('PROPFIND', self::CALENDAR, self::DAVX5_STATE, '0'),
+                $this->sync('REPORT', self::CALENDAR, self::multiget([$kneipe])),
+                $this->sync('REPORT', self::CALENDAR, self::query('<C:comp-filter name="VEVENT"/>')),
+                $this->sync('GET', $kneipe),
+                $this->sync('GET', self::datePath($date)),
+            ];
+            $public = $this->feed('/feeds/events.ics');
+        } finally {
+            $connection->executeStatement("ALTER TABLE {$table} RENAME COLUMN {$column}_gone TO {$column}");
+        }
+
+        foreach ($responses as $response) {
+            self::assertSame(500, $response->status);
+            self::assertStringNotContainsString('multistatus', $response->body);
+            self::assertStringNotContainsString('VCALENDAR', $response->body);
+        }
+        self::assertSame(200, $public->status, 'The public feed does not need them.');
     }
 
     public function testARevokedDeviceGetsAnEmptyCalendar(): void
@@ -448,6 +676,93 @@ final class CalendarSyncTest extends DatabaseTestCase
         return self::CALENDAR.$eventId.'.ics';
     }
 
+    private static function datePath(string $dateId): string
+    {
+        return self::CALENDAR.'chargieren-'.$dateId.'.ics';
+    }
+
+    /**
+     * The iCalendar text without the folding of its long lines.
+     */
+    private static function unfolded(string $ics): string
+    {
+        return str_replace("\r\n ", '', $ics);
+    }
+
+    private function feed(string $path): Response
+    {
+        return $this->kernel()->respondToFeed(new Request('GET', $path, ['host' => 'kcms.test']));
+    }
+
+    /**
+     * Ben's personal feed.
+     */
+    private function personalFeed(): Response
+    {
+        $security = new Security(new NullLogger());
+        $reference = UserReference::parse($this->benId);
+        self::assertInstanceOf(UserReference::class, $reference);
+        $security->authenticate(Principal::user($reference, ['events.view']));
+        $feed = new EventsFacade($this->persistence, $this->kernel()->clock(), $security, new NullLogger(), new NoSemesters())->personalFeed();
+        self::assertInstanceOf(PersonalFeed::class, $feed);
+
+        return $this->feed('/feeds/'.$feed->token.'.ics');
+    }
+
+    private function host(string $name): void
+    {
+        $this->persistence->connection()->executeStatement(
+            'INSERT INTO organizations_organization (id, slug, type, name, city, status) VALUES (?, ?, ?, ?, ?, ?)',
+            [self::HOST, 'testkorporation-kalender', 'KStV', $name, 'Bonn', 'active'],
+        );
+    }
+
+    /**
+     * Saves a Chargiertermin in the year 2189.
+     *
+     * @param array{id?: string, name?: string, startsAt?: string, isAllDay?: bool, location?: string, dressCode?: string, hostId?: string, isCancelled?: bool} $fields
+     */
+    private function date(array $fields = []): string
+    {
+        $date = $this->chargieren()->save(new DateInput(
+            $fields['id'] ?? null,
+            $fields['name'] ?? 'Testtermin Stiftungsfest',
+            new \DateTimeImmutable($fields['startsAt'] ?? '2189-05-15T17:00:00Z'),
+            $fields['isAllDay'] ?? false,
+            $fields['location'] ?? '',
+            $fields['dressCode'] ?? '',
+            $fields['hostId'] ?? null,
+            $fields['isCancelled'] ?? false,
+        ));
+        self::assertInstanceOf(DateView::class, $date);
+        $this->dateIds[] = $date->id;
+
+        return $date->id;
+    }
+
+    /**
+     * Signs Ben up for the date, or off.
+     */
+    private function takePart(string $dateId, bool $takesPart = true): void
+    {
+        $chargieren = $this->chargieren();
+        self::assertInstanceOf(DateView::class, $takesPart ? $chargieren->signUp($dateId) : $chargieren->signOff($dateId));
+    }
+
+    /**
+     * The Chargiertermine for Ben, who also manages them here.
+     */
+    private function chargieren(): ChargierenFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['chargieren.view', 'chargieren.manage'], ['members.member:'.$this->benMemberId]));
+        $clock = $this->kernel()->clock();
+        $directories = new StubDirectories();
+        $directories->hosts = [new DirectoryHost(self::HOST, 'KStV Testkorporation Bonn')];
+
+        return new ChargierenFacade($this->persistence, $clock, $security, new NullLogger(), $directories, $directories);
+    }
+
     /**
      * Saves an event of four hours in the year 2189, where only tests put
      * events.
@@ -462,13 +777,16 @@ final class CalendarSyncTest extends DatabaseTestCase
         return $event->id;
     }
 
-    private function permitInternal(bool $permitted): void
+    /**
+     * Grants Ben's status exactly the permissions.
+     */
+    private function permit(string ...$permissions): void
     {
         $group = 'members.status:'.$this->testStatus();
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM access_group_permission WHERE group_ref = ?', [$group]);
-        if ($permitted) {
-            $connection->executeStatement('INSERT INTO access_group_permission (group_ref, permission) VALUES (?, ?)', [$group, 'events.internal.view']);
+        foreach ($permissions as $permission) {
+            $connection->executeStatement('INSERT INTO access_group_permission (group_ref, permission) VALUES (?, ?)', [$group, $permission]);
         }
     }
 

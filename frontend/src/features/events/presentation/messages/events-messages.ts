@@ -142,7 +142,7 @@ export const eventsMessages = defineCatalog({
     feeds: {
       personal: "Persönlicher Kalender",
       personalHint:
-        "Alle Termine, die du in der App sehen darfst. Gib den Link nicht weiter.",
+        "Alle Veranstaltungen, die du in der App sehen darfst, und deine Chargiertermine. Gib den Link nicht weiter.",
       copy: "Link kopieren",
       copied: "Link kopiert.",
       open: "In Kalender-App öffnen",

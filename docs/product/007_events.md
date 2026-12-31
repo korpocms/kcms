@@ -118,7 +118,9 @@ current semester.
 ### Calendars subscribe through a link
 
 Every logged-in user can subscribe through a personal link in the
-settings. It shows exactly the events the account may see in the app,
+settings. It shows exactly the events the account may see in the app
+and the Chargiertermine it takes part in
+([PRD 016](016_chargieren.md#only-participants-get-chargiertermine-in-their-calendar)),
 checked on every refresh. The link stays available and can be renewed,
 for example after a leak; the old link stops working at once. The
 settings point out that calendar providers fetch subscriptions through
@@ -132,7 +134,7 @@ Every logged-in user can also set up the calendar on an iPhone, a Mac, or
 an Android phone under "Geräte" in the settings, with the server, the
 username, and a Gerätepasswort. Adding and removing devices is described
 in [PRD 005](005_member_administration.md#devices-sync-contacts-and-the-calendar).
-The calendar holds exactly the events of the personal link, from one year
+The calendar holds exactly the dates of the personal link, from one year
 back, and can only be read: changes made on a device never reach KCMS.
 
 The personal link stays, because Google Calendar and Outlook cannot be
