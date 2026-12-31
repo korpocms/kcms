@@ -14,7 +14,7 @@ final readonly class Semester
     /** The first year a member can choose (PRD 017). */
     public const int MIN_YEAR = 1945;
 
-    // A fixed end, as next year would need a clock; the app offers no semester after it.
+    // ponytail: a fixed end instead of next year, which needs a clock; only the app offers no later semester.
     public const int MAX_YEAR = 2100;
 
     private function __construct(public string $value) {}
