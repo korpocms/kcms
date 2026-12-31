@@ -20,5 +20,6 @@ export type SystemGateway = {
     to: Date,
     signal: AbortSignal,
   ): Promise<RequestResult<HealthReport>>;
+  tick(): Promise<RequestResult<unknown>>;
   saveWorkerLimit(workerLimit: number | null): Promise<WorkerLimitSaveOutcome>;
 };

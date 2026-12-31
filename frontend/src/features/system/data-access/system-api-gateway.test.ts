@@ -24,6 +24,23 @@ function gatewayWith(result: RequestResult<unknown>) {
   return createSystemApiGateway({ call } as unknown as RpcClient);
 }
 
+describe("the tick", () => {
+  it("is sent once, behind other requests, with time for a full run", () => {
+    const call = vi.fn(async () => ({ kind: "success", data: {} }));
+    void createSystemApiGateway({ call } as unknown as RpcClient).tick();
+    expect(call).toHaveBeenCalledWith(
+      "v1/system.tick",
+      {},
+      {
+        retries: 0,
+        timeoutSeconds: 45,
+        priority: -20,
+        returnsUpdatePause: true,
+      },
+    );
+  });
+});
+
 describe("the test mail", () => {
   it("is sent once, with time for the mail server", () => {
     const call = vi.fn(async () => ({ kind: "timeout" }));

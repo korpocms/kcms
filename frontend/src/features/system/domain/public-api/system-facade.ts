@@ -64,7 +64,7 @@ export {
  * the installation and the test mail (ADR 031), which need
  * system.mail.manage, and the health figures (ADR 045), which need
  * system.health.read, with the worker limit, which needs
- * system.health.manage. A plain object; app/composition creates it and
+ * system.health.manage. It also triggers background work. A plain object; app/composition creates it and
  * passes it to the feature's screens through SystemFacadeProvider.
  */
 export type SystemFacade = {
@@ -83,6 +83,11 @@ export type SystemFacade = {
     to: Date,
     signal: AbortSignal,
   ): Promise<RequestResult<HealthReport>>;
+  /**
+   * Runs the background work that is due, such as the next steps of an
+   * update, and resolves once it has run (ADR 033). Needs no permission.
+   */
+  tick(): Promise<RequestResult<unknown>>;
   /** Sets the worker limit, or removes it with null. */
   saveWorkerLimit(workerLimit: number | null): Promise<WorkerLimitSaveOutcome>;
 };
@@ -107,6 +112,7 @@ export function createSystemFacade(rpc: RpcClient): SystemFacade {
       }),
     sendTestMail: () => assembly.gateway().sendTestMail(),
     health: (from, to, signal) => assembly.gateway().health(from, to, signal),
+    tick: () => assembly.gateway().tick(),
     saveWorkerLimit: (workerLimit) =>
       assembly.gateway().saveWorkerLimit(workerLimit),
   };
