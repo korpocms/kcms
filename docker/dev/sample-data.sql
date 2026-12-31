@@ -22,6 +22,13 @@
 -- requests, and more events (monthly, every other week, daily).
 -- Four older semesters with offices and past events give the photo
 -- library 128 photos across six semesters.
+--
+-- A few invented Korporationen (PRD 015) host Chargiertermine (PRD 016)
+-- of the past and the coming weeks: with and without a host or a time,
+-- one cancelled, with several, one, and no participants. Burschen,
+-- Inaktive Burschen, and Alte Herren see them, the Senior manages them,
+-- and the Fuxen do not see them. All four statuses see the register.
+--
 -- Profile pictures and photos are files, not rows:
 -- docker/dev/load-sample-data.sh loads this file and copies them from
 -- docker/dev/sample-photos/ and docker/dev/sample-event-photos/.
@@ -708,3 +715,72 @@ INSERT IGNORE INTO photos_photo (id, event_ref, is_public, taken_at, width, heig
     ('5a3e0000-0000-4000-8005-000000000126', '5a3e0000-0000-4000-8002-000000000033', 0, @e33 + INTERVAL 148 MINUTE, 1200, 800, 72219, 'IMG_4866.jpg', '5a3e0000-0000-4000-8000-000000000031', @e33 + INTERVAL 1 DAY),
     ('5a3e0000-0000-4000-8005-000000000127', '5a3e0000-0000-4000-8002-000000000033', 0, NULL, 1200, 800, 61891, 'IMG_7874.jpg', '5a3e0000-0000-4000-8000-000000000031', @e33 + INTERVAL 2 DAY),
     ('5a3e0000-0000-4000-8005-000000000128', '5a3e0000-0000-4000-8002-000000000033', 0, @e33 + INTERVAL 188 MINUTE, 1200, 800, 68423, 'IMG_5554.jpg', '5a3e0000-0000-4000-8000-000000000032', @e33 + INTERVAL 3 DAY);
+
+-- Korporationen of the register (PRD 015), all invented, in colours of the
+-- palette the migration ships; the Ortszirkel has none. Every member
+-- status sees the register, the Senior manages it.
+INSERT IGNORE INTO access_group_permission (group_ref, permission)
+SELECT CONCAT('members.status:', id), 'organizations.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
+INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'organizations.manage');
+INSERT IGNORE INTO organizations_organization (id, slug, name, abbreviation, type, umbrella, city, founded_year, status) VALUES
+    ('5a3e0000-0000-4000-8006-000000000001', 'musteria-bonn', 'Musteria', 'Mu', 'KStV', 'KV', 'Bonn', 1863, 'active'),
+    ('5a3e0000-0000-4000-8006-000000000002', 'exemplaria-koeln', 'Exemplaria', 'Ex', 'KStV', 'KV', 'Köln', 1887, 'active'),
+    ('5a3e0000-0000-4000-8006-000000000003', 'probandia-goettingen', 'Probandia', 'Pr', 'AV', 'CV', 'Göttingen', 1902, 'active'),
+    ('5a3e0000-0000-4000-8006-000000000004', 'altmusteria-muenster', 'Altmusteria', 'AMu', 'KStV', 'KV', 'Münster', 1911, 'suspended'),
+    ('5a3e0000-0000-4000-8006-000000000005', 'ortszirkel-kleeblatt-warendorf', 'Kleeblatt', NULL, 'Ortszirkel', 'KV', 'Warendorf', 1926, 'active');
+INSERT IGNORE INTO organizations_stripe (organization_id, position, colour_id) VALUES
+    ('5a3e0000-0000-4000-8006-000000000001', 0, 'c0100000-0000-4000-8000-000000000005'),
+    ('5a3e0000-0000-4000-8006-000000000001', 1, 'c0100000-0000-4000-8000-000000000001'),
+    ('5a3e0000-0000-4000-8006-000000000001', 2, 'c0100000-0000-4000-8000-000000000012'),
+    ('5a3e0000-0000-4000-8006-000000000002', 0, 'c0100000-0000-4000-8000-000000000009'),
+    ('5a3e0000-0000-4000-8006-000000000002', 1, 'c0100000-0000-4000-8000-000000000001'),
+    ('5a3e0000-0000-4000-8006-000000000002', 2, 'c0100000-0000-4000-8000-000000000003'),
+    ('5a3e0000-0000-4000-8006-000000000003', 0, 'c0100000-0000-4000-8000-000000000002'),
+    ('5a3e0000-0000-4000-8006-000000000003', 1, 'c0100000-0000-4000-8000-000000000014'),
+    ('5a3e0000-0000-4000-8006-000000000003', 2, 'c0100000-0000-4000-8000-000000000004'),
+    ('5a3e0000-0000-4000-8006-000000000004', 0, 'c0100000-0000-4000-8000-000000000008'),
+    ('5a3e0000-0000-4000-8006-000000000004', 1, 'c0100000-0000-4000-8000-000000000001');
+
+-- Chargiertermine (PRD 016) around today: a timed one is stored in UTC, an
+-- all-day one as midnight of its day (ADR 038). The first is older than
+-- the year a feed goes back.
+INSERT IGNORE INTO access_group_permission (group_ref, permission)
+SELECT CONCAT('members.status:', id), 'chargieren.view' FROM members_status WHERE id IN (@bursch, @ib, @ah);
+INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'chargieren.manage');
+SET @c1 = CURDATE() - INTERVAL 400 DAY;
+SET @c2 = CURDATE() - INTERVAL 170 DAY;
+SET @c3 = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 60 DAY, '20:15:00'), 'Europe/Berlin', 'UTC');
+SET @c4 = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:00:00'), 'Europe/Berlin', 'UTC');
+SET @c5 = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 4 DAY, '19:00:00'), 'Europe/Berlin', 'UTC');
+SET @c6 = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 9 DAY, '20:00:00'), 'Europe/Berlin', 'UTC');
+SET @c7 = CURDATE() + INTERVAL 16 DAY;
+SET @c8 = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 27 DAY, '18:00:00'), 'Europe/Berlin', 'UTC');
+SET @c9 = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 44 DAY, '20:15:00'), 'Europe/Berlin', 'UTC');
+INSERT IGNORE INTO chargieren_date (id, slug, name, starts_at, all_day, location, dress_code, host_id, cancelled_at, sequence, created_at, updated_at) VALUES
+    ('5a3e0000-0000-4000-8007-000000000001', CONCAT(DATE(@c1), '-124-stiftungsfest'), '124. Stiftungsfest', @c1, 1, '', 'Vollwichs', '5a3e0000-0000-4000-8006-000000000001', NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000002', CONCAT(DATE(@c2), '-vertreterversammlung-des-kv'), 'Vertreterversammlung des KV', @c2, 1, 'Würzburg', 'Vollwichs', NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000003', CONCAT(DATE(@c3), '-antrittskneipe'), 'Antrittskneipe', @c3, 0, 'Haus der Exemplaria', 'Couleur', '5a3e0000-0000-4000-8006-000000000002', NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000004', CONCAT(DATE(@c4), '-festgottesdienst-im-dom'), 'Festgottesdienst im Dom', @c4, 0, 'St.-Paulus-Dom, Münster', 'Vollwichs', NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000005', CONCAT(DATE(@c5), '-kreuzkneipe'), 'Kreuzkneipe', @c5, 0, 'Haus der Probandia', 'Couleur', '5a3e0000-0000-4000-8006-000000000003', NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000006', CONCAT(DATE(@c6), '-burschungskneipe'), 'Burschungskneipe', @c6, 0, 'Haus der Exemplaria', 'Vollwichs', '5a3e0000-0000-4000-8006-000000000002', @now, 1, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000007', CONCAT(DATE(@c7), '-125-stiftungsfest'), '125. Stiftungsfest', @c7, 1, 'Bad Godesberg', 'Vollwichs', '5a3e0000-0000-4000-8006-000000000001', NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000008', CONCAT(DATE(@c8), '-kommers-des-ortskartells'), 'Kommers des Ortskartells', @c8, 0, 'Rathausfestsaal', 'Vollwichs', NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8007-000000000009', CONCAT(DATE(@c9), '-couleurabend'), 'Couleurabend', @c9, 0, 'Gasthof Zur Post', '', '5a3e0000-0000-4000-8006-000000000005', NULL, 0, @now, @now);
+INSERT IGNORE INTO chargieren_participant (date_id, member_id) VALUES
+    ('5a3e0000-0000-4000-8007-000000000001', '5a3e0000-0000-4000-8000-000000000043'),
+    ('5a3e0000-0000-4000-8007-000000000001', '5a3e0000-0000-4000-8000-000000000044'),
+    ('5a3e0000-0000-4000-8007-000000000001', '5a3e0000-0000-4000-8001-000000000105'),
+    ('5a3e0000-0000-4000-8007-000000000002', '5a3e0000-0000-4000-8000-000000000044'),
+    ('5a3e0000-0000-4000-8007-000000000003', '5a3e0000-0000-4000-8000-000000000042'),
+    ('5a3e0000-0000-4000-8007-000000000003', '5a3e0000-0000-4000-8000-000000000043'),
+    ('5a3e0000-0000-4000-8007-000000000003', '5a3e0000-0000-4000-8001-000000000104'),
+    ('5a3e0000-0000-4000-8007-000000000003', '5a3e0000-0000-4000-8001-000000000106'),
+    ('5a3e0000-0000-4000-8007-000000000005', '5a3e0000-0000-4000-8000-000000000042'),
+    ('5a3e0000-0000-4000-8007-000000000005', '5a3e0000-0000-4000-8000-000000000043'),
+    ('5a3e0000-0000-4000-8007-000000000006', '5a3e0000-0000-4000-8000-000000000042'),
+    ('5a3e0000-0000-4000-8007-000000000006', '5a3e0000-0000-4000-8000-000000000044'),
+    ('5a3e0000-0000-4000-8007-000000000007', '5a3e0000-0000-4000-8000-000000000043'),
+    ('5a3e0000-0000-4000-8007-000000000007', '5a3e0000-0000-4000-8000-000000000044'),
+    ('5a3e0000-0000-4000-8007-000000000007', '5a3e0000-0000-4000-8001-000000000104'),
+    ('5a3e0000-0000-4000-8007-000000000007', '5a3e0000-0000-4000-8001-000000000105'),
+    ('5a3e0000-0000-4000-8007-000000000008', '5a3e0000-0000-4000-8000-000000000042');
