@@ -12,6 +12,7 @@ use Kcms\Features\DistributionLists\Domain\Internal\CountedList;
 use Kcms\Features\DistributionLists\Domain\Internal\DetailsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\DistributionLists;
 use Kcms\Features\DistributionLists\Domain\Internal\ListDetails;
+use Kcms\Features\DistributionLists\Domain\Internal\MemberRefsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\DistributionList;
@@ -44,6 +45,22 @@ final class DistributionListsTest extends TestCase
 
         self::assertIsArray($overview);
         self::assertSame([['Aktivenpost', 3], ['Hannover', 1]], array_map(static fn (CountedList $counted): array => [$counted->list->name, $counted->memberCount], $overview));
+    }
+
+    public function testTheMembersOfAListAreThoseItCounts(): void
+    {
+        $lists = new DistributionLists(new FakeListStore(self::snapshot()), self::facts());
+
+        $overview = $lists->overview();
+
+        self::assertIsArray($overview);
+        foreach ($overview as $counted) {
+            $refs = $lists->memberRefs($counted->list->id);
+            self::assertIsArray($refs);
+            self::assertCount($counted->memberCount, $refs);
+            self::assertSame($refs, array_values(array_unique($refs)));
+        }
+        self::assertSame(MemberRefsFailure::UnknownList, $lists->memberRefs('l-9'));
     }
 
     public function testANewListIsStoredWithTheRulesWorthKeeping(): void
@@ -92,6 +109,7 @@ final class DistributionListsTest extends TestCase
         $broken = new DistributionLists(new FakeListStore(SnapshotFailure::DatabaseFailed), self::facts());
         self::assertSame(OverviewFailure::DatabaseFailed, $broken->overview());
         self::assertSame(DetailsFailure::DatabaseFailed, $broken->details('l-1'));
+        self::assertSame(MemberRefsFailure::DatabaseFailed, $broken->memberRefs('l-1'));
         self::assertSame(SaveFailure::DatabaseFailed, $broken->save(null, $draft));
 
         foreach ([SaveListFailure::NameTaken, SaveListFailure::DatabaseFailed] as $failure) {
@@ -103,6 +121,7 @@ final class DistributionListsTest extends TestCase
         $store = new FakeListStore(self::snapshot());
         $withoutMembers = new DistributionLists($store, new FakeMemberFacts(MembersFailure::Failed));
         self::assertSame(OverviewFailure::MembersUnavailable, $withoutMembers->overview());
+        self::assertSame(MemberRefsFailure::MembersUnavailable, $withoutMembers->memberRefs('l-1'));
         self::assertSame(SaveFailure::MembersUnavailable, $withoutMembers->save(null, $draft));
         $withoutStatuses = new DistributionLists($store, new FakeMemberFacts([], StatusesFailure::Failed));
         self::assertSame(DetailsFailure::MembersUnavailable, $withoutStatuses->details('l-1'));

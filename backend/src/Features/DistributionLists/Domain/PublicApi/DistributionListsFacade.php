@@ -14,6 +14,7 @@ use Kcms\Features\DistributionLists\Domain\Internal\DeleteFailure as ServiceDele
 use Kcms\Features\DistributionLists\Domain\Internal\DetailsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ForgetStatusFailure as ServiceForgetStatusFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\ListDetails;
+use Kcms\Features\DistributionLists\Domain\Internal\MemberRefsFailure as ServiceMemberRefsFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\OverviewFailure;
 use Kcms\Features\DistributionLists\Domain\Internal\SaveFailure as ServiceSaveFailure;
 use Kcms\Features\DistributionLists\Domain\Model\ListDraft;
@@ -82,6 +83,30 @@ final class DistributionListsFacade
         }
 
         return self::view($details);
+    }
+
+    /**
+     * The current members on the Verteiler, for whoever writes to them.
+     *
+     * @return list<string>|MemberRefsFailure
+     */
+    #[\NoDiscard]
+    public function memberRefs(string $id): array|MemberRefsFailure
+    {
+        $denied = $this->security->require(DistributionListsPermission::View);
+        if (null !== $denied) {
+            return new MemberRefsDenied($denied->principalIsAnonymous);
+        }
+        $refs = $this->assembly()->lists()->memberRefs($id);
+        if ($refs instanceof ServiceMemberRefsFailure) {
+            return match ($refs) {
+                ServiceMemberRefsFailure::UnknownList => MemberRefsRefused::UnknownList,
+                ServiceMemberRefsFailure::DatabaseFailed => MemberRefsRefused::DatabaseFailed,
+                ServiceMemberRefsFailure::MembersUnavailable => MemberRefsRefused::MembersUnavailable,
+            };
+        }
+
+        return $refs;
     }
 
     /**

@@ -19,6 +19,8 @@ use Kcms\Features\DistributionLists\Domain\PublicApi\ListInput;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListsDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\ListsUnavailable;
+use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsDenied;
+use Kcms\Features\DistributionLists\Domain\PublicApi\MemberRefsRefused;
 use Kcms\Features\DistributionLists\Domain\PublicApi\SaveDenied;
 use Kcms\Features\DistributionLists\Domain\PublicApi\SaveRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -70,6 +72,8 @@ final class DistributionListsFacadeTest extends TestCase
 
         yield 'list' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->list('l-1')) instanceof ListDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'memberRefs' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->memberRefs('l-1')) instanceof MemberRefsDenied ? $denied->principalIsAnonymous : null];
+
         yield 'save' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->save(null, self::input('Füchse'))) instanceof SaveDenied ? $denied->principalIsAnonymous : null];
 
         yield 'delete' => [static fn (DistributionListsFacade $facade): ?bool => ($denied = $facade->delete('l-1')) instanceof DeleteDenied ? $denied->principalIsAnonymous : null];
@@ -83,6 +87,7 @@ final class DistributionListsFacadeTest extends TestCase
 
         self::assertSame(ListsUnavailable::DatabaseFailed, $viewer->lists(), 'The permission check passed.');
         self::assertSame(ListRefused::DatabaseFailed, $viewer->list('l-1'));
+        self::assertSame(MemberRefsRefused::DatabaseFailed, $viewer->memberRefs('l-1'));
         self::assertInstanceOf(SaveDenied::class, $viewer->save(null, self::input('Füchse')));
         self::assertInstanceOf(DeleteDenied::class, $viewer->delete('l-1'));
         self::assertInstanceOf(ForgetStatusDenied::class, $viewer->forgetStatus('s-1'));

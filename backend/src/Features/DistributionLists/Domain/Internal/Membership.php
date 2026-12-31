@@ -71,6 +71,18 @@ final readonly class Membership
      */
     public function count(array $people): int
     {
-        return count(array_filter($people, fn (Person $person): bool => $this->standing($person)->isOnList));
+        return count($this->on($people));
+    }
+
+    /**
+     * Those of the people who are on the list.
+     *
+     * @param list<Person> $people
+     *
+     * @return list<Person>
+     */
+    public function on(array $people): array
+    {
+        return array_values(array_filter($people, fn (Person $person): bool => $this->standing($person)->isOnList));
     }
 }

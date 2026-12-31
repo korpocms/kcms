@@ -72,6 +72,30 @@ final readonly class DistributionLists
     }
 
     /**
+     * The current members on the Verteiler.
+     *
+     * @return list<string>|MemberRefsFailure
+     */
+    #[\NoDiscard]
+    public function memberRefs(string $listId): array|MemberRefsFailure
+    {
+        $snapshot = $this->store->snapshot();
+        if ($snapshot instanceof SnapshotFailure) {
+            return MemberRefsFailure::DatabaseFailed;
+        }
+        $list = $snapshot->find($listId);
+        if (null === $list) {
+            return MemberRefsFailure::UnknownList;
+        }
+        $people = $this->people();
+        if (null === $people) {
+            return MemberRefsFailure::MembersUnavailable;
+        }
+
+        return array_map(static fn (Person $person): string => $person->memberRef, Membership::of($list, $snapshot)->on($people));
+    }
+
+    /**
      * Creates a Verteiler when the ID is null, otherwise replaces the
      * fields and rules of the one with the ID. The name is trimmed, and an
      * empty description is none. A status the draft leaves out gets the
