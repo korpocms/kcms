@@ -1,0 +1,23 @@
+# The permissions of the Affiliations feature (ADR 027). npm run
+# api:generate turns this catalog into the PHP enum
+# AffiliationsPermission (ADR 029).
+AllView:
+  name: affiliations.all.view
+  label: Weitere Mitgliedschaften ansehen
+  description: Die Mitgliedschaften aller Mitglieder in anderen Korporationen ansehen.
+  implies: [OwnView]
+AllManage:
+  name: affiliations.all.manage
+  label: Weitere Mitgliedschaften bearbeiten
+  description: Die Mitgliedschaften aller Mitglieder in anderen Korporationen eintragen, ändern oder entfernen.
+  implies: [AllView, OwnManage]
+# The own member is the one linked to the caller's account (ADR 036).
+OwnView:
+  name: affiliations.own.view
+  label: Eigene weitere Mitgliedschaften ansehen
+  description: Die eigenen Mitgliedschaften in anderen Korporationen sehen.
+OwnManage:
+  name: affiliations.own.manage
+  label: Eigene weitere Mitgliedschaften bearbeiten
+  description: Die eigenen Mitgliedschaften in anderen Korporationen eintragen, ändern oder entfernen.
+  implies: [OwnView]

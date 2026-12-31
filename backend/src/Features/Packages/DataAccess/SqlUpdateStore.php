@@ -15,7 +15,9 @@ use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\FindUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
+use Kcms\Features\Packages\Domain\Ports\RequestUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\SaveUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\SupersedeUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
@@ -102,7 +104,7 @@ final readonly class SqlUpdateStore implements UpdateStore
         $affected = $this->persistence->executeStatement(
             'INSERT INTO '.self::TABLE.' (id, package_id, package_type, from_version, to_version, source_id, entry, status, step, attempts, last_error, progress, step_started_at, retry_at, created_at, updated_at)'
             .' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            .' ON DUPLICATE KEY UPDATE status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
+            .' ON DUPLICATE KEY UPDATE from_version = VALUES(from_version), source_id = VALUES(source_id), entry = VALUES(entry), status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
             .' progress = VALUES(progress), step_started_at = VALUES(step_started_at), retry_at = VALUES(retry_at), updated_at = VALUES(updated_at)',
             [
                 $update->id,
@@ -143,6 +145,39 @@ final readonly class SqlUpdateStore implements UpdateStore
             $this->logger->error('Update not claimed', ['update' => $id, 'failure' => $affected]);
 
             return ClaimUpdateFailure::DatabaseFailed;
+        }
+
+        return 1 === $affected;
+    }
+
+    #[\NoDiscard]
+    public function request(string $id, \DateTimeImmutable $now): bool|RequestUpdateFailure
+    {
+        // Without a start time: a started step counts as interrupted.
+        $affected = $this->persistence->executeStatement(
+            'UPDATE '.self::TABLE.' SET status = ?, step_started_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?)',
+            [UpdateStatus::Requested->value, self::time($now), $id, UpdateStatus::Pending->value, UpdateStatus::Abandoned->value],
+        );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not requested', ['update' => $id, 'failure' => $affected]);
+
+            return RequestUpdateFailure::DatabaseFailed;
+        }
+
+        return 1 === $affected;
+    }
+
+    #[\NoDiscard]
+    public function supersede(string $id, \DateTimeImmutable $now): bool|SupersedeUpdateFailure
+    {
+        $affected = $this->persistence->executeStatement(
+            'UPDATE '.self::TABLE.' SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+            [UpdateStatus::Superseded->value, self::time($now), $id, UpdateStatus::Pending->value],
+        );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not superseded', ['update' => $id, 'failure' => $affected]);
+
+            return SupersedeUpdateFailure::DatabaseFailed;
         }
 
         return 1 === $affected;
@@ -249,6 +284,10 @@ final readonly class SqlUpdateStore implements UpdateStore
         if (null === $createdAt || false === $createdAt) {
             return 'created_at';
         }
+        $changedAt = self::parseTime($row['updated_at'] ?? null);
+        if (null === $changedAt || false === $changedAt) {
+            return 'updated_at';
+        }
 
         return new PackageUpdate(
             $strings['id'],
@@ -272,6 +311,7 @@ final readonly class SqlUpdateStore implements UpdateStore
             $stepStartedAt,
             $retryAt,
             $createdAt,
+            $changedAt,
         );
     }
 

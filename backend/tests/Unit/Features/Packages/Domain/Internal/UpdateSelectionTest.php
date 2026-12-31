@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
+use Kcms\Features\Packages\Domain\Internal\PhpRequirement;
 use Kcms\Features\Packages\Domain\Internal\UpdateSelection;
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\InstalledPackage;
@@ -106,6 +107,36 @@ final class UpdateSelectionTest extends TestCase
         self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedCore('unknown', self::OFFICIAL)], self::OFFICIAL, true));
     }
 
+    public function testTheNewestVersionThatRunsOnThisPhpVersionIsSelected(): void
+    {
+        self::assertSame(['kcms-core 1.2.0'], self::newest([self::core('1.1.0'), self::core('1.2.0'), self::core('1.3.0', php: '>=8.6')]));
+    }
+
+    public function testTheNewestVersionIsSelectedIfNoneRunsOnThisPhpVersion(): void
+    {
+        self::assertSame(['kcms-core 1.3.0'], self::newest([self::core('1.2.0', php: '>=8.6'), self::core('1.3.0', php: '>=8.6')]));
+    }
+
+    public function testWithoutACandidateNothingIsSelected(): void
+    {
+        self::assertSame([], self::newest([]));
+    }
+
+    /**
+     * The selection of an installation of version 1.0.0 with PHP 8.5.
+     *
+     * @param list<IndexEntry> $packages
+     *
+     * @return list<string>
+     */
+    private static function newest(array $packages): array
+    {
+        $selection = new UpdateSelection();
+        $candidates = $selection->candidates(self::index($packages), [self::installedCore('1.0.0', self::OFFICIAL)], self::OFFICIAL, true);
+
+        return self::describe($selection->newest($candidates, new PhpRequirement('8.5.3')));
+    }
+
     /**
      * @param list<UpdateCandidate> $candidates
      *
@@ -129,8 +160,8 @@ final class UpdateSelectionTest extends TestCase
         return new InstalledPackage('kcms-core', PackageType::Core, $version, $sourceId);
     }
 
-    private static function core(string $version, string $id = 'kcms-core'): IndexEntry
+    private static function core(string $version, string $id = 'kcms-core', string $php = '>=8.5'): IndexEntry
     {
-        return new IndexEntry($id, PackageType::Core, $version, ['php' => '>=8.5'], ['0.1.0'], "packages/{$id}/{$id}-{$version}.zip", 1, str_repeat('0', 64));
+        return new IndexEntry($id, PackageType::Core, $version, ['php' => $php], ['0.1.0'], "packages/{$id}/{$id}-{$version}.zip", 1, str_repeat('0', 64));
     }
 }

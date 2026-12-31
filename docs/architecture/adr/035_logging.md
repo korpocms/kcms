@@ -215,8 +215,8 @@ expired entries; the retention is configurable.
     the screens; it reads entries through a read port of `Logging`.
 -   **Screens:** one screen in the administration area of the
     application, with a switch to the technical view for users who
-    hold that permission. Its place in the navigation follows the
-    application structure (PRD 003).
+    hold that permission. The technical view is "Protokoll" in the
+    navigation group "System" (PRD 005), at `/app/system/log`.
 -   **Release:** the screens are not part of the first development
     release (ADR 001). Logging runs from the start, so entries exist
     once the screens arrive.
@@ -426,6 +426,10 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Place the log in the    Project stakeholders
+                          navigation group
+                          "System"
+
   2026-12-22              Accept any correlation  Project stakeholders
                           text of 1 to 128
                           characters; filter the

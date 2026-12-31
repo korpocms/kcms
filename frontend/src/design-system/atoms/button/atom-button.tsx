@@ -16,10 +16,13 @@ import type { ButtonState } from "./state/button-state.ts";
  * hover and focus, such as for a tooltip that says why it is disabled.
  * With glyph, it shows only the glyph, and the label names it for
  * assistive technology. With isSelected, it switches something on and
- * off, such as a panel, and is highlighted while on.
+ * off, such as a panel, and is highlighted while on. accessibleLabel
+ * replaces the name assistive technology reads, such as where several
+ * buttons share a label; it must start with the visible label.
  */
 export function AtomButton(props: {
   label: string;
+  accessibleLabel?: string;
   onPress?: () => void;
   appearance?: ButtonRole;
   state?: ButtonState;
@@ -37,7 +40,9 @@ export function AtomButton(props: {
     ) : (
       <svg className={icon} {...glyphSvgProps(props.glyph)} />
     );
-  const name = props.glyph === undefined ? undefined : props.label;
+  const name =
+    props.accessibleLabel ??
+    (props.glyph === undefined ? undefined : props.label);
   if (state === "disabled" && props.isFocusableWhenDisabled === true) {
     // A natively disabled button gets neither hover nor focus.
     return (

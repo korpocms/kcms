@@ -232,7 +232,8 @@ Proposed overnight, pending review:
     (ADR 034), debug mode, log retention, and performance retention
     (ADR 045), `config/cache.php` the cache generation,
     `config/installation.php` the progress and claim of the setup
-    (ADR 025), and `config/network.php`, written only in development,
+    (ADR 025), `config/updates.php` the update mode (ADR 018), and
+    `config/network.php`, written only in development,
     the private hosts that outgoing requests may reach (ADR 024). While no
     generation is recorded, the release ID is the generation. The update
     pause of ADR 018 is the file `tmp/update-pause.php`.
@@ -295,6 +296,8 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Keep the update mode    Project stakeholders
+                          in `config/updates.php`
   2026-12-29              Keep the colour theme   Project stakeholders
                           in `config/instance.php`
   2026-12-29              Except the favicon, a   Project stakeholders

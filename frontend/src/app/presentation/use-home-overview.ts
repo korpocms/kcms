@@ -15,6 +15,7 @@ import { useOccurrences } from "../../features/events/presentation/entry/use-occ
 import { useBierfamilieTasks } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-tasks";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
 import { useProfileTasks } from "../../features/members/presentation/entry/use-profile-tasks";
+import { useUpdatesAttention } from "../../features/packages/presentation/entry/use-updates-attention";
 import { usePhotosOverview } from "../../features/photos/presentation/entry/use-photos-overview";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import {
@@ -73,6 +74,7 @@ export type OverviewUser = {
   readonly managesPhotos: boolean;
   readonly managesRegistrations: boolean;
   readonly managesSemesters: boolean;
+  readonly managesUpdates: boolean;
 };
 
 /**
@@ -545,8 +547,9 @@ function useTasks(
 } {
   const messages = useMessages(appMessages).home;
   const format = useFormat();
-  // The same query as the badge of the navigation.
+  // The same queries as the badges of the navigation.
   const requests = useOpenRequestCount(user.managesRegistrations) ?? 0;
+  const update = useUpdatesAttention(user.managesUpdates);
   const semesters = useSemesterTasks(user.managesSemesters);
   // The server gives no personal tasks to those who may not act on them.
   const profile = useProfileTasks();
@@ -558,6 +561,7 @@ function useTasks(
         semesters,
         // Uploaders get the count too; the task is for those who manage.
         missingPhotos: user.managesPhotos ? photos.missingCount : 0,
+        update,
         profile: profile.tasks,
         bierfamilie,
       },

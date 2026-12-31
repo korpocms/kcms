@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Affiliations\Domain\Ports;
+
+use Kcms\Core\Result\PublicApi\Failure;
+
+enum RefersToFailure implements Failure
+{
+    /** The database could not be used; the error is logged. */
+    case DatabaseFailed;
+}

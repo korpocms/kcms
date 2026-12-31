@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Members;
 
+use Kcms\App\Workflows\AffiliationsMemberDeletion;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\ChargierenMemberDeletion;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
@@ -16,6 +17,7 @@ use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Affiliations\Domain\PublicApi\AffiliationsFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Chargieren\Domain\PublicApi\ChargierenFacade;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
@@ -24,13 +26,14 @@ use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Organizations\Domain\PublicApi\OrganizationsFacade;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Affiliations\Fakes\StubDirectories;
 use Kcms\Tests\Unit\Features\Organizations\Fakes\StubReferences;
 use Psr\Log\NullLogger;
 
 /**
  * Deleting a member with only members.all.manage deletes what Bierfamilie,
- * Notfallkontakte, and Chargieren keep about the member, through the deletion
- * listeners of the app workflows. The test removes the rows it creates.
+ * Notfallkontakte, Chargieren, and Affiliations keep about the member,
+ * through the deletion listeners of the app workflows. The test removes the rows it creates.
  *
  * @internal
  *
@@ -56,6 +59,7 @@ final class MemberDeletionTest extends DatabaseTestCase
         foreach ($this->ids as $id) {
             $connection->executeStatement('DELETE FROM bierfamilie_leibbursch WHERE member_ref = ? OR leibbursch_ref = ?', [$id, $id]);
             $connection->executeStatement('DELETE FROM notfallkontakte_contact WHERE member_ref = ?', [$id]);
+            $connection->executeStatement('DELETE FROM affiliations_affiliation WHERE member_id = ?', [$id]);
             $connection->executeStatement('DELETE FROM members_member WHERE id = ?', [$id]);
         }
         parent::tearDown();
@@ -136,6 +140,34 @@ final class MemberDeletionTest extends DatabaseTestCase
         self::assertNull($members->deleteMember($deleted));
 
         self::assertSame([$kept], $connection->fetchFirstColumn('SELECT member_id FROM chargieren_participant WHERE date_id = ?', [self::DATE]));
+    }
+
+    public function testDeletingAMemberDeletesTheirMembershipsWithTheSteps(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
+        $directories = new StubDirectories();
+        $affiliations = new AffiliationsFacade($this->persistence, $security, new NullLogger(), $directories, $directories);
+        $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), [], null, null, [new AffiliationsMemberDeletion($affiliations, $security)]);
+        [$deleted, $kept] = array_map(function (string $name) use ($members): string {
+            $member = $members->saveMember(null, $name, 'Test', $this->testStatus(), '2000-01-01');
+            self::assertInstanceOf(MemberDetails::class, $member);
+            $this->ids[] = $member->id;
+
+            return $member->id;
+        }, ['Delia', 'Karl']);
+        $connection = $this->persistence->connection();
+        $ids = [];
+        foreach ([[$deleted, 'o-1'], [$deleted, 'o-2'], [$kept, 'o-1']] as $order => [$member, $organization]) {
+            $ids[] = $id = '0f0f0f0f-0000-4000-8000-00000000030'.$order;
+            $connection->executeStatement('INSERT INTO affiliations_affiliation (id, member_id, organization_id) VALUES (?, ?, ?)', [$id, $member, $organization]);
+            $connection->executeStatement('INSERT INTO affiliations_step (affiliation_id, position, semester, title) VALUES (?, 0, ?, ?)', [$id, '2014S', 'Rezeption']);
+        }
+
+        self::assertNull($members->deleteMember($deleted));
+
+        self::assertSame([$ids[2]], $connection->fetchFirstColumn('SELECT id FROM affiliations_affiliation WHERE id IN (?, ?, ?)', $ids), 'Those of other members stay.');
+        self::assertSame([$ids[2]], $connection->fetchFirstColumn('SELECT affiliation_id FROM affiliations_step WHERE affiliation_id IN (?, ?, ?)', $ids));
     }
 
     public function testDeletingAMemberDeletesTheirPhoto(): void

@@ -50,6 +50,11 @@ final readonly class UpdateRecovery
 
     public const string VERIFYING_SINCE = 'verifyingSince';
 
+    /** The step and the time of the last failed attempt, kept for the administrators. */
+    public const string FAILED_STEP = 'failedStep';
+
+    public const string FAILED_AT = 'failedAt';
+
     public function __construct(
         private UpdateStore $updates,
         private PackageWorkspace $workspace,
@@ -212,7 +217,7 @@ final readonly class UpdateRecovery
 
     /**
      * Records the failed attempt with the reason and the problems of the
-     * rollback as its last error.
+     * rollback as its last error, and its step and time as its progress.
      *
      * @param list<string> $problems
      */
@@ -222,6 +227,7 @@ final readonly class UpdateRecovery
         $failed = $update->failed(
             implode('; ', [sprintf('%s: %s', $update->step->value, $reason), ...$problems]),
             $now->modify(sprintf('+%d seconds', self::RETRY_DELAY_SECONDS)),
+            [self::FAILED_STEP => $update->step->value, self::FAILED_AT => $now->format(\DateTimeInterface::ATOM)],
         );
         $saved = $this->updates->save($failed, $now);
         if (null !== $saved) {

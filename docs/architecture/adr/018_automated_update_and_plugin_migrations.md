@@ -96,6 +96,24 @@ steps run as scheduled work (ADR 033):
     check of ADR 017, which warms the caches of the new generation.
 6.  End the pause once the health check passes.
 
+**Who starts an update:** in automatic mode the next scheduled run does.
+In both modes an administrator can start the update that the Updates
+page shows, also one that failed; each start is one attempt. In manual
+mode nothing else starts one, so a failed update waits for the
+administrator instead of the next automatic attempt. A started update
+runs to its end in either mode.
+
+**The mode** is one setting of the installation, automatic by default.
+Administrators change it on the Updates page. It decides only whether an
+update that waits starts by itself, so a change never stops an update
+that is requested or under way.
+
+**The page drives the steps:** while the Updates page is open during an
+update, it triggers the next step itself, one trigger at a time, and
+asks every two seconds where the update stands. The update does not
+depend on it: when the page is closed, the other triggers of ADR 033
+continue the work.
+
 **The pause** is a short automatic state, typically seconds, never set
 by hand. Visitors see a short notice page that the site is being
 updated; the API answers `503` with `Retry-After` (ADR 032), and the SPA
@@ -155,8 +173,49 @@ First implementation (proposed overnight, pending review):
 -   A failure before the pause removes the staged files and leaves the
     site untouched. A failure after the pause restores the snapshot,
     reactivates the previous code release or plugin version, and ends
-    the pause. A failed update is retried after one hour and abandoned
-    after three attempts.
+    the pause. In automatic mode a failed update is retried after one
+    hour; in both modes it is abandoned after three attempts.
+-   The e-mail to administrators and the entries in the activity log are
+    not built yet. Until then, the technical log (ADR 035) records every
+    start, failure, and completion, and the Updates page, its badge, and
+    the start page show an update that needs an administrator (PRD 003).
+-   A failure is stored with its step and time in the saved progress and
+    with its technical text in `last_error`, so the Updates page
+    (PRD 003) can explain it. For a failure stored before this, the step
+    is read from the start of the text, and the time is that of the last
+    change.
+-   The check records the newest version whose PHP requirement the server
+    meets, or the newest version at all if none fits. The run never
+    starts an update that needs another PHP version, so it uses up no
+    attempts; the Updates page names the version it needs. An update
+    that a newer version had superseded is opened again, with all its
+    attempts, once it is the version to install.
+-   A start by an administrator sets the state `requested`, which the
+    run starts in both modes. It is one conditional change of the row
+    without a lock, so it never waits for a run. The check marks an
+    update as superseded only while nobody has requested it, so neither
+    overwrites the other. The operation then runs the first step at
+    once, or, if another run holds the lock, asks the scheduler to run
+    the job at the next trigger (ADR 033).
+-   Only the update that the Updates page shows can be started. The
+    operation refuses one that a newer version replaced, one that runs
+    already, and one that needs another PHP version.
+-   The mode is stored as `mode` in `config/updates.php` (ADR 019), with
+    the value `automatic` or `manual`. Without the file it is automatic.
+    `v1/packages.updates.mode.save` replaces the whole file, so saving
+    also repairs one that cannot be read.
+-   A change to automatic asks the scheduler to run
+    `packages.update-run` at the next trigger, also while cron runs
+    (ADR 033). It keeps the failed attempts and the time of the next
+    one: a failed update waits for that time, and an abandoned one for an
+    administrator.
+-   If the mode cannot be read, no update starts by itself; one that is
+    requested or already runs continues.
+-   The Updates page relies only on the installed version to see that an
+    update succeeded, because the answer may come from the new version
+    while the page still belongs to the old one. It then loads itself
+    again. A `503` with `Retry-After` is the pause, which the page
+    receives at once instead of waiting for its end (ADR 051).
 -   The snapshot is one JSON lines file in `data/tmp/updates/<id>/`,
     guarded by a leading `<?php exit; ?>` line. A core update snapshots
     all tables except the log, the scheduler state, and the update
@@ -198,6 +257,18 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Let administrators      Project stakeholders
+                          choose the mode; record
+                          where it is stored
+  2026-12-31              Let administrators      Project stakeholders
+                          start an update in both
+                          modes; let the Updates
+                          page drive the steps
+  2026-12-31              Store the step and      Project stakeholders
+                          time of a failure;
+                          select the newest
+                          version that fits the
+                          PHP version
   2026-12-22              Check staged files for  Project stakeholders
                           syntax only
   2026-12-21              Let a testing           Project stakeholders

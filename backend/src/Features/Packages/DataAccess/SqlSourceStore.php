@@ -12,6 +12,7 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
+use Kcms\Features\Packages\Domain\Model\SourceCheck;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
 use Kcms\Features\Packages\Domain\Ports\RecordCheckFailure;
@@ -197,8 +198,10 @@ final readonly class SqlSourceStore implements SourceStore
         $rootPublicKey = $row['root_public_key'] ?? null;
         $sequence = $row['highest_sequence'] ?? null;
         $keyVersion = $row['highest_key_version'] ?? null;
+        $checkedAt = $row['checked_at'] ?? null;
+        $checkTime = is_string($checkedAt) ? \DateTimeImmutable::createFromFormat(self::TIME_FORMAT, $checkedAt, new \DateTimeZone('UTC')) : null;
         if (!is_string($id) || !is_string($url) || !is_string($repository) || !is_string($rootPublicKey)
-            || !(is_int($sequence) || is_string($sequence)) || !(is_int($keyVersion) || is_string($keyVersion))) {
+            || !(is_int($sequence) || is_string($sequence)) || !(is_int($keyVersion) || is_string($keyVersion)) || false === $checkTime) {
             $this->logger->error('Repository source not read', ['failure' => AllSourcesFailure::CorruptRecord, 'table' => self::TABLE, 'id' => is_string($id) ? $id : null]);
 
             return null;
@@ -210,6 +213,7 @@ final readonly class SqlSourceStore implements SourceStore
             $repository,
             (bool) ($row['official'] ?? false),
             new SourceTrust($rootPublicKey, (int) $sequence, (int) $keyVersion),
+            null === $checkTime ? null : new SourceCheck($checkTime, null !== ($row['last_error'] ?? null)),
         );
     }
 

@@ -34,6 +34,37 @@ final class IndexDocumentParserTest extends TestCase
         self::assertCount(1, $parsed['packages']);
     }
 
+    /**
+     * @param array<string, mixed> $override
+     */
+    #[DataProvider('indexesWithUnknownFields')]
+    public function testIgnoresUnknownFields(array $override): void
+    {
+        $known = self::index(['packages' => [['provides' => ['contracts' => ['0.1.0']]] + self::core()]]);
+        $expected = new IndexDocumentParser()->parse($known);
+        self::assertIsArray($expected);
+
+        self::assertEquals($expected, new IndexDocumentParser()->parse(self::index($override)));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function indexesWithUnknownFields(): iterable
+    {
+        $core = ['provides' => ['contracts' => ['0.1.0']]] + self::core();
+
+        yield 'index' => [['mirror' => 'https://example.org', 'packages' => [$core]]];
+
+        yield 'package entry' => [['packages' => [$core + ['security' => true]]]];
+
+        yield 'provides' => [['packages' => [['provides' => ['contracts' => ['0.1.0'], 'apis' => ['1.0.0']]] + $core]]];
+
+        yield 'nested index field' => [['notes' => self::nested(30), 'packages' => [$core]]];
+
+        yield 'nested entry field' => [['packages' => [$core + ['notes' => ['de' => [['title' => 'Neu', 'items' => [['text' => 'Updates']]]]]]]]];
+    }
+
     #[DataProvider('malformedIndexes')]
     public function testRejectsAMalformedIndex(string $bytes, ParseIndexFailure $failure): void
     {
@@ -47,13 +78,13 @@ final class IndexDocumentParserTest extends TestCase
     {
         yield 'not JSON' => ['{', IndexMalformed::NotJson];
 
-        yield 'too deep' => [self::index(['packages' => [[[[[[1]]]]]]]), IndexMalformed::NotJson];
+        yield 'too deep' => [self::index(['notes' => self::nested(31)]), IndexMalformed::NotJson];
 
         yield 'string' => ['"index"', IndexMalformed::NotObject];
 
         yield 'no format' => [self::index(['format' => null]), IndexMalformed::UnsupportedFormat];
 
-        yield 'missing fields' => ['{"format": 1, "repository": "kcms-official", "unknown": 1}', new IndexFieldsMalformed(null, ['sequence', 'packages'], ['unknown'])];
+        yield 'missing fields' => ['{"format": 1, "repository": "kcms-official", "unknown": 1}', new IndexFieldsMalformed(null, ['sequence', 'packages'])];
 
         yield 'blank repository' => [self::index(['repository' => ' ']), IndexMalformed::InvalidRepository];
 
@@ -63,11 +94,25 @@ final class IndexDocumentParserTest extends TestCase
 
         yield 'provides as list' => [self::index(['packages' => [['provides' => ['0.1.0']] + self::core()]]), new IndexPackageMalformed(IndexPackageDefect::InvalidProvides, 0, 'kcms-core', '1.2.0')];
 
+        yield 'provides without contracts' => [self::index(['packages' => [['provides' => ['apis' => []]] + self::core()]]), new IndexPackageMalformed(IndexPackageDefect::InvalidProvides, 0, 'kcms-core', '1.2.0')];
+
+        yield 'missing entry field beside an unknown one' => [self::index(['packages' => [['security' => true] + array_diff_key(self::core(), ['sha256' => true])]]), new IndexFieldsMalformed(0, ['sha256'])];
+
         yield 'provided contract not SemVer' => [self::index(['packages' => [['provides' => ['contracts' => ['1']]] + self::core()]]), new IndexPackageMalformed(IndexPackageDefect::InvalidProvidedContract, 0, 'kcms-core', '1.2.0')];
 
         yield 'provided contract twice' => [self::index(['packages' => [['provides' => ['contracts' => ['0.1.0', '0.1.0']]] + self::core()]]), new IndexPackageMalformed(IndexPackageDefect::DuplicateProvidedContract, 0, 'kcms-core', '1.2.0')];
 
         yield 'empty constraint' => [self::index(['packages' => [['requires' => ['php' => '']] + self::core()]]), new IndexPackageMalformed(IndexPackageDefect::InvalidRequirement, 0, 'kcms-core', '1.2.0')];
+    }
+
+    /**
+     * @param positive-int $levels the number of lists around the value
+     *
+     * @return array<mixed>
+     */
+    private static function nested(int $levels): array
+    {
+        return 1 === $levels ? [1] : [self::nested($levels - 1)];
     }
 
     /**

@@ -5,10 +5,13 @@ import {
   appNavigation,
   filesSearchHref,
   globalSearchHrefOver,
+  menuBadgeLabel,
   type NavigationUser,
   resultHref,
   searchViewHref,
   showsPage,
+  systemStartPath,
+  technicalLogHref,
 } from "./navigation";
 import { appMessages } from "./messages/app-messages";
 
@@ -25,6 +28,7 @@ const MEMBER: NavigationUser = {
   administersUsers: false,
   readsTechnicalLog: false,
   readsHealth: false,
+  managesUpdates: false,
   seesPhotos: false,
   seesOrganizations: false,
   managesOrganizations: false,
@@ -37,6 +41,16 @@ const BOARD: NavigationUser = {
   managesMembers: true,
   managesSemesters: true,
 };
+
+const ADMINISTRATOR: NavigationUser = {
+  ...BOARD,
+  administersUsers: true,
+  readsTechnicalLog: true,
+  readsHealth: true,
+  managesUpdates: true,
+};
+
+const LOG_READER: NavigationUser = { ...MEMBER, readsTechnicalLog: true };
 
 const TARGET: ResultTarget = {
   type: "member",
@@ -165,7 +179,9 @@ describe("appNavigation", () => {
       labels.navigation,
       labels.manage,
       labels.configure,
+      labels.system,
       () => false,
+      undefined,
       undefined,
       (path) => showsPage(user, path),
     ).map((entry) => entry.label);
@@ -175,7 +191,9 @@ describe("appNavigation", () => {
       labels.navigation,
       labels.manage,
       labels.configure,
+      labels.system,
       () => false,
+      undefined,
       undefined,
       (path) => showsPage(user, path),
     ).flatMap((entry) =>
@@ -208,10 +226,138 @@ describe("appNavigation", () => {
       labels.navigation,
       labels.manage,
       labels.configure,
+      labels.system,
       (path) => path === "/chargieren/$slug",
+      undefined,
       undefined,
       (path) => showsPage(MEMBER, path),
     ).filter((entry) => "isCurrent" in entry && entry.isCurrent);
     expect(current.map((entry) => entry.label)).toEqual(["Veranstaltungen"]);
+  });
+
+  const systemItems = (user: NavigationUser) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      labels.system,
+      () => false,
+      undefined,
+      undefined,
+      (path) => showsPage(user, path),
+    ).flatMap((entry) =>
+      entry.label === "System" && "items" in entry
+        ? entry.items.map(({ label, href }) => ({ label, href }))
+        : [],
+    );
+  const log = { label: "Protokoll", href: "/app/system/log" };
+  const health = { label: "Zustand", href: "/app/system/health" };
+  const updates = { label: "Updates", href: "/app/system/updates" };
+
+  it("shows an administrator the whole system group after the configuration", () => {
+    expect(systemItems(ADMINISTRATOR)).toEqual([log, health, updates]);
+    const shown = entries(ADMINISTRATOR);
+    expect(shown.indexOf("System")).toBe(shown.indexOf("Konfiguration") + 1);
+  });
+
+  it("shows only the log to those who may only read the log", () => {
+    expect(systemItems(LOG_READER)).toEqual([log]);
+    expect(entries(LOG_READER)).not.toContain("Verwaltung");
+  });
+
+  it("leaves the system group out for those who may open none of its pages", () => {
+    expect(entries(MEMBER)).not.toContain("System");
+    expect(entries(BOARD)).not.toContain("System");
+  });
+});
+
+describe("systemStartPath", () => {
+  it("leads to the first page the user may open", () => {
+    expect(systemStartPath(ADMINISTRATOR)).toBe("/system/log");
+    expect(systemStartPath(LOG_READER)).toBe("/system/log");
+    expect(systemStartPath({ ...MEMBER, readsHealth: true })).toBe(
+      "/system/health",
+    );
+  });
+
+  it("leads nowhere for a user who may open none", () => {
+    expect(systemStartPath(MEMBER)).toBeUndefined();
+  });
+});
+
+describe("technicalLogHref", () => {
+  it("opens every entry of a request in the log", () => {
+    expect(technicalLogHref("abc")).toBe(
+      "/app/system/log?correlation=abc&minLevel=debug&range=all",
+    );
+  });
+});
+
+describe("the badges of the navigation", () => {
+  const labels = appMessages["de-DE"];
+  const AVAILABLE = { kind: "available", version: "1.1.0" } as const;
+  const FAILED = { kind: "failed", version: "1.1.0" } as const;
+  const badges = (
+    user: NavigationUser,
+    openRegistrations: number | undefined,
+    update: Parameters<typeof appNavigation>[6],
+  ) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      labels.system,
+      () => false,
+      openRegistrations,
+      update,
+      (path) => showsPage(user, path),
+    )
+      .flatMap((entry) =>
+        "items" in entry ? [entry, ...entry.items] : [entry],
+      )
+      .flatMap(({ badge, badgeLabel }) =>
+        badge === undefined ? [] : [[badge, badgeLabel]],
+      );
+
+  it("shows an update that needs an administrator", () => {
+    expect(badges(ADMINISTRATOR, undefined, AVAILABLE)).toEqual([
+      [1, "System, Update verfügbar"],
+      [1, "Updates, Update verfügbar"],
+    ]);
+    expect(badges(ADMINISTRATOR, undefined, FAILED)).toEqual([
+      [1, "System, Update fehlgeschlagen"],
+      [1, "Updates, Update fehlgeschlagen"],
+    ]);
+  });
+
+  it("shows none while no update needs an administrator", () => {
+    expect(badges(ADMINISTRATOR, undefined, undefined)).toEqual([]);
+  });
+
+  it("shows open registrations beside an update", () => {
+    const user = { ...ADMINISTRATOR, managesRegistrations: true };
+    expect(badges(user, 3, AVAILABLE)).toEqual([
+      [3, "Verwaltung, 3 offene Registrierungen"],
+      [3, "Registrierungen, 3 offen"],
+      [1, "System, Update verfügbar"],
+      [1, "Updates, Update verfügbar"],
+    ]);
+  });
+
+  it("shows none to users who may not manage updates", () => {
+    expect(badges(LOG_READER, undefined, AVAILABLE)).toEqual([]);
+    expect(badges(MEMBER, undefined, AVAILABLE)).toEqual([]);
+  });
+
+  it("names everything open on the menu button", () => {
+    const label = (open: number | undefined, update?: typeof AVAILABLE) =>
+      menuBadgeLabel(open, update, labels.shell);
+    expect(label(undefined)).toBeUndefined();
+    expect(label(0)).toBeUndefined();
+    expect(label(1)).toBe("Menü, 1 offene Registrierung");
+    expect(label(0, AVAILABLE)).toBe("Menü, Update verfügbar");
+    expect(label(3, AVAILABLE)).toBe(
+      "Menü, 3 offene Registrierungen, Update verfügbar",
+    );
   });
 });

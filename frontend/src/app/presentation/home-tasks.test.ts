@@ -6,6 +6,7 @@ const NOTHING: TaskSources = {
   requests: 0,
   semesters: { withoutChargen: [], undischarged: undefined },
   missingPhotos: 0,
+  update: undefined,
   profile: [],
   bierfamilie: [],
 };
@@ -86,6 +87,35 @@ describe("taskItemsOf", () => {
     expect(shown.map((item) => item.accessibleLabel)).toEqual([
       "Chargen eintragen: SS 2026",
       "Chargen eintragen: WS 2026/27",
+    ]);
+  });
+
+  it.each([
+    ["available", "Update installieren"],
+    ["failed", "Update fehlgeschlagen"],
+  ] as const)("leads to the updates while one is %s", (kind, label) => {
+    expect(items({ update: { kind, version: "1.1.0" } })).toEqual([
+      expect.objectContaining({
+        label,
+        detail: "1.1.0",
+        accessibleLabel: `${label}: 1.1.0`,
+        action: { href: "/app/system/updates" },
+      }),
+    ]);
+  });
+
+  it("shows an update after the other administrative tasks", () => {
+    const shown = items({
+      requests: 1,
+      missingPhotos: 1,
+      update: { kind: "available", version: "1.1.0" },
+      profile: [{ kind: "photo-missing" }],
+    });
+    expect(shown.map((item) => item.id)).toEqual([
+      "requests",
+      "photos",
+      "update",
+      "photo-missing",
     ]);
   });
 

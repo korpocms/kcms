@@ -17,8 +17,15 @@ export const appMessages = defineCatalog({
       menu: "Menü",
       closeMenu: "Menü schließen",
       transferNotice: "Dateien werden übertragen, anderes wartet.",
-      menuOpen: (count: number): string =>
-        `Menü, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
+      /** The menu button's name with what is open behind it. */
+      menuOpen: (open: readonly string[]): string =>
+        ["Menü", ...open].join(", "),
+      openRegistrations: (count: number): string =>
+        `${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
+      openUpdate: {
+        available: "Update verfügbar",
+        failed: "Update fehlgeschlagen",
+      },
     },
     navigation: {
       home: "Übersicht",
@@ -33,6 +40,11 @@ export const appMessages = defineCatalog({
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
       configure: "Konfiguration",
+      system: "System",
+      systemOpen: {
+        available: "System, Update verfügbar",
+        failed: "System, Update fehlgeschlagen",
+      },
     },
     settings: {
       title: "Einstellungen",
@@ -70,8 +82,6 @@ export const appMessages = defineCatalog({
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
-      log: "Protokoll",
-      health: "Systemzustand",
     },
     configure: {
       statuses: "Mitgliedsstatus",
@@ -79,6 +89,15 @@ export const appMessages = defineCatalog({
       obligations: "Verbindlichkeiten",
       users: "Benutzerkonten",
       general: "Allgemein",
+    },
+    system: {
+      log: "Protokoll",
+      health: "Zustand",
+      updates: "Updates",
+      updatesOpen: {
+        available: "Updates, Update verfügbar",
+        failed: "Updates, Update fehlgeschlagen",
+      },
     },
     configuration: {
       title: "Allgemein",
@@ -130,6 +149,10 @@ export const appMessages = defineCatalog({
       eventsWithoutPhotos: "Veranstaltungen ohne Fotos",
       enterChargen: "Chargen eintragen",
       discharge: "Chargen dechargieren",
+      updateTask: {
+        available: "Update installieren",
+        failed: "Update fehlgeschlagen",
+      },
       addressMissing: "Adresse im Profil eintragen",
       photoMissing: "Foto im Profil hochladen",
       contactMissing: "Telefonnummer im Profil eintragen",

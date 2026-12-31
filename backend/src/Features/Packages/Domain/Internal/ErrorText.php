@@ -276,9 +276,7 @@ final class ErrorText
     {
         $label = null === $failure->package ? 'index' : 'package '.$failure->package;
 
-        return [] !== $failure->missing
-            ? sprintf('The %s is missing: %s.', $label, implode(', ', $failure->missing))
-            : sprintf('The %s has unknown fields: %s.', $label, implode(', ', $failure->unknown));
+        return sprintf('The %s is missing: %s.', $label, implode(', ', $failure->missing));
     }
 
     private static function ofPackage(IndexPackageRejected $failure): string
@@ -295,7 +293,7 @@ final class ErrorText
             IndexPackageDefect::UnsafeLocation => sprintf('Package %s must have a relative location without ".." segments.', $release),
             IndexPackageDefect::InvalidSize => sprintf('Package %s must have a positive integer size.', $release),
             IndexPackageDefect::InvalidDigest => sprintf('Package %s must have a lowercase hexadecimal SHA-256 digest.', $release),
-            IndexPackageDefect::InvalidProvides => sprintf('Package %s must have a "provides" object with only a "contracts" list.', $id),
+            IndexPackageDefect::InvalidProvides => sprintf('Package %s must have a "provides" object with a "contracts" list.', $id),
             IndexPackageDefect::InvalidProvidedContract => sprintf('Package %s lists a provided contract that is not SemVer 2.0.', $id),
             IndexPackageDefect::DuplicateProvidedContract => sprintf('Package %s lists a provided contract twice.', $id),
             IndexPackageDefect::ContractsNotFromCore => sprintf('Package %s is not core and cannot provide contracts.', $id),

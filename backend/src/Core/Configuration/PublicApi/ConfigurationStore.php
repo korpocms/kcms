@@ -46,6 +46,14 @@ final readonly class ConfigurationStore
     }
 
     /**
+     * Whether the file exists, readable or not.
+     */
+    public function exists(string $name): bool
+    {
+        return is_file($this->path($name));
+    }
+
+    /**
      * @param array<mixed> $values scalars, null, and arrays of them
      */
     #[\NoDiscard]

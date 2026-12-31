@@ -240,14 +240,15 @@ is set up once and seldom changed: Mitgliedsstatus, Funktionen,
 Verbindlichkeiten, Benutzerkonten, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
-configuration.
+configuration. "System" holds what keeps the installation itself running:
+Protokoll, Zustand, and Updates.
 
 The navigation shows only the pages a user may work with. Someone who
 cannot change members does not see Mitglieder, and someone who cannot
 manage accounts does not see Benutzerkonten. When none of the pages of
-"Verwaltung" or "Konfiguration" is left, the whole entry is hidden. Hiding
-an entry is a convenience, not protection: the server still checks every
-permission.
+"Verwaltung", "Konfiguration", or "System" is left, the whole entry is
+hidden. Hiding an entry is a convenience, not protection: the server
+still checks every permission.
 
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
@@ -369,9 +370,10 @@ Below follow the member's own sections:
   source. A filter shows any of the sources; by default all show.
 
 Then the sections of other features follow, always in full width: the
-Bierfamilie, the Kartellverband, and the Notfallkontakte. Each checks
-its own permissions; a section the caller may not see is left out
-(ADR 039).
+Bierfamilie, the memberships in other associations
+([PRD 017](017_affiliations.md)), the Kartellverband, and the
+Notfallkontakte. Each checks its own permissions; a section the caller
+may not see is left out (ADR 039).
 
 Every section the caller may change shows "Bearbeiten", which opens a
 side panel with its fields; all editing in KCMS uses side panels. The
@@ -468,6 +470,10 @@ Tasks by permission, each only for those who may act on it:
 - **Veranstaltungen ohne Fotos:** events that have begun and have no
   photos, for those who manage all photos; it opens the upload panel.
   Uploaders see the card on the Fotos page instead (PRD 013).
+- **Update installieren / Update fehlgeschlagen:** an update of KCMS
+  waits for an administrator or failed, with its version, for those who
+  manage updates; it opens the Updates page
+  ([PRD 003](003_software_and_plugin_updates.md#administrators-see-the-state-of-updates-in-one-place)).
 
 Each address and the e-mail address keep the day they were last
 confirmed. Changing one counts as confirming it; an unchanged one keeps
@@ -558,7 +564,9 @@ by feature, all in one place for those who manage members. Features
 describe their fields, such as the KV number as an optional text field;
 the page shows and saves them the same way for every feature. Whether a
 field must be filled is decided by the feature only for its own data,
-not as a rule for all members.
+not as a rule for all members. The memberships in other associations
+(PRD 017) are more than fields, so their section from the profile follows
+below, for those who may see them.
 
 ## Alternative Solutions Considered
 

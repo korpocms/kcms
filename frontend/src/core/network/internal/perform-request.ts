@@ -17,6 +17,8 @@ export type RequestSettings = {
   /** The time for an answer, from the slot on; undefined for no limit. */
   readonly timeoutSeconds: number | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** Whether an update pause is a result instead of a reason to wait. */
+  readonly returnsUpdatePause?: boolean | undefined;
   /** Called when the queue lets the request start, before the first try. */
   readonly onStart?: (() => void) | undefined;
 };
@@ -78,7 +80,7 @@ export function createPerformRequest(
       if (pauseSeconds !== null) {
         // The installation is paused for an update and has not handled the
         // request, so sending it again is always safe (ADR 018).
-        if (pauses >= MAXIMUM_PAUSES) {
+        if (settings.returnsUpdatePause === true || pauses >= MAXIMUM_PAUSES) {
           return attempt.result;
         }
         pauses++;

@@ -83,6 +83,23 @@ final class SignedIndexVerifierTest extends TestCase
         self::assertEquals(IndexRejected::InvalidSignature, $this->reject($tampered, $envelope));
     }
 
+    public function testUnknownFieldsOfASignedIndexAreIgnored(): void
+    {
+        $index = self::index(['mirror' => 'https://example.org', 'packages' => [self::plugin() + ['notes' => ['de' => 'Neu']], self::core() + ['security' => true]]]);
+
+        $verified = $this->verify($index, $this->envelope($index));
+
+        self::assertCount(1, $verified->packages);
+        self::assertSame('1.2.0', $verified->packages[0]->version);
+    }
+
+    public function testAnUnknownFieldAddedAfterSigningIsRejected(): void
+    {
+        $tampered = self::index(['mirror' => 'https://example.org']);
+
+        self::assertEquals(IndexRejected::InvalidSignature, $this->reject($tampered, $this->envelope(self::index())));
+    }
+
     public function testTamperedCertificateIsRejected(): void
     {
         $index = self::index();
@@ -235,8 +252,6 @@ final class SignedIndexVerifierTest extends TestCase
 
         yield 'format 2' => [['format' => 2], IndexRejected::UnsupportedIndexFormat];
 
-        yield 'unknown field' => [['mirror' => 'https://example.org'], new IndexFieldsRejected(null, [], ['mirror'])];
-
         yield 'zero sequence' => [['sequence' => 0], IndexRejected::InvalidSequence];
 
         yield 'string sequence' => [['sequence' => '5'], IndexRejected::InvalidSequence];
@@ -259,9 +274,7 @@ final class SignedIndexVerifierTest extends TestCase
 
         yield 'unknown type' => [['packages' => [['type' => 'theme'] + $entry]], new IndexPackageRejected(IndexPackageDefect::UnknownType, 0, 'example')];
 
-        yield 'unknown entry field' => [['packages' => [$entry + ['signature' => 'x']]], new IndexFieldsRejected(0, [], ['signature'])];
-
-        yield 'missing digest' => [['packages' => [array_diff_key($entry, ['sha256' => true])]], new IndexFieldsRejected(0, ['sha256'], [])];
+        yield 'missing digest' => [['packages' => [array_diff_key($entry, ['sha256' => true])]], new IndexFieldsRejected(0, ['sha256'])];
 
         yield 'requires as list' => [['packages' => [['requires' => ['>=8.5']] + $entry]], new IndexPackageRejected(IndexPackageDefect::RequiresNotObject, 0, 'example', '1.0.0')];
 

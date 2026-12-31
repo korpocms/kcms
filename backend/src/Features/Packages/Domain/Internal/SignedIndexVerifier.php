@@ -19,7 +19,8 @@ use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
  * The root key signs "kcms-signing-key\n<keyVersion>\n<publicKey as in the
  * envelope>"; the certified key signs the raw index bytes. The index bytes
  * are parsed only after both signatures and the key version passed, so
- * unverified input never reaches the index parser.
+ * unverified input never reaches the index parser. The envelope is the
+ * security boundary, so unlike the index it may not have unknown fields.
  */
 final class SignedIndexVerifier
 {
@@ -119,7 +120,7 @@ final class SignedIndexVerifier
                 IndexMalformed::PackagesNotList => IndexRejected::PackagesNotList,
                 IndexMalformed::InvalidExpiry => IndexRejected::InvalidExpiry,
             },
-            $failure instanceof IndexFieldsMalformed => new IndexFieldsRejected($failure->package, $failure->missing, $failure->unknown),
+            $failure instanceof IndexFieldsMalformed => new IndexFieldsRejected($failure->package, $failure->missing),
             $failure instanceof IndexPackageMalformed => new IndexPackageRejected($failure->defect, $failure->position, $failure->id, $failure->version),
         };
     }

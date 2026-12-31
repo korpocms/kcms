@@ -212,6 +212,69 @@ final class SchedulerTest extends DatabaseTestCase
         self::assertSame(2, $job->runs);
     }
 
+    public function testAJobWithMoreWorkContinuesWhileCronRuns(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.steps', 60, JobResult::MoreWork);
+
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Cron));
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Request));
+        $job->result = JobResult::Done;
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Request));
+
+        $clock->advance(120);
+        self::assertSame(RunStatus::NotDue, $this->trigger($clock, $job, Trigger::Request), 'Once the work is done, cron does it again.');
+        self::assertSame(3, $job->runs);
+    }
+
+    public function testAJobRequestedWhileAnotherRunHoldsTheLockRunsAtTheNextTrigger(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 60, JobResult::Done);
+        // Another request asks for the job after this run has passed it.
+        $job->onRun = function () use ($clock, $job): void {
+            $job->onRun = null;
+            $other = $this->scheduler($clock, $job);
+            self::assertSame(RunStatus::Locked, self::forced($other->runJobs(['test.done'], TimeBudget::of($clock, 6)))->status);
+            $other->runSoon('test.done');
+        };
+
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Cron));
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Request));
+        self::assertSame(2, $job->runs);
+        self::assertSame(RunStatus::NotDue, $this->trigger($clock, $job, Trigger::Request), 'The request is met once.');
+    }
+
+    public function testARequestedJobThatTheBudgetDoesNotReachStaysRequested(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $slow = new SlowJob('test.slow', $clock, 20);
+        $requested = new RecordingJob('test.requested', 3600, JobResult::Done);
+        $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Cron, TimeBudget::of($clock, 60));
+        $clock->advance(600);
+        $this->scheduler($clock, $slow, $requested)->runSoon('test.requested');
+
+        $report = $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Cron, TimeBudget::of($clock, 20));
+        self::assertEquals([new JobRun('test.slow', JobOutcome::Done)], $report->jobs);
+
+        $report = $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Request, TimeBudget::of($clock, 20));
+        self::assertEquals([new JobRun('test.requested', JobOutcome::Done)], $report->jobs, 'It runs at the next trigger, also while cron runs.');
+        self::assertSame(RunStatus::NotDue, $this->scheduler($clock, $slow, $requested)->runDueWork(Trigger::Request, TimeBudget::of($clock, 20))->status);
+    }
+
+    public function testAForcedRunMeetsTheRequestOfItsJob(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+        self::assertSame(RunStatus::Ran, $this->trigger($clock, $job, Trigger::Cron));
+        $this->scheduler($clock, $job)->runSoon('test.done');
+
+        self::forced($this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20)));
+
+        self::assertSame(RunStatus::NotDue, $this->trigger($clock, $job, Trigger::Request));
+        self::assertSame(2, $job->runs);
+    }
+
     public function testAListedJobRunsAlthoughItIsNotDue(): void
     {
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
@@ -438,6 +501,9 @@ final class RecordingJob implements Job
 {
     public int $runs = 0;
 
+    /** @var null|\Closure(): void */
+    public ?\Closure $onRun = null;
+
     public function __construct(
         private readonly string $id,
         private readonly int $interval,
@@ -457,6 +523,7 @@ final class RecordingJob implements Job
     public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
         ++$this->runs;
+        null === $this->onRun || ($this->onRun)();
 
         return $this->result ?? RunJobFailure::Failed;
     }

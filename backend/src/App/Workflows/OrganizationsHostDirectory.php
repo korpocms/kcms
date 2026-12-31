@@ -20,8 +20,7 @@ use Kcms\Features\Organizations\Domain\PublicApi\OrganizationSummaryView;
  * The organizations of the register as hosts for the Chargieren feature.
  * Whoever sees a Chargiertermin sees the name of its host (PRD 016), so
  * chargieren.view, which chargieren.manage includes, lends
- * organizations.view for reading the names. Hosts are chosen by name, so
- * where organizations share it, those no longer active say so.
+ * organizations.view for reading the names.
  */
 final readonly class OrganizationsHostDirectory implements HostDirectory
 {
@@ -38,38 +37,10 @@ final readonly class OrganizationsHostDirectory implements HostDirectory
             return HostsFailure::Failed;
         }
 
-        $names = array_map(self::name(...), $organizations->organizations);
-        $counts = array_count_values($names);
-
         return array_map(
-            static fn (OrganizationSummaryView $organization, string $name): DirectoryHost => new DirectoryHost(
-                $organization->id,
-                $counts[$name] > 1 ? $name.self::statusSuffix($organization->status) : $name,
-            ),
+            static fn (OrganizationSummaryView $organization, string $name): DirectoryHost => new DirectoryHost($organization->id, $name),
             $organizations->organizations,
-            $names,
+            OrganizationNames::of($organizations->organizations),
         );
-    }
-
-    /**
-     * The name with type and city, such as "KStV Askania-Burgundia Bonn".
-     */
-    private static function name(OrganizationSummaryView $organization): string
-    {
-        return implode(' ', array_filter([$organization->type, $organization->name, $organization->city], static fn (?string $part): bool => null !== $part && '' !== $part));
-    }
-
-    /**
-     * What tells an organization from an active one of the same name, such
-     * as " (aufgelöst)"; empty for an active one.
-     */
-    private static function statusSuffix(string $status): string
-    {
-        return match ($status) {
-            'suspended' => ' (vertagt)',
-            'dissolved' => ' (aufgelöst)',
-            'merged' => ' (fusioniert)',
-            default => '',
-        };
     }
 }

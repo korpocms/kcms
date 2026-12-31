@@ -15,4 +15,7 @@ enum RunUpdatesFailure implements Failure
 {
     /** The updates could not be read or their progress saved. */
     case UpdatesUnavailable;
+
+    /** The update mode cannot be read, so no update starts by itself. */
+    case ModeUnreadable;
 }

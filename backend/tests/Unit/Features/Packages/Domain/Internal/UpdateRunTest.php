@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\Scheduler\PublicApi\JobResult;
+use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
 use Kcms\Features\Packages\Domain\Internal\CheckUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\RunUpdatesFailure;
@@ -19,10 +21,13 @@ use Kcms\Features\Packages\Domain\Model\PackageUpdate;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
+use Kcms\Features\Packages\Domain\Model\UpdateMode;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\MigrateCoreFailure;
+use Kcms\Features\Packages\Domain\Ports\ReadUpdateModeFailure;
 use Kcms\Features\Packages\Domain\Ports\UnpauseFailure;
+use Kcms\Features\Packages\Domain\PublicApi\UpdateRunJob;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
@@ -30,7 +35,9 @@ use Kcms\Tests\Unit\Features\Packages\Fakes\FakeBackup;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeInstallation;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeMigrations;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeRepository;
+use Kcms\Tests\Unit\Features\Packages\Fakes\FakeUpdateMode;
 use Kcms\Tests\Unit\Features\Packages\Fakes\InMemoryUpdates;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -53,6 +60,8 @@ final class UpdateRunTest extends TestCase
 
     private FakeRepository $repository;
 
+    private FakeUpdateMode $mode;
+
     private FakeInstallation $installation;
 
     private FakeBackup $backup;
@@ -73,6 +82,7 @@ final class UpdateRunTest extends TestCase
         $this->clock = new FrozenClock();
         $this->updates = new InMemoryUpdates();
         $this->repository = new FakeRepository();
+        $this->mode = new FakeUpdateMode();
         $this->installation = new FakeInstallation($this->directory->path.'/kcms/releases/0.1.0');
         $this->backup = new FakeBackup();
         $this->migrations = new FakeMigrations();
@@ -245,6 +255,7 @@ final class UpdateRunTest extends TestCase
         (void) $this->runner()->run(static fn (): bool => true);
 
         self::assertSame('migrate: The core migrations failed: MigrationFailed.', $this->updates->get($update->id)->lastError);
+        self::assertSame(['failedStep' => 'migrate', 'failedAt' => $this->clock->now()->format(\DateTimeInterface::ATOM)], $this->updates->get($update->id)->progress);
         self::assertSame(['take', 'restore'], $this->backup->events);
         self::assertSame(['pause', 'unpause'], $this->installation->events);
         self::assertSame('0.1.0', $this->installation->release);
@@ -378,6 +389,108 @@ final class UpdateRunTest extends TestCase
         self::assertFalse($this->runner()->run(static fn (): bool => true));
     }
 
+    public function testInManualModeAFoundUpdateWaits(): void
+    {
+        $this->mode->mode = UpdateMode::Manual;
+        $update = $this->coreUpdate();
+
+        self::assertFalse($this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    #[DataProvider('modes')]
+    public function testARequestedUpdateStartsInEitherMode(ReadUpdateModeFailure|UpdateMode $mode): void
+    {
+        $this->mode->mode = $mode;
+        $update = $this->coreUpdate();
+        self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+
+        self::assertTrue($this->runner()->run(static fn (): bool => true));
+
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
+    }
+
+    /**
+     * @return iterable<string, array{ReadUpdateModeFailure|UpdateMode}>
+     */
+    public static function modes(): iterable
+    {
+        yield 'automatic' => [UpdateMode::Automatic];
+
+        yield 'manual' => [UpdateMode::Manual];
+
+        yield 'unreadable' => [ReadUpdateModeFailure::FileInvalid];
+    }
+
+    public function testARequestedUpdateWithoutTimeForAStepAsksToRunAgain(): void
+    {
+        $update = $this->coreUpdate();
+        self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+
+        $job = new UpdateRunJob(fn (): UpdateRunner => $this->runner(), new NullLogger());
+        self::assertSame(JobResult::MoreWork, $job->run(TimeBudget::of($this->clock, UpdateRunJob::MIN_STEP_SECONDS - 0.5)));
+        self::assertSame(UpdateStep::Download, $this->updates->get($update->id)->step);
+
+        self::assertSame(JobResult::MoreWork, $job->run(TimeBudget::of($this->clock, UpdateRunJob::MIN_STEP_SECONDS)));
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
+    }
+
+    public function testAnUnreadableModeStartsNoUpdateAndFailsTheRun(): void
+    {
+        $this->mode->mode = ReadUpdateModeFailure::FileUnreadable;
+        $update = $this->coreUpdate();
+
+        self::assertSame(RunUpdatesFailure::ModeUnreadable, $this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    public function testInManualModeARunningUpdateGoesOn(): void
+    {
+        $update = $this->coreUpdate();
+        $steps = 0;
+        (void) $this->runner()->run(static function () use (&$steps): bool {
+            return ++$steps <= 1;
+        });
+        $this->mode->mode = UpdateMode::Manual;
+
+        self::assertTrue($this->runner()->run(static fn (): bool => true));
+
+        self::assertSame(UpdateStatus::Verifying, $this->updates->get($update->id)->status);
+    }
+
+    public function testARequestIgnoresTheRetryTimeAndGivesOneAttempt(): void
+    {
+        $this->mode->mode = UpdateMode::Manual;
+        $update = $this->coreUpdate(tamper: true);
+
+        foreach ([UpdateStatus::Pending, UpdateStatus::Pending, UpdateStatus::Abandoned, UpdateStatus::Abandoned] as $attempt => $status) {
+            self::assertTrue($this->updates->request($update->id, $this->clock->now()));
+            (void) $this->runner()->run(static fn (): bool => true);
+            $failed = $this->updates->get($update->id);
+            self::assertSame([$status, $attempt + 1], [$failed->status, $failed->attempts]);
+
+            self::assertFalse($this->runner()->run(static fn (): bool => true), 'It waits for the next request.');
+            $this->clock->advance(UpdateRecovery::RETRY_DELAY_SECONDS);
+            self::assertFalse($this->runner()->run(static fn (): bool => true), 'Also after the retry time.');
+        }
+    }
+
+    public function testARequestDuringTheCheckWinsAgainstANewerVersion(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 1);
+        [$requested] = self::found($check);
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.2')], 2);
+        $this->updates->meanwhile = fn (): mixed => $this->updates->request($requested->id, $this->clock->now());
+
+        self::assertSame([], self::found($check));
+        self::assertSame(UpdateStatus::Requested, $this->updates->get($requested->id)->status);
+        self::assertSame([], self::found($check), 'Later checks leave the requested update alone as well.');
+        self::assertSame([$requested->id], array_keys($this->updates->updates));
+    }
+
     public function testTheDevelopmentReleaseIsNeverReplaced(): void
     {
         $this->installation->development = true;
@@ -420,6 +533,35 @@ final class UpdateRunTest extends TestCase
         $open = $this->updates->open();
         self::assertIsArray($open);
         self::assertCount(1, $open);
+    }
+
+    public function testAnUpdateForANewerPhpVersionIsNotStarted(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1', '>=99')], 1);
+        [$update] = self::found($check);
+
+        self::assertFalse($this->runner()->run(static fn (): bool => true));
+
+        self::assertEquals($update, $this->updates->get($update->id));
+    }
+
+    public function testASupersededVersionThatIsSelectedAgainIsReopened(): void
+    {
+        $check = $this->check();
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 1);
+        [$first] = self::found($check);
+        $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1'), self::entry(PackageType::Core, 'kcms-core', '0.1.2')], 2);
+        [$second] = self::found($check);
+        // Version 0.1.2 is withdrawn, and 0.1.1 was packed again.
+        $this->signIndex([[...self::entry(PackageType::Core, 'kcms-core', '0.1.1'), 'size' => 2]], 3);
+
+        [$reopened] = self::found($check);
+
+        self::assertSame($first->id, $reopened->id);
+        self::assertSame([UpdateStatus::Pending, 0, 2], [$reopened->status, $reopened->attempts, $reopened->entry->size]);
+        self::assertSame(UpdateStatus::Superseded, $this->updates->get($second->id)->status);
+        self::assertSame([], self::found($check), 'The reopened update is known.');
     }
 
     public function testARejectedIndexIsRecordedWithoutUpdates(): void
@@ -515,9 +657,9 @@ final class UpdateRunTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function entry(PackageType $type, string $id, string $version): array
+    private static function entry(PackageType $type, string $id, string $version, string $php = '>=8.5'): array
     {
-        return ['id' => $id, 'type' => $type->value, 'version' => $version, 'requires' => ['php' => '>=8.5'], 'location' => "packages/{$id}/{$id}-{$version}.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)];
+        return ['id' => $id, 'type' => $type->value, 'version' => $version, 'requires' => ['php' => $php], 'location' => "packages/{$id}/{$id}-{$version}.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)];
     }
 
     /**
@@ -546,6 +688,7 @@ final class UpdateRunTest extends TestCase
         return new UpdateRunner(
             $this->updates,
             $this->repository,
+            $this->mode,
             $this->repository,
             $this->workspace(),
             $this->installation,

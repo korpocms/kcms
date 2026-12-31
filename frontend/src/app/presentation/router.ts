@@ -33,8 +33,6 @@ import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
   ManageDistributionListsRoute,
-  ManageHealthRoute,
-  ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -46,6 +44,7 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { validateGlobalSearch } from "./global-search";
+import { systemStartPath } from "./navigation";
 import { NotFoundRoute } from "./not-found-route";
 import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
@@ -55,6 +54,11 @@ import { validateSemesterSearch } from "./semester-origin";
 import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
+import {
+  SystemHealthRoute,
+  SystemLogRoute,
+  SystemUpdatesRoute,
+} from "./system-routes";
 import type { TransferNoticeStore } from "./transfer-notice";
 
 /**
@@ -95,6 +99,8 @@ export type AppUser = {
   readonly readsHealth: boolean;
   /** Whether they may change the worker limit: system.health.manage. */
   readonly managesHealth: boolean;
+  /** Whether they may see the Updates page: packages.updates.manage. */
+  readonly managesUpdates: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
   /** Whether they may see the Verteiler: distributionLists.view. */
@@ -111,6 +117,16 @@ export type AppUser = {
   readonly seesPhotos: boolean;
   /** Whether they may see the Korporationsverzeichnis: organizations.view. */
   readonly seesOrganizations: boolean;
+  /**
+   * Whether they may see memberships in other associations, at least
+   * their own: affiliations.own.view.
+   */
+  readonly seesAffiliations: boolean;
+  /**
+   * Whether they may see the memberships of every member in other
+   * associations: affiliations.all.view.
+   */
+  readonly seesAllAffiliations: boolean;
   /** Whether they may change the Korporationsverzeichnis: organizations.manage. */
   readonly managesOrganizations: boolean;
   /** Whether they may edit the public pages: website.edit. */
@@ -466,9 +482,8 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, registration requests, the technical
- * log, and the Health page (PRD 005, 006, 007, ADR 035, ADR 045). Its start page is the
- * member list.
+ * their Funktionsträger, organizations and registration requests (PRD
+ * 005, 006, 015). Its start page is the member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -544,31 +559,6 @@ const manageRegistrationsRoute = createRoute({
 });
 
 /**
- * The technical log (ADR 035). The API checks activity.log.read; the
- * navigation only hides the entry from users without it. The filter is
- * in the address, so a reload keeps it, going back restores the previous
- * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
- */
-const manageLogRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/log",
-  validateSearch: validateLogSearch,
-  component: ManageLogRoute,
-});
-
-/**
- * The Health page (ADR 045). The API checks system.health.read; the
- * navigation only hides the entry from users without it. The range is in
- * the address as ?range=…, so a reload keeps it.
- */
-const manageHealthRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/health",
-  validateSearch: validateHealthSearch,
-  component: ManageHealthRoute,
-});
-
-/**
  * The configuration of what is set up once: statuses, Funktionen,
  * Verbindlichkeiten, accounts, and the settings of the installation. Its
  * start page is the statuses.
@@ -620,6 +610,64 @@ const configurationGeneralRoute = createRoute({
   component: ConfigurationGeneralRoute,
 });
 
+/**
+ * The upkeep of the installation itself: the technical log, the Health
+ * page, and the updates (ADR 035, ADR 045, PRD 003). Its start page is the first one the user may
+ * open; for a user who may open none, the address answers as a missing
+ * one.
+ */
+const systemRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/system",
+});
+
+const systemIndexRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/",
+  beforeLoad: ({ context }) => {
+    const start = systemStartPath(context.user);
+    if (start === undefined) {
+      throw notFound();
+    }
+    throw redirect({ to: start, replace: true });
+  },
+});
+
+/**
+ * The technical log (ADR 035). The API checks activity.log.read; the
+ * navigation only hides the entry from users without it. The filter is
+ * in the address, so a reload keeps it, going back restores the previous
+ * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
+ */
+const systemLogRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/log",
+  validateSearch: validateLogSearch,
+  component: SystemLogRoute,
+});
+
+/**
+ * The Health page (ADR 045). The API checks system.health.read; the
+ * navigation only hides the entry from users without it. The range is in
+ * the address as ?range=…, so a reload keeps it.
+ */
+const systemHealthRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/health",
+  validateSearch: validateHealthSearch,
+  component: SystemHealthRoute,
+});
+
+/**
+ * The Updates page (PRD 003). The API checks packages.updates.manage; the
+ * navigation only hides the entry from users without it.
+ */
+const systemUpdatesRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/updates",
+  component: SystemUpdatesRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -658,8 +706,6 @@ const routeTree = rootRoute.addChildren([
       manageOrganizationColoursRoute,
       manageDistributionListsRoute,
       manageRegistrationsRoute,
-      manageLogRoute,
-      manageHealthRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,
@@ -668,6 +714,12 @@ const routeTree = rootRoute.addChildren([
       configurationObligationsRoute,
       configurationUsersRoute,
       configurationGeneralRoute,
+    ]),
+    systemRoute.addChildren([
+      systemIndexRoute,
+      systemLogRoute,
+      systemHealthRoute,
+      systemUpdatesRoute,
     ]),
   ]),
 ]);

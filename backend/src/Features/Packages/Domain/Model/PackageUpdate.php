@@ -19,6 +19,7 @@ final readonly class PackageUpdate
 
     /**
      * @param array<string, string> $progress
+     * @param \DateTimeImmutable    $changedAt when the update was last saved
      */
     public function __construct(
         public string $id,
@@ -33,11 +34,21 @@ final readonly class PackageUpdate
         public ?\DateTimeImmutable $stepStartedAt,
         public ?\DateTimeImmutable $retryAt,
         public \DateTimeImmutable $createdAt,
+        public \DateTimeImmutable $changedAt,
     ) {}
 
     public static function found(string $id, UpdateCandidate $candidate, \DateTimeImmutable $now): self
     {
-        return new self($id, $candidate->entry, $candidate->installed->version, $candidate->installed->sourceId, UpdateStatus::Pending, UpdateStep::Download, 0, null, [], null, null, $now);
+        return new self($id, $candidate->entry, $candidate->installed->version, $candidate->installed->sourceId, UpdateStatus::Pending, UpdateStep::Download, 0, null, [], null, null, $now, $now);
+    }
+
+    /**
+     * The superseded update as found again: from the start, with every
+     * attempt left and what the index and the installation say now.
+     */
+    public function reopened(UpdateCandidate $candidate, \DateTimeImmutable $now): self
+    {
+        return new self($this->id, $candidate->entry, $candidate->installed->version, $candidate->installed->sourceId, UpdateStatus::Pending, UpdateStep::Download, 0, null, [], null, null, $this->createdAt, $now);
     }
 
     public function packageId(): string
@@ -89,8 +100,10 @@ final readonly class PackageUpdate
     /**
      * The update after a failed attempt: pending again from the start with
      * the given retry time, or abandoned after the last allowed attempt.
+     *
+     * @param array<string, string> $progress replaces the saved progress
      */
-    public function failed(string $error, \DateTimeImmutable $retryAt): self
+    public function failed(string $error, \DateTimeImmutable $retryAt, array $progress): self
     {
         $attempts = $this->attempts + 1;
 
@@ -103,10 +116,11 @@ final readonly class PackageUpdate
             UpdateStep::Download,
             $attempts,
             mb_substr($error, 0, 1024),
-            [],
+            $progress,
             null,
             $retryAt,
             $this->createdAt,
+            $this->changedAt,
         );
     }
 
@@ -133,6 +147,7 @@ final readonly class PackageUpdate
             $clearStepStartedAt ? null : ($stepStartedAt ?? $this->stepStartedAt),
             $this->retryAt,
             $this->createdAt,
+            $this->changedAt,
         );
     }
 }

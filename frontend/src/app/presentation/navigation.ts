@@ -4,6 +4,7 @@ import type {
   OmnisearchKind,
   ResultTarget,
 } from "../../features/omnisearch/presentation/entry/omnibox";
+import type { UpdatesAttention } from "../../features/packages/presentation/entry/use-updates-attention";
 import type {
   NavigationListGroup,
   NavigationListItem,
@@ -27,13 +28,21 @@ export type NavigationPath =
   | "/manage/organizations"
   | "/manage/distribution-lists"
   | "/manage/registrations"
-  | "/manage/log"
-  | "/manage/health"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
   | "/configuration/users"
-  | "/configuration/general";
+  | "/configuration/general"
+  | SystemPath;
+
+/** The pages of the system group, in the order of its entries. */
+const SYSTEM_PATHS = [
+  "/system/log",
+  "/system/health",
+  "/system/updates",
+] as const;
+
+type SystemPath = (typeof SYSTEM_PATHS)[number];
 
 /**
  * The permissions of the signed-in user that decide which pages the
@@ -52,6 +61,7 @@ export type NavigationUser = {
   readonly administersUsers: boolean;
   readonly readsTechnicalLog: boolean;
   readonly readsHealth: boolean;
+  readonly managesUpdates: boolean;
   readonly seesPhotos: boolean;
   readonly seesOrganizations: boolean;
   readonly managesOrganizations: boolean;
@@ -93,10 +103,12 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesEvents;
     case "/manage/registrations":
       return user.managesRegistrations;
-    case "/manage/log":
+    case "/system/log":
       return user.readsTechnicalLog;
-    case "/manage/health":
+    case "/system/health":
       return user.readsHealth;
+    case "/system/updates":
+      return user.managesUpdates;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
     case "/configuration/positions":
@@ -106,6 +118,14 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/configuration/general":
       return Object.values(user.configures).includes(true);
   }
+}
+
+/**
+ * The page /app/system leads to: the first of the group the user may
+ * open, or undefined when they may open none.
+ */
+export function systemStartPath(user: NavigationUser): SystemPath | undefined {
+  return SYSTEM_PATHS.find((path) => showsPage(user, path));
 }
 
 /** The address of the app's start page. */
@@ -179,8 +199,15 @@ export function technicalLogHref(correlation: string): string {
     minLevel: "debug",
     range: "all",
   });
-  return `/app/manage/log?${search.toString()}`;
+  return `/app/system/log?${search.toString()}`;
 }
+
+/**
+ * The address of every stored entry of the updates in the technical log,
+ * from the start of an update to its end.
+ */
+export const updatesLogHref =
+  "/app/system/log?channel=packages&minLevel=info&range=all";
 
 /** The address of the page of a Chargiertermin. */
 export function chargierenDateHref(slug: string): string {
@@ -289,23 +316,53 @@ export function withBadge<
     : { ...item, badge: count, badgeLabel: badgeLabel(count) };
 }
 
-/** The menu button's name while requests are open; undefined otherwise. */
+/** The texts of an update that needs an administrator, by why it does. */
+type UpdateLabels = Readonly<Record<UpdatesAttention["kind"], string>>;
+
+/** The entry with a badge while an update needs an administrator. */
+function withUpdateBadge<
+  Entry extends NavigationListItem | NavigationListGroup,
+>(
+  item: Entry,
+  update: UpdatesAttention | undefined,
+  labels: UpdateLabels,
+): Entry {
+  return update === undefined
+    ? item
+    : withBadge(item, 1, () => labels[update.kind]);
+}
+
+/**
+ * The menu button's name while requests are open or an update needs an
+ * administrator, with each of them; undefined otherwise.
+ */
 export function menuBadgeLabel(
   openRegistrations: number | undefined,
-  label: (count: number) => string,
+  update: UpdatesAttention | undefined,
+  labels: {
+    readonly menuOpen: (open: readonly string[]) => string;
+    readonly openRegistrations: (count: number) => string;
+    readonly openUpdate: UpdateLabels;
+  },
 ): string | undefined {
-  return openRegistrations === undefined || openRegistrations === 0
-    ? undefined
-    : label(openRegistrations);
+  const open = [
+    ...(openRegistrations === undefined || openRegistrations === 0
+      ? []
+      : [labels.openRegistrations(openRegistrations)]),
+    ...(update === undefined ? [] : [labels.openUpdate[update.kind]]),
+  ];
+  return open.length === 0 ? undefined : labels.menuOpen(open);
 }
 
 /**
  * The entries of the app's navigation. isCurrent tells whether an app
  * path, or with includingSubpages a page below it, is the page shown now.
  * The management holds what changes every semester, the configuration
- * what is set up once; each is a group that opens below its entry.
+ * what is set up once, the system what keeps the installation running;
+ * each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. shows tells whether the
+ * management entry and the registrations show, update the one that needs
+ * an administrator, which the system entry and the updates show. shows tells whether the
  * user may use a page; a group without such a page is left out. The
  * entries at the top carry the icon of their area, the pages of a group
  * none. Every signed-in user sees the Dateiablage, which lists only
@@ -326,6 +383,8 @@ export function appNavigation(
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
+    readonly system: string;
+    readonly systemOpen: UpdateLabels;
   },
   manageLabels: {
     readonly members: string;
@@ -334,8 +393,6 @@ export function appNavigation(
     readonly distributionLists: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
-    readonly log: string;
-    readonly health: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -344,11 +401,18 @@ export function appNavigation(
     readonly users: string;
     readonly general: string;
   },
+  systemLabels: {
+    readonly log: string;
+    readonly health: string;
+    readonly updates: string;
+    readonly updatesOpen: UpdateLabels;
+  },
   isCurrent: (
     path: NavigationPath | SubpagePath,
     includingSubpages: boolean,
   ) => boolean,
   openRegistrations: number | undefined,
+  update: UpdatesAttention | undefined,
   shows: (path: NavigationPath) => boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem[] =>
@@ -363,8 +427,6 @@ export function appNavigation(
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),
-    ...page(manageLabels.log, "/manage/log"),
-    ...page(manageLabels.health, "/manage/health"),
   ];
   const configureItems = [
     ...page(configureLabels.general, "/configuration/general"),
@@ -372,6 +434,15 @@ export function appNavigation(
     ...page(configureLabels.statuses, "/configuration/statuses"),
     ...page(configureLabels.positions, "/configuration/positions"),
     ...page(configureLabels.obligations, "/configuration/obligations"),
+  ];
+  // The group gets no badge for a page it does not lead to.
+  const shownUpdate = shows("/system/updates") ? update : undefined;
+  const systemItems = [
+    ...page(systemLabels.log, "/system/log"),
+    ...page(systemLabels.health, "/system/health"),
+    ...page(systemLabels.updates, "/system/updates").map((item) =>
+      withUpdateBadge(item, shownUpdate, systemLabels.updatesOpen),
+    ),
   ];
   return [
     {
@@ -437,6 +508,19 @@ export function appNavigation(
             glyph: glyphs.sliders,
             items: configureItems,
           },
+        ]),
+    ...(systemItems.length === 0
+      ? []
+      : [
+          withUpdateBadge(
+            {
+              label: labels.system,
+              glyph: glyphs.server,
+              items: systemItems,
+            },
+            shownUpdate,
+            labels.systemOpen,
+          ),
         ]),
   ];
 }

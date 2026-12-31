@@ -57,3 +57,4 @@ technical choices and their consequences.
 - [014 — Verteiler](014_distribution_lists.md)
 - [015 — Korporationen](015_organizations.md)
 - [016 — Chargieren](016_chargieren.md)
+- [017 — Weitere Mitgliedschaften](017_affiliations.md)

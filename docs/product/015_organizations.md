@@ -61,7 +61,9 @@ An organization has:
 
 The page of an organization links to its mother, to the organization it
 merged into, and lists its daughters and the organizations merged into
-it.
+it. Those who may see the memberships of every member also see which own
+members belong to it
+([PRD 017](017_affiliations.md#the-organizations-page-lists-the-own-members)).
 
 ### The own Verbindung is in the register
 
@@ -154,8 +156,9 @@ and status. The type stands right before the name, so an entry reads
 still sorted by the name. A selected organization opens beside the list,
 as members do in "Mitglieder"; whoever manages the register adds,
 changes, and deletes organizations from there. An organization that other entries refer to, such as a
-Chargiertermin's host, a daughter, or an organization merged into it,
-cannot be deleted; its status records that it no longer exists.
+Chargiertermin's host, a daughter, an organization merged into it, or a
+member's membership (PRD 017), cannot be deleted; its status records that
+it no longer exists.
 
 ### Organizations are imported from a file
 
@@ -207,8 +210,9 @@ provided for download later.
 -   The register with the fields above, colours with
     their palette, three permissions, and the import from a file.
 -   Not included: Fuchsenfarben and Mützenfarben, contact persons as
-    members of KCMS, ready-made import files, and memberships of the own
-    members in other organizations.
+    members of KCMS, and ready-made import files.
+-   Memberships of the own members in other organizations are a feature of
+    their own ([PRD 017](017_affiliations.md)).
 
 ## Deferred to TDD
 

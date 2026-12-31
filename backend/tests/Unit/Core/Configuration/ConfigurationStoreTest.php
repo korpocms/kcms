@@ -108,10 +108,13 @@ final class ConfigurationStoreTest extends TestCase
     public function testDeleteRemovesTheFile(): void
     {
         $store = new ConfigurationStore($this->directory);
+        self::assertFalse($store->exists('cache'));
         self::assertNull($store->write('cache', ['generation' => 'a']));
+        self::assertTrue($store->exists('cache'));
 
         self::assertNull($store->delete('cache'));
 
+        self::assertFalse($store->exists('cache'));
         self::assertEquals(new ConfigurationLookup(null), $store->read('cache'));
     }
 

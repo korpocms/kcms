@@ -11,15 +11,15 @@ use Kcms\Core\Configuration\PublicApi\WriteConfigurationFailure;
 /**
  * The one timestamp that the due check of every request reads (ADR 033):
  * the time the next job is due, cached in tmp/scheduler.php of the data
- * directory with the fingerprint of the jobs it was computed for and the
- * time cron last ran. The job states in the database stay authoritative;
+ * directory with the fingerprint of the jobs it was computed for, the
+ * time cron last ran, and whether a job stopped with more work. The job states in the database stay authoritative;
  * a missing or unreadable file only makes work due.
  */
 final class DueFile
 {
     private const string NAME = 'scheduler';
 
-    /** @var null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int} */
+    /** @var null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int, moreWork: bool} */
     private ?array $cached = null;
 
     private bool $read = false;
@@ -27,7 +27,7 @@ final class DueFile
     public function __construct(private readonly ConfigurationStore $store) {}
 
     /**
-     * @return null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int}
+     * @return null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int, moreWork: bool}
      */
     public function read(): ?array
     {
@@ -40,9 +40,9 @@ final class DueFile
     }
 
     #[\NoDiscard]
-    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt): ?WriteDueFileFailure
+    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt, bool $moreWork = false): ?WriteDueFileFailure
     {
-        $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
+        $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt, 'moreWork' => $moreWork];
         $this->read = true;
 
         return match ($this->store->write(self::NAME, $this->cached)) {
@@ -55,7 +55,7 @@ final class DueFile
     }
 
     /**
-     * @return null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int}
+     * @return null|array{nextDueAt: int, jobs: string, cronSeenAt: null|int, moreWork: bool}
      */
     private function load(): ?array
     {
@@ -71,6 +71,6 @@ final class DueFile
             return null;
         }
 
-        return ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
+        return ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt, 'moreWork' => true === ($values['moreWork'] ?? null)];
     }
 }

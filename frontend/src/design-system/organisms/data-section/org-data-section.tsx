@@ -154,7 +154,7 @@ function rowValue(entry: DataSectionRow["value"]): ReactNode {
   if (isRecord(entry)) {
     return (
       <div className={marked}>
-        <div className={mark}>{recordMark(entry.mark)}</div>
+        {recordMark(entry.mark)}
         {entry.href === undefined ? (
           <AtomText text={entry.name} font="body" />
         ) : (
@@ -178,7 +178,16 @@ function rowValue(entry: DataSectionRow["value"]): ReactNode {
   );
 }
 
-function recordMark(entry: DataSectionRecord["mark"]): ReactNode {
+/**
+ * The mark of a record in its place before the name, which every mark
+ * takes up alike, so the names of several records line up. For the
+ * sections that show records.
+ */
+export function recordMark(entry: DataSectionRecord["mark"]): ReactElement {
+  return <div className={mark}>{markContent(entry)}</div>;
+}
+
+function markContent(entry: DataSectionRecord["mark"]): ReactNode {
   switch (entry.kind) {
     case "band":
       return (

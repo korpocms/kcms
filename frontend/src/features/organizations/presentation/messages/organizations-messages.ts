@@ -175,7 +175,7 @@ export const organizationsMessages = defineCatalog({
         colours:
           "Das ging nicht: Die gespeicherten Farben passen nicht mehr zur Farbpalette.",
         stillReferenced:
-          "Löschen ging nicht: Andere Einträge verweisen auf sie, etwa als Mutter, als Ziel einer Fusion oder als Gastgeber eines Termins. Setze stattdessen ihren Status.",
+          "Löschen ging nicht: Andere Einträge verweisen auf sie, etwa als Mutter, als Ziel einer Fusion, als Gastgeber eines Termins oder in den weiteren Mitgliedschaften eines Mitglieds. Setze stattdessen ihren Status.",
         failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       },
     },

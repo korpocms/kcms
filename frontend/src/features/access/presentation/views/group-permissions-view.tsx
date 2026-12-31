@@ -217,6 +217,7 @@ function sourceName(source: string, messages: Messages): string {
     case "registration":
     case "kartellverband":
     case "bierfamilie":
+    case "affiliations":
     case "notfallkontakte":
     case "photos":
     case "circulars":

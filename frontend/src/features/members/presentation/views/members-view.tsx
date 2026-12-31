@@ -347,6 +347,8 @@ type Props = {
   state: MembersState;
   /** The address of a member's profile page. */
   profileHref: (memberId: string) => string;
+  /** The sections of other features for a member, below the data record. */
+  sections: (memberId: string) => ReactNode;
   onSelect: (id: string) => void;
   onDetailClose: () => void;
   /** The query as typed; the address keeps it. */
@@ -758,6 +760,7 @@ function detail(props: Props, messages: Messages): ReactNode {
             }}
           />
           {fieldGroups(state.detail.fieldGroups, props, messages)}
+          {props.sections(state.detail.id)}
         </>
       );
     }

@@ -3,6 +3,7 @@ import { BierfamilieProfileSection } from "../../features/bierfamilie/presentati
 import { KvProfileSection } from "../../features/kartellverband/presentation/entry/kv-profile-section";
 import { ProfileScreen } from "../../features/members/presentation/entry/profile-screen";
 import { NotfallkontakteProfileSection } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-profile-section";
+import { MemberAffiliations } from "./member-affiliations";
 import { profileHref } from "./navigation";
 import { useProfileExtras } from "./use-profile-extras";
 
@@ -25,6 +26,7 @@ export function MemberProfile(props: {
       sections={(id) => (
         <>
           <BierfamilieProfileSection memberId={id} profileHref={profileHref} />
+          <MemberAffiliations memberId={id} />
           <KvProfileSection memberId={id} />
           <NotfallkontakteProfileSection memberId={id} />
         </>

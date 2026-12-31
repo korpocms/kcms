@@ -1,3 +1,4 @@
+import { RequestPriority } from "../../../core/network/public-api/request-options";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   HealthReport,
@@ -32,6 +33,18 @@ const FIELDS = [
 
 /** Sent once, and the answer waits for the mail server. */
 const ONE_MAIL = { retries: 0, timeoutSeconds: 30 };
+
+/**
+ * Never repeated, as the caller ticks again anyway. The answer comes after
+ * a run, which may start its last step at the end of its 20 seconds. The
+ * requests of the page go first.
+ */
+const TICK = {
+  retries: 0,
+  timeoutSeconds: 45,
+  priority: RequestPriority.Background,
+  returnsUpdatePause: true,
+};
 
 /**
  * The SystemGateway on the System operations of the API (ADR 031). A
@@ -103,6 +116,10 @@ export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
       return result.kind === "success"
         ? { kind: "success", data: reportOf(result.data) }
         : result;
+    },
+    tick() {
+      const body: Body<"v1/system.tick"> = {};
+      return rpc.call("v1/system.tick", body, TICK);
     },
     async saveWorkerLimit(workerLimit): Promise<WorkerLimitSaveOutcome> {
       const body: Body<"v1/system.health.workerLimit.save"> = { workerLimit };

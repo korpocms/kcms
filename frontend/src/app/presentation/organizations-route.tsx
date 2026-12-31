@@ -4,11 +4,12 @@ import {
   useParams,
   useSearch,
 } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { OrganizationMembersSection } from "../../features/affiliations/presentation/entry/organization-members-section";
 import { VisitsSection } from "../../features/chargieren/presentation/entry/visits-section";
 import { DirectoryScreen } from "../../features/organizations/presentation/entry/directory-screen";
 import { OrganizationPageScreen } from "../../features/organizations/presentation/entry/organization-page-screen";
-import { chargierenDateHref } from "./navigation";
+import { chargierenDateHref, profileHref } from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
@@ -44,8 +45,8 @@ export function OrganizationsRoute(): ReactElement {
 /**
  * The page of one organization at /app/organizations/<slug>. Its back
  * button leads to the Korporationsverzeichnis, whose menu entry stays
- * current on the page. Who may see Chargiertermine also sees those the
- * organization hosts.
+ * current on the page. Who may see the memberships of every member also
+ * sees who belongs to it, and who may see Chargiertermine those it hosts.
  */
 export function OrganizationRoute(): ReactElement {
   const { slug } = useParams({ from: "/shell/organizations/$slug" });
@@ -58,14 +59,37 @@ export function OrganizationRoute(): ReactElement {
       onBack={() => {
         void navigate({ to: "/organizations" });
       }}
-      sections={(id) => {
-        switch (user.seesChargieren) {
-          case false:
-            return null;
-          case true:
-            return <VisitsSection hostId={id} dateHref={chargierenDateHref} />;
-        }
-      }}
+      sections={(id) => (
+        <>
+          {members(user.seesAllAffiliations, id)}
+          {visits(user.seesChargieren, id)}
+        </>
+      )}
     />
   );
+}
+
+/** Loads nothing for a user who may not see who belongs to it. */
+function members(isSeen: boolean, organizationId: string): ReactNode {
+  switch (isSeen) {
+    case false:
+      return null;
+    case true:
+      return (
+        <OrganizationMembersSection
+          organizationId={organizationId}
+          profileHref={profileHref}
+        />
+      );
+  }
+}
+
+/** Loads nothing for a user who may not see Chargiertermine. */
+function visits(isSeen: boolean, hostId: string): ReactNode {
+  switch (isSeen) {
+    case false:
+      return null;
+    case true:
+      return <VisitsSection hostId={hostId} dateHref={chargierenDateHref} />;
+  }
 }

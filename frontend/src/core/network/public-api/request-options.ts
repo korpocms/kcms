@@ -23,6 +23,11 @@ export type CallOptions = {
   readonly timeoutSeconds?: number;
   /** A RequestPriority, Default unless set. */
   readonly priority?: number;
+  /**
+   * Returns the 503 of an update pause at once instead of waiting for its
+   * end, for a page that shows how the update goes (ADR 018).
+   */
+  readonly returnsUpdatePause?: boolean;
 };
 
 /** How one upload or download differs from the usual. */

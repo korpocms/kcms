@@ -10,6 +10,9 @@ import { ActivityPermission } from "../../features/activity/domain/public-api/ac
 import { ActivityFacadeProvider } from "../../features/activity/presentation/entry/activity-facade-context";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
+import { createAffiliationsFacade } from "../../features/affiliations/domain/public-api/affiliations-facade";
+import { AffiliationsPermission } from "../../features/affiliations/domain/public-api/affiliations-permission";
+import { AffiliationsFacadeProvider } from "../../features/affiliations/presentation/entry/affiliations-facade-context";
 import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
 import { AssociationPermission } from "../../features/association/domain/public-api/association-permission";
 import { AssociationFacadeProvider } from "../../features/association/presentation/entry/association-facade-context";
@@ -49,6 +52,9 @@ import { KartellverbandFacadeProvider } from "../../features/kartellverband/pres
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
+import { createPackagesFacade } from "../../features/packages/domain/public-api/packages-facade";
+import { PackagesPermission } from "../../features/packages/domain/public-api/packages-permission";
+import { PackagesFacadeProvider } from "../../features/packages/presentation/entry/packages-facade-context";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createOmnisearchFacade } from "../../features/omnisearch/domain/public-api/omnisearch-facade";
 import { OmnisearchFacadeProvider } from "../../features/omnisearch/presentation/entry/omnisearch-facade-context";
@@ -79,6 +85,7 @@ export function composeApp(): ReactElement {
   const membersFacade = createMembersFacade(network.rpc);
   const kartellverbandFacade = createKartellverbandFacade(network.rpc);
   const bierfamilieFacade = createBierfamilieFacade(network.rpc);
+  const affiliationsFacade = createAffiliationsFacade(network.rpc);
   const notfallkontakteFacade = createNotfallkontakteFacade(network.rpc);
   const semestersFacade = createSemestersFacade(network.rpc);
   const registrationFacade = createRegistrationFacade(network.rpc);
@@ -90,6 +97,7 @@ export function composeApp(): ReactElement {
   const websiteFacade = createWebsiteFacade(network.rpc);
   const photosFacade = createPhotosFacade(network.rpc);
   const systemFacade = createSystemFacade(network.rpc);
+  const packagesFacade = createPackagesFacade(network.rpc);
   const associationFacade = createAssociationFacade(network.rpc);
   const activityFacade = createActivityFacade(network.rpc, network.files);
   const circularsFacade = createCircularsFacade(network.rpc);
@@ -147,6 +155,9 @@ export function composeApp(): ReactElement {
             managesHealth: session.permissions.includes(
               SystemPermission.ManageHealth,
             ),
+            managesUpdates: session.permissions.includes(
+              PackagesPermission.ManageUpdates,
+            ),
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
             ),
@@ -170,6 +181,12 @@ export function composeApp(): ReactElement {
             ),
             seesOrganizations: session.permissions.includes(
               OrganizationsPermission.View,
+            ),
+            seesAffiliations: session.permissions.includes(
+              AffiliationsPermission.OwnView,
+            ),
+            seesAllAffiliations: session.permissions.includes(
+              AffiliationsPermission.AllView,
             ),
             managesOrganizations: session.permissions.includes(
               OrganizationsPermission.Manage,
@@ -222,41 +239,51 @@ export function composeApp(): ReactElement {
                         >
                           <BirthdaysFacadeProvider facade={birthdaysFacade}>
                             <SystemFacadeProvider facade={systemFacade}>
-                              <AssociationFacadeProvider
-                                facade={associationFacade}
-                              >
-                                <ActivityFacadeProvider facade={activityFacade}>
-                                  <CircularsFacadeProvider
-                                    facade={circularsFacade}
+                              <PackagesFacadeProvider facade={packagesFacade}>
+                                <AssociationFacadeProvider
+                                  facade={associationFacade}
+                                >
+                                  <ActivityFacadeProvider
+                                    facade={activityFacade}
                                   >
-                                    <OmnisearchFacadeProvider
-                                      facade={omnisearchFacade}
+                                    <CircularsFacadeProvider
+                                      facade={circularsFacade}
                                     >
-                                      <WebsiteFacadeProvider
-                                        facade={websiteFacade}
+                                      <OmnisearchFacadeProvider
+                                        facade={omnisearchFacade}
                                       >
-                                        <OrganizationsFacadeProvider
-                                          facade={organizationsFacade}
+                                        <WebsiteFacadeProvider
+                                          facade={websiteFacade}
                                         >
-                                          <ChargierenFacadeProvider
-                                            facade={chargierenFacade}
+                                          <OrganizationsFacadeProvider
+                                            facade={organizationsFacade}
                                           >
-                                            <DistributionListsFacadeProvider
-                                              facade={distributionListsFacade}
+                                            <ChargierenFacadeProvider
+                                              facade={chargierenFacade}
                                             >
-                                              <App
-                                                router={router}
-                                                readCache={readCache}
-                                                colorScheme={colorScheme}
-                                              />
-                                            </DistributionListsFacadeProvider>
-                                          </ChargierenFacadeProvider>
-                                        </OrganizationsFacadeProvider>
-                                      </WebsiteFacadeProvider>
-                                    </OmnisearchFacadeProvider>
-                                  </CircularsFacadeProvider>
-                                </ActivityFacadeProvider>
-                              </AssociationFacadeProvider>
+                                              <AffiliationsFacadeProvider
+                                                facade={affiliationsFacade}
+                                              >
+                                                <DistributionListsFacadeProvider
+                                                  facade={
+                                                    distributionListsFacade
+                                                  }
+                                                >
+                                                  <App
+                                                    router={router}
+                                                    readCache={readCache}
+                                                    colorScheme={colorScheme}
+                                                  />
+                                                </DistributionListsFacadeProvider>
+                                              </AffiliationsFacadeProvider>
+                                            </ChargierenFacadeProvider>
+                                          </OrganizationsFacadeProvider>
+                                        </WebsiteFacadeProvider>
+                                      </OmnisearchFacadeProvider>
+                                    </CircularsFacadeProvider>
+                                  </ActivityFacadeProvider>
+                                </AssociationFacadeProvider>
+                              </PackagesFacadeProvider>
                             </SystemFacadeProvider>
                           </BirthdaysFacadeProvider>
                         </NotfallkontakteFacadeProvider>
