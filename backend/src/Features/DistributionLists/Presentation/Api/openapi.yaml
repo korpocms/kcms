@@ -1,0 +1,307 @@
+# Operations and business error codes of the DistributionLists feature: the
+# Verteiler and their rules (PRD 014).
+paths:
+  /v1/distributionLists.list:
+    post:
+      operationId: v1/distributionLists.list
+      summary: List the distribution lists.
+      description: >-
+        Every list with how many current members are on it, also hidden ones, ordered by name. Needs distributionLists.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListsRequest"
+      responses:
+        "200":
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListsOverview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+  /v1/distributionLists.get:
+    post:
+      operationId: v1/distributionLists.get
+      summary: Get a distribution list with its rules.
+      description: >-
+        The list with its rule for every member status, in the configured order. Needs distributionLists.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListReference"
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownList: no list has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.save:
+    post:
+      operationId: v1/distributionLists.save
+      summary: Create or change a distribution list.
+      description: >-
+        Creates a list when id is null, otherwise replaces its fields and rules; the choices of its members and those added by hand stay. The name and the description are trimmed, and an empty description is none. A status left out gets the rule never, and a rule for an unknown status is ignored. Needs distributionLists.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListInput"
+      responses:
+        "200":
+          description: The saved list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownList: no list has the ID. NameEmpty: the name is blank. NameTaken: another list has the name, ignoring case.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/distributionLists.delete:
+    post:
+      operationId: v1/distributionLists.delete
+      summary: Delete a distribution list.
+      description: >-
+        Deletes the list with its rules, the choices of its members, and who was added by hand. Needs distributionLists.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DistributionListReference"
+      responses:
+        "200":
+          description: The list is deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionListsDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DistributionListsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            DistributionListsErrorCode UnknownList: no list has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    DistributionListsForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    DistributionListsErrorCode:
+      type: integer
+      description: The business error codes of the DistributionLists feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - UnknownList
+        - NameEmpty
+        - NameTaken
+    DistributionListsRequest:
+      type: object
+      description: The list operation takes no input.
+      additionalProperties: false
+    DistributionListsDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
+    DistributionListReference:
+      type: object
+      description: Names a distribution list.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    DistributionListInput:
+      type: object
+      description: The distribution list to create or change.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+          description: The list to change, or null for a new one.
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: One line that tells members what the list means.
+        hidden:
+          type: boolean
+          description: Whether the list is missing from the members' profiles.
+        statusRules:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            description: The rule for the members with a status.
+            properties:
+              statusId:
+                type: string
+                minLength: 1
+                maxLength: 36
+              rule:
+                type: string
+                enum:
+                  - always
+                  - opt_out
+                  - opt_in
+                  - by_hand
+                  - never
+            required:
+              - statusId
+              - rule
+            additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - hidden
+        - statusRules
+      additionalProperties: false
+    DistributionListsOverview:
+      type: object
+      description: Every distribution list.
+      properties:
+        lists:
+          type: array
+          description: The lists by name.
+          items:
+            $ref: "#/components/schemas/DistributionListSummary"
+      required:
+        - lists
+      additionalProperties: false
+    DistributionListSummary:
+      type: object
+      description: A distribution list with its number of members.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        hidden:
+          type: boolean
+          description: Whether the list is missing from the members' profiles.
+        memberCount:
+          type: integer
+          description: How many current members are on the list.
+      required:
+        - id
+        - name
+        - description
+        - hidden
+        - memberCount
+      additionalProperties: false
+    DistributionListDetails:
+      type: object
+      description: A distribution list with its rules.
+      properties:
+        list:
+          $ref: "#/components/schemas/DistributionListSummary"
+        statusRules:
+          type: array
+          description: The rule for every member status, in the configured order.
+          items:
+            $ref: "#/components/schemas/DistributionListStatusRule"
+      required:
+        - list
+        - statusRules
+      additionalProperties: false
+    DistributionListStatusRule:
+      type: object
+      description: The rule of a distribution list for the members with a status.
+      properties:
+        statusId:
+          type: string
+        name:
+          type: string
+          description: The name of the status.
+        rule:
+          type: string
+          description: >-
+            always: on the list. opt_out: on it unless the member left it.
+            opt_in: on it if the member joined it. by_hand: on it if someone
+            added them by hand. never: not on it.
+          enum:
+            - always
+            - opt_out
+            - opt_in
+            - by_hand
+            - never
+      required:
+        - statusId
+        - name
+        - rule
+      additionalProperties: false

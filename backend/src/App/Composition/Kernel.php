@@ -23,6 +23,7 @@ use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\ChargierenFeedEntries;
 use Kcms\App\Workflows\ChargierenMemberDeletion;
 use Kcms\App\Workflows\ChargierenOrganizationReferences;
+use Kcms\App\Workflows\DistributionListsStatusDeletion;
 use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
@@ -35,6 +36,7 @@ use Kcms\App\Workflows\MembersBirthdaysDirectory;
 use Kcms\App\Workflows\MembersChargierenDirectory;
 use Kcms\App\Workflows\MembersCircularAudience;
 use Kcms\App\Workflows\MembersCircularSender;
+use Kcms\App\Workflows\MembersDistributionListFacts;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
@@ -131,6 +133,9 @@ use Kcms\Features\Chargieren\Presentation\Api\ChargierenApiEntry;
 use Kcms\Features\Circulars\Domain\PublicApi\CircularsFacade;
 use Kcms\Features\Circulars\Domain\PublicApi\CircularsPermission;
 use Kcms\Features\Circulars\Presentation\Api\CircularsApiEntry;
+use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsFacade;
+use Kcms\Features\DistributionLists\Domain\PublicApi\DistributionListsPermission;
+use Kcms\Features\DistributionLists\Presentation\Api\DistributionListsApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\CalendarFailure;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
@@ -248,6 +253,8 @@ final class Kernel implements Entry
     private ?BierfamilieFacade $bierfamilie = null;
 
     private ?NotfallkontakteFacade $notfallkontakte = null;
+
+    private ?DistributionListsFacade $distributionLists = null;
 
     private ?SemestersFacade $semesters = null;
 
@@ -995,6 +1002,24 @@ final class Kernel implements Entry
     }
 
     /**
+     * The DistributionLists facade, or null while no database is
+     * configured. It gets the current members and the statuses from the
+     * Members feature.
+     */
+    public function distributionLists(): ?DistributionListsFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+
+        return null === $persistence || null === $members ? null : $this->distributionLists ??= new DistributionListsFacade(
+            $persistence,
+            $this->security(),
+            $this->log()->channel('distribution-lists'),
+            new MembersDistributionListFacts($members, $this->security()),
+        );
+    }
+
+    /**
      * The Members facade, or null while no database is configured.
      */
     public function members(): ?MembersFacade
@@ -1017,8 +1042,12 @@ final class Kernel implements Entry
                 // Lazy for the same reason.
                 new ChargierenMemberDeletion($this->lazyChargieren(), $this->security()),
             ],
-            // Lazy: building Files needs this facade for its person names and groups.
-            [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
+            [
+                // Lazy: building Files needs this facade for its person names and groups.
+                new FilesStatusDeletion($this->lazyFiles(), $this->security()),
+                // Lazy: building DistributionLists needs this facade for the members and statuses.
+                new DistributionListsStatusDeletion($this->lazyDistributionLists(), $this->security()),
+            ],
             // Lazy: building Bierfamilie needs this facade for its member directory.
             new BierfamilieContactRelations($this->lazyBierfamilie()),
         );
@@ -1421,7 +1450,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...ChargierenPermission::cases(), ...CircularsPermission::cases(), ...DistributionListsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...OrganizationsPermission::cases(), ...WebsitePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1431,7 +1460,7 @@ final class Kernel implements Entry
      */
     private function alwaysGrantedPermissions(): array
     {
-        return [...AccessPermission::alwaysGranted(), ...EventsPermission::alwaysGranted(), ...NotfallkontaktePermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
+        return [...AccessPermission::alwaysGranted(), ...DistributionListsPermission::alwaysGranted(), ...EventsPermission::alwaysGranted(), ...NotfallkontaktePermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
     }
 
     /**
@@ -1557,6 +1586,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(NotfallkontakteFacade::class)->newLazyProxy(
             fn (): NotfallkontakteFacade => $this->notfallkontakte() ?? throw new Unrecoverable('the Notfallkontakte facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The DistributionLists facade, created on first use: building it
+     * needs the Members facade, which needs it.
+     */
+    private function lazyDistributionLists(): DistributionListsFacade
+    {
+        return new \ReflectionClass(DistributionListsFacade::class)->newLazyProxy(
+            fn (): DistributionListsFacade => $this->distributionLists() ?? throw new Unrecoverable('the DistributionLists facade exists whenever the Members facade does: both need only the database'),
         );
     }
 
@@ -1808,6 +1848,10 @@ final class Kernel implements Entry
         $notfallkontakte = $installed ? $this->notfallkontakte() : null;
         if (null !== $notfallkontakte) {
             $entries[] = new NotfallkontakteApiEntry($notfallkontakte);
+        }
+        $distributionLists = $installed ? $this->distributionLists() : null;
+        if (null !== $distributionLists) {
+            $entries[] = new DistributionListsApiEntry($distributionLists);
         }
         $semesters = $installed ? $this->semesters() : null;
         if (null !== $semesters) {

@@ -18,6 +18,7 @@ const MEMBER: NavigationUser = {
   managesSemesters: false,
   managesEvents: false,
   sendsCirculars: false,
+  seesDistributionLists: false,
   managesRegistrations: false,
   managesGroupPermissions: false,
   managesUsers: false,
@@ -169,6 +170,25 @@ describe("appNavigation", () => {
       (path) => showsPage(user, path),
     ).map((entry) => entry.label);
 
+  const manageItems = (user: NavigationUser) =>
+    appNavigation(
+      labels.navigation,
+      labels.manage,
+      labels.configure,
+      () => false,
+      undefined,
+      (path) => showsPage(user, path),
+    ).flatMap((entry) =>
+      "items" in entry ? entry.items.map((item) => item.label) : [],
+    );
+
+  it("leads to the Verteiler in the management for those who may see them", () => {
+    expect(manageItems(BOARD)).not.toContain("Verteiler");
+    expect(manageItems({ ...MEMBER, seesDistributionLists: true })).toEqual([
+      "Verteiler",
+    ]);
+  });
+
   it("leads to the Korporationsverzeichnis after the Dateiablage for those who may see it", () => {
     expect(entries(MEMBER)).not.toContain("Korporationsverzeichnis");
     const shown = entries({ ...MEMBER, seesOrganizations: true });
@@ -178,17 +198,6 @@ describe("appNavigation", () => {
   });
 
   it("leads to the management of the Korporationen after the semesters for those who may manage them", () => {
-    const manageItems = (user: NavigationUser) =>
-      appNavigation(
-        labels.navigation,
-        labels.manage,
-        labels.configure,
-        () => false,
-        undefined,
-        (path) => showsPage(user, path),
-      ).flatMap((entry) =>
-        "items" in entry ? entry.items.map((item) => item.label) : [],
-      );
     expect(manageItems(BOARD)).not.toContain("Korporationen");
     const shown = manageItems({ ...BOARD, managesOrganizations: true });
     expect(shown.indexOf("Korporationen")).toBe(shown.indexOf("Semester") + 1);

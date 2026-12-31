@@ -220,6 +220,7 @@ function sourceName(source: string, messages: Messages): string {
     case "notfallkontakte":
     case "photos":
     case "circulars":
+    case "distributionLists":
     case "access":
       return messages.sources[source];
   }

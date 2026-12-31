@@ -25,6 +25,7 @@ export type NavigationPath =
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/organizations"
+  | "/manage/distribution-lists"
   | "/manage/registrations"
   | "/manage/log"
   | "/manage/health"
@@ -44,6 +45,7 @@ export type NavigationUser = {
   readonly managesSemesters: boolean;
   readonly managesEvents: boolean;
   readonly sendsCirculars: boolean;
+  readonly seesDistributionLists: boolean;
   readonly managesRegistrations: boolean;
   readonly managesGroupPermissions: boolean;
   readonly managesUsers: boolean;
@@ -85,6 +87,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesSemesters;
     case "/manage/organizations":
       return user.managesOrganizations;
+    case "/manage/distribution-lists":
+      return user.seesDistributionLists;
     case "/configuration/obligations":
       return user.managesEvents;
     case "/manage/registrations":
@@ -327,6 +331,7 @@ export function appNavigation(
     readonly members: string;
     readonly semesters: string;
     readonly organizations: string;
+    readonly distributionLists: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
     readonly log: string;
@@ -354,6 +359,7 @@ export function appNavigation(
     ...page(manageLabels.members, "/manage/members"),
     ...page(manageLabels.semesters, "/manage/semesters"),
     ...page(manageLabels.organizations, "/manage/organizations"),
+    ...page(manageLabels.distributionLists, "/manage/distribution-lists"),
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),

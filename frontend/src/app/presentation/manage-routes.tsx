@@ -18,6 +18,7 @@ import {
 } from "../../features/access/presentation/entry/group-permissions-section";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
+import { ManageListsScreen } from "../../features/distribution-lists/presentation/entry/manage-lists-screen";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
 import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
 import { ColoursScreen } from "../../features/organizations/presentation/entry/colours-screen";
@@ -188,6 +189,15 @@ export function ManageOrganizationColoursRoute(): ReactElement {
       }}
     />
   );
+}
+
+/**
+ * The Verteiler at /app/manage/distribution-lists, read-only for users who
+ * may not change them.
+ */
+export function ManageDistributionListsRoute(): ReactElement {
+  const { user } = shell.useRouteContext();
+  return <ManageListsScreen canManage={user.managesDistributionLists} />;
 }
 
 /**

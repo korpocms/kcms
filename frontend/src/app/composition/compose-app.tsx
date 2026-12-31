@@ -16,6 +16,9 @@ import { AssociationFacadeProvider } from "../../features/association/presentati
 import { createCircularsFacade } from "../../features/circulars/domain/public-api/circulars-facade";
 import { CircularsPermission } from "../../features/circulars/domain/public-api/circulars-permission";
 import { CircularsFacadeProvider } from "../../features/circulars/presentation/entry/circulars-facade-context";
+import { createDistributionListsFacade } from "../../features/distribution-lists/domain/public-api/distribution-lists-facade";
+import { DistributionListsPermission } from "../../features/distribution-lists/domain/public-api/distribution-lists-permission";
+import { DistributionListsFacadeProvider } from "../../features/distribution-lists/presentation/entry/distribution-lists-facade-context";
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
@@ -90,6 +93,7 @@ export function composeApp(): ReactElement {
   const associationFacade = createAssociationFacade(network.rpc);
   const activityFacade = createActivityFacade(network.rpc, network.files);
   const circularsFacade = createCircularsFacade(network.rpc);
+  const distributionListsFacade = createDistributionListsFacade(network.rpc);
   const omnisearchFacade = createOmnisearchFacade(network.rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const readCache = createReadCache();
@@ -145,6 +149,12 @@ export function composeApp(): ReactElement {
             ),
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
+            ),
+            seesDistributionLists: session.permissions.includes(
+              DistributionListsPermission.View,
+            ),
+            managesDistributionLists: session.permissions.includes(
+              DistributionListsPermission.Manage,
             ),
             syncsContacts: session.permissions.includes(
               MembersPermission.SyncContacts,
@@ -231,11 +241,15 @@ export function composeApp(): ReactElement {
                                           <ChargierenFacadeProvider
                                             facade={chargierenFacade}
                                           >
-                                            <App
-                                              router={router}
-                                              readCache={readCache}
-                                              colorScheme={colorScheme}
-                                            />
+                                            <DistributionListsFacadeProvider
+                                              facade={distributionListsFacade}
+                                            >
+                                              <App
+                                                router={router}
+                                                readCache={readCache}
+                                                colorScheme={colorScheme}
+                                              />
+                                            </DistributionListsFacadeProvider>
                                           </ChargierenFacadeProvider>
                                         </OrganizationsFacadeProvider>
                                       </WebsiteFacadeProvider>

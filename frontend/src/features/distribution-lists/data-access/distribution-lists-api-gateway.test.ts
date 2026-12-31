@@ -1,0 +1,141 @@
+import { describe, expect, it, vi } from "vitest";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type {
+  RequestFailure,
+  RequestResult,
+} from "../../../core/result/public-api/request-result";
+import { createDistributionListsApiGateway } from "./distribution-lists-api-gateway";
+
+function gatewayFor(result: RequestResult<unknown>) {
+  const call = vi.fn(async () => result);
+  return {
+    call,
+    gateway: createDistributionListsApiGateway({
+      call,
+    } as unknown as RpcClient),
+  };
+}
+
+const refused = (status: number, code: number | null): RequestFailure => ({
+  kind: "serverError",
+  status,
+  code,
+  title: "",
+  detail: "",
+  errors: [],
+  retryAfterSeconds: null,
+});
+
+const list = {
+  id: "l-1",
+  name: "Aktivenpost",
+  description: null,
+  hidden: false,
+  memberCount: 12,
+};
+const details = {
+  list,
+  statusRules: [{ statusId: "s-1", name: "Fux", rule: "always" as const }],
+};
+
+describe("reading the Verteiler", () => {
+  const { signal } = new AbortController();
+
+  it("lists them with their number of members", async () => {
+    const { call, gateway } = gatewayFor({
+      kind: "success",
+      data: { lists: [list] },
+    });
+    await expect(gateway.lists(signal)).resolves.toEqual({
+      kind: "success",
+      data: [list],
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/distributionLists.list",
+      {},
+      { signal },
+    );
+  });
+
+  it("gets one with its rules", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: details });
+    await expect(gateway.list("l-1", signal)).resolves.toEqual({
+      kind: "success",
+      data: details,
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/distributionLists.get",
+      { id: "l-1" },
+      { signal },
+    );
+  });
+
+  it("answers an unknown ID with no Verteiler and passes failures on", async () => {
+    await expect(
+      gatewayFor(refused(422, 1)).gateway.list("weg", signal),
+    ).resolves.toEqual({ kind: "success", data: null });
+    for (const failure of [refused(422, 2), refused(403, null)]) {
+      const { gateway } = gatewayFor(failure);
+      await expect(gateway.list("l-1", signal)).resolves.toBe(failure);
+      await expect(gateway.lists(signal)).resolves.toBe(failure);
+    }
+  });
+});
+
+describe("changing the Verteiler", () => {
+  const input = {
+    name: "Aktivenpost",
+    description: null,
+    hidden: false,
+    statusRules: details.statusRules,
+  };
+
+  it("saves the fields and rules once, without the names of the statuses", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: details });
+    await expect(gateway.save(null, input)).resolves.toEqual({
+      kind: "saved",
+      details,
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/distributionLists.save",
+      {
+        id: null,
+        name: "Aktivenpost",
+        description: null,
+        hidden: false,
+        statusRules: [{ statusId: "s-1", rule: "always" }],
+      },
+      { retries: 0 },
+    );
+  });
+
+  it("names each refusal of saving and passes other failures on", async () => {
+    for (const [code, kind] of [
+      [1, "unknown-list"],
+      [2, "name-empty"],
+      [3, "name-taken"],
+    ] as const) {
+      const { gateway } = gatewayFor(refused(422, code));
+      await expect(gateway.save("l-1", input)).resolves.toEqual({ kind });
+    }
+    for (const failure of [refused(422, 99), refused(400, null)]) {
+      const { gateway } = gatewayFor(failure);
+      await expect(gateway.save("l-1", input)).resolves.toBe(failure);
+    }
+  });
+
+  it("deletes a Verteiler, tells when it is gone, and passes failures on", async () => {
+    const { call, gateway } = gatewayFor({ kind: "success", data: {} });
+    await expect(gateway.delete("l-1")).resolves.toEqual({ kind: "deleted" });
+    expect(call).toHaveBeenCalledWith("v1/distributionLists.delete", {
+      id: "l-1",
+    });
+    await expect(
+      gatewayFor(refused(422, 1)).gateway.delete("l-1"),
+    ).resolves.toEqual({ kind: "unknown-list" });
+    const failure = refused(500, null);
+    await expect(gatewayFor(failure).gateway.delete("l-1")).resolves.toBe(
+      failure,
+    );
+  });
+});

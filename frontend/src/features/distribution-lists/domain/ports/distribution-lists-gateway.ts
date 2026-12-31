@@ -1,0 +1,29 @@
+import type { RequestResult } from "../../../../core/result/public-api/request-result";
+import type {
+  DeleteOutcome,
+  ListDetails,
+  ListInput,
+  ListSummary,
+  SaveOutcome,
+} from "../model/distribution-lists";
+
+/**
+ * The DistributionLists operations of the API, which the data access layer
+ * implements.
+ */
+export type DistributionListsGateway = {
+  /** Every Verteiler with its number of members, by name. */
+  lists(signal: AbortSignal): Promise<RequestResult<readonly ListSummary[]>>;
+  /** The Verteiler with its rules, or null if none has the ID. */
+  list(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<ListDetails | null>>;
+  /**
+   * Creates a Verteiler when the ID is null, otherwise replaces the fields
+   * and rules of the one with the ID.
+   */
+  save(id: string | null, list: ListInput): Promise<SaveOutcome>;
+  /** Deletes the Verteiler with its rules and everyone's choices. */
+  delete(id: string): Promise<DeleteOutcome>;
+};

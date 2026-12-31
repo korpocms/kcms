@@ -1,0 +1,33 @@
+# The permissions of the DistributionLists feature, the Verteiler (ADR 027,
+# PRD 014). npm run api:generate turns this catalog into the PHP enum
+# DistributionListsPermission and the TypeScript constants of the frontend
+# feature (ADR 029).
+View:
+  name: distributionLists.view
+  label: Verteiler ansehen
+  description: Die Verteiler, ihre Regeln und ihre Mitglieder ansehen.
+Manage:
+  name: distributionLists.manage
+  label: Verteiler einrichten
+  description: Verteiler anlegen, umbenennen, verbergen und löschen und ihre Regeln festlegen.
+  implies: [View]
+MembersManage:
+  name: distributionLists.members.manage
+  label: Verteiler-Mitglieder verwalten
+  description: Auf jedem Verteiler Personen von Hand hinzufügen und entfernen.
+  implies: [View]
+# The own member is the one linked to the caller's account (ADR 036).
+# Whether members may choose their Verteiler is configured by
+# administrators.
+OwnManage:
+  name: distributionLists.own.manage
+  label: Eigene Verteiler wählen
+  description: Sich im eigenen Profil bei Verteilern an- und abmelden, wo die Regel es erlaubt.
+  implies: [OwnView]
+# Everyone holds it, so a member without OwnManage still sees the own
+# Verteiler, without switches (PRD 014).
+OwnView:
+  name: distributionLists.own.view
+  label: Eigene Verteiler ansehen
+  description: Im eigenen Profil sehen, auf welchen Verteilern man ist.
+  alwaysGranted: true

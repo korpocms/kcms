@@ -238,6 +238,7 @@ export const accessMessages = defineCatalog({
         notfallkontakte: "Notfallkontakte",
         photos: "Fotos",
         circulars: "Rundbrief",
+        distributionLists: "Verteiler",
         access: "Konten",
       },
       loading: "Wird geladen …",

@@ -32,6 +32,7 @@ import { validateHomeSearch } from "./use-home-overview";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
+  ManageDistributionListsRoute,
   ManageHealthRoute,
   ManageLogRoute,
   ManageMembersRoute,
@@ -96,6 +97,10 @@ export type AppUser = {
   readonly managesHealth: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
+  /** Whether they may see the Verteiler: distributionLists.view. */
+  readonly seesDistributionLists: boolean;
+  /** Whether they may change the Verteiler: distributionLists.manage. */
+  readonly managesDistributionLists: boolean;
   /** Whether they may sync contacts to their devices: members.contacts.sync. */
   readonly syncsContacts: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */
@@ -522,6 +527,16 @@ const manageOrganizationColoursRoute = createRoute({
   component: ManageOrganizationColoursRoute,
 });
 
+/**
+ * The Verteiler (PRD 014). The API checks distributionLists.view; the
+ * navigation only hides the entry from users without it.
+ */
+const manageDistributionListsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/distribution-lists",
+  component: ManageDistributionListsRoute,
+});
+
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -641,6 +656,7 @@ const routeTree = rootRoute.addChildren([
       manageSemestersRoute,
       manageOrganizationsRoute,
       manageOrganizationColoursRoute,
+      manageDistributionListsRoute,
       manageRegistrationsRoute,
       manageLogRoute,
       manageHealthRoute,
