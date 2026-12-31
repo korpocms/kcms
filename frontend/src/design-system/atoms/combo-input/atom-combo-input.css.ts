@@ -81,10 +81,12 @@ export const optionLabel = style({
   minWidth: 0,
 });
 
+// The border follows the rounded corners and clips the colour to them.
 export const swatch = style({
   flexShrink: 0,
   width: vars.size.icon.s,
   height: vars.size.icon.s,
+  border: `${vars.border.width.regular} solid ${vars.color.outline}`,
   borderRadius: vars.radius.s,
 });
 
@@ -94,10 +96,4 @@ export const swatchHatching = style({
   fill: "none",
   stroke: vars.color.onSurfaceMuted,
   strokeWidth: vars.border.width.regular,
-});
-
-export const swatchOutline = style({
-  fill: "none",
-  stroke: vars.color.outline,
-  strokeWidth: vars.border.width.strong,
 });

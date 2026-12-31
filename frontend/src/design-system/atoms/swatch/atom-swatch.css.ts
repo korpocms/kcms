@@ -41,9 +41,8 @@ export const hatching = style({
   strokeWidth: vars.border.width.strong,
 });
 
-// The edge of a swatch in a CSS colour, inside its shape.
+// The edge of a swatch in a CSS colour: a border, which follows the
+// rounded corners of the shape and clips the colour to them.
 export const outline = style({
-  fill: "none",
-  stroke: vars.color.outline,
-  strokeWidth: vars.border.width.strong,
+  border: `${vars.border.width.regular} solid ${vars.color.outline}`,
 });

@@ -20,7 +20,6 @@ import {
   swatch,
   swatchHatching,
   swatchMissing,
-  swatchOutline,
   toggle,
 } from "./atom-combo-input.css.ts";
 
@@ -91,12 +90,6 @@ function OptionSwatch(props: { colour: string | null }): ReactElement {
       ) : (
         <rect width="16" height="16" fill={props.colour} />
       )}
-      <rect
-        className={swatchOutline}
-        width="16"
-        height="16"
-        vectorEffect="non-scaling-stroke"
-      />
     </svg>
   );
 }

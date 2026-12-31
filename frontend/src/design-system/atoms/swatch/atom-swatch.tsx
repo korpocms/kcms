@@ -28,17 +28,11 @@ export function AtomSwatch(props: {
   if (typeof props.color !== "string") {
     return (
       <svg
-        className={shapes[props.shape]}
+        className={`${shapes[props.shape]} ${outline}`}
         viewBox="0 0 16 16"
         aria-hidden="true"
       >
         <rect fill={props.color.css} width="16" height="16" />
-        <rect
-          className={outline}
-          width="16"
-          height="16"
-          vectorEffect="non-scaling-stroke"
-        />
       </svg>
     );
   }
