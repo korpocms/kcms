@@ -12,6 +12,14 @@ export const affiliationsMessages = defineCatalog({
       loading: "Wird geladen …",
       loadFailed: "Die weiteren Mitgliedschaften konnten nicht geladen werden.",
     },
+    members: {
+      title: "Unsere Mitglieder",
+      empty: "Bisher gehört niemand von uns zu dieser Korporation.",
+      loading: "Wird geladen …",
+      loadFailed: "Die Daten konnten nicht geladen werden.",
+      detail: (step: string, period: string): string => `${step} · ${period}`,
+      former: (period: string): string => `ehemalig · ${period}`,
+    },
     period: {
       since: (semester: string): string => `seit ${semester}`,
       range: (from: string, to: string): string => `${from} – ${to}`,

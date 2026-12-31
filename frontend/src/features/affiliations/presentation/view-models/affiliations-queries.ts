@@ -17,3 +17,13 @@ export function choicesRead(facade: AffiliationsFacade) {
     run: (signal) => facade.choices(signal),
   });
 }
+
+export function membersRead(
+  facade: AffiliationsFacade,
+  organizationId: string,
+) {
+  return defineRead({
+    key: [...AFFILIATIONS_QUERY_KEY, "members", organizationId],
+    run: (signal) => facade.membersOf(organizationId, signal),
+  });
+}

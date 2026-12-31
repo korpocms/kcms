@@ -8,6 +8,7 @@ import type {
   AffiliationSaveOutcome,
   AffiliationStep,
   AffiliationsProfileOutcome,
+  OrganizationMember,
 } from "../model/affiliations";
 import { semesterChoices, semesterLabel } from "../model/semester";
 
@@ -29,6 +30,12 @@ export type AffiliationToSave = AffiliationInput;
  * its colours, null without any.
  */
 export type AffiliationOrganizationEntry = AffiliationOrganization;
+
+/**
+ * A member who belongs to an organization, their steps by semester;
+ * endedIn is the semester the membership ended in, null while it lasts.
+ */
+export type OrganizationMemberEntry = OrganizationMember;
 
 /** The section of a member's profile, or that the caller may not see it. */
 export type AffiliationsProfileResult = AffiliationsProfileOutcome;
@@ -56,6 +63,14 @@ export type AffiliationsFacade = {
   choices(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly AffiliationOrganizationEntry[]>>;
+  /**
+   * The members who belong to the organization, then those who belonged
+   * to it, each by name. Needs affiliations.all.view.
+   */
+  membersOf(
+    organizationId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly OrganizationMemberEntry[]>>;
   /** A semester as people write it, such as WS 2014/15 for 2014W. */
   semesterLabel(semester: string): string;
   /**
@@ -74,6 +89,8 @@ export function createAffiliationsFacade(rpc: RpcClient): AffiliationsFacade {
     profile: (memberId, signal) => assembly.gateway().profile(memberId, signal),
     save: (memberId, input) => assembly.gateway().save(memberId, input),
     choices: (signal) => assembly.gateway().choices(signal),
+    membersOf: (organizationId, signal) =>
+      assembly.gateway().membersOf(organizationId, signal),
     semesterLabel,
     semesterChoices,
   };

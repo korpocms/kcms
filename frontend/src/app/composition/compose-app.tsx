@@ -167,6 +167,9 @@ export function composeApp(): ReactElement {
             seesAffiliations: session.permissions.includes(
               AffiliationsPermission.OwnView,
             ),
+            seesAllAffiliations: session.permissions.includes(
+              AffiliationsPermission.AllView,
+            ),
             managesOrganizations: session.permissions.includes(
               OrganizationsPermission.Manage,
             ),

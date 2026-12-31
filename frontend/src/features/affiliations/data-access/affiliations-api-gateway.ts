@@ -79,5 +79,18 @@ export function createAffiliationsApiGateway(
         ? { kind: "success", data: result.data.organizations }
         : result;
     },
+    async membersOf(organizationId, signal) {
+      const body: Body<"v1/affiliations.organization.members"> = {
+        organizationId,
+      };
+      const result = await rpc.call<Schemas["AffiliationsOrganizationMembers"]>(
+        "v1/affiliations.organization.members",
+        body,
+        { signal },
+      );
+      return result.kind === "success"
+        ? { kind: "success", data: result.data.members }
+        : result;
+    },
   };
 }

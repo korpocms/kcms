@@ -49,6 +49,17 @@ export type Affiliation = {
   readonly steps: readonly AffiliationStep[];
 };
 
+/**
+ * A member who belongs to an organization, their steps by semester;
+ * endedIn is the semester the membership ended in, null while it lasts.
+ */
+export type OrganizationMember = {
+  readonly memberId: string;
+  readonly name: string;
+  readonly steps: readonly AffiliationStep[];
+  readonly endedIn: string | null;
+};
+
 /** A membership to save, its steps in any order. */
 export type AffiliationInput = {
   readonly organizationId: string;

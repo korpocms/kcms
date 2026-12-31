@@ -4,6 +4,7 @@ import type {
   AffiliationOrganization,
   AffiliationSaveOutcome,
   AffiliationsProfileOutcome,
+  OrganizationMember,
 } from "../model/affiliations";
 
 /**
@@ -22,4 +23,8 @@ export type AffiliationsGateway = {
   choices(
     signal: AbortSignal,
   ): Promise<RequestResult<readonly AffiliationOrganization[]>>;
+  membersOf(
+    organizationId: string,
+    signal: AbortSignal,
+  ): Promise<RequestResult<readonly OrganizationMember[]>>;
 };

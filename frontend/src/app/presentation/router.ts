@@ -109,6 +109,11 @@ export type AppUser = {
    * their own: affiliations.own.view.
    */
   readonly seesAffiliations: boolean;
+  /**
+   * Whether they may see the memberships of every member in other
+   * associations: affiliations.all.view.
+   */
+  readonly seesAllAffiliations: boolean;
   /** Whether they may change the Korporationsverzeichnis: organizations.manage. */
   readonly managesOrganizations: boolean;
   /** Whether they may edit the public pages: website.edit. */

@@ -116,3 +116,34 @@ describe("the choices", () => {
     expect(await gateway.choices(signal)).toEqual({ kind: "unreachable" });
   });
 });
+
+describe("the members of an organization", () => {
+  it("are those the API lists", async () => {
+    const members = [
+      {
+        memberId: "anna",
+        name: "Anna Berg",
+        steps: [reception],
+        endedIn: null,
+      },
+    ];
+    const { call, gateway } = gatewayFor({
+      kind: "success",
+      data: { members },
+    });
+    expect(await gateway.membersOf("o-1", signal)).toEqual({
+      kind: "success",
+      data: members,
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/affiliations.organization.members",
+      { organizationId: "o-1" },
+      { signal },
+    );
+  });
+
+  it("pass failures on", async () => {
+    const { gateway } = gatewayFor(serverError(403));
+    expect(await gateway.membersOf("o-1", signal)).toEqual(serverError(403));
+  });
+});
