@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Core\Dav\Internal;
 
 /**
- * The paths below /dav/ (ADR 046). Collections end with a slash in every
- * answer, but are found without it too.
+ * The paths below /dav/ (ADR 046, ADR 052). Collections end with a slash
+ * in every answer, but are found without it too.
  */
 final class DavPath
 {
@@ -52,6 +52,40 @@ final class DavPath
         return str_starts_with($path, $collection) && str_ends_with($path, $type->extension)
             ? substr($path, strlen($collection), -strlen($type->extension))
             : null;
+    }
+
+    /**
+     * The decoded names in a path of a tree, none for its root, or null if
+     * a name is empty, "." or "..". The path is split before it is
+     * decoded, so an encoded slash never separates two names.
+     *
+     * @param string $root the path of the tree with the slash at its end
+     *
+     * @return null|list<string>
+     */
+    public static function names(string $root, string $path): ?array
+    {
+        if (!str_starts_with($path.'/', $root)) {
+            return null;
+        }
+        $rest = substr($path, strlen($root));
+        if ('' === $rest) {
+            return [];
+        }
+        $names = array_map(rawurldecode(...), explode('/', str_ends_with($rest, '/') ? substr($rest, 0, -1) : $rest));
+
+        return [] === array_intersect($names, ['', '.', '..']) ? $names : null;
+    }
+
+    /**
+     * The path of a node in a tree.
+     *
+     * @param string       $directory the path of the directory from which the names lead on
+     * @param list<string> $names     decoded, none for the directory itself
+     */
+    public static function ofNames(string $directory, array $names, bool $isDirectory): string
+    {
+        return $directory.implode('/', array_map(rawurlencode(...), $names)).($isDirectory && [] !== $names ? '/' : '');
     }
 
     /**

@@ -19,7 +19,11 @@ final class DavProperties
         DavXml::DAV.'getetag',
         DavXml::DAV.'getcontenttype',
         DavXml::DAV.'getcontentlength',
+        DavXml::DAV.'getlastmodified',
     ];
+
+    /** The characters XML 1.0 has no way to write; one would make a whole listing unreadable. */
+    private const string NOT_XML = '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u';
 
     private function __construct() {}
 
@@ -111,6 +115,51 @@ final class DavProperties
             DavXml::DAV.'getcontenttype' => $type->contentType,
             DavXml::DAV.'getcontentlength' => (string) strlen($data),
         ];
+    }
+
+    /**
+     * A directory of a tree (ADR 052).
+     *
+     * @return array<string, Value>
+     */
+    public static function ofDirectory(string $name, ?\DateTimeImmutable $changedAt): array
+    {
+        return [...self::collection(self::text($name), []), ...self::changed($changedAt)];
+    }
+
+    /**
+     * A file of a tree (ADR 052). What is not known of it is left out.
+     *
+     * @param ?string $etag without quotes
+     *
+     * @return array<string, Value>
+     */
+    public static function ofFile(string $name, ?\DateTimeImmutable $changedAt, ?int $size, ?string $mediaType, ?string $etag): array
+    {
+        return [
+            ...self::common(null),
+            DavXml::DAV.'displayname' => self::text($name),
+            ...self::changed($changedAt),
+            ...(null === $size ? [] : [DavXml::DAV.'getcontentlength' => (string) $size]),
+            ...(null === $mediaType ? [] : [DavXml::DAV.'getcontenttype' => $mediaType]),
+            ...(null === $etag ? [] : [DavXml::DAV.'getetag' => '"'.$etag.'"']),
+        ];
+    }
+
+    /**
+     * The time of the last change as HTTP writes it (RFC 9110), always in
+     * GMT.
+     *
+     * @return array<string, string>
+     */
+    private static function changed(?\DateTimeImmutable $at): array
+    {
+        return null === $at ? [] : [DavXml::DAV.'getlastmodified' => $at->setTimezone(new \DateTimeZone('UTC'))->format('D, d M Y H:i:s \G\M\T')];
+    }
+
+    private static function text(string $name): string
+    {
+        return preg_replace(self::NOT_XML, '', $name) ?? '';
     }
 
     /**
