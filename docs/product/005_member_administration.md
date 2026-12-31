@@ -410,7 +410,9 @@ The start page opens on its overview, "Überblick". A switch "Überblick
 kept in the address as `?ansicht=zeitstrahl`. The overview shows cards
 of equal height:
 
-- **Nächste Termine:** the coming events.
+- **Nächste Termine:** the coming events, with the member's own
+  Chargiertermine among them
+  ([PRD 016](016_chargieren.md#the-start-page-shows-the-own-chargiertermine)).
 - **Zu erledigen:** the open tasks of the signed-in member.
 - **Geburtstage:** the coming birthdays. A filter button, the same as on
   the lists, chooses between "Runde Geburtstage", the default, and
@@ -428,15 +430,16 @@ could not be loaded says so in place.
 
 An entry opens its record in a panel over the overview, the same panel
 as on the record's own page: an event as on the Veranstaltungen page,
-without the actions that change it; a person of the birthdays or the
+without the actions that change it; a Chargiertermin as on the same
+page, with the button to sign off; a person of the birthdays or the
 jubilees with their profile, as on the Personen page; and the semester
 of a Chargen task, as in the semester management, where Chargen are
 entered and discharged and the task's count changes in place. Only one
 panel is open at a time, kept in the address as `?veranstaltung=`,
-`?person=`, or `?semester=`, so the back button closes it. Each panel
-grows into the record's page. A semester opened from the overview leads
-back to it: its back button reads "‹ Übersicht", opened from the
-management it reads "‹ Semester".
+`?chargiertermin=`, `?person=`, or `?semester=`, so the back button
+closes it. Each panel grows into the record's page. A semester opened
+from the overview leads back to it: its back button reads "‹ Übersicht",
+opened from the management it reads "‹ Semester".
 
 "Zu erledigen" lists only what is still open; each task disappears once
 it is done. Every task has an icon that tells what it is, and a count,

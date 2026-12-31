@@ -1,6 +1,6 @@
 import { AtomToggleGroup } from "../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
 import { glyphs } from "../../design-system/icons/glyphs.ts";
-import { expect, fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { HomeOverviewPage } from "./home-overview";
 import type { OverviewCard } from "./use-home-overview";
@@ -41,6 +41,7 @@ const CARDS: readonly OverviewCard[] = [
       event("convent", "Mo.", "25.01.", "AHC", "ganztägig"),
       event("ball", "Sa.", "06.02.", "Winterball", "19:00 · Kurhaus"),
     ],
+    notices: [],
     showAll: {
       label: "Alle anzeigen",
       accessibleLabel: "Alle anzeigen: Nächste Termine",
@@ -264,6 +265,90 @@ export const AllCards = meta.story({
     await expect(
       canvas.queryAllByRole("link", { name: "Foto im Profil hochladen" }),
     ).toEqual([]);
+  },
+});
+
+/**
+ * An own Chargiertermin among the events, behind them, and a cancelled
+ * one; they take the places of later events (PRD 016).
+ */
+export const OwnChargiertermine = meta.story({
+  args: {
+    cards: CARDS.map((card) =>
+      card.kind === "events"
+        ? {
+            ...card,
+            entries: [
+              ...card.entries.slice(0, 1),
+              {
+                ...event(
+                  "stiftungsfest",
+                  "Sa.",
+                  "09.01.",
+                  "125. Stiftungsfest · KStV Rheno-Palatia Köln",
+                  "19:00 · Festsaal am Rheinufer",
+                ),
+                badges: [
+                  { label: "du chargierst mit", tone: "primary" as const },
+                ],
+                isQuiet: true,
+              },
+              ...card.entries.slice(1, 2),
+              {
+                ...event(
+                  "vv",
+                  "Sa.",
+                  "23.01.",
+                  "KV-VV",
+                  "ganztägig · Würzburg",
+                ),
+                badges: [{ label: "Abgesagt", tone: "danger" as const }],
+                isStruck: true,
+                isQuiet: true,
+              },
+              ...card.entries.slice(2),
+            ],
+          }
+        : card,
+    ),
+  },
+  play: async ({ canvas }) => {
+    const [card] = canvas.getAllByRole("list", { name: "Nächste Termine" });
+    const entries = within(card).getAllByRole("listitem");
+    await expect(
+      entries.map((entry) => within(entry).getByRole("link").textContent),
+    ).toEqual([
+      "Stammtisch",
+      "125. Stiftungsfest · KStV Rheno-Palatia Köln",
+      "Semesterantrittskneipe",
+      "KV-VV",
+    ]);
+    await expect(within(card).getByText("du chargierst mit")).toBeVisible();
+    await expect(within(card).getByText("Abgesagt")).toBeVisible();
+  },
+});
+
+/** The own Chargiertermine that failed to load leave the events in place. */
+export const OwnChargiertermineFailed = meta.story({
+  args: {
+    cards: CARDS.map((card) =>
+      card.kind === "events"
+        ? {
+            ...card,
+            notices: [
+              "Deine Chargiertermine konnten nicht geladen werden. Bitte versuche es später erneut.",
+            ],
+          }
+        : card,
+    ),
+  },
+  play: async ({ canvas }) => {
+    const [notice] = canvas.getAllByRole("alert");
+    await expect(notice).toHaveTextContent(
+      "Deine Chargiertermine konnten nicht geladen werden.",
+    );
+    const [entry] = canvas.getAllByRole("link", { name: "Stammtisch" });
+    await expect(entry).toBeVisible();
   },
 });
 

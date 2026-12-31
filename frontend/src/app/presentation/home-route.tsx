@@ -1,7 +1,6 @@
 import { MolTitleMessage } from "../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEndlessScroll } from "../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
-import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
 import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
@@ -11,6 +10,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { HomeOverview } from "./home-overview";
+import { SectionTimeline } from "./section-timeline";
 import { SEMESTER_ORIGINS } from "./semester-origin";
 import { appMessages } from "./messages/app-messages";
 import { HOME_VIEWS, type HomeView, useHomeView } from "./use-home-overview";
@@ -152,15 +152,11 @@ function SemesterSection(props: {
 }
 
 function Timeline(props: { section: HomeSection }): ReactElement {
-  const messages = useMessages(appMessages).home;
-  const timeline = useSectionTimeline(props.section, NOTHING_HIDDEN);
-  return (
-    <OrgLifeline
-      title={messages.timeline}
-      emptyText={messages.empty}
-      entries={timeline.entries}
-      now={timeline.now}
-      appearance="plain"
-    />
+  const { user } = shell.useRouteContext();
+  const timeline = useSectionTimeline(
+    props.section,
+    NOTHING_HIDDEN,
+    user.seesChargieren,
   );
+  return <SectionTimeline {...timeline} />;
 }

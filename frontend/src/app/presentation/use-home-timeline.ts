@@ -6,6 +6,7 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useFormat } from "../../core/i18n/public-api/format";
 import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
 import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-leib-links";
+import { useOwnDates } from "../../features/chargieren/presentation/entry/use-own-dates";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
 import { useMemberPhotos } from "../../features/members/presentation/entry/use-member-photos";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
@@ -17,13 +18,18 @@ import {
 } from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { semesterEndsBefore } from "../../features/semesters/presentation/entry/semester-days";
+import { aroundToday } from "./home-dates";
 import { appMessages } from "./messages/app-messages";
 import { profileHref } from "./navigation";
 
-export type Source = "events" | "status" | "bierfamilie" | "birthdays";
+export type Source =
+  | "events"
+  | "chargieren"
+  | "status"
+  | "bierfamilie"
+  | "birthdays";
 const HALF_YEAR_DAYS = 183;
 const AHEAD_DAYS = 14;
-const MAX_UPCOMING = 5;
 
 /**
  * A semester as the start page shows it, with days of the form
@@ -116,14 +122,18 @@ export function useHomeTimeline(): {
 
 /**
  * What happens in a section, newest first, from Events, Members,
- * Bierfamilie, and Birthdays, each with only what the caller may see.
- * The current section has at most five upcoming entries and marks today.
+ * Bierfamilie, and Birthdays, each with only what the caller may see, and
+ * the own Chargiertermine with seesChargieren. The current section has at
+ * most five upcoming entries and marks today. notices say what failed to
+ * load.
  */
 export function useSectionTimeline(
   section: Pick<HomeSection, "from" | "to" | "isCurrent">,
   hidden: readonly Source[],
+  seesChargieren: boolean,
 ): {
   entries: readonly LifelineEntry[];
+  notices: readonly string[];
   now?: { readonly label: string; readonly position: number };
 } {
   const messages = useMessages(appMessages).home;
@@ -131,6 +141,7 @@ export function useSectionTimeline(
   const today = isoDay(new Date());
   const { from, to } = section;
   const occurrences = useOccurrences(from, to) ?? [];
+  const ownDates = useOwnDates(seesChargieren ? { from, to } : null);
   const statusChanges = useStatusChanges(from, to) ?? [];
   const leibLinks = useLeibLinks(from, to) ?? [];
   const birthdays = useBirthdays(from, to) ?? [];
@@ -155,6 +166,22 @@ export function useSectionTimeline(
             noteTone: "danger" as const,
           }
         : { tone: "danger" as const, isFilled: true }),
+    })),
+    ...ownDates.dates.map((date) => ({
+      id: `chargieren-${date.id}`,
+      day: date.date,
+      from: "chargieren" as const,
+      title: date.title,
+      detail: date.locationName || undefined,
+      glyph: glyphs.calendar,
+      tone: "neutral" as const,
+      ...(date.isCancelled
+        ? {
+            isStruck: true,
+            noteLabel: messages.cancelled,
+            noteTone: "danger" as const,
+          }
+        : { noteLabel: date.badge.label, noteTone: date.badge.tone }),
     })),
     ...statusChanges.map((change) => ({
       id: `status-${change.memberId}-${change.since}`,
@@ -187,14 +214,10 @@ export function useSectionTimeline(
     })),
   ];
 
-  const shown = entries
-    .filter((entry) => !hidden.includes(entry.from))
-    .sort((a, b) => b.day.localeCompare(a.day));
-  // Newest first, so the upcoming entries nearest to today come last.
-  const upcoming = shown
-    .filter((entry) => entry.day > today)
-    .slice(-MAX_UPCOMING);
-  const past = shown.filter((entry) => entry.day <= today);
+  const { upcoming, past } = aroundToday(
+    entries.filter((entry) => !hidden.includes(entry.from)),
+    today,
+  );
 
   return {
     entries: [...upcoming, ...past].map(({ day, from: source, ...entry }) => ({
@@ -202,6 +225,7 @@ export function useSectionTimeline(
       date: format.date(new Date(`${day}T00:00`), "long"),
       source: sourceLabel[source],
     })),
+    notices: ownDates.hasFailed ? [messages.ownDatesFailed] : [],
     now: section.isCurrent
       ? {
           label: messages.today(
@@ -375,12 +399,14 @@ function officesGroup(
 
 function sourceLabels(messages: {
   sourceEvents: string;
+  sourceChargieren: string;
   sourceStatus: string;
   sourceBierfamilie: string;
   sourceBirthdays: string;
 }): Record<Source, string> {
   return {
     events: messages.sourceEvents,
+    chargieren: messages.sourceChargieren,
     status: messages.sourceStatus,
     bierfamilie: messages.sourceBierfamilie,
     birthdays: messages.sourceBirthdays,

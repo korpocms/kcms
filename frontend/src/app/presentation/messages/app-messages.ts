@@ -94,6 +94,7 @@ export const appMessages = defineCatalog({
       timeline: "Zeitstrahl",
       empty: "In diesem Semester ist noch nichts eingetragen.",
       sourceEvents: "Veranstaltungen",
+      sourceChargieren: "Chargiertermine",
       sourceStatus: "Status",
       sourceBierfamilie: "Bierfamilie",
       sourceBirthdays: "Geburtstage",
@@ -112,6 +113,8 @@ export const appMessages = defineCatalog({
       evening: (name: string): string => `Guten Abend, ${name}`,
       nextEvents: "Nächste Termine",
       noEvents: "In nächster Zeit sind keine Termine eingetragen.",
+      ownDatesFailed:
+        "Deine Chargiertermine konnten nicht geladen werden. Bitte versuche es später erneut.",
       allDay: "ganztägig",
       tasks: "Zu erledigen",
       requests: "Registrierungen freigeben",

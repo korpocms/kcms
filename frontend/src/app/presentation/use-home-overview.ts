@@ -7,6 +7,10 @@ import { type ReactElement, useEffect } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { type Format, useFormat } from "../../core/i18n/public-api/format";
 import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
+import {
+  type OwnDateEntry,
+  useOwnDates,
+} from "../../features/chargieren/presentation/entry/use-own-dates";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
 import { useBierfamilieTasks } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-tasks";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
@@ -19,6 +23,7 @@ import {
 } from "../../features/semesters/presentation/entry/use-jubilees";
 import { useSemesterTasks } from "../../features/semesters/presentation/entry/use-semester-tasks";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
+import { type ComingDate, comingDates } from "./home-dates";
 import { taskItemsOf } from "./home-tasks";
 import { appMessages } from "./messages/app-messages";
 import { photosAlbumHref } from "./photos-route";
@@ -63,6 +68,7 @@ export const HOME_VIEWS = {
  */
 export type OverviewUser = {
   readonly displayName: string;
+  readonly seesChargieren: boolean;
   readonly seesPhotos: boolean;
   readonly managesPhotos: boolean;
   readonly managesRegistrations: boolean;
@@ -79,8 +85,9 @@ export type HomeView = "overview" | "timeline";
  * The start page's address search: ?ansicht=zeitstrahl for the timeline,
  * ?geburtstage=alle for all birthdays instead of the milestones,
  * ?alle=aufgaben, geburtstage, or jubilaeen for the panel with all
- * entries of that card, and ?semester=, ?veranstaltung=, or ?person=
- * for the panel of the semester, event, or person an entry opens.
+ * entries of that card, and ?semester=, ?veranstaltung=,
+ * ?chargiertermin=, or ?person= for the panel of the semester, event,
+ * Chargiertermin, or person an entry opens.
  */
 export type HomeSearch = {
   readonly ansicht?: typeof TIMELINE;
@@ -92,6 +99,7 @@ export type HomeSearch = {
 type RecordSearch = {
   readonly semester?: string;
   readonly veranstaltung?: string;
+  readonly chargiertermin?: string;
   readonly person?: string;
 };
 
@@ -102,6 +110,7 @@ type RecordSearch = {
 export type OverviewRecords = {
   readonly semesterId: string | undefined;
   readonly eventSlug: string | undefined;
+  readonly chargierenSlug: string | undefined;
   readonly memberId: string | undefined;
   readonly onClose: () => void;
 };
@@ -118,6 +127,7 @@ export function validateHomeSearch(
     ...(isPanelName(search.alle) ? { alle: search.alle } : {}),
     ...recordOf(search, "semester"),
     ...recordOf(search, "veranstaltung"),
+    ...recordOf(search, "chargiertermin"),
     ...recordOf(search, "person"),
   };
 }
@@ -178,6 +188,7 @@ export type OverviewCard = (
       readonly kind: "events";
       readonly id: string;
       readonly entries: readonly AgendaEntry[];
+      readonly notices: readonly string[];
     }
   | {
       readonly kind: "tasks";
@@ -255,6 +266,15 @@ export function useHomeOverview(user: OverviewUser): {
     search.geburtstage === ALL_BIRTHDAYS ? "all" : "milestones";
   const occurrences =
     useOccurrences(today, addDays(today, EVENTS_AHEAD_DAYS)) ?? [];
+  const ownDates = useOwnDates(
+    user.seesChargieren
+      ? {
+          // It may still be yesterday in the instance's time zone.
+          from: addDays(today, -1),
+          to: addDays(today, EVENTS_AHEAD_DAYS),
+        }
+      : null,
+  );
   const birthdays =
     useBirthdays(today, addDays(today, BIRTHDAYS_AHEAD_DAYS), birthdayFilter) ??
     [];
@@ -266,6 +286,7 @@ export function useHomeOverview(user: OverviewUser): {
       alle: undefined,
       semester: undefined,
       veranstaltung: undefined,
+      chargiertermin: undefined,
       person: undefined,
       ...record,
     });
@@ -279,26 +300,10 @@ export function useHomeOverview(user: OverviewUser): {
     {
       kind: "events",
       id: "events",
-      entries: occurrences.map((occurrence) => ({
-        ...dayBlock(occurrence.date, format),
-        id: `${occurrence.eventId}|${occurrence.date}`,
-        title: occurrence.title,
-        href: recordHref({ veranstaltung: occurrence.slug }),
-        lines: [
-          [
-            occurrence.isAllDay
-              ? messages.allDay
-              : timeOf(occurrence.startsAt, format),
-            occurrence.locationName,
-          ]
-            .filter((part) => part !== "")
-            .join(" · "),
-        ],
-        isStruck: occurrence.isCancelled,
-        badges: occurrence.isCancelled
-          ? [{ label: messages.cancelled, tone: "danger" as const }]
-          : [],
-      })),
+      entries: comingDates(occurrences, ownDates.dates).map((coming) =>
+        comingEntry(coming, recordHref, messages, format),
+      ),
+      notices: ownDates.hasFailed ? [messages.ownDatesFailed] : [],
     },
   ];
   if (tasks.items.length > 0 || tasks.notices.length > 0) {
@@ -383,6 +388,11 @@ export function useHomeOverview(user: OverviewUser): {
     records: {
       semesterId: user.managesSemesters ? search.semester : undefined,
       eventSlug: search.veranstaltung,
+      // Never beside an event, also in an address someone typed.
+      chargierenSlug:
+        user.seesChargieren && search.veranstaltung === undefined
+          ? search.chargiertermin
+          : undefined,
       memberId: search.person,
       onClose: () =>
         void navigate({
@@ -391,6 +401,7 @@ export function useHomeOverview(user: OverviewUser): {
             ...previous,
             semester: undefined,
             veranstaltung: undefined,
+            chargiertermin: undefined,
             person: undefined,
           }),
         }),
@@ -560,6 +571,53 @@ function useTasks(
     ),
     notices: profile.hasFailed ? [messages.confirmFailed] : [],
   };
+}
+
+type Occurrence = NonNullable<ReturnType<typeof useOccurrences>>[number];
+
+/**
+ * An event or an own Chargiertermin in the card of the next dates; the
+ * Chargiertermin stays quiet behind the events and says that the user
+ * takes part, unless it is cancelled.
+ */
+function comingEntry(
+  coming: ComingDate<Occurrence, OwnDateEntry>,
+  recordHref: (record: RecordSearch) => string,
+  messages: Messages,
+  format: Format,
+): AgendaEntry {
+  const { date } = coming;
+  const entry = {
+    ...dayBlock(date.date, format),
+    title: date.title,
+    lines: [
+      [
+        date.isAllDay ? messages.allDay : timeOf(date.startsAt, format),
+        date.locationName,
+      ]
+        .filter((part) => part !== "")
+        .join(" · "),
+    ],
+    isStruck: date.isCancelled,
+  };
+  const cancelled = { label: messages.cancelled, tone: "danger" as const };
+  switch (coming.kind) {
+    case "event":
+      return {
+        ...entry,
+        id: `${coming.date.eventId}|${date.date}`,
+        href: recordHref({ veranstaltung: coming.date.slug }),
+        badges: date.isCancelled ? [cancelled] : [],
+      };
+    case "own":
+      return {
+        ...entry,
+        id: coming.date.id,
+        href: recordHref({ chargiertermin: coming.date.slug }),
+        badges: [date.isCancelled ? cancelled : coming.date.badge],
+        isQuiet: true,
+      };
+  }
 }
 
 /** "So., 20.12." split into the weekday and the day with its month. */

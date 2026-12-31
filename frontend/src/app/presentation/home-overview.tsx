@@ -121,12 +121,17 @@ function cardOf(card: OverviewCard, messages: Messages): SectionGridCard {
       return {
         ...frame,
         content: (
-          <OrgAgenda
-            label={title}
-            entries={card.entries.slice(0, CARD_ENTRIES)}
-            emptyText={messages.noEvents}
-            appearance="plain"
-          />
+          <>
+            {card.notices.map((notice) => (
+              <MolNotice key={notice} tone="danger" text={notice} />
+            ))}
+            <OrgAgenda
+              label={title}
+              entries={card.entries.slice(0, CARD_ENTRIES)}
+              emptyText={messages.noEvents}
+              appearance="plain"
+            />
+          </>
         ),
       };
     case "photos":
