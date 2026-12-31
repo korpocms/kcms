@@ -80,9 +80,23 @@ final readonly class HealthService
      */
     public function parallelRequests(): int
     {
+        return WorkerLimit::parallelRequests($this->knownWorkers());
+    }
+
+    /**
+     * How many large files the installation sends at once (ADR 041). As
+     * for parallelRequests(), an unreadable worker limit counts as none.
+     */
+    public function fileTransfers(): int
+    {
+        return WorkerLimit::fileTransfers($this->knownWorkers());
+    }
+
+    private function knownWorkers(): ?int
+    {
         $workerLimit = $this->workerLimit->read();
 
-        return WorkerLimit::parallelRequests($workerLimit instanceof ReadWorkerLimitFailure ? null : $workerLimit->workers);
+        return $workerLimit instanceof ReadWorkerLimitFailure ? null : $workerLimit->workers;
     }
 
     #[\NoDiscard]
