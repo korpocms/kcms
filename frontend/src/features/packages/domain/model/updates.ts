@@ -1,3 +1,5 @@
+import type { RequestFailure } from "../../../../core/result/public-api/request-result";
+
 /**
  * Whether a found update starts by itself or waits for an administrator.
  */
@@ -66,6 +68,34 @@ export type UpdatesOverview = {
   /** null while no newer version is known. */
   readonly update: Update | null;
 };
+
+/**
+ * Where the installation of an update stands. The answer may come from the
+ * new version already, whose other fields this one may not understand, so
+ * overview is null once the version asked for is installed.
+ */
+export type UpdateStanding = {
+  readonly installedVersion: string;
+  readonly overview: UpdatesOverview | null;
+};
+
+/** What looking for updates came to; busy while other work runs. */
+export type UpdatesCheckOutcome =
+  | { readonly kind: "checked"; readonly overview: UpdatesOverview }
+  | { readonly kind: "busy" }
+  | RequestFailure;
+
+/**
+ * What asking to install an update came to: it is requested, or refused,
+ * because another version took its place, an update runs already, or the
+ * server does not run the PHP version it needs.
+ */
+export type InstallOutcome =
+  | { readonly kind: "requested" }
+  | { readonly kind: "superseded" }
+  | { readonly kind: "alreadyRunning" }
+  | { readonly kind: "unsuitable" }
+  | RequestFailure;
 
 /** What the development release, which gets no updates, names itself. */
 export const DEVELOPMENT_VERSION = "development";

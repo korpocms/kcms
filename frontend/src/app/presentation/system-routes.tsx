@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
 import { UpdatesScreen } from "../../features/packages/presentation/entry/updates-screen";
 import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
+import { useSystemFacade } from "../../features/system/presentation/entry/system-facade-context";
 import { technicalLogHref, updatesLogHref } from "./navigation";
 
 const shell = getRouteApi("/shell");
@@ -56,8 +57,10 @@ export function SystemHealthRoute(): ReactElement {
 }
 
 /**
- * The Updates page at /app/system/updates.
+ * The Updates page at /app/system/updates. The steps of an update are
+ * background work, which the System feature triggers.
  */
 export function SystemUpdatesRoute(): ReactElement {
-  return <UpdatesScreen logHref={updatesLogHref} />;
+  const { tick } = useSystemFacade();
+  return <UpdatesScreen logHref={updatesLogHref} advance={tick} />;
 }

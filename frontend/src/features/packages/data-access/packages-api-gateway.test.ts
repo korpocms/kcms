@@ -95,3 +95,97 @@ describe("the state of the updates", () => {
     });
   });
 });
+
+function gatewayAnswering(result: RequestResult<unknown>) {
+  const call = vi.fn(async () => result);
+  return {
+    call,
+    gateway: createPackagesApiGateway({ call } as unknown as RpcClient),
+  };
+}
+
+const refusal = (code: number) =>
+  ({
+    kind: "serverError",
+    status: 409,
+    code,
+    title: "Failed",
+    detail: "",
+    errors: [],
+    retryAfterSeconds: null,
+  }) as const;
+
+describe("where an installation stands", () => {
+  const { signal } = new AbortController();
+
+  it("reads nothing else once the new version answers", async () => {
+    const { gateway } = gatewayAnswering({
+      kind: "success",
+      // As a later version may answer.
+      data: { installedVersion: "1.5.0", update: { state: "unknown" } },
+    });
+    await expect(gateway.standing("1.5.0", signal)).resolves.toEqual({
+      kind: "success",
+      data: { installedVersion: "1.5.0", overview: null },
+    });
+  });
+
+  it("gets the pause at once and the state before it", async () => {
+    const { call, gateway } = gatewayAnswering({
+      kind: "success",
+      data: UP_TO_DATE,
+    });
+    await expect(gateway.standing("1.5.0", signal)).resolves.toEqual({
+      kind: "success",
+      data: { installedVersion: "1.4.2", overview: UP_TO_DATE },
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/packages.updates.get",
+      {},
+      { signal, retries: 0, returnsUpdatePause: true },
+    );
+  });
+});
+
+describe("looking for updates", () => {
+  it("tells the state it found, that KCMS is busy, or the failure", async () => {
+    await expect(
+      gatewayAnswering({ kind: "success", data: UP_TO_DATE }).gateway.check(),
+    ).resolves.toEqual({ kind: "checked", overview: UP_TO_DATE });
+    await expect(gatewayAnswering(refusal(1)).gateway.check()).resolves.toEqual(
+      { kind: "busy" },
+    );
+    await expect(
+      gatewayAnswering({ kind: "timeout" }).gateway.check(),
+    ).resolves.toEqual({ kind: "timeout" });
+  });
+});
+
+describe("installing an update", () => {
+  it("is sent once with the id of the update", async () => {
+    const { call, gateway } = gatewayAnswering({ kind: "success", data: {} });
+    await expect(gateway.install("u-1")).resolves.toEqual({
+      kind: "requested",
+    });
+    expect(call).toHaveBeenCalledWith(
+      "v1/packages.updates.install",
+      { updateId: "u-1" },
+      { retries: 0, timeoutSeconds: 60 },
+    );
+  });
+
+  it("tells why it is refused", async () => {
+    const kinds = await Promise.all(
+      [2, 3, 4, 99].map(
+        async (code) =>
+          (await gatewayAnswering(refusal(code)).gateway.install("u-1")).kind,
+      ),
+    );
+    expect(kinds).toEqual([
+      "superseded",
+      "alreadyRunning",
+      "unsuitable",
+      "serverError",
+    ]);
+  });
+});

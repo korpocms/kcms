@@ -23,11 +23,8 @@ export const packagesMessages = defineCatalog({
           automatic: "KCMS installiert sie in Kürze von selbst.",
           manual: "Sie wartet, bis du sie installierst.",
         },
-        waiting: (version: string): string =>
-          `Version ${version} wird gleich installiert`,
-        preparing: (version: string): string =>
+        installing: (version: string): string =>
           `Version ${version} wird installiert`,
-        preparingText: "Die Website wird dabei kurz pausiert.",
         failed: (version: string): string =>
           `Update auf Version ${version} fehlgeschlagen`,
         unsuitable: (version: string): string =>
@@ -35,6 +32,47 @@ export const packagesMessages = defineCatalog({
         needsMinimum: (php: string): string =>
           `Sie braucht PHP ${php} oder neuer.`,
         needsConstraint: (php: string): string => `Sie braucht PHP ${php}.`,
+      },
+      stages: {
+        preparing: "Wird vorbereitet",
+        paused: "Website kurz pausiert",
+        finished: "Fertig",
+      },
+      stageStates: {
+        done: "Erledigt",
+        current: "Läuft …",
+        next: "Steht noch aus",
+      },
+      stageTexts: {
+        preparing:
+          "Das Update wird vorbereitet, die Website läuft weiter. Du kannst diese Seite schließen.",
+        paused:
+          "Die Website ist kurz pausiert, meist nur wenige Sekunden. Du kannst diese Seite schließen.",
+        finished: "Das Update ist fertig. Die Seite lädt gleich neu.",
+      },
+      check: "Nach Updates suchen",
+      install: "Installieren",
+      confirm: {
+        title: (version: string): string => `Version ${version} installieren?`,
+        text: "Die Website wird dabei kurz pausiert, meist nur wenige Sekunden.",
+        from: "Installiert",
+        to: "Neu",
+        changes: "Änderungen",
+        changesLink: "Auf GitHub ansehen",
+        cancel: "Abbrechen",
+      },
+      notices: {
+        busy: "KCMS ist gerade mit anderen Aufgaben beschäftigt. Versuche es gleich noch einmal.",
+        checkFailed:
+          "Die Suche nach Updates ist fehlgeschlagen. Versuche es später noch einmal.",
+        installFailed:
+          "Das Update konnte nicht gestartet werden. Versuche es später noch einmal.",
+        noAnswer:
+          "KCMS hat nicht rechtzeitig geantwortet. Hier siehst du den aktuellen Stand.",
+        superseded:
+          "Dieses Update ist nicht mehr aktuell. Hier siehst du den neuen Stand.",
+        alreadyRunning: "Es läuft bereits ein Update.",
+        unsuitable: "Das Update passt nicht zur PHP-Version dieses Servers.",
       },
       reasons: {
         download:

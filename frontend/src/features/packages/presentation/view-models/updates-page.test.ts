@@ -68,6 +68,21 @@ describe("updatesPageOf", () => {
     });
   });
 
+  it("shows the installation it follows instead of the known state", () => {
+    const installation = {
+      stage: "paused",
+      version: "1.5.0",
+      changesUrl: "#changes",
+    } as const;
+    // The new version may answer first, without an update left to show.
+    for (const overview of [withUpdate({ state: "available" }), UP_TO_DATE]) {
+      expect(updatesPageOf(overview, installation).status).toEqual({
+        kind: "installing",
+        ...installation,
+      });
+    }
+  });
+
   it("tells whether KCMS tries a failed update again", () => {
     const failure = { step: "pause", detail: "pause: No.", at: AT } as const;
     expect(

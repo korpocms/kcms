@@ -4,6 +4,7 @@ import {
   type UpdateStep,
   type UpdatesOverview,
 } from "../../domain/public-api/packages-facade";
+import type { InstallStage } from "./install-progress";
 import type {
   FailureReason,
   PhpNeed,
@@ -14,13 +15,27 @@ import type {
 /** "At least this version", such as >=8.6. */
 const MINIMUM = /^>=\s*(\d+(?:\.\d+)*)$/;
 
+/** An installation that the page follows. */
+export type Installation = {
+  readonly stage: InstallStage;
+  readonly version: string;
+  readonly changesUrl: string;
+};
+
 /**
- * What the Updates page shows of the state of the updates.
+ * What the Updates page shows of the state of the updates, and of the
+ * installation it follows.
  */
-export function updatesPageOf(overview: UpdatesOverview): UpdatesPage {
+export function updatesPageOf(
+  overview: UpdatesOverview,
+  installation: Installation | null = null,
+): UpdatesPage {
   const { installedVersion, mode, lastCheck, lastCompleted } = overview;
   return {
-    status: statusOf(overview),
+    status:
+      installation === null
+        ? statusOf(overview)
+        : { kind: "installing", ...installation },
     installed:
       installedVersion === DEVELOPMENT_VERSION
         ? { kind: "development" }
@@ -66,7 +81,7 @@ function updateStatusOf(
       return { kind: "available", version, changesUrl, mode };
     case "waiting":
     case "preparing":
-      return { kind: progress.state, version, changesUrl };
+      return { kind: "installing", stage: "preparing", version, changesUrl };
     case "failed": {
       const { step, detail, at, retryAt } = progress.failure;
       return {

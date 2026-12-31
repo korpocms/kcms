@@ -8,9 +8,12 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
 import { AtomDisclosure } from "../../../../design-system/atoms/disclosure/atom-disclosure.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type DataSectionLink,
+  type DataSectionRecord,
   type DataSectionRow,
   OrgDataSection,
 } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
@@ -33,6 +36,21 @@ export type PhpNeed =
   | { readonly kind: "minimum"; readonly version: string }
   | { readonly kind: "constraint"; readonly constraint: string };
 
+/** How far an installation is; the site stands still only while paused. */
+export type InstallStage = "preparing" | "paused" | "finished";
+
+/** Why the last action did not do what was asked, or none. */
+export type UpdatesNotice =
+  | "none"
+  | "busy"
+  | "checkFailed"
+  | "installFailed"
+  /** Whether the update started is unknown. */
+  | "noAnswer"
+  | "superseded"
+  | "alreadyRunning"
+  | "unsuitable";
+
 /** An update to a newer version, with the page of its changes. */
 type KnownUpdate = {
   readonly version: string;
@@ -52,8 +70,10 @@ export type UpdatesStatus =
       readonly kind: "available";
       readonly mode: "automatic" | "manual";
     } & KnownUpdate)
-  | ({ readonly kind: "waiting" } & KnownUpdate)
-  | ({ readonly kind: "preparing" } & KnownUpdate)
+  | ({
+      readonly kind: "installing";
+      readonly stage: InstallStage;
+    } & KnownUpdate)
   | ({
       readonly kind: "failed";
       readonly reason: FailureReason;
@@ -91,13 +111,38 @@ export type UpdatesPage = {
 export type UpdatesState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed"; readonly retry: "enabled" | "pending" }
-  | { readonly kind: "loaded"; readonly page: UpdatesPage };
+  | {
+      readonly kind: "loaded";
+      readonly page: UpdatesPage;
+      readonly notice: UpdatesNotice;
+      readonly check: "enabled" | "pending";
+      /** The question before an installation; pending while it starts. */
+      readonly confirmation: "closed" | "open" | "pending";
+    };
+
+type LoadedState = Extract<UpdatesState, { readonly kind: "loaded" }>;
 
 type Messages = (typeof packagesMessages)["de-DE"]["updates"];
+
+const DONE = { kind: "glyph", glyph: glyphs.check } as const;
+const CURRENT = { kind: "glyph", glyph: glyphs.clock } as const;
+/** Keeps the place of the mark, so the names line up. */
+const NEXT = { kind: "pending" } as const;
+
+const CONFIRMATION = {
+  closed: { isOpen: false, confirmState: "enabled" },
+  open: { isOpen: true, confirmState: "enabled" },
+  pending: { isOpen: true, confirmState: "pending" },
+} as const;
 
 type Props = {
   state: UpdatesState;
   onRetry: () => void;
+  onCheck: () => void;
+  /** Asks before the installation, also for another attempt. */
+  onInstall: () => void;
+  onInstallConfirm: () => void;
+  onInstallCancel: () => void;
   /** The address of the updates in the technical log. */
   logHref: string;
 };
@@ -136,18 +181,27 @@ function sections(props: Props, messages: Messages, format: Format): ReactNode {
         </>
       );
     case "loaded":
-      return pageSections(state.page, props.logHref, messages, format);
+      return (
+        <>
+          {notice(state, messages)}
+          {pageSections(state, props, messages, format)}
+        </>
+      );
   }
 }
 
 // Without an update, its status heads the facts of the installation.
 function pageSections(
-  page: UpdatesPage,
-  logHref: string,
+  state: LoadedState,
+  props: Props,
   messages: Messages,
   format: Format,
 ): ReactNode {
-  const facts = installationFacts(page, logHref, messages, format);
+  const page = state.page;
+  const facts = {
+    ...installationFacts(page, props.logHref, messages, format),
+    content: checkButton(state, props, messages),
+  };
   const texts = messages.status;
   const status = page.status;
   switch (status.kind) {
@@ -172,13 +226,13 @@ function pageSections(
     case "development":
       return <OrgDataSection title={texts.development} {...facts} />;
     case "available":
-    case "waiting":
-    case "preparing":
+    case "installing":
     case "failed":
     case "unsuitable":
       return (
         <>
-          {updateSection(status, messages, format)}
+          {updateSection(status, props, messages, format)}
+          {confirmation(status, state, props, messages)}
           <OrgDataSection title={messages.installation} {...facts} />
         </>
       );
@@ -187,6 +241,7 @@ function pageSections(
 
 function updateSection(
   status: Extract<UpdatesStatus, KnownUpdate>,
+  props: Props,
   messages: Messages,
   format: Format,
 ): ReactElement {
@@ -199,23 +254,25 @@ function updateSection(
           description={texts.availableText[status.mode]}
           rows={[]}
           links={changes(status, messages)}
+          content={
+            <AtomButton
+              label={messages.install}
+              appearance="primary"
+              onPress={props.onInstall}
+            />
+          }
         />
       );
-    case "waiting":
+    case "installing":
       return (
         <OrgDataSection
-          title={texts.waiting(status.version)}
-          rows={[]}
+          title={texts.installing(status.version)}
+          rows={stages(status.stage, messages)}
           links={changes(status, messages)}
-        />
-      );
-    case "preparing":
-      return (
-        <OrgDataSection
-          title={texts.preparing(status.version)}
-          description={texts.preparingText}
-          rows={[]}
-          links={changes(status, messages)}
+          content={
+            // A status: assistive technology announces each new stage.
+            <MolNotice tone="info" text={messages.stageTexts[status.stage]} />
+          }
         />
       );
     case "failed":
@@ -235,9 +292,16 @@ function updateSection(
           ]}
           links={changes(status, messages)}
           content={
-            <AtomDisclosure label={messages.details} appearance="detail">
-              <AtomCodeBlock code={status.detail} label={messages.details} />
-            </AtomDisclosure>
+            <>
+              <AtomDisclosure label={messages.details} appearance="detail">
+                <AtomCodeBlock code={status.detail} label={messages.details} />
+              </AtomDisclosure>
+              <AtomButton
+                label={messages.retry}
+                appearance="primary"
+                onPress={props.onInstall}
+              />
+            </>
           }
         />
       );
@@ -248,6 +312,141 @@ function updateSection(
           description={phpNeed(status.php, messages)}
           rows={[]}
           links={changes(status, messages)}
+        />
+      );
+  }
+}
+
+/** Every stage with its state, up to the one the installation is in. */
+function stages(
+  current: InstallStage,
+  messages: Messages,
+): readonly DataSectionRow[] {
+  const { done, current: running, next } = messages.stageStates;
+  const row = (
+    stage: InstallStage,
+    name: string,
+    mark: DataSectionRecord["mark"],
+  ): DataSectionRow => ({
+    label: messages.stages[stage],
+    value: { name, mark },
+  });
+  switch (current) {
+    case "preparing":
+      return [
+        row("preparing", running, CURRENT),
+        row("paused", next, NEXT),
+        row("finished", next, NEXT),
+      ];
+    case "paused":
+      return [
+        row("preparing", done, DONE),
+        row("paused", running, CURRENT),
+        row("finished", next, NEXT),
+      ];
+    case "finished":
+      return [
+        row("preparing", done, DONE),
+        row("paused", done, DONE),
+        row("finished", done, DONE),
+      ];
+  }
+}
+
+/** The question before an installation, the same for another attempt. */
+function confirmation(
+  status: Extract<UpdatesStatus, KnownUpdate>,
+  state: LoadedState,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (status.kind) {
+    case "installing":
+    case "unsuitable":
+      return null;
+    case "available":
+    case "failed":
+      return (
+        <OrgConfirmDialog
+          {...CONFIRMATION[state.confirmation]}
+          title={messages.confirm.title(status.version)}
+          description={messages.confirm.text}
+          facts={[
+            {
+              label: messages.confirm.from,
+              value: installed(state.page.installed, messages),
+            },
+            { label: messages.confirm.to, value: status.version },
+            {
+              label: messages.confirm.changes,
+              value: messages.confirm.changesLink,
+              href: status.changesUrl,
+            },
+          ]}
+          confirmLabel={messages.install}
+          cancelLabel={messages.confirm.cancel}
+          tone="primary"
+          onConfirm={props.onInstallConfirm}
+          onClose={props.onInstallCancel}
+        />
+      );
+  }
+}
+
+/** Why the last action failed; what a running update shows says more. */
+function notice(state: LoadedState, messages: Messages): ReactNode {
+  switch (state.page.status.kind) {
+    case "installing":
+      return null;
+    case "upToDate":
+    case "neverChecked":
+    case "checkFailed":
+    case "development":
+    case "available":
+    case "failed":
+    case "unsuitable":
+      switch (state.notice) {
+        case "none":
+          return null;
+        case "checkFailed":
+        case "installFailed":
+          return (
+            <MolNotice tone="danger" text={messages.notices[state.notice]} />
+          );
+        case "busy":
+        case "noAnswer":
+        case "superseded":
+        case "alreadyRunning":
+        case "unsuitable":
+          return (
+            <MolNotice tone="info" text={messages.notices[state.notice]} />
+          );
+      }
+  }
+}
+
+/** Nothing to look for in the development version or during an update. */
+function checkButton(
+  state: LoadedState,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (state.page.status.kind) {
+    case "development":
+    case "installing":
+      return undefined;
+    case "upToDate":
+    case "neverChecked":
+    case "checkFailed":
+    case "available":
+    case "failed":
+    case "unsuitable":
+      return (
+        <AtomButton
+          label={messages.check}
+          appearance="secondary"
+          state={state.check}
+          onPress={props.onCheck}
         />
       );
   }
