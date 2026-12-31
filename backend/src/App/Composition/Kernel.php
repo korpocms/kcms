@@ -14,6 +14,7 @@ use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
+use Kcms\App\Workflows\AffiliationsMemberDeletion;
 use Kcms\App\Workflows\AnyOrganizationReferences;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
@@ -1028,6 +1029,7 @@ final class Kernel implements Entry
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
                 // Lazy for the same reason.
                 new ChargierenMemberDeletion($this->lazyChargieren(), $this->security()),
+                new AffiliationsMemberDeletion($this->lazyAffiliations(), $this->security()),
             ],
             // Lazy: building Files needs this facade for its person names and groups.
             [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
@@ -1536,6 +1538,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(ChargierenFacade::class)->newLazyProxy(
             fn (): ChargierenFacade => $this->chargieren() ?? throw new Unrecoverable('the Chargieren facade exists whenever the Members and Organizations facades do: all need only the database'),
+        );
+    }
+
+    /**
+     * The Affiliations facade, created on first use: building it needs the
+     * Members and Organizations facades, which need it.
+     */
+    private function lazyAffiliations(): AffiliationsFacade
+    {
+        return new \ReflectionClass(AffiliationsFacade::class)->newLazyProxy(
+            fn (): AffiliationsFacade => $this->affiliations() ?? throw new Unrecoverable('the Affiliations facade exists whenever the Members and Organizations facades do: all need only the database'),
         );
     }
 
