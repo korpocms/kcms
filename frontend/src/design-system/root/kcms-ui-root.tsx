@@ -13,7 +13,7 @@ export type ColorScheme = "system" | "light" | "dark";
 
 /**
  * The root of every UI built with the design system. It sets the theme and the
- * locale for everything inside it, and renders overlays such as popovers
+ * locale for everything inside it, also for hyphenation, and renders overlays such as popovers
  * and dialogs inside itself, so they keep the theme. With navigate, a press
  * on a link of the design system calls it with the link's href instead of
  * loading the page, unless the link opens elsewhere, such as in a new tab
@@ -34,6 +34,7 @@ export function KcmsUiRoot(props: {
     <I18nProvider locale={props.locale}>
       <div
         ref={setElement}
+        lang={props.locale}
         className={`${root} ${themeClass(props.colorScheme)}`}
       >
         <UNSAFE_PortalProvider getContainer={() => element}>

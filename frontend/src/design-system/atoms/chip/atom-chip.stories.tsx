@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import { day } from "./atom-chip.stories.css.ts";
 import { AtomChip } from "./atom-chip.tsx";
 
 const meta = {
@@ -106,5 +107,28 @@ export const Marked: Story = {
         name: "KV-VV ganztägig du chargierst mit",
       }),
     ).toHaveLength(14);
+  },
+};
+
+/** A long word is hyphenated instead of cut, within two lines. */
+export const LongWords: Story = {
+  render: (args) => (
+    <div className={day}>
+      <AtomChip {...args} label="Fronleichnamsprozession" meta="ganztägig" />
+      <AtomChip {...args} label="125. Stiftungsfest" isQuiet={true} />
+      <AtomChip {...args} label="Donaudampfschifffahrtsgesellschaftskneipe" />
+      <AtomChip {...args} label="Stammtisch" />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const label of [
+      "Fronleichnamsprozession",
+      "Donaudampfschifffahrtsgesellschaftskneipe",
+    ]) {
+      const [title] = canvas.getAllByText(label);
+      await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+      const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+      await expect(title.clientHeight / lineHeight).toBeCloseTo(2, 0);
+    }
   },
 };

@@ -53,13 +53,17 @@ export const meta = style({
   whiteSpace: "nowrap",
 });
 
-// The title of a timed entry may take two lines before it shortens.
+// The title of a timed entry may take two lines before it shortens. A word
+// longer than a line is hyphenated by the rules of the language, or broken
+// anywhere where the browser has none.
 export const title = style({
   display: "-webkit-box",
   overflow: "hidden",
   fontWeight: vars.font.weight.label,
   WebkitBoxOrient: "vertical",
   WebkitLineClamp: "2",
+  hyphens: "auto",
+  overflowWrap: "anywhere",
 });
 
 // The title of an all-day entry stays on one line next to its glyph.
