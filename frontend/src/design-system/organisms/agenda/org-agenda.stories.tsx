@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import { phone } from "./org-agenda.stories.css.ts";
 import { OrgAgenda } from "./org-agenda.tsx";
 
 const meta = {
@@ -201,5 +202,51 @@ export const Quiet: Story = {
     })) {
       await expect(link).toHaveStyle({ textDecorationLine: "line-through" });
     }
+  },
+};
+
+/** In a narrow agenda, such as on a phone, badges stand below the text. */
+export const Narrow: Story = {
+  args: {
+    entries: [
+      {
+        id: "kommers",
+        weekday: "Sa",
+        day: "01",
+        title: "Maikommers · KStV Askania-Burgundia Bonn",
+        href: "#kommers",
+        lines: ["20 Uhr c.t. · Askanenhaus", "Vollwichs"],
+        badges: [
+          { label: "du warst dabei", tone: "primary" },
+          { label: "3 Chargierte", tone: "neutral" },
+        ],
+        isQuiet: true,
+        isMuted: true,
+      },
+      {
+        id: "prozession",
+        weekday: "Do",
+        day: "27",
+        title: "Fronleichnamsprozession",
+        href: "#prozession",
+        lines: ["ganztägig", "Vollwichs"],
+        badges: [{ label: "noch niemand", tone: "neutral" }],
+        isQuiet: true,
+      },
+      ...meta.args.entries.slice(2),
+    ],
+  },
+  render: (args) => (
+    <div className={phone}>
+      <OrgAgenda {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const [line] = canvas.getAllByText("Askanenhaus", { exact: false });
+    const [own] = canvas.getAllByText("du warst dabei");
+    const [count] = canvas.getAllByText("3 Chargierte");
+    const top = own.getBoundingClientRect().top;
+    await expect(top).toBeGreaterThan(line.getBoundingClientRect().bottom);
+    await expect(count.getBoundingClientRect().top).toBeCloseTo(top, 0);
   },
 };

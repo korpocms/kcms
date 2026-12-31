@@ -6,6 +6,7 @@ import { openInPlace } from "../../atoms/link/open-in-place.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   agenda,
+  badgedEntry,
   badgeList,
   date,
   details,
@@ -21,7 +22,8 @@ import {
 /**
  * A dated entry of an agenda: its day with the weekday below it, a
  * title that links to its page, lines such as time and place, and
- * badges in a column at the end. isStruck crosses the title
+ * badges in a column at the end, or below the text where the agenda is
+ * narrow. isStruck crosses the title
  * out, such as when it is called off; isMuted sets it back, such as when
  * it is past; isQuiet mutes its title, so it stays behind the entries
  * around it, such as a date elsewhere; isSelected marks the entry open beside the agenda, such as
@@ -83,7 +85,7 @@ export function OrgAgenda(props: {
         <Fragment key={item.id}>
           {markerRow(index)}
           <li
-            className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.isSelected === true ? selectedEntry : ""}`}
+            className={`${entry} ${hasBadges(item) ? badgedEntry : ""} ${item.isMuted === true ? mutedEntry : ""} ${item.isSelected === true ? selectedEntry : ""}`}
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>
@@ -112,9 +114,9 @@ export function OrgAgenda(props: {
                 />
               ))}
             </div>
-            {item.badges !== undefined && item.badges.length > 0 && (
+            {hasBadges(item) && (
               <div className={badgeList}>
-                {item.badges.map((badge) => (
+                {item.badges?.map((badge) => (
                   <AtomBadge
                     key={badge.label}
                     label={badge.label}
@@ -129,4 +131,8 @@ export function OrgAgenda(props: {
       {markerRow(props.entries.length)}
     </ul>
   );
+}
+
+function hasBadges(item: AgendaEntry): boolean {
+  return item.badges !== undefined && item.badges.length > 0;
 }

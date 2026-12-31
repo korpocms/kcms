@@ -1,9 +1,16 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { themeIndependentValues } from "../../tokens/theme-values.ts";
+
+// Container queries accept no CSS variables, so the width comes from the
+// value behind the token: in an agenda narrower than a narrow column, such
+// as on a phone, the badges would squeeze the text beside them.
+const narrowAgenda = `(width < ${themeIndependentValues.size.content.narrow})`;
 
 // Entries stand apart by space, not by lines or a frame: the page card
 // around them is frame enough.
 export const agenda = style({
+  containerType: "inline-size",
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
@@ -27,6 +34,18 @@ export const entry = style({
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+// In a narrow agenda the badges take a row of their own below the text.
+export const badgedEntry = style({
+  "@container": {
+    [narrowAgenda]: {
+      display: "grid",
+      gridTemplateColumns: "auto minmax(0, 1fr)",
+      alignItems: "start",
+      rowGap: vars.space.stack.tight,
+    },
   },
 });
 
@@ -87,13 +106,22 @@ export const details = style({
 });
 
 // Badges line up in a column at the end of the entry, so titles start
-// at the same place in every row.
+// at the same place in every row. In a narrow agenda they stand below the
+// text instead, beside each other.
 export const badgeList = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-end",
   flexShrink: 0,
   gap: vars.space.stack.tight,
+  "@container": {
+    [narrowAgenda]: {
+      gridColumn: "2",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+    },
+  },
 });
 
 export const marker = style({
