@@ -163,6 +163,10 @@ Downloads may take only a part of the PHP processes:
 ### Clients
 
 -   Finder, Windows Explorer, and DAVx5 are the intended clients.
+-   macOS was tested with a real account and 5 PHP processes. Opening a
+    folder with 200 files in Finder sent 246 requests, of which 24
+    reached PHP. When no transfer slot is free, copying a large file
+    fails at once with an error and is not repeated; folders still open.
 -   Windows Explorer is **untested**. By default it refuses to download
     files above about 50 MB, which only a setting in the Windows registry
     changes.
@@ -209,7 +213,8 @@ takes a process too.
     Clients still get `404`. KCMS sets no `ErrorDocument` in `.htaccess`,
     because a host that forbids the directive would answer every sync
     request with `500`.
--   A download can be refused while others run.
+-   A download can be refused while others run. On a drive, the member
+    has to start it again.
 -   Files that a device has copied stay there when the access ends.
 
 ### Neutral Consequences
@@ -260,8 +265,8 @@ takes a process too.
 
 -   [ ] Does the filter keep PHP out on the shared host of the demo, or
     does the host set its own `ErrorDocument`?
--   [ ] Do Finder and DAVx5 work with real accounts, and what does
-    Windows Explorer do?
+-   [ ] Does DAVx5 work with real accounts, and what does Windows
+    Explorer do?
 
 ## References
 
