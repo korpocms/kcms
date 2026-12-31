@@ -7,6 +7,8 @@ namespace Kcms\Tests\Unit\Features\Affiliations\Domain\Internal;
 use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationService;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
+use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
+use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Tests\Unit\Features\Affiliations\Fakes\InMemoryAffiliationStore;
 use PHPUnit\Framework\TestCase;
@@ -44,6 +46,23 @@ final class AffiliationServiceTest extends TestCase
         self::assertCount(1, $store->affiliations);
     }
 
+    public function testForgettingAMemberKeepsTheAffiliationsOfOthers(): void
+    {
+        $store = new InMemoryAffiliationStore();
+        $service = new AffiliationService($store);
+        foreach ([['m-1', 'o-1'], ['m-1', 'o-2'], ['m-2', 'o-1']] as [$member, $organization]) {
+            self::assertNull($service->add($member, $organization));
+        }
+        self::assertTrue($service->refersTo('o-2'));
+
+        self::assertNull($service->forget('m-1'));
+        self::assertNull($service->forget('m-1'), 'A member without affiliations is fine.');
+
+        self::assertSame([], $service->affiliationsOf('m-1'));
+        self::assertTrue($service->refersTo('o-1'), 'Another member belongs to it.');
+        self::assertFalse($service->refersTo('o-2'));
+    }
+
     public function testAnUnreachableDatabaseIsAFailure(): void
     {
         $store = new InMemoryAffiliationStore();
@@ -52,5 +71,7 @@ final class AffiliationServiceTest extends TestCase
 
         self::assertSame(AddFailure::DatabaseFailed, $service->add('m-1', 'o-1'));
         self::assertSame(AffiliationsOfFailure::DatabaseFailed, $service->affiliationsOf('m-1'));
+        self::assertSame(ForgetFailure::DatabaseFailed, $service->forget('m-1'));
+        self::assertSame(RefersToFailure::DatabaseFailed, $service->refersTo('o-1'));
     }
 }

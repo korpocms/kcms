@@ -7,6 +7,8 @@ namespace Kcms\Features\Affiliations\Domain\Internal;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure as StoreRefersToFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 
 /**
@@ -41,5 +43,26 @@ final readonly class AffiliationService
             ReplaceFailure::AlreadyAffiliated => AddFailure::AlreadyAffiliated,
             ReplaceFailure::DatabaseFailed => AddFailure::DatabaseFailed,
         };
+    }
+
+    /**
+     * Deletes every affiliation of the member.
+     */
+    #[\NoDiscard]
+    public function forget(string $memberId): ?ForgetFailure
+    {
+        return $this->store->removeOfMember($memberId) instanceof RemoveOfMemberFailure ? ForgetFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Whether any affiliation, also one that ended, names the
+     * organization.
+     */
+    #[\NoDiscard]
+    public function refersTo(string $organizationId): bool|RefersToFailure
+    {
+        $refers = $this->store->refersTo($organizationId);
+
+        return $refers instanceof StoreRefersToFailure ? RefersToFailure::DatabaseFailed : $refers;
     }
 }

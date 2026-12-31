@@ -13,6 +13,8 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Affiliations\Domain\Model\Affiliation;
 use Kcms\Features\Affiliations\Domain\Ports\AffiliationStore;
 use Kcms\Features\Affiliations\Domain\Ports\OfMemberFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RefersToFailure;
+use Kcms\Features\Affiliations\Domain\Ports\RemoveOfMemberFailure;
 use Kcms\Features\Affiliations\Domain\Ports\ReplaceFailure;
 use Psr\Log\LoggerInterface;
 
@@ -88,6 +90,33 @@ final readonly class SqlAffiliationStore implements AffiliationStore
                 $this->rollBack($connection);
             }
         }
+    }
+
+    #[\NoDiscard]
+    public function removeOfMember(string $memberId): ?RemoveOfMemberFailure
+    {
+        // The foreign key deletes the steps.
+        $removed = $this->persistence->executeStatement('DELETE FROM affiliations_affiliation WHERE member_id = ?', [$memberId]);
+        if ($removed instanceof ExecuteStatementFailure) {
+            $this->logger->error('Affiliations of a member not deleted', ['failure' => $removed]);
+
+            return RemoveOfMemberFailure::DatabaseFailed;
+        }
+
+        return null;
+    }
+
+    #[\NoDiscard]
+    public function refersTo(string $organizationId): bool|RefersToFailure
+    {
+        $rows = $this->persistence->fetchAll('SELECT 1 FROM affiliations_affiliation WHERE organization_id = ? LIMIT 1', [$organizationId]);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Affiliations with an organization not checked', ['failure' => $rows]);
+
+            return RefersToFailure::DatabaseFailed;
+        }
+
+        return [] !== $rows;
     }
 
     private function rollBack(Connection $connection): void

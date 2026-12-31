@@ -16,7 +16,9 @@ use Kcms\Features\Affiliations\Domain\Extensions\OrganizationsFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AddFailure;
 use Kcms\Features\Affiliations\Domain\Internal\AffiliationsOfFailure;
 use Kcms\Features\Affiliations\Domain\Internal\Assembly\AffiliationsAssembly;
+use Kcms\Features\Affiliations\Domain\Internal\ForgetFailure;
 use Kcms\Features\Affiliations\Domain\Internal\OwnMember;
+use Kcms\Features\Affiliations\Domain\Internal\RefersToFailure as ServiceRefersToFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -114,6 +116,41 @@ final class AffiliationsFacade
         $organizations = $this->organizations->organizations();
 
         return $organizations instanceof OrganizationsFailure ? ChoicesUnavailable::OrganizationsUnavailable : array_map(self::organization(...), $organizations);
+    }
+
+    /**
+     * Deletes every affiliation of a deleted member. Needs
+     * affiliations.all.manage.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberId): ?ForgetMemberFailure
+    {
+        $denied = $this->security->require(AffiliationsPermission::AllManage);
+        if (null !== $denied) {
+            return new ForgetMemberDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->affiliations()->forget($memberId)) {
+            null => null,
+            ForgetFailure::DatabaseFailed => ForgetMemberUnavailable::DatabaseFailed,
+        };
+    }
+
+    /**
+     * Whether any member belongs to the organization, so the register
+     * keeps it. The app lends affiliations.all.view for this question to
+     * those who delete organizations.
+     */
+    #[\NoDiscard]
+    public function refersTo(string $organizationId): bool|RefersToFailure
+    {
+        $denied = $this->security->require(AffiliationsPermission::AllView);
+        if (null !== $denied) {
+            return new RefersToDenied($denied->principalIsAnonymous);
+        }
+        $refers = $this->assembly()->affiliations()->refersTo($organizationId);
+
+        return $refers instanceof ServiceRefersToFailure ? RefersToUnavailable::DatabaseFailed : $refers;
     }
 
     /**

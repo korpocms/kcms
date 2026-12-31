@@ -20,4 +20,16 @@ interface AffiliationStore
      */
     #[\NoDiscard]
     public function replace(Affiliation $affiliation): ?ReplaceFailure;
+
+    /**
+     * Deletes every affiliation of the member with its steps.
+     */
+    #[\NoDiscard]
+    public function removeOfMember(string $memberId): ?RemoveOfMemberFailure;
+
+    /**
+     * Whether any affiliation names the organization.
+     */
+    #[\NoDiscard]
+    public function refersTo(string $organizationId): bool|RefersToFailure;
 }
