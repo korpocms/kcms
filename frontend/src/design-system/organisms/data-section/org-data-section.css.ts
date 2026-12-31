@@ -7,6 +7,10 @@ export const section = sectionFrame;
 
 export const header = sectionHeader;
 
+export const description = style({
+  paddingBlockStart: vars.space.element.regular,
+});
+
 export const rowList = style({
   display: "flex",
   flexDirection: "column",

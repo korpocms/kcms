@@ -11,6 +11,7 @@ import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   content,
+  description,
   header,
   linkList,
   mark,
@@ -67,10 +68,12 @@ export type DataSectionLink = {
  * also as links, with
  * links below them and optional further content, such as a grid of
  * people, at the end. With action, a quiet button at the end of the title
- * row starts editing, for example in a popup.
+ * row starts editing, for example in a popup. description, muted below the
+ * title row, says something about the section, such as why it is closed.
  */
 export function OrgDataSection(props: {
   title: string;
+  description?: string;
   rows: readonly DataSectionRow[];
   links?: readonly DataSectionLink[];
   action?: { label: string; onPress: () => void };
@@ -94,6 +97,16 @@ export function OrgDataSection(props: {
           />
         )}
       </div>
+      {props.description !== undefined && (
+        <div className={description}>
+          <AtomText
+            text={props.description}
+            font="body"
+            color="muted"
+            element="p"
+          />
+        </div>
+      )}
       {props.rows.length > 0 && (
         <dl className={rowList}>
           {props.rows.map((entry) => (
