@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Content;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Presentation\TransferLimit;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
@@ -17,6 +18,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Psr\Log\NullLogger;
 
 /**
@@ -37,6 +39,8 @@ final class ContentDeliveryTest extends DatabaseTestCase
 
     private const string BYTES = "%PDF-1.7\nProtokoll des Conventes\n";
 
+    private TemporaryDirectory $data;
+
     private string $dataDirectory;
 
     private string $file;
@@ -54,7 +58,8 @@ final class ContentDeliveryTest extends DatabaseTestCase
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $this->setAsideAccessRows();
-        $this->dataDirectory = sys_get_temp_dir().'/kcms-content-'.bin2hex(random_bytes(4));
+        $this->data = new TemporaryDirectory();
+        $this->dataDirectory = $this->data->path;
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
         $this->file = $this->dataDirectory.'/protokoll.pdf';
         file_put_contents($this->file, self::BYTES);
@@ -82,10 +87,7 @@ final class ContentDeliveryTest extends DatabaseTestCase
             // alive until the process ends, so close it per test.
             $kernel->persistence()?->connection()->close();
         }
-        @unlink($this->file);
-        @unlink($this->dataDirectory.'/config/installation.php');
-        @rmdir($this->dataDirectory.'/config');
-        @rmdir($this->dataDirectory);
+        $this->data->remove();
         parent::tearDown();
     }
 
@@ -151,6 +153,66 @@ final class ContentDeliveryTest extends DatabaseTestCase
             self::assertStringContainsString('"stub" is registered twice', $error->getMessage());
         }
         self::assertSame([[], []], [$first->rests, $second->rests]);
+    }
+
+    public function testTheThirdLargeFileWaitsUntilADownloadEnds(): void
+    {
+        $this->enlargeFile();
+        $during = [];
+        $send = function (Response $first) use (&$during): void {
+            self::assertSame(200, $first->status);
+            $second = $this->contentOf('files', 'GET');
+            self::assertSame(200, $second->status, 'Without a worker limit, two large files are sent at once.');
+            $during = [
+                'third' => $this->contentOf('files', 'GET'),
+                'head' => $this->contentOf('files', 'HEAD'),
+                'range' => $this->contentOf('files', 'GET', ['range' => 'bytes=0-1023']),
+                'photo' => $this->contentOf('photos', 'GET'),
+            ];
+        };
+
+        $this->kernel()->serveContent(new Request('GET', '/content/files/f-1/Film.mp4', ['host' => 'kcms.test']), $send, [$this->entry('files')]);
+
+        self::assertSame(['third' => 503, 'head' => 200, 'range' => 206, 'photo' => 200], array_map(static fn (Response $response): int => $response->status, $during));
+        $third = $during['third'];
+        self::assertSame('5', $third->header('Retry-After'));
+        self::assertSame('no-store', $third->header('Cache-Control'));
+        self::assertSame('text/html; charset=utf-8', $third->header('Content-Type'));
+        self::assertSame(200, $this->contentOf('files', 'GET')->status, 'The first request has freed its slot; the second still holds one.');
+        self::assertSame(503, $this->contentOf('files', 'GET')->status);
+    }
+
+    public function testTheWorkerLimitSetsHowManyLargeFilesAreSentAtOnce(): void
+    {
+        $this->enlargeFile();
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('performance', ['workerLimit' => 2]));
+
+        self::assertSame(200, $this->contentOf('files', 'GET')->status);
+        self::assertSame(503, $this->contentOf('files', 'GET')->status);
+    }
+
+    private function enlargeFile(): void
+    {
+        file_put_contents($this->file, str_repeat('x', TransferLimit::FREE_BYTES + 1));
+    }
+
+    /**
+     * The response of an entry with the prefix. It is not sent, so its
+     * kernel holds the transfer slot until the test ends.
+     *
+     * @param array<string, string> $headers
+     */
+    private function contentOf(string $prefix, string $method, array $headers = []): Response
+    {
+        return $this->kernel()->respondToContent(
+            new Request($method, '/content/'.$prefix.'/f-1/Film.mp4', ['host' => 'kcms.test', ...$headers]),
+            [$this->entry($prefix)],
+        );
+    }
+
+    private function entry(string $prefix): StubContentEntry
+    {
+        return new StubContentEntry($prefix, fn (string $rest, Request $request): Response => Response::file($this->file, 'video/mp4', 'Film.mp4', FileDisposition::Attachment, 'f-1', $request));
     }
 
     private function content(string $method, string $path, ?string $token = null): Response

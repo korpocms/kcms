@@ -6,7 +6,9 @@ namespace Kcms\App\Composition;
 
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\ContentRouter;
+use Kcms\App\Presentation\DownloadsBusyPage;
 use Kcms\App\Presentation\PublicPlaceholderPage;
+use Kcms\App\Presentation\TransferLimit;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
 use Kcms\App\Workflows\AccessActivityUserNames;
@@ -75,6 +77,7 @@ use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Http\PublicApi\TransferSlots;
 use Kcms\Core\Http\PublicApi\UploadLimit;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
@@ -258,6 +261,8 @@ final class Kernel implements Entry
     private ?PhotosFacade $photos = null;
 
     private ?WebsiteFacade $website = null;
+
+    private ?TransferLimit $transferLimit = null;
 
     /**
      * The API operations, built once per request for the state of the
@@ -1606,8 +1611,25 @@ final class Kernel implements Entry
         if (null !== $unauthenticated) {
             return $this->requestFailed($unauthenticated);
         }
+        $response = $router->route($request);
 
-        return $router->route($request);
+        // Only the Dateiablage holds files of any size; the other entries
+        // send photos, images, and exports, which stay unlimited.
+        return FilesContentEntry::PREFIX === $router->registeredPrefix($request->path)
+            ? $this->transferLimit()->admit($request, $response, static fn (): Response => new DownloadsBusyPage()->render())
+            : $response;
+    }
+
+    /**
+     * The limit of the large files sent at once (ADR 041). serve() frees
+     * the slot of the request once the response is sent.
+     */
+    private function transferLimit(): TransferLimit
+    {
+        return $this->transferLimit ??= new TransferLimit(
+            fn (): TransferSlots => new TransferSlots($this->paths->cacheDirectory().'/transfers', $this->lazySystem()->fileTransfers()),
+            $this->log()->channel('http'),
+        );
     }
 
     /**
@@ -1822,7 +1844,7 @@ final class Kernel implements Entry
 
     /**
      * Measures the request from its start (ADR 045), runs the handler,
-     * sends its response, runs due scheduled work if the runtime can
+     * sends its response, frees its transfer slot, runs due scheduled work if the runtime can
      * finish the response first, then writes the request log entry with
      * the figures and the log after the response has reached the client,
      * and adds the figures to the hourly aggregates last. The entry is a
@@ -1879,6 +1901,8 @@ final class Kernel implements Entry
         }
 
         $send($response, $request);
+        // The work after the response needs no slot.
+        $this->transferLimit?->release();
         if (self::finishResponse()) {
             $this->runDueWorkAfterResponse($log);
         }
