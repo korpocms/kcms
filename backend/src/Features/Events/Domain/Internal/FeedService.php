@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Events\Domain\Extensions\FurtherEntries;
+use Kcms\Features\Events\Domain\Extensions\FurtherEntriesFailure;
+use Kcms\Features\Events\Domain\Extensions\FurtherEntry;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\FeedAccess;
 use Kcms\Features\Events\Domain\Model\FeedToken;
@@ -33,30 +36,42 @@ final readonly class FeedService
 
     /**
      * The feed of the events from one year back onward that the caller
-     * sees.
+     * sees, with the dates of other features.
      *
-     * @param \Closure(Event): bool $sees whether the caller sees the event
+     * @param \Closure(Event): bool $sees    whether the caller sees the event
+     * @param ?FurtherEntries       $further null for an anonymous principal, who gets events only
      */
     #[\NoDiscard]
-    public function feed(\Closure $sees): FeedFailure|string
+    public function feed(\Closure $sees, ?FurtherEntries $further): FeedFailure|string
     {
         $now = $this->clock->now();
         $events = $this->events($sees, $now);
+        if (null === $events) {
+            return FeedFailure::DatabaseFailed;
+        }
+        $entries = self::furtherEvents($further);
 
-        return null === $events ? FeedFailure::DatabaseFailed : Calendar::feed($events, $now);
+        return null === $entries ? FeedFailure::FurtherEntriesFailed : Calendar::feed(self::byStart([...$events, ...$entries]), $now);
     }
 
     /**
      * The events of the feed one by one, for the calendar on devices.
      *
-     * @param \Closure(Event): bool $sees whether the caller sees the event
+     * @param \Closure(Event): bool $sees    whether the caller sees the event
+     * @param ?FurtherEntries       $further as for the feed
      *
      * @return CalendarFailure|list<Event>
      */
     #[\NoDiscard]
-    public function calendar(\Closure $sees): array|CalendarFailure
+    public function calendar(\Closure $sees, ?FurtherEntries $further): array|CalendarFailure
     {
-        return $this->events($sees, $this->clock->now()) ?? CalendarFailure::DatabaseFailed;
+        $events = $this->events($sees, $this->clock->now());
+        if (null === $events) {
+            return CalendarFailure::DatabaseFailed;
+        }
+        $entries = self::furtherEvents($further);
+
+        return null === $entries ? CalendarFailure::FurtherEntriesFailed : self::byStart([...$events, ...$entries]);
     }
 
     /**
@@ -125,6 +140,65 @@ final readonly class FeedService
         $events = $this->store->events(Calendar::plusDays($now, -365), null, []);
 
         return $events instanceof StoreEventsFailure ? null : array_values(array_filter($events, $sees));
+    }
+
+    /**
+     * The dates of other features as events, or null if they could not be
+     * read.
+     *
+     * @return null|list<Event>
+     */
+    private static function furtherEvents(?FurtherEntries $further): ?array
+    {
+        $entries = null === $further ? [] : $further->entries();
+
+        return $entries instanceof FurtherEntriesFailure ? null : array_map(self::eventOf(...), $entries);
+    }
+
+    /**
+     * The entry as an internal event, so the calendar writes it by the
+     * same rules. It has no page and no Verbindlichkeit here, and nothing
+     * stores it.
+     */
+    private static function eventOf(FurtherEntry $entry): Event
+    {
+        $utc = new \DateTimeZone('UTC');
+        // An all-day event holds its days at midnight UTC.
+        $stored = static fn (\DateTimeImmutable $time): \DateTimeImmutable => $entry->allDay ? Calendar::day(Calendar::dayOf($time), $utc) : $time;
+
+        return new Event(
+            $entry->id,
+            $entry->title,
+            '',
+            $entry->location,
+            '',
+            $entry->dressCode,
+            $stored($entry->startsAt),
+            $stored($entry->endsAt),
+            $entry->allDay,
+            false,
+            '',
+            '',
+            $entry->isCancelled ? $entry->updatedAt : null,
+            null,
+            [],
+            [],
+            $entry->sequence,
+            $entry->createdAt,
+            $entry->updatedAt,
+        );
+    }
+
+    /**
+     * @param list<Event> $events
+     *
+     * @return list<Event>
+     */
+    private static function byStart(array $events): array
+    {
+        usort($events, static fn (Event $one, Event $other): int => $one->startsAt <=> $other->startsAt);
+
+        return $events;
     }
 
     #[\NoDiscard]

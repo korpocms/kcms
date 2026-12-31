@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Domain\PublicApi;
 
 /**
- * An event for the calendar on the devices of a user (ADR 046).
+ * An event, or a date of another feature, for the calendar on the devices
+ * of a user (ADR 046).
  */
 final readonly class CalendarEntryView
 {

@@ -11,6 +11,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Events\Domain\Extensions\CalendarSemester;
 use Kcms\Features\Events\Domain\Extensions\EventDeletionListener;
+use Kcms\Features\Events\Domain\Extensions\FurtherEntries;
 use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
 use Kcms\Features\Events\Domain\Extensions\SemestersFailure;
 use Kcms\Features\Events\Domain\Internal\AllEventsFailure;
@@ -67,6 +68,7 @@ final class EventsFacade
 
     /**
      * @param list<EventDeletionListener> $deletionListeners the features that delete their data of a deleted event
+     * @param ?FurtherEntries             $furtherEntries    the dates of other features for the personal feed and the calendar on devices
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -75,6 +77,7 @@ final class EventsFacade
         private readonly LoggerInterface $logger,
         private readonly SemesterCalendar $semesters,
         private readonly array $deletionListeners = [],
+        private readonly ?FurtherEntries $furtherEntries = null,
     ) {}
 
     /**
@@ -456,19 +459,27 @@ final class EventsFacade
 
     /**
      * The iCalendar feed of the events from one year back onward that the
-     * principal sees. A principal without events.view gets an empty feed.
+     * principal sees, with the dates other features have for it. An
+     * anonymous principal, who also reads the public feed, gets events
+     * only, and none without events.view.
      */
     #[Unprotected]
     #[\NoDiscard]
     public function feed(): FeedFailure|string
     {
-        $feed = $this->assembly()->feeds()->feed($this->sees(...));
+        $feed = $this->assembly()->feeds()->feed($this->sees(...), $this->security->principal()->isAnonymous() ? null : $this->furtherEntries);
+        if ($feed instanceof ServiceFeedFailure) {
+            return match ($feed) {
+                ServiceFeedFailure::DatabaseFailed => FeedFailure::DatabaseFailed,
+                ServiceFeedFailure::FurtherEntriesFailed => FeedFailure::FurtherEntriesFailed,
+            };
+        }
 
-        return $feed instanceof ServiceFeedFailure ? FeedFailure::DatabaseFailed : $feed;
+        return $feed;
     }
 
     /**
-     * The events of the principal's feed one by one, for the calendar on
+     * The entries of the principal's feed one by one, for the calendar on
      * the caller's devices (ADR 046).
      *
      * An anonymous principal gets none, not even the public events it may
@@ -484,9 +495,12 @@ final class EventsFacade
         if ($this->security->principal()->isAnonymous()) {
             return [];
         }
-        $events = $this->assembly()->feeds()->calendar($this->sees(...));
+        $events = $this->assembly()->feeds()->calendar($this->sees(...), $this->furtherEntries);
         if ($events instanceof ServiceCalendarFailure) {
-            return CalendarFailure::DatabaseFailed;
+            return match ($events) {
+                ServiceCalendarFailure::DatabaseFailed => CalendarFailure::DatabaseFailed,
+                ServiceCalendarFailure::FurtherEntriesFailed => CalendarFailure::FurtherEntriesFailed,
+            };
         }
 
         return array_map(static fn (Event $event): CalendarEntryView => new CalendarEntryView($event->id, Calendar::single($event), ...Calendar::span($event)), $events);

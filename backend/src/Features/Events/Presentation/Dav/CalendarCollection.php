@@ -14,8 +14,8 @@ use Kcms\Features\Events\Domain\PublicApi\CalendarFailure;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 
 /**
- * The calendar of the events the principal sees, for calendar apps
- * (ADR 046).
+ * The calendar of the events the principal sees and the dates other
+ * features have for it, for calendar apps (ADR 046).
  */
 final readonly class CalendarCollection implements DavCollection
 {
@@ -47,7 +47,8 @@ final readonly class CalendarCollection implements DavCollection
         $entries = $this->events->calendar();
         if ($entries instanceof CalendarFailure) {
             return match ($entries) {
-                CalendarFailure::DatabaseFailed => DavCollectionUnavailable::ReadFailed,
+                CalendarFailure::DatabaseFailed,
+                CalendarFailure::FurtherEntriesFailed => DavCollectionUnavailable::ReadFailed,
             };
         }
 
