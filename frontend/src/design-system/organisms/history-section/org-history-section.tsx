@@ -38,7 +38,8 @@ export type HistoryStep = {
  * One entry of a history section: a record, the period it covers as a
  * text, which may be empty, and its steps in the order given. badge marks
  * a status, such as that it is over; action, such as editing, belongs to
- * this entry alone.
+ * this entry alone, and assistive technology reads it with the record's
+ * name.
  */
 export type HistoryEntry = {
   readonly id: string;
@@ -124,6 +125,7 @@ function EntryHeader(props: { entry: HistoryEntry }): ReactElement {
       {action !== undefined && (
         <AtomButton
           label={action.label}
+          accessibleLabel={`${action.label}: ${record.name}`}
           appearance="quiet"
           onPress={action.onPress}
         />

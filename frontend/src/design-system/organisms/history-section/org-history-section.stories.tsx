@@ -106,7 +106,9 @@ export const Editable: Story = {
     const [add] = canvas.getAllByRole("button", { name: "Hinzufügen" });
     await userEvent.click(add);
     await expect(args.action?.onPress).toHaveBeenCalledTimes(1);
-    const [, edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    const [edit] = canvas.getAllByRole("button", {
+      name: "Bearbeiten: AV Alania Bonn",
+    });
     await userEvent.click(edit);
     await expect(args.entries[0].action?.onPress).not.toHaveBeenCalled();
     await expect(args.entries[1].action?.onPress).toHaveBeenCalledTimes(1);
@@ -233,7 +235,7 @@ export const LongNames: Story = {
     const [title] = canvas.getAllByRole("heading", {
       name: "Weitere Mitgliedschaften",
     });
-    const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    const [edit] = canvas.getAllByRole("button", { name: /^Bearbeiten: / });
     const header = title.parentElement?.getBoundingClientRect();
     await expect(edit.getBoundingClientRect().right).toBeLessThanOrEqual(
       header?.right ?? 0,
