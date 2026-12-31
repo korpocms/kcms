@@ -18,6 +18,7 @@ use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieContactRelations;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\ChargierenMemberDeletion;
 use Kcms\App\Workflows\ChargierenOrganizationReferences;
 use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
@@ -994,6 +995,8 @@ final class Kernel implements Entry
                 // Lazy: building Bierfamilie and Notfallkontakte needs this facade for their member directories.
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
+                // Lazy for the same reason.
+                new ChargierenMemberDeletion($this->lazyChargieren(), $this->security()),
             ],
             // Lazy: building Files needs this facade for its person names and groups.
             [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
@@ -1494,12 +1497,12 @@ final class Kernel implements Entry
 
     /**
      * The Chargieren facade, created on first use: building it needs the
-     * Organizations facade, which needs it.
+     * Members and Organizations facades, which need it.
      */
     private function lazyChargieren(): ChargierenFacade
     {
         return new \ReflectionClass(ChargierenFacade::class)->newLazyProxy(
-            fn (): ChargierenFacade => $this->chargieren() ?? throw new Unrecoverable('the Chargieren facade exists whenever the Organizations facade does: both need only the database'),
+            fn (): ChargierenFacade => $this->chargieren() ?? throw new Unrecoverable('the Chargieren facade exists whenever the Members and Organizations facades do: all need only the database'),
         );
     }
 
