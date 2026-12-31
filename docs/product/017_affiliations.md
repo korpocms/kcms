@@ -83,9 +83,10 @@ membership can be deleted there, after a confirmation.
 
 The page of an organization in the register shows "Unsere Mitglieder"
 above "Unsere Besuche", for those who may see the memberships of every
-member: each member with the latest Station and the time, former
-memberships last and marked "ehemalig". Members who left or died are
-listed only for those who may see former members.
+member: each member with the latest Station and the time. Former
+memberships come last, with "ehemalig" in place of the Station. Members
+who left or died are listed only for those who may see former members.
+Each name links to the member's profile.
 
 ### Four permissions
 
