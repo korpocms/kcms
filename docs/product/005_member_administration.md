@@ -505,7 +505,8 @@ their devices with the name, the day each was added, and its last use, or
 the server, the username, and a Gerätepasswort, each with a button to
 copy it, and how to set up an iPhone, a Mac, or an Android phone. The
 Gerätepasswort is shown only this once and is good for nothing but this
-sync. An account has at most 10 devices.
+sync and, for those who may, opening the Dateiablage as a drive
+(PRD 009). An account has at most 10 devices.
 
 One Gerätepasswort serves both the calendar and the contacts. The texts
 of the section and the steps for the contacts mention contacts only to

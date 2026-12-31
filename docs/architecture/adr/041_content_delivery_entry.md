@@ -19,7 +19,8 @@
     [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
     [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
-    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
+    [045_performance_measurement.md](./045_performance_measurement.md)
 
 ## Context
 
@@ -168,6 +169,29 @@ files:
 Files of the Dateiablage are delivered at
 `/content/files/<id>/<name>`, with `?download` to force a download.
 
+### Large downloads
+
+A download occupies a PHP worker until its last byte is sent, and shared
+hosts allow few workers. Without a limit, a handful of slow downloads
+would leave none for everyone else. The installation therefore sends
+only a few large files of the Dateiablage at once:
+
+-   A `GET` whose response sends more than 1 MiB of a file needs a
+    transfer slot. `HEAD`, `304`, smaller files, and smaller ranges need
+    none.
+-   The worker limit of ADR 045 sets the number of slots: half the
+    workers, at least 1 and at most 8, or 2 while no worker limit is
+    set.
+-   A request never waits for a slot, because waiting would occupy the
+    worker the limit keeps free. Without a free slot, it answers `503`
+    with `Retry-After`, `Cache-Control: no-store`, and a small page that
+    asks for the file again after 5 seconds. The app opens files as
+    ordinary links, so the page does this itself, without a script.
+-   If the host cannot lock files, there is no limit, and a warning is
+    logged: a missing limit must not stop downloads.
+-   Only the prefix `files` is limited. Photos, page images, and exports
+    are not.
+
 ## Rationale
 
 One prefix-based entry keeps the route list of ADR 021 closed: new
@@ -191,6 +215,8 @@ uploaded HTML or SVG file from running as part of the app.
 -   URLs carry the extra `/content/` segment.
 -   A feature that needs a public, long-cached URL still goes through
     PHP for every request.
+-   Someone who opens a large file while every transfer slot is taken
+    waits for it on a page that retries.
 
 ### Neutral Consequences
 
@@ -246,6 +272,16 @@ uploaded HTML or SVG file from running as part of the app.
     ID, so it is sent with `Cache-Control: public, max-age=31536000,
     immutable`.
 
+-   `TransferSlots` of core `Http` keeps one lock file per slot in
+    `cache/transfers/` and takes a non-blocking `flock` on it. The
+    operating system frees the lock when PHP ends, also after a crash or
+    when the client disconnects, so no slot has to be cleaned up.
+-   `TransferLimit` in `App/Presentation` decides whether a response
+    needs a slot. The kernel applies it to the prefix `files`, and to
+    files over WebDAV (ADR 052), after the entry has answered, so a caller without access still gets `401` or
+    `404`, and frees the slot right after the response is sent, before
+    the work after the response. `DownloadsBusyPage` is the page.
+
 ## Security Considerations
 
 -   Every request is authorized by the owning facade; an entry that
@@ -278,6 +314,10 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Limit how many large    Project stakeholders
+                          files of the
+                          Dateiablage are sent at
+                          once
   2026-12-29              Serve the colours of    Project stakeholders
                           the installation in
                           every state, before the

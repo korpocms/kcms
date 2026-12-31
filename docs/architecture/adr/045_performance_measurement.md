@@ -255,7 +255,8 @@ the installation comes to that limit.
     setting holds the number of workers the host allows, entered on the
     Health page by a user with `system.health.manage`. Without it, no
     limit is shown and no check runs against it. The app also derives
-    from it how many requests a browser tab runs at once (ADR 051).
+    from it how many requests a browser tab runs at once (ADR 051), and
+    the kernel how many large files it sends at once (ADR 041).
 
 ### Server-Timing header
 
@@ -513,6 +514,9 @@ Decided when the draft was discussed:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Derive the large files  Project stakeholders
+                          sent at once from the
+                          worker limit
   2026-12-30              Count the calendar sync Project stakeholders
                           under dav
   2026-12-29              Derive the parallel     Project stakeholders

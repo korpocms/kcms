@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Core\Dav\PublicApi;
 
 use Kcms\Core\Dav\Internal\CollectionType;
-use Kcms\Core\Dav\Internal\DavBody;
 use Kcms\Core\Dav\Internal\DavPath;
 use Kcms\Core\Dav\Internal\DavProperties;
 use Kcms\Core\Dav\Internal\DavQuery;
+use Kcms\Core\Dav\Internal\DavResponses;
 use Kcms\Core\Dav\Internal\DavXml;
-use Kcms\Core\Dav\Internal\ParseFailure;
 use Kcms\Core\Dav\Internal\ParseQueryFailure;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
@@ -51,7 +50,7 @@ final readonly class DavServer
             'GET', 'HEAD' => $this->item($path, $request),
             'PROPFIND' => $this->listing($path, $request),
             'REPORT' => $this->report($path, $request),
-            default => self::readOnly($request),
+            default => DavResponses::readOnly($request),
         };
 
         return $response->withHeader('DAV', self::compliance())->withHeader('Cache-Control', 'private, no-store');
@@ -67,7 +66,7 @@ final readonly class DavServer
         }
         $collection = $this->collectionWithItem($path);
         if (null === $collection) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
         $items = self::itemsOf($collection);
         if ($items instanceof Response) {
@@ -75,7 +74,7 @@ final readonly class DavServer
         }
         $item = self::itemAt($path, $collection, $items);
         if (null === $item) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
         if ($request->matchesEntityTag($item->etag)) {
             return new Response(304, [['ETag', $item->etag]]);
@@ -92,24 +91,20 @@ final readonly class DavServer
     {
         $holder = $this->collectionWithItem($path);
         if (null === $holder && !$this->isCollection($path)) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
-        $depth = trim($request->header('depth') ?? '');
-        if (!in_array($depth, ['0', '1'], true)) {
-            return self::forbidden(DavXml::DAV.'propfind-finite-depth');
+        $withChildren = DavResponses::withChildren($request);
+        if ($withChildren instanceof Response) {
+            return $withChildren;
         }
-        // An empty body asks for all properties (RFC 4918, section 9.1).
-        $body = '' === $request->body && !$request->bodyTooLarge ? new DavBody(DavXml::DAV.'propfind') : self::body($request);
+        $body = DavResponses::propfindBody($request);
         if ($body instanceof Response) {
             return $body;
         }
-        if (DavXml::DAV.'propfind' !== $body->root) {
-            return Problem::badRequest('The body of a PROPFIND is a propfind element.')->toResponse();
-        }
 
-        $resources = null === $holder ? $this->resourcesAt($path, '1' === $depth) : self::itemResource($path, $holder);
+        $resources = null === $holder ? $this->resourcesAt($path, $withChildren) : self::itemResource($path, $holder);
 
-        return $resources instanceof Response ? $resources : self::multistatus($body, $resources);
+        return $resources instanceof Response ? $resources : DavResponses::multistatus($body, $resources);
     }
 
     /**
@@ -142,7 +137,7 @@ final readonly class DavServer
         }
         $collection = $this->collectionAt($path);
         if (null === $collection) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
         $items = self::itemsOf($collection);
         if ($items instanceof Response) {
@@ -198,7 +193,7 @@ final readonly class DavServer
         }
         $item = self::itemAt($path, $collection, $items);
         if (null === $item) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
         $type = $collection->kind()->type();
 
@@ -213,21 +208,21 @@ final readonly class DavServer
     private function report(string $path, Request $request): Response
     {
         if (null === $this->collectionWithItem($path) && !$this->isCollection($path)) {
-            return self::notFound();
+            return DavResponses::notFound();
         }
-        $body = self::body($request);
+        $body = DavResponses::body($request);
         if ($body instanceof Response) {
             return $body;
         }
         $collection = $this->collectionAt($path);
         $type = $collection?->kind()->type();
         if (null === $collection || null === $type || !in_array($body->root, [$type->multiget, $type->query], true)) {
-            return self::forbidden(DavXml::DAV.'supported-report');
+            return DavResponses::forbidden(DavXml::DAV.'supported-report');
         }
         $isMultiget = $type->multiget === $body->root;
         $query = DavQuery::parse($type, $isMultiget ? [] : $body->filter);
         if ($query instanceof ParseQueryFailure) {
-            return self::forbidden(match ($query) {
+            return DavResponses::forbidden(match ($query) {
                 ParseQueryFailure::Unsupported => $type->supportedFilter,
                 ParseQueryFailure::Malformed => $type->validFilter,
             });
@@ -261,7 +256,7 @@ final readonly class DavServer
             array_values($found),
         );
 
-        return self::xml(207, DavXml::multistatus([...$responses, ...array_values($missing)]));
+        return DavResponses::xml(207, DavXml::multistatus([...$responses, ...array_values($missing)]));
     }
 
     /**
@@ -354,65 +349,5 @@ final readonly class DavServer
     private static function compliance(): string
     {
         return implode(', ', ['1', '3', ...array_map(static fn (CollectionType $type): string => $type->compliance, self::types())]);
-    }
-
-    private static function body(Request $request): DavBody|Response
-    {
-        if ($request->bodyTooLarge) {
-            return Problem::payloadTooLarge()->toResponse();
-        }
-        $body = DavXml::parse($request->body);
-
-        return $body instanceof ParseFailure ? Problem::badRequest(match ($body) {
-            ParseFailure::Malformed => 'The request body is not valid XML.',
-            ParseFailure::DocumentType => 'The request body must not have a document type.',
-        })->toResponse() : $body;
-    }
-
-    /**
-     * @param array<string, array<string, null|array<int|string, mixed>|string>> $resources properties by path
-     */
-    private static function multistatus(DavBody $body, array $resources): Response
-    {
-        $responses = [];
-        foreach ($resources as $href => $properties) {
-            $responses[] = DavProperties::response($href, $properties, $body);
-        }
-
-        return self::xml(207, DavXml::multistatus($responses));
-    }
-
-    /**
-     * Every other method would write or lock, for which nobody has the
-     * privilege.
-     */
-    private static function readOnly(Request $request): Response
-    {
-        $href = preg_replace_callback('/[^\x21-\x7E]/', static fn (array $byte): string => rawurlencode($byte[0]), $request->path) ?? '';
-
-        return self::forbidden(DavXml::DAV.'need-privileges', [
-            DavXml::DAV.'resource' => [
-                DavXml::DAV.'href' => $href,
-                DavXml::DAV.'privilege' => [DavXml::DAV.'write' => null],
-            ],
-        ]);
-    }
-
-    /**
-     * @param null|array<string, mixed> $detail
-     */
-    private static function forbidden(string $condition, ?array $detail = null): Response
-    {
-        return self::xml(403, DavXml::error($condition, $detail));
-    }
-
-    private static function notFound(): Response
-    {
-        return Problem::notFound('Nothing exists at this address.')->toResponse();
-    }
-
-    private static function xml(int $status, string $xml): Response
-    {
-        return new Response($status, [['Content-Type', DavXml::CONTENT_TYPE]], $xml);
     }
 }

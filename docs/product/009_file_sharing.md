@@ -228,6 +228,30 @@ access to any directory, the page says "Du hast noch keinen Zugriff
 auf eine Ablage." Holders of `files.manage` create the first top-level
 directory there.
 
+### The Dateiablage opens as a drive
+
+Holders of "Dateiablage als Laufwerk" (`files.webdav`) can open the
+Dateiablage in the file manager of their computer or phone, such as
+Finder or DAVx5, with the address `/dav/files/` of the instance and a
+device password (ADR 046). They see the folders and files they may read
+in the app and can open and copy them. Changes are made in the app only.
+
+For these members, "Geräte" in the settings says that their devices can
+open the Dateiablage. After "Gerät hinzufügen", the dialog with the
+login also shows the address and the steps for Finder, Windows Explorer,
+and DAVx⁵, and confirming "Entfernen" says that the device loses the
+files too.
+
+The permission is granted to nobody at first and is not part of
+"Dateiablage verwalten"; administrators hold it. Every device password
+of a holder opens the files, also one that was added for contacts. When
+a device is removed or an account is blocked, the drive asks for the
+password again instead of appearing empty, so tools that sync folders
+keep their copies.
+
+When many large files are being downloaded at once, further downloads
+are refused for a moment, so the app stays usable for everyone.
+
 ### Missing and hidden look the same
 
 A file or directory the member may not read answers like a missing one
@@ -254,6 +278,7 @@ out asks to log in.
   opening and downloading, renaming, replacing, moving and deleting
   several items at once, sorting, the side panel, the activity log,
   and the usage per top-level directory.
+- Added later: reading over WebDAV.
 - Out of scope for now:
   - uploading whole folders
   - downloading a directory as ZIP
@@ -263,7 +288,7 @@ out asks to log in.
   - a trash
   - quotas
   - access per member
-  - WebDAV
+  - writing over WebDAV
   - public links
   - public media for the website, which a separate feature "Media"
     provides (ADR 019)
@@ -274,6 +299,8 @@ out asks to log in.
   [ADR 040](../architecture/adr/040_file_sharing_and_directory_access.md).
 - Delivery of files under `/content/`:
   [ADR 041](../architecture/adr/041_content_delivery_entry.md).
+- Reading over WebDAV:
+  [ADR 052](../architecture/adr/052_files_over_webdav.md).
 - Groups and grants:
   [ADR 036](../architecture/adr/036_groups_and_object_access.md).
 - Semesters and the handover period:

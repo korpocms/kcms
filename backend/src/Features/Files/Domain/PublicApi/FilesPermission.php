@@ -14,6 +14,7 @@ use Kcms\Core\Security\PublicApi\Permission;
 enum FilesPermission: string implements Permission
 {
     case Manage = 'files.manage';
+    case Mount = 'files.webdav';
 
     public function permissionName(): string
     {
@@ -43,6 +44,7 @@ enum FilesPermission: string implements Permission
     {
         return match ($this) {
             self::Manage => 'Dateiablage verwalten',
+            self::Mount => 'Dateiablage als Laufwerk',
         };
     }
 
@@ -53,6 +55,7 @@ enum FilesPermission: string implements Permission
     {
         return match ($this) {
             self::Manage => 'Ablagen anlegen, ihren Zugriff festlegen und alle Ordner und Dateien sehen und ändern.',
+            self::Mount => 'Die Dateiablage mit einem Gerätepasswort als Laufwerk einbinden, nur zum Lesen und nur mit den Ordnern, auf die man Zugriff hat.',
         };
     }
 

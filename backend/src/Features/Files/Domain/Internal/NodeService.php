@@ -97,6 +97,41 @@ final readonly class NodeService
     }
 
     /**
+     * The node with these names from its root down, if the principal may
+     * read it. A name that no node can have is not found either.
+     *
+     * @param non-empty-list<string> $names
+     */
+    #[\NoDiscard]
+    public function nodeAt(array $names, Principal $principal, bool $isManager): Node|NodeAtFailure
+    {
+        $id = null;
+        foreach ($names as $name) {
+            $parsed = NodeName::parse($name);
+            if ($parsed instanceof ParseNodeNameFailure) {
+                return NodeAtFailure::UnknownEntry;
+            }
+            $node = $this->store->childByKey($id, $parsed->key());
+            if ($node instanceof ChildByKeyFailure) {
+                return match ($node) {
+                    ChildByKeyFailure::NotFound => NodeAtFailure::UnknownEntry,
+                    ChildByKeyFailure::DatabaseFailed => NodeAtFailure::DatabaseFailed,
+                };
+            }
+            $id = $node->id;
+        }
+        $path = $this->store->path($id);
+        if ($path instanceof PathFailure) {
+            return match ($path) {
+                PathFailure::NotFound => NodeAtFailure::UnknownEntry,
+                PathFailure::DatabaseFailed => NodeAtFailure::DatabaseFailed,
+            };
+        }
+
+        return PathAccess::evaluate($path->steps(), $principal, $isManager)->canRead() ? $path->node() : NodeAtFailure::UnknownEntry;
+    }
+
+    /**
      * Creates a directory in the parent, or a root for null, which only
      * managers may. A new directory starts with a copy of its parent's
      * grants; a new root starts without grants (ADR 040).

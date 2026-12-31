@@ -3,6 +3,7 @@
 /** The permissions of the files feature (ADR 027). */
 export const FilesPermission = {
   Manage: "files.manage",
+  Mount: "files.webdav",
 } as const;
 
 export type FilesPermission =
@@ -11,4 +12,5 @@ export type FilesPermission =
 /** Whether every principal holds a permission (ADR 027). */
 export const filesPermissionIsAlwaysGranted = {
   "files.manage": false,
+  "files.webdav": false,
 } as const satisfies Record<FilesPermission, boolean>;

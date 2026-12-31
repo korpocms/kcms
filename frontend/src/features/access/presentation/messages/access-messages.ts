@@ -270,6 +270,8 @@ export const accessMessages = defineCatalog({
       addTitle: "Gerät hinzufügen",
       addDescription:
         "Jedes Gerät bekommt ein eigenes Gerätepasswort, das nur für den Abgleich gilt.",
+      addDescriptionWithFiles:
+        "Jedes Gerät bekommt ein eigenes Gerätepasswort, das nur für den Abgleich und die Dateiablage gilt.",
       name: "Name",
       nameHint: "Zum Beispiel „iPhone“ oder „Laptop zu Hause“.",
       nameMissing: "Bitte gib dem Gerät einen Namen.",
@@ -308,6 +310,22 @@ export const accessMessages = defineCatalog({
         "Installiere die App DAVx⁵ und scanne mit der Kamera diesen QR-Code. Bist du gerade auf dem Android-Gerät, öffne DAVx⁵ direkt. Wähle danach in DAVx⁵ aus, was abgeglichen werden soll. Der QR-Code enthält das Gerätepasswort, zeige ihn also niemandem.",
       qrCode: "QR-Code zum Einrichten von DAVx⁵",
       openDavx5: "In DAVx⁵ öffnen",
+      syncCalendar: "Kalender",
+      syncContactsAndCalendar: "Kontakte und Kalender",
+      files: "Dateiablage als Laufwerk",
+      filesReadOnly:
+        "Das Laufwerk ist schreibgeschützt: Du kannst Dateien öffnen und kopieren, aber nur in KCMS ändern.",
+      filesAddress: "Adresse",
+      copyFilesAddress: "Adresse kopieren",
+      filesMac: "Mac: Finder",
+      filesMacSteps:
+        "Wähle im Finder „Gehe zu“ → „Mit Server verbinden“, gib die Adresse ein und melde dich mit Benutzername und Gerätepasswort an.",
+      filesWindows: "Windows: Explorer",
+      filesWindowsSteps:
+        "Wähle im Explorer „Dieser PC“ → „Netzlaufwerk verbinden“ oder „Netzwerkadresse hinzufügen“, gib die Adresse ein und melde dich mit Benutzername und Gerätepasswort an. Dateien über etwa 50 MB lehnt Windows ohne geänderte Einstellung ab.",
+      filesAndroid: "Android: DAVx⁵",
+      filesAndroidSteps:
+        "Öffne in DAVx⁵ im Menü „WebDAV-Mounts“ und füge die Adresse mit Benutzername und Gerätepasswort hinzu. Der QR-Code oben richtet nur den Abgleich ein, nicht das Laufwerk.",
       done: "Fertig",
       remove: "Entfernen",
       removeTitle: (name: string): string => `„${name}“ entfernen?`,
@@ -315,6 +333,8 @@ export const accessMessages = defineCatalog({
         "Das Gerätepasswort gilt dann nicht mehr. Die Termine verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
       removeContactsAndCalendar:
         "Das Gerätepasswort gilt dann nicht mehr. Die Kontakte und Termine verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
+      removeFiles:
+        "Auch die Dateiablage lässt sich dort nicht mehr öffnen. Schon kopierte Dateien bleiben auf dem Gerät.",
       removed: (name: string): string => `„${name}“ ist entfernt.`,
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },

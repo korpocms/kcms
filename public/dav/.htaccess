@@ -1,5 +1,10 @@
 RewriteEngine On
 
+# File explorers probe the files for names of their own that nobody uploaded: Finder asks for a "._" companion of every
+# file, Windows Explorer for desktop.ini in every folder. Hosts run few PHP processes at a time, so Apache answers these
+# names below files/ with 404 itself. A name counts as a folder in the path too, such as .Trashes/501.
+RewriteRule ^files/(?:.*/)?(?i:\._[^/]*|\.DS_Store|\.hidden|\.localized|\.Spotlight-V100|\.metadata_never_index(?:_unless_rootfs)?|\.metadata_direct_scope_only|\.ql_disable(?:cache|thumbnails)|\.Trash(?:es)?|\.fseventsd|\.TemporaryItems|\.apdisk|\.VolumeIcon\.icns|desktop\.ini|(?:eh)?thumbs\.db|autorun\.inf)(?:/|$) - [R=404,L]
+
 # Resolve sync paths such as /dav/books/members/ through this directory's front controller (ADR 046).
 # Apache withholds the Authorization header from PHP under FastCGI, so the rule hands it over as a variable.
 # CGIPassAuth would do the same, but hosts that do not allow it in .htaccess answer every request with 500.

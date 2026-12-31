@@ -103,7 +103,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
     ├── Presentation/
     │   ├── Api/              <Feature>ApiEntry and openapi.yaml at the root (ADR 029)
     │   ├── Content/          <Feature>ContentEntry at the root (ADR 041)
-    │   ├── Dav/              <Content>Collection at the root (ADR 046)
+    │   ├── Dav/              <Content>Collection or <Content>Tree at the root (ADR 046, ADR 052)
     │   └── Html/             <Feature>HtmlEntry at the root,
     │       ├── ViewModels/       block renderers: facade → state
     │       └── Views/            state classes and Latte templates
@@ -306,7 +306,9 @@ Features/Members/Presentation/
     the items of one collection below `/dav/`, such as the contacts of
     Members or the calendar of Events, through the feature's facade (ADR 046). `App/Composition`
     passes the collections to `DavServer` of core `Dav`, which answers
-    the apps.
+    the apps. An entry that offers directories and files, such as the
+    Dateiablage, implements `DavTree` instead and is passed to
+    `DavTreeServer` (ADR 052).
 -   Only the website feature routes public URLs (ADR 021) and renders
     blocks (ADR 023); its HTML entry registers the public page route and
     receives plugin block renderers as core `Rendering` interfaces.
@@ -331,7 +333,7 @@ ADRs:
 -   `Security`: identities and permission checks (ADR 027).
 -   `Database`: provides the entity manager (ADR 006).
 -   `Scheduler`: scheduled work (ADR 033).
--   `Dav`: the WebDAV protocol below `/dav/` (ADR 046).
+-   `Dav`: the WebDAV protocol below `/dav/` (ADR 046, ADR 052).
 -   `Images`: decoding, scaling, and re-encoding uploaded images
     (ADR 048).
 -   `Mail`: outgoing mail (ADR 031).
@@ -575,6 +577,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-31              Add trees of files to   Project stakeholders
+                          the Dav entries (ADR
+                          052)
   2026-12-30              Name the calendar as a  Project stakeholders
                           Dav entry (ADR 046)
   2026-12-30              Add the Dav core module Project stakeholders

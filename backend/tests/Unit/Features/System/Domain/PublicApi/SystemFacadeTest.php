@@ -162,12 +162,24 @@ final class SystemFacadeTest extends TestCase
         self::assertSame(4, $facade->parallelRequests());
     }
 
+    public function testTheFileTransfersFollowTheWorkerLimitWithoutAPermission(): void
+    {
+        $facade = $this->facade([]);
+
+        self::assertSame(2, $facade->fileTransfers());
+        self::assertNull($this->facade([SystemPermission::ManageHealth->value])->saveWorkerLimit(16));
+        self::assertSame(8, $facade->fileTransfers());
+    }
+
     public function testAnUnreadableWorkerLimitIsLoggedAndCountsAsNone(): void
     {
         self::assertNull(new ConfigurationStore($this->temporary->path.'/config')->write('performance', ['workerLimit' => 'many']));
         $log = new RecordingLogger();
 
         self::assertSame(2, $this->facade([], logger: $log)->parallelRequests());
+        self::assertCount(1, $log->records);
+        $log = new RecordingLogger();
+        self::assertSame(2, $this->facade([], logger: $log)->fileTransfers());
         self::assertCount(1, $log->records);
     }
 

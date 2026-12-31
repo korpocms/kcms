@@ -337,6 +337,17 @@ final readonly class SystemFacade
         return $this->assembly->health()->parallelRequests();
     }
 
+    /**
+     * How many large files the installation sends at once, from 1 to 8,
+     * derived from the worker limit (ADR 041). Every download needs it,
+     * so it checks no permission; it is never shown to the caller.
+     */
+    #[Unprotected]
+    public function fileTransfers(): int
+    {
+        return $this->assembly->health()->fileTransfers();
+    }
+
     private static function healthReport(HealthFigures $figures): HealthReport
     {
         return new HealthReport(

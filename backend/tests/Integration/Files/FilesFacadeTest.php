@@ -17,6 +17,9 @@ use Kcms\Features\Files\Domain\PublicApi\CreateDirectoryRefused;
 use Kcms\Features\Files\Domain\PublicApi\Download;
 use Kcms\Features\Files\Domain\PublicApi\DownloadDenied;
 use Kcms\Features\Files\Domain\PublicApi\DownloadRefused;
+use Kcms\Features\Files\Domain\PublicApi\EntryAt;
+use Kcms\Features\Files\Domain\PublicApi\EntryAtDenied;
+use Kcms\Features\Files\Domain\PublicApi\EntryAtRefused;
 use Kcms\Features\Files\Domain\PublicApi\EntryView;
 use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
 use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
@@ -264,6 +267,49 @@ final class FilesFacadeTest extends DatabaseTestCase
         self::assertNotNull($listing->directory);
         self::assertTrue($listing->directory->canWrite);
         self::assertSame([], $listing->directory->path);
+    }
+
+    public function testAnEntryIsFoundByItsNames(): void
+    {
+        $root = $this->root('Kasse', [self::SENIOR => 'write']);
+        $senior = $this->member('u-2', [self::SENIOR]);
+        $belege = $senior->createDirectory($root, 'Bäcker');
+        self::assertInstanceOf(EntryView::class, $belege);
+        $this->created[] = $belege->id;
+        $file = $this->upload($senior, $belege->id, 'Rechnung.pdf', '%PDF-1.7');
+        $device = $this->facade(Principal::user(self::user('u-2'), [FilesPermission::Mount->value], [self::SENIOR]));
+        $kasse = 'Kasse'.$this->suffix;
+
+        $above = $device->entryAt([]);
+        self::assertInstanceOf(EntryAt::class, $above);
+        self::assertNull($above->entry);
+        foreach ([[[$kasse], $root], [[$kasse, 'Bäcker'], $belege->id], [[$kasse, "BA\u{0308}CKER"], $belege->id], [[$kasse, 'Bäcker', 'rechnung.PDF'], $file->id]] as [$names, $id]) {
+            $found = $device->entryAt($names);
+            self::assertInstanceOf(EntryAt::class, $found);
+            self::assertSame($id, $found->entry?->id);
+        }
+        $download = $device->download($file->id);
+        self::assertInstanceOf(Download::class, $download);
+        self::assertSame($download->etag, $file->etag);
+        self::assertNull($belege->etag);
+
+        foreach ([['Fehlt'], [$kasse, 'Fehlt'], [$kasse, 'Bäcker', 'Rechnung.pdf', 'x'], [$kasse, ''], [$kasse, 'a/b'], [$kasse, "\xFF"], [$kasse, 'CON'], ['Bäcker']] as $names) {
+            self::assertSame(EntryAtRefused::UnknownEntry, $device->entryAt($names));
+        }
+        $stranger = $this->facade(Principal::user(self::user('u-3'), [FilesPermission::Mount->value], [self::FUX]));
+        self::assertSame(EntryAtRefused::UnknownEntry, $stranger->entryAt([$kasse]));
+        self::assertSame(EntryAtRefused::UnknownEntry, $stranger->entryAt([$kasse, 'Bäcker', 'Rechnung.pdf']));
+    }
+
+    public function testOnlyFilesWebdavFindsEntriesByName(): void
+    {
+        foreach ([[$this->manager(), false], [$this->member('u-2', [self::SENIOR]), false], [$this->facade(Principal::anonymous()), true]] as [$facade, $anonymous]) {
+            foreach ([[], ['Kasse']] as $names) {
+                $denied = $facade->entryAt($names);
+                self::assertInstanceOf(EntryAtDenied::class, $denied);
+                self::assertSame($anonymous, $denied->principalIsAnonymous);
+            }
+        }
     }
 
     /**

@@ -7,3 +7,10 @@ Manage:
   name: files.manage
   label: Dateiablage verwalten
   description: Ablagen anlegen, ihren Zugriff festlegen und alle Ordner und Dateien sehen und ändern.
+# Opening the Dateiablage on the caller's own devices (ADR 052). It widens
+# no access to directories. No other permission implies it, not even
+# manage: every device password of a holder opens the files.
+Mount:
+  name: files.webdav
+  label: Dateiablage als Laufwerk
+  description: Die Dateiablage mit einem Gerätepasswort als Laufwerk einbinden, nur zum Lesen und nur mit den Ordnern, auf die man Zugriff hat.

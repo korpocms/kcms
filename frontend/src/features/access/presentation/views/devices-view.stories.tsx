@@ -8,6 +8,7 @@ import {
 
 const PASSWORD = "0123-4567-89ab-cdef-ghjk-mnpq";
 const DAVX5_LINK = `davx5://anna%40verbindung.example:${PASSWORD}@verbindung.example/dav/`;
+const FILES_ADDRESS = "https://verbindung.example/dav/files/";
 
 const iphone: DeviceEntry = {
   id: "d-1",
@@ -49,6 +50,7 @@ const meta = preview.meta({
   args: {
     state: some,
     syncsContacts: true,
+    mountsFiles: false,
     onAdd: fn(),
     onNameChange: fn(),
     onCreate: fn(),
@@ -126,6 +128,18 @@ export const Naming = meta.story({
   },
 });
 
+/** The password also opens the Dateiablage. */
+export const NamingWithFiles = meta.story({
+  parameters: { overlay: true },
+  args: { state: { ...some, dialog: naming }, mountsFiles: true },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(
+      dialog.getByText(/nur für den Abgleich und die Dateiablage/),
+    ).toBeVisible();
+  },
+});
+
 export const NameMissing = meta.story({
   args: { state: { ...some, dialog: { ...naming, problem: "missing" } } },
 });
@@ -173,6 +187,7 @@ const created: DevicesState = {
     username: "anna@verbindung.example",
     password: PASSWORD,
     davx5Link: DAVX5_LINK,
+    filesAddress: FILES_ADDRESS,
   },
 };
 
@@ -209,6 +224,7 @@ export const Created = meta.story({
     await expect(
       dialog.getByRole("link", { name: "In DAVx⁵ öffnen" }),
     ).toHaveAttribute("href", DAVX5_LINK);
+    await expect(dialog.queryAllByText(/Laufwerk|Dateiablage/)).toHaveLength(0);
     await userEvent.click(dialog.getByRole("button", { name: "Fertig" }));
     await expect(args.onClose).toHaveBeenCalledTimes(1);
   },
@@ -227,6 +243,48 @@ export const CreatedCalendarOnly = meta.story({
   },
 });
 
+/** With the right to open the Dateiablage, its setup follows the sync. */
+export const CreatedWithFiles = meta.story({
+  args: { state: created, mountsFiles: true },
+  play: async () => {
+    const writeText = fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: writeText,
+      configurable: true,
+    });
+    const dialog = within(lastDialog());
+    await expect(
+      dialog
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Kontakte und Kalender", "Dateiablage als Laufwerk"]);
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Adresse kopieren" }),
+    );
+    await expect(writeText).toHaveBeenCalledWith(FILES_ADDRESS);
+    await expect(dialog.getByText(FILES_ADDRESS)).toBeInTheDocument();
+    await expect(dialog.getByText(/schreibgeschützt/)).toBeInTheDocument();
+    await expect(dialog.getByText(/Mit Server verbinden/)).toBeInTheDocument();
+    await expect(dialog.getByText(/etwa 50 MB/)).toBeInTheDocument();
+    await expect(dialog.getByText(/WebDAV-Mounts/)).toBeInTheDocument();
+  },
+});
+
+/** The drive without the right to sync contacts. */
+export const CreatedCalendarAndFiles = meta.story({
+  args: { state: created, syncsContacts: false, mountsFiles: true },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(
+      dialog
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Kalender", "Dateiablage als Laufwerk"]);
+    await expect(dialog.getByText(FILES_ADDRESS)).toBeInTheDocument();
+    await expect(dialog.queryAllByText(/CardDAV|Kontakte/)).toHaveLength(0);
+  },
+});
+
 export const Revoking = meta.story({
   args: {
     state: {
@@ -239,6 +297,7 @@ export const Revoking = meta.story({
     await expect(
       dialog.getByText(/Die Kontakte und Termine verschwinden/),
     ).toBeVisible();
+    await expect(dialog.queryAllByText(/Dateiablage/)).toHaveLength(0);
     await userEvent.click(dialog.getByRole("button", { name: "Entfernen" }));
     await expect(args.onRevokeConfirm).toHaveBeenCalledTimes(1);
   },
@@ -255,6 +314,42 @@ export const RevokingCalendarOnly = meta.story({
   play: async () => {
     const dialog = within(lastDialog());
     await expect(dialog.getByText(/Die Termine verschwinden/)).toBeVisible();
+    await expect(dialog.queryAllByText(/Kontakte/)).toHaveLength(0);
+  },
+});
+
+export const RevokingWithFiles = meta.story({
+  args: {
+    mountsFiles: true,
+    state: {
+      ...some,
+      dialog: { kind: "revoking", name: "Laptop zu Hause", notice: "none" },
+    },
+  },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(
+      dialog.getByText(
+        /Die Kontakte und Termine verschwinden.*Auch die Dateiablage/,
+      ),
+    ).toBeVisible();
+  },
+});
+
+export const RevokingCalendarAndFiles = meta.story({
+  args: {
+    syncsContacts: false,
+    mountsFiles: true,
+    state: {
+      ...some,
+      dialog: { kind: "revoking", name: "Laptop zu Hause", notice: "none" },
+    },
+  },
+  play: async () => {
+    const dialog = within(lastDialog());
+    await expect(
+      dialog.getByText(/Die Termine verschwinden.*Auch die Dateiablage/),
+    ).toBeVisible();
     await expect(dialog.queryAllByText(/Kontakte/)).toHaveLength(0);
   },
 });

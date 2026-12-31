@@ -240,6 +240,74 @@ test("the health API reports the connected database", async ({ request }) => {
   });
 });
 
+/** Names that file explorers probe; public/dav/.htaccess answers them. */
+const PROBED_PATHS = [
+  "files/._Convent.pdf",
+  "files/%2E_Convent.pdf",
+  "files/Protokolle/Sommer%20%C3%BC/._Haushalt.pdf",
+  "files/.DS_Store",
+  "files/.ds_store/",
+  "files/.hidden",
+  "files/.localized",
+  "files/.Spotlight-V100",
+  "files/.metadata_never_index",
+  "files/.metadata_never_index_unless_rootfs",
+  "files/.metadata_direct_scope_only",
+  "files/.ql_disablecache",
+  "files/.ql_disablethumbnails",
+  "files/.Trash",
+  "files/.Trashes/501",
+  "files/.fseventsd",
+  "files/.TemporaryItems",
+  "files/.apdisk",
+  "files/.VolumeIcon.icns",
+  "files/Protokolle/desktop.ini",
+  "files/Desktop%2Eini",
+  "files/Thumbs.db",
+  "files/ehthumbs.db",
+  "files/autorun.inf",
+];
+
+/** Names of members' files, and paths of the contacts and calendars. */
+const SERVED_PATHS = [
+  "",
+  "files/",
+  "files/Protokolle/Convent.pdf",
+  "files/Haushalt._alt.pdf",
+  "files/a.DS_Store.pdf",
+  "files/.DS_Store.pdf",
+  "files/.htaccess-notes",
+  "files/folder.jpg",
+  "files/Mein%20desktop.ini",
+  "books/members/._card.vcf",
+  "books/.DS_Store",
+  "calendars/desktop.ini",
+];
+
+test("Apache answers the names that file explorers probe", async ({
+  request,
+}) => {
+  for (const method of ["PROPFIND", "GET", "HEAD", "PUT", "OPTIONS"]) {
+    for (const [paths, answeredByKcms] of [
+      [PROBED_PATHS, false],
+      [SERVED_PATHS, true],
+    ] as const) {
+      for (const path of paths) {
+        const response = await request.fetch(`/dav/${path}`, { method });
+        const label = `${method} /dav/${path}`;
+
+        // Only KCMS sends this header, so without it PHP was not asked.
+        expect("x-correlation-id" in response.headers(), label).toBe(
+          answeredByKcms,
+        );
+        if (!answeredByKcms) {
+          expect(response.status(), label).toBe(404);
+        }
+      }
+    }
+  }
+});
+
 test("an accepted request activates its account through the mailed link", async ({
   page,
   browser,
